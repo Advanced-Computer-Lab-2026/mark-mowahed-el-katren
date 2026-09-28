@@ -1,0 +1,31 @@
+import express from "express";
+import cors from "cors";
+import morgan from "morgan";
+
+import healthRoutes from "./routes/health.routes.js";
+import authRoutes from "./routes/auth.routes.js";
+import { errorHandler, notFound } from "./middleware/errorHandler.js";
+
+const app = express();
+
+// --- global middleware ---
+app.use(
+    cors({
+        origin: process.env.CLIENT_ORIGIN || "http://localhost:5173",
+        credentials: true,
+    })
+);
+app.use(express.json());
+app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
+
+// --- routes ---
+// New feature routers (auth, users, terms, courses, offerings, schedules, ...)
+// get mounted here, each under its own /api/<resource> prefix, as they're built.
+app.use("/api/health", healthRoutes);
+app.use("/api/auth", authRoutes);
+
+// --- error handling (must be last) ---
+app.use(notFound);
+app.use(errorHandler);
+
+export default app;
