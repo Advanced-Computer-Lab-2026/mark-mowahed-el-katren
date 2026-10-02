@@ -4,6 +4,7 @@ import morgan from "morgan";
 
 import healthRoutes from "./routes/health.routes.js";
 import authRoutes from "./routes/auth.routes.js";
+import termsRoutes from "./routes/terms.routes.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 
 const app = express();
@@ -23,6 +24,7 @@ app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
 // get mounted here, each under its own /api/<resource> prefix, as they're built.
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
+app.use("/api/terms", termsRoutes);
 
 // --- error handling (must be last) ---
 app.use(notFound);
