@@ -214,6 +214,8 @@ studentSchema.pre("validate", function () {
     }
 });
 
+// NOTE: only save()/create() and findOneAndUpdate() keep academicStanding in sync.
+// Do not change gpa with updateOne/updateMany.
 studentSchema.pre("findOneAndUpdate", function () {
     const update = this.getUpdate();
     if (!update || Array.isArray(update)) {
