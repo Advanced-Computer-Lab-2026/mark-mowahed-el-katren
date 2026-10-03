@@ -1,7 +1,7 @@
 # CLAUDE.md: University Scheduling System (GUC / MET)
 
 > Purpose: give any AI agent or new chat the full project context so it does NOT need to re-read the whole repo.
-> Status snapshot: **Step 1 (scaffold) and Step 2 (users, login, logout, /me, seed) are DONE and manually tested.** **Step 4 (course catalogue, reqs 18-21) is implemented**: curriculum-grounded `Course` model plus admin CRUD with hours, per-major semester overrides and prerequisite integrity (see section 3b). It was verified against an in-memory stand-in for Mongoose, not real Mongoose; items marked *unverified* in section 3b still need a Postman check. The course seed (all CS/DMET courses + 10 electives) and requirement 128 (CSV import) are still pending. Everything else remains not started.
+> Status snapshot: **Step 1 (scaffold) and Step 2 (users, login, logout, /me, seed) are DONE and manually tested.** **Step 4 (course catalogue, reqs 18-21) is implemented**: curriculum-grounded `Course` model plus admin CRUD with hours, per-major semester overrides and prerequisite integrity (see section 3b). It was verified against an in-memory stand-in for Mongoose, not real Mongoose; items marked *unverified* in section 3b still need a Postman check. The course seed (all CS/DMET courses + 10 electives) and requirement 128 (CSV import) are still pending. **Course offerings (reqs 22, 23, 25, 26, 27) are DONE and manually tested end-to-end against real Course and AcademicTerm data** — create, list/view, update (with clash detection and majorScope enforcement), delete (offering or slot, blocked while students are assigned), and publish/unpublish. See section 3c. Everything else remains not started.
 > Keep this file updated at the end of every step (see "How to maintain this file" at the bottom).
 
 ---
@@ -39,18 +39,23 @@ university-scheduling-system/
 │       ├── models/
 │       │   ├── User.js                   [seen]  base User + 4 discriminators
 │       │   ├── AcademicTerm.js           [seen]  validated academic-term model
-│       │   └── Course.js                 [seen]  curriculum-grounded course model (hours, per-major semester overrides, validated prerequisites); exports shared constants + `normalizeCourseCode`; req 128 CSV import deferred
+│       │   ├── Course.js                 [seen]  curriculum-grounded course model (hours, per-major semester overrides, validated prerequisites); exports shared constants + `normalizeCourseCode`; req 128 CSV import deferred
+│       │   └── CourseOffering.js         [seen]  course offering with embedded lecture/tutorial/lab slots, virtual `remainingCapacity`; reqs 22, 23, 25, 26, 27
 │       ├── controllers/
 │       │   ├── health.controller.js      [not reviewed]  (needs `import mongoose from "mongoose"`)
 │       │   ├── auth.controller.js        [seen]  login, logout, getMe
-│       │   └── courses.controller.js     [seen]  admin CRUD for the course catalogue (reqs 18-21)
+│       │   ├── courses.controller.js     [seen]  admin CRUD for the course catalogue (reqs 18-21)
+│       │   └── offerings.controller.js   [seen]  create/list/get/update/delete/publish/unpublish for course offerings (reqs 22, 23, 25, 26, 27)
+│       ├── services/
+│       │   └── courseLookup.js           [seen]  single-seam wrapper (`findCourseById`) around `Course.findById`; includes an `isValidObjectId` guard so a malformed id returns null (404) instead of throwing a CastError (500)
 │       ├── middleware/
 │       │   ├── auth.js                   [seen]  authenticate, requireRole, requireAdvisorInSystem
 │       │   └── errorHandler.js           [not reviewed]  exports errorHandler, notFound
 │       ├── routes/
 │       │   ├── health.routes.js          [not reviewed]  GET /api/health
 │       │   ├── auth.routes.js            [seen]  /api/auth/*
-│       │   └── courses.routes.js         [not reviewed]  /api/courses/* (administrator guard; mounted in app.js)
+│       │   ├── courses.routes.js         [not reviewed]  /api/courses/* (administrator guard; mounted in app.js)
+│       │   └── offerings.routes.js       [seen]  /api/offerings/* (administrator guard; mounted in app.js)
 │       └── seed/seed.js                  [seen]  `npm run seed`
 └── client/
     └── src/                              [not reviewed]  main.jsx, App.jsx, index.css,
@@ -62,6 +67,7 @@ university-scheduling-system/
 Notes:
 - The original planning doc said `scripts/seed.js`; the **actual** location is `server/src/seed/seed.js` (from `package.json`: `"seed": "node src/seed/seed.js"`). Seed imports use `../config/db.js` and `../models/User.js`.
 - File naming convention: `<resource>.controller.js`, `<resource>.routes.js`, models are PascalCase (`User.js`). (When files were uploaded to chat they appeared as `auth_controller.js` etc.; that is only the upload renaming.)
+- `docs/schema-agreement.md` records the course-offering schema decisions in detail: the original 5-field Course assumption, how it was superseded once the real `Course.js` was shared, the resolved majorScope-vs-eligibleGroups question, and the two known gaps listed in section 3c.3 below.
 
 ### package.json (server)
 - Name `university-scheduling-server`, `"type": "module"`, main `src/server.js`.
@@ -75,13 +81,14 @@ Notes:
 
 - **Three tier:** React SPA, then Express REST API (`/api/<resource>`), then MongoDB through Mongoose.
 - **Vertical slices:** build one end-to-end feature at a time. Each later step may add fields to existing schemas.
-- **Collections that exist today:** `users`, `academicterms`, `courses`. **Planned:** courseofferings (groups/slots embedded), schedules, transcripts, preferences, notifications, wallettransactions, otps, activityhistory.
+- **Collections that exist today:** `users`, `academicterms`, `courses`, `courseofferings`. **Planned:** schedules, transcripts, preferences, notifications, wallettransactions, otps, activityhistory.
 - **RBAC:** `requireRole(...permissionRoles)` after `authenticate`. For list/search routes, a scoped-query helper must restrict what a given role can see (planned for the directory step).
 - **Security stack:** JWT (Bearer header, not cookies), bcryptjs (12 rounds), Mongoose validation (Joi optional), Nodemailer (Ethereal in dev; never email real `@guc.edu.eg` addresses from dev).
 - **Why one collection + discriminators** (alternatives rejected): per-role collections (login would query 4 collections, email uniqueness not global, history polymorphic); flat optional fields (no per-role validation); `users` + `studentprofiles` (directory search needs `$lookup`). Discriminators give one query surface, per-role required fields, and global email uniqueness.
 - **Why `studentType` is a data field, not a role:** both student types share nearly the same schema; type is filtered together with other student fields (reqs 4, 6, 8); the spec does not say it changes per term; keeps the door open if it does. Req 6 lists both types together ("all GUC students"), so one `role: "student"` query returns both.
 - **Why store gpa AND academicStanding:** the Evaluation DB lists academic standing as a field the evaluator reads; req 8 filters on it; Mongoose virtuals cannot be used in queries. A stored derived field is filterable/indexable.
-- **Express app wiring (`app.js`):** CORS (`origin: CLIENT_ORIGIN || http://localhost:5173`, `credentials: true`; credentials is unnecessary since Bearer tokens are used, harmless), `express.json()`, `morgan` (`combined` in production, `dev` otherwise). Routes: `/api/health`, `/api/auth`. Then `notFound`, then `errorHandler` (must stay last). New routers get mounted here under `/api/<resource>`.
+- **Why slots are embedded subdocuments on CourseOffering, not a separate collection:** req 22 treats lecture/tutorial/lab groups as owned by one offering and always fetched together with it (req 23: "select an offering to view all of its details and slots"). `remainingCapacity` is a virtual (`maxCapacity - assignedCount`), never stored, so it can never drift from reality — matching the spec's "system-calculated remaining capacity" wording.
+- **Express app wiring (`app.js`):** CORS (`origin: CLIENT_ORIGIN || http://localhost:5173`, `credentials: true`; credentials is unnecessary since Bearer tokens are used, harmless), `express.json()`, `morgan` (`combined` in production, `dev` otherwise). Routes: `/api/health`, `/api/auth`, `/api/terms`, `/api/courses`, `/api/offerings`. Then `notFound`, then `errorHandler` (must stay last). New routers get mounted here under `/api/<resource>`.
 - **Server start (`server.js`):** `import "dotenv/config"`, `await connectDB()` then `app.listen(PORT || 5000)`; on failure logs and `process.exit(1)`.
 - **DB connect (`config/db.js`):** `connectDB()` throws if `MONGO_URI` is unset, registers connected/error/disconnected log listeners, then `mongoose.connect(uri)`.
 
@@ -169,14 +176,14 @@ Requirements 18-21. Exports: `default Course`; named `COURSE_TYPES`, `FACULTIES`
 | `title` | String | req | trim, 2 to 220 chars. The API also accepts `name` as an alias on input |
 | `courseType` | String | req | enum `core`, `elective`, `huma` (lowercase). Req 18's "course type" |
 | `faculty` | String | `"MET"` | required, enum `["MET"]` |
-| `majorScope` | String | `"BOTH"` | enum `CS`, `DMET`, `BOTH`. Req 18's "faculty/major" |
+| `majorScope` | String | `"BOTH"` | enum `CS`, `DMET`, `BOTH`. Req 18's "faculty/major". **Enforced on course offerings too** — see 3c.1 |
 | `recommendedSemester` | Number | req | integer 1 to 10. Default semester for every major in scope |
 | `majorSemesterOverrides` | single nested `{ CS?, DMET? }` | `undefined` | each integer 1 to 10; a key is only allowed if `majorScope` includes that major. Exists because **`DMET 502` is semester 5 for DMET and semester 7 for CS** |
-| `offeringSeason` | String | `"Any"` | enum `Winter`, `Spring`, `Summer`, `Any` |
+| `offeringSeason` | String | `"Any"` | enum `Winter`, `Spring`, `Summer`, `Any`. **Checked against the academic term's season when a course offering is created or updated** — see 3c.1 |
 | `lectureHours` / `tutorialHours` / `labHours` | Number | `0` | integer 0 to 20. Sheet rule: 2 hours = 1 lecture/tutorial/lab (drives the group counts in req 22). Odd values exist (PHYS 101 has 3 lecture hours) |
 | `creditHours` | Number | derived | **always `lectureHours + tutorialHours + labHours`** (set in the hook); min 1. Req 18-20's "credit hours". Never set independently |
 | `prerequisites` | `[String]` | `[]` | canonical codes only; hook normalizes (`DMET603` becomes `DMET 603`) and de-duplicates; a course may not list itself |
-| `isActive` | Boolean | `true` | |
+| `isActive` | Boolean | `true` | **Not yet checked when creating a course offering** — see 3c.3 |
 | `createdAt`/`updatedAt` | Date | auto | `timestamps: true` |
 
 Method: `course.recommendedSemesterFor(major)` returns the override for that major if present, else `recommendedSemester`; returns `null` if the course is not offered to that major.
@@ -200,7 +207,7 @@ Method: `course.recommendedSemesterFor(major)` returns the override for that maj
 ### 3b.3 Controller behaviour worth knowing
 - **Strict parsing, no coercion:** `recommendedSemester` rejects `true`, `null`, `""`, `2.5`; `isActive` accepts only booleans or `"true"`/`"false"`.
 - **Prerequisite integrity:** each prerequisite must already exist, must not be the course itself, and must not create a loop (A needs B needs C needs A). The check re-runs on update when prerequisites or the code change.
-- **Safe delete/recode:** deleting a course, or changing its code, is blocked (409, with the dependents listed) while another course lists it as a prerequisite. **TODO (offerings step):** also block while the course has course offerings.
+- **Safe delete/recode:** deleting a course, or changing its code, is blocked (409, with the dependents listed) while another course lists it as a prerequisite. **TODO (offerings step), not yet done:** also block while the course has course offerings (so an offering is never left pointing at a deleted course).
 - **Error mapping (`toHttpError`, local to the controller):** `ValidationError` becomes 400; a duplicate key on `canonicalCode` becomes 409; **any other duplicate-key error is logged and left as a server error** instead of being mislabelled as "code already exists". Malformed ids return 404, not a 500 `CastError`. `errorHandler.js` was not reviewed, so this keeps status codes correct either way.
 
 ### 3b.4 Caveats and history
@@ -218,6 +225,83 @@ Method: `course.recommendedSemesterFor(major)` returns the override for that maj
 4. Delete a course that another course requires: 409 with the dependents named; delete a leaf course: 200.
 5. Create `DMET 502` with `recommendedSemester: 5` and `majorSemesterOverrides: { "CS": 7 }`, then `PUT` `{ "majorSemesterOverrides": null }`: field disappears.
 6. Send `creditHours: 9` with hours summing to 4: 400. Also try a loop (`PUT` a prerequisite that already depends on the course): 400.
+
+---
+
+## 3c. Data model: `courseofferings` collection (`server/src/models/CourseOffering.js`) and `/api/offerings`
+
+Requirements 22, 23, 25, 26, 27. Exports: `default CourseOffering`. Implemented against the real `Course` and `AcademicTerm` models once both merged; originally built against a mock `Course` shape while `Course.js` did not yet exist (see `docs/schema-agreement.md` for that history).
+
+### 3c.1 Schema
+
+| Field | Type | Default | Rules / notes |
+|---|---|---|---|
+| `course` | ObjectId ref `Course` | required | looked up through `services/courseLookup.js`, not `Course.findById` directly (see 3c.4) |
+| `academicTerm` | ObjectId ref `AcademicTerm` | required | the course's `offeringSeason` must be `"Any"` or match this term's `season`, checked on create and on update if either changes |
+| `instructors` | `[ObjectId ref User]` | `[]` | every id must resolve to a user whose `role` is `advisor`, `coordinator`, or `administrator`; a malformed or non-matching id in the array returns a 400 naming the exact index (e.g. `instructorIds[2] is not a valid id.`) rather than a generic "not found" |
+| `eligibleGroups` | `[{major, semester}]` | `[]` | `semester` 1 to 10; `major` is `"CS"`, `"DMET"`, or `null`. **Must match the course's `majorScope`** unless the course's `majorScope` is `"BOTH"` (resolved with 2A — see 3c.3); violating this returns a 400 naming the offending group, its major, and the course's actual `majorScope` |
+| `isPublished` | Boolean | `false` | req 27 |
+| `publishedAt` | Date | `null` | set to `now` on publish, cleared to `null` on unpublish |
+| `publishedBy` | ObjectId ref `User` | `null` | set/cleared alongside `publishedAt` |
+| `slots` | `[subdocument]` | `[]` | see table below; schema requires at least one slot |
+| `createdBy` | ObjectId ref `User` | `null` | |
+| `createdAt`/`updatedAt` | Date | auto | `timestamps: true` |
+
+**Slot subdocument:**
+
+| Field | Type | Notes |
+|---|---|---|
+| `type` | String | enum `lecture`, `tutorial`, `lab` |
+| `groupNumber` | String | |
+| `day` | String | enum `Saturday`...`Thursday` |
+| `startTime` / `endTime` | String | `HH:MM` 24-hour; `startTime` must be before `endTime` |
+| `room` | String | |
+| `maxCapacity` | Number | integer, min 1 |
+| `assignedCount` | Number | default 0; **never settable by the client**, even if sent in a request body — always server-derived |
+| `remainingCapacity` | virtual | `maxCapacity - assignedCount`; **never stored**, so it cannot drift from the real values (matches the spec's "system-calculated" wording) |
+
+Unique index on `{course, academicTerm}` — one offering per course per term.
+
+### 3c.2 Endpoints (all under `/api/offerings`, administrator only)
+
+| Method | Path | Success | Notes |
+|---|---|---|---|
+| POST | `/` | `201 { message, offering }` | req 22. Validates slot shapes, then checks every pair of slots in the request for a clash (same day + overlapping time + (same type/groupNumber or same room)) before saving |
+| GET | `/?academicTermId=` | `200 { offerings }` | req 23. `.populate("course")` and `.populate("instructors")` |
+| GET | `/:id` | `200 { offering }` | req 23. `.populate("course")`, `.populate("academicTerm")`, `.populate("instructors")`; slots come along automatically as embedded subdocuments |
+| PUT | `/:id` | `200 { message, offering }` | req 25. Partial update; empty body returns the offering unchanged. Re-runs the season check (if `academicTermId` changes), the majorScope check (if `eligibleGroups` changes), and clash detection (if `slots` changes) |
+| DELETE | `/:id` | `204` | req 26. Deletes the whole offering; blocked (400) if any slot has `assignedCount > 0` |
+| DELETE | `/:id/slots/:slotId` | `200 { message, offering }` | req 26. Deletes one slot; blocked (400) if that slot has `assignedCount > 0`, or if it is the offering's only remaining slot (schema requires at least one) |
+| PUT | `/:id/publish` | `200 { message, offering }` | req 27. Sets `isPublished: true`, `publishedAt`, `publishedBy`. No "already published" guard — republishing just re-stamps the timestamp/author (treated as idempotent, not an error) |
+| PUT | `/:id/unpublish` | `200 { message, offering }` | req 27. Clears all three fields. **Always succeeds today — see 3c.3** |
+
+Every single-id lookup (`AcademicTerm.findById`, `CourseOffering.findById`, the `course` lookup via `courseLookup.js`) and the instructor-array lookup (`User.find({_id: {$in: instructorIds}})`) is guarded with `mongoose.isValidObjectId(...)` before querying, so a malformed id returns a clean 404/400 instead of an uncaught `CastError` (500). See 3c.4.
+
+### 3c.3 Known gaps (relevant to whoever builds Schedules, reqs 28-30)
+
+- **Cross-offering clash detection is not implemented.** Clash detection (on create and update) only compares slots *within the same offering request* — same room/instructor, overlapping time, same day. A slot that clashes with a slot on a **different** offering already in the database is not caught. This needs a shared lookup across all offerings for a term, which doesn't exist yet. Flagged for Req 25's "must not create a timetable conflict" wording, which likely means cross-offering too.
+- **Unpublish does not check for active/processed schedules.** Req 27 says unpublishing should be blocked if it would invalidate an active or processed schedule. This can't be enforced because the `Schedule` model (reqs 28-30) does not exist yet. A `TODO` comment sits in `unpublishCourseOffering` (`offerings.controller.js`) exactly where the check needs to go, describing what it should do once `Schedule` exists: query for any schedule referencing this offering's slots, filter to "active"/"processed" status, and return 400 naming the blocker if found. **Decision: deliberately deferred (Option A), not a missed requirement** — see `docs/schema-agreement.md`.
+- **`course.isActive` is not checked when creating an offering.** Nothing currently stops an offering from being created against a retired/inactive course. Not in the original requirement text; flagged as a sensible future addition, not yet built.
+- **`majorScope` vs `eligibleGroups` — resolved, not a gap.** Confirmed with 2A: if a course's `majorScope` is `"CS"` or `"DMET"`, every `eligibleGroups` entry on its offerings must match; `"BOTH"` allows either. Enforced in `offerings.controller.js` on both create and update.
+
+### 3c.4 Controller behaviour worth knowing
+
+- **`course` is never fetched with `Course.findById` directly** inside the offerings controller — it goes through `findCourseById` in `services/courseLookup.js`. This was originally a swap-point while `Course.js` didn't exist (returning a mock); it is now a thin real wrapper, but is kept as the single seam so any future change to how courses are looked up only touches one file.
+- **Validation order is cheapest-and-most-fundamental first:** presence checks on ids, before any database query, before the more detailed slot-shape/clash/majorScope checks — so a malformed request fails fast without wasted queries.
+- **A `PUT` with a `slots` array is a full replace, not a patch.** Any existing slot not referenced by `_id` in the new array is treated as a removal (and is blocked if that slot has `assignedCount > 0`). There is currently no "add one slot without resending the others" endpoint shape.
+- **`assignedCount` is always server-controlled.** Even if a client sends it in a request body, it is ignored; only the value already on the stored document is ever used or carried over during an update.
+
+### 3c.5 Manual test checklist (Postman, administrator token) — all verified passing
+
+1. Create a course offering for a real course + real term with one slot: 201, `remainingCapacity` correctly shown as `maxCapacity`.
+2. Repeat with a malformed `courseId` (e.g. `"not-a-real-id"`): clean 404 "Course not found.", not a 500.
+3. `GET /offerings?academicTermId=...`: offering appears with `course` as a fully populated object (title, canonicalCode, etc.), not a bare id.
+4. `GET /offerings/:id`: same, plus `academicTerm` fully populated.
+5. `PUT /offerings/:id` setting `eligibleGroups` to a major matching the course's `majorScope` (or the course is `"BOTH"`): 200, group saved.
+6. Create a `majorScope: "DMET"` course, make an offering for it, then `PUT` an `eligibleGroups` entry with `major: "CS"`: 400, naming the mismatch.
+7. `DELETE /offerings/:id/slots/:slotId` on an offering's only slot: 400, telling you to delete the whole offering instead.
+8. `DELETE /offerings/:id` on that same offering: 204.
+9. `PUT /offerings/:id/publish` then `PUT /offerings/:id/unpublish`: `isPublished` toggles correctly; `publishedAt`/`publishedBy` set then cleared.
 
 ---
 
@@ -304,6 +388,8 @@ Students with an advisor get `advisorHistory: [{ advisor, assignedAt: now, assig
 
 Quick login tests: coordinator, advising student (`permissionRole` should be `advising_student`), inactive (Seif/Ziad give 403 with the right password, 401 with the wrong one).
 
+**Not yet seeded:** courses, electives, academic terms, or course offerings. These were created manually through Postman during course-offering testing (see 3c.5) rather than via a seed script. A real course/term seed is still the remaining part of Step 4 (see roadmap).
+
 ---
 
 ## 6. Design decisions, rationale, and known caveats
@@ -322,6 +408,9 @@ Quick login tests: coordinator, advising student (`permissionRole` should be `ad
 | `updateOne` (not `save()`) for `lastLoginAt` and logout | Skips validation so an invalid legacy record can never block auth |
 | Dummy-hash bcrypt compare on unknown email | Equalizes timing to avoid account enumeration |
 | 403 for deactivated only after the password is verified | Does not reveal account status to someone without credentials |
+| `remainingCapacity` as a virtual on offering slots, never stored | Matches spec's "system-calculated"; cannot drift from `maxCapacity`/`assignedCount` |
+| `eligibleGroups.major` must match the course's `majorScope` (unless `"BOTH"`) | Confirmed decision between 2A and 2B; prevents, e.g., a CS-only course having a DMET eligible group |
+| Unpublish does not yet check for active/processed schedules | Deliberately deferred: the `Schedule` model (reqs 28-30) doesn't exist yet. `TODO` left in code, documented in `docs/schema-agreement.md` |
 
 An external "brutal honesty" review once suggested merging `studentType` into role and removing stored standing. **Both suggestions were re-checked against the spec and rejected as wrong.** Do not re-propose them without new evidence.
 
@@ -332,6 +421,7 @@ An external "brutal honesty" review once suggested merging `studentType` into ro
 - `creditHours` equals the curriculum's Total Hours (the only per-course hours figure on the sheet). English/German courses list a single figure ("2 Hours"/"4 Hours") and are stored as `lectureHours`.
 - Elective/Seminar `xxxx` rows are degree-plan slots, not catalogue courses; they are never stored in `courses`.
 - Per-major semesters are modelled as a default `recommendedSemester` plus an optional `majorSemesterOverrides` map (only `DMET 502` needs it today).
+- An offering update that would silently drop a slot with `assignedCount > 0` is blocked, the same as an explicit delete — not explicitly in the spec for req 25, but added as a direct consequence of the req 26 rule so `PUT` can't be used to bypass it.
 
 ### 6.3 Known gap: `academicStanding` can go stale
 Only `save()`/`create()` and `findOneAndUpdate`/`findByIdAndUpdate` keep standing in sync. `Student.updateOne(...)`/`updateMany(...)` with `gpa`, `bulkWrite`, `replaceOne`, edits through the base `User` model, and manual Atlas edits do **not**. Currently harmless: nothing in the code edits GPA (the seed uses `create`). **Rule for agents: change GPA only via `student.gpa = x; await student.save()` or `Student.findOneAndUpdate(...)` using the `Student` model.** A fix (register the same hook for `["findOneAndUpdate","updateOne","updateMany"]` via one shared function) was designed but deliberately deferred; apply it if any feature starts editing GPA with `updateOne`/`updateMany`.
@@ -389,11 +479,11 @@ Legend: DONE = implemented and tested; PART = partially; blank = not started.
 | 20 | 19 | Admin | Update course | 2 | DONE (admin-only partial update; re-validates prerequisites; blocks recoding a course that is a prerequisite) |
 | 21 | 19 | Admin | Delete course | 2 | DONE (admin-only delete; blocked while another course lists it as a prerequisite) |
 | 128 | 18 | Admin | Bulk import courses from CSV | 2 | |
-| 22 | 16,18 | Admin | Create course offering with lecture/tutorial/lab slots | 2 | |
-| 23 | 1 | Admin | View offerings for a term, open one | 2 | |
-| 25 | 23 | Admin | Update offering or a slot | 2 | |
-| 26 | 23 | Admin | Delete offering or a slot | 2 | |
-| 27 | 16,26 | Admin | Publish/unpublish offerings for a term | 2 | |
+| 22 | 16,18 | Admin | Create course offering with lecture/tutorial/lab slots | 2 | DONE (admin-only create; validates slot shapes; blocks same-room/instructor timetable clashes within the offering; enforces `eligibleGroups.major` against the course's `majorScope`; checks the course's `offeringSeason` against the term's `season`; tested end-to-end against real Course/AcademicTerm data — see 3c) |
+| 23 | 1 | Admin | View offerings for a term, open one | 2 | DONE (admin-only list-by-term and get-one; both populate `course`/`academicTerm`/`instructors`; tested end-to-end — see 3c) |
+| 25 | 23 | Admin | Update offering or a slot | 2 | DONE (admin-only; re-runs the season check, majorScope check, and clash detection as relevant fields change; blocks shrinking a slot's capacity below its `assignedCount`; blocks dropping an assigned slot via update — see 3c) |
+| 26 | 23 | Admin | Delete offering or a slot | 2 | DONE (admin-only; delete whole offering or one slot; blocked while the affected slot(s) have `assignedCount > 0`; blocks deleting an offering's last remaining slot — see 3c) |
+| 27 | 16,26 | Admin | Publish/unpublish offerings for a term | 2 | DONE (admin-only; sets/clears `isPublished`, `publishedAt`, `publishedBy`. **Known gap:** unpublish does not yet block on active/processed schedules — see 3c.3) |
 | 28 | 26 | Coord | Create standard schedule template (normal students) by major, semester, study group | 2 | |
 | 29 | 27 | Coord | Update standard template | 2 | |
 | 30 | 27 | Coord | Assign/reassign normal students to a standard group | 2 | |
@@ -445,7 +535,7 @@ Legend: DONE = implemented and tested; PART = partially; blank = not started.
 - 1 existing coordinator
 - 1 existing administrator
 
-Current seed covers students/advisors/coordinator/admin. **Courses and electives are not seeded yet** (the catalogue CRUD exists; the course seed is the remaining part of Step 4 and must insert in prerequisite order). Note: the seed has 6 advisors (5 active in system + 1 for demoing req 11); the evaluation needs at least 5. Some seed advising students have `major: null` (semesters 3 and 4); the Evaluation DB says major is CS or DMET, so consider whether evaluator-facing students should all have majors (open item).
+Current seed covers students/advisors/coordinator/admin. **Courses, electives, academic terms, and course offerings are not seeded yet** (the catalogue CRUD and offering CRUD both exist and are tested; the course seed is the remaining part of Step 4 and must insert in prerequisite order). Note: the seed has 6 advisors (5 active in system + 1 for demoing req 11); the evaluation needs at least 5. Some seed advising students have `major: null` (semesters 3 and 4); the Evaluation DB says major is CS or DMET, so consider whether evaluator-facing students should all have majors (open item).
 
 ### 8.7 Curriculum sheet (for the course-catalogue/CSV step)
 Sheet "MET and DMET Curriculum". Per semester blocks (1st to 6th+, then majors). Columns: Course Code (prefix and number in separate cells, e.g. `CSEN | 102`), Course Title, Lecture Hours, Tutorial Hours, Lab Hours, Total Hours (some are `=SUM(...)` formulas), Prerequisite 1/2/3 (`X` means none). Note on sheet: 2 hours = 1 lecture. Quirks to clean when importing:
@@ -482,10 +572,12 @@ Sheet "MET and DMET Curriculum". Per semester blocks (1st to 6th+, then majors).
 | 2 | User model, login, logout, `/me`, seed | 1, 3, 4 (partial), 10 (partial) | DONE, tested |
 | 3 | OTP password reset: `models/OTP.js`, `POST /forgot-password`, `POST /reset-password`, Nodemailer (Ethereal in dev). OTP should be hashed, expiring, single-use, attempt-limited; reset must also bump `tokenVersion` | 2 | NEXT |
 | 4 | Course catalogue: model-first from curriculum CSV, then admin CRUD `GET/POST/PUT/DELETE /api/courses` under `administrator` guard; keep requirement 128 separate and deferred | 18-21 | CRUD DONE (model + controller revised, stand-in tested; Postman checklist in 3b.5). **Remaining:** seed all CS/DMET courses + 10 electives from the curriculum in prerequisite order (Evaluation DB); req 128 CSV import stays deferred |
+| 4b | Academic terms: `models/AcademicTerm.js`, admin CRUD | 16-17 | DONE, tested manually (real dates created via Postman during 2B's offering testing) |
+| 2B | Course offerings: model, CRUD, clash detection (within-offering only), majorScope enforcement, publish/unpublish | 22, 23, 25, 26, 27 | **DONE, tested end-to-end against real Course/AcademicTerm data (see 3c.5 for the full Postman checklist, all passing).** Two documented gaps remain for later steps: cross-offering clash detection (needs a shared lookup once schedules/more offerings exist) and the unpublish-vs-active-schedule guard (needs the Schedule model from reqs 28-30). Both have `TODO`s in code and are written up in `docs/schema-agreement.md` |
 | 5 | Notifications collection + list/mark read (use `notifications` collection, not User fields) | 5 | |
 | 6 | Student directory: `GET /students`, `GET /students/:id`; scoped-query helper; search (ID/name/email); filters incl. `academicStanding`, `studentType`, `isActive` | 6-9 | |
 | 7 | Advisor management: add/remove advisor by email, assign/reassign (writes `advisorHistory`), email on add/remove, student sees advisor | 11-15 | |
-| 8+ (tentative) | Admin: deactivate/activate endpoint (10) with guards; offerings + groups/slots (22-27); templates and assignment (28-30); schedule viewing (31-34, 49); advisor lists, transcripts, preferences, mandatory candidates, wallet (50-58, 61, 89); then Sprint 2 | | |
+| 8+ (tentative) | Admin: deactivate/activate endpoint (10) with guards; standard schedule templates and assignment (28-30 — **can now build directly on the offerings from Step 2B**); schedule viewing (31-34, 49); advisor lists, transcripts, preferences, mandatory candidates, wallet (50-58, 61, 89); then Sprint 2 | | |
 
 Per-step checklist pattern: schema/model change, controller, route, mount in `app.js`, seed additions, manual Postman test, update this file.
 
@@ -504,6 +596,7 @@ Per-step checklist pattern: schema/model change, controller, route, mount in `ap
 10. English/German courses give one figure and no semester: stored as `lectureHours`; which `recommendedSemester` should each get?
 11. `DMET 502` is semester 5 for DMET and 7 for CS. Is a default semester plus `majorSemesterOverrides` acceptable to the evaluator, or is a single `recommendedSemester` per course expected?
 12. Should `CHEMp`/`CHEMt` and `PHYSp`/`PHYSt` stay as four separate catalogue courses (current sheet reading) or be merged into `CHEM 102` and `PHYS 301` now that hours are modelled?
+13. Does req 25's "must not create a timetable conflict" mean within one offering's own slots only, or across every offering in a term? Currently only within-offering clashes are checked (see 3c.3); cross-offering checking needs a decision and a shared slot lookup.
 
 Other spec quirks: req 13's "Depends on" cell is a corrupted date; reqs 35-37 (swaps) are Sprint 2, only the read-only view (req 34) is Sprint 1.
 
@@ -515,11 +608,13 @@ Other spec quirks: req 13's "Depends on" cell is a corrupted date; reqs 35-37 (s
 - **Controllers:** `export async function name(req, res, next)` with `try { ... } catch (error) { return next(error); }`. Respond JSON. Error body shape: `{ message: "..." }`. For controlled server errors set `error.statusCode`. Controllers that write to the DB map Mongoose errors with a local `toHttpError(error)` (see `courses.controller.js`) until `errorHandler.js` is confirmed to do it.
 - **Validation:** validate and type-check `req.body` explicitly (as in `login`); never trust client-provided role/permission fields.
 - **Queries:** use the right model (`Student` for student-specific updates). Use `.select("+passwordHash")` only when verifying passwords. Never return raw documents containing `passwordHash`; use `toJSON()`.
-- **Do not:** add sign-up, delete users, store plaintext secrets, change GPA with `updateOne`/`updateMany`, declare `role` as a schema field, merge `studentType` into `role`, set `creditHours` independently of the three hour fields, give `codePrefix` a default, re-add `courseFamily`/`isElectivePlaceholder`, or store `xxxx` elective placeholders in `courses`.
+- **Any single-document lookup by id should be guarded with `mongoose.isValidObjectId(id)` before querying**, so a malformed id resolves to "not found" instead of throwing an uncaught `CastError` (500). See `services/courseLookup.js` and `offerings.controller.js` for the pattern.
+- **Do not:** add sign-up, delete users, store plaintext secrets, change GPA with `updateOne`/`updateMany`, declare `role` as a schema field, merge `studentType` into `role`, set `creditHours` independently of the three hour fields, give `codePrefix` a default, re-add `courseFamily`/`isElectivePlaceholder`, store `xxxx` elective placeholders in `courses`, or let a client set `assignedCount` on a slot directly.
 - **When adding a new router:** create `routes/<x>.routes.js` + `controllers/<x>.controller.js`, mount in `app.js` as `app.use("/api/<x>", xRoutes)` above `notFound`/`errorHandler`.
 - **Seed:** when you add fields, update `seed.js` so evaluator-facing data stays valid; keep it repeatable.
-- **Testing:** there is no automated test suite yet; testing is manual via Postman against the seed data. Step 2 test checklist (all passing): login ok/bad password/missing field/inactive; `/me` valid and invalid token; logout then reuse of old token gives 401; seed domain checks; Probation boundary 3.70 vs 3.69; inactive students blocked. Step 4 (course catalogue) checklist: section 3b.5.
+- **Testing:** there is no automated test suite yet; testing is manual via Postman against the seed data. Step 2 test checklist (all passing): login ok/bad password/missing field/inactive; `/me` valid and invalid token; logout then reuse of old token gives 401; seed domain checks; Probation boundary 3.70 vs 3.69; inactive students blocked. Step 4 (course catalogue) checklist: section 3b.5. Step 2B (course offerings) checklist: section 3c.5.
 - **Never** commit `.env`. **Never** paste real secrets or connection strings into chats.
+- **Keep your own `CLAUDE.md`/notes local** (e.g. via `.git/info/exclude`) if you're using a different file than this shared one for your own working notes, to avoid merge conflicts on this file between teammates.
 
 ---
 
