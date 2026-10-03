@@ -393,29 +393,48 @@ export async function assignAdvisor(req, res, next) {
 
         await student.populate(ADVISOR_POPULATE);
 
+        // Both sides are told (email + inbox): the new advisor gets the student's details,
+        // and the student gets their new advisor's full name and GUC email.
         const studentDetails = [
             student.studentId,
             `semester ${student.currentSemester}`,
             student.major ?? "no major yet",
         ].filter(Boolean).join(", ");
 
-        const { outcomeMessage, ...email } = await notifyUser(advisor, {
-            type: "student_assigned",
-            title: `New advising student: ${student.fullName}`,
-            message:
-                `${req.user.fullName} (Coordinator) assigned ${student.fullName} (${studentDetails}) to you ` +
-                `as an advising student on ${formatDate(now)}.\n` +
-                (previousAdvisor ? `Their previous advisor was ${previousAdvisor.fullName}.\n` : "") +
-                `You can contact them at ${student.email}.`,
-        });
+        const [advisorNotice, studentNotice] = await Promise.all([
+            notifyUser(advisor, {
+                type: "student_assigned",
+                title: `New advising student: ${student.fullName}`,
+                message:
+                    `${req.user.fullName} (Coordinator) assigned ${student.fullName} (${studentDetails}) to you ` +
+                    `as an advising student on ${formatDate(now)}.\n` +
+                    (previousAdvisor ? `Their previous advisor was ${previousAdvisor.fullName}.\n` : "") +
+                    `You can contact them at ${student.email}.`,
+            }),
+            notifyUser(student, {
+                type: "advisor_changed",
+                title: previousAdvisor ? "Your advisor has changed" : "You have been assigned an advisor",
+                message:
+                    `Your ${previousAdvisor ? "new " : ""}advisor is ${advisor.fullName} (${advisor.email}).\n` +
+                    `${req.user.fullName} (Coordinator) made this change on ${formatDate(now)}.\n` +
+                    (previousAdvisor
+                        ? `Your previous advisor was ${previousAdvisor.fullName}. Your schedule, requests and plans are unchanged.`
+                        : "You can contact your advisor at the email above."),
+            }),
+        ]);
 
         return res.json({
             message:
                 (previousAdvisor
                     ? `${student.fullName} was reassigned to ${advisor.fullName}.`
-                    : `${advisor.fullName} was assigned to ${student.fullName}.`) + outcomeMessage,
+                    : `${advisor.fullName} was assigned to ${student.fullName}.`) +
+                advisorNotice.outcomeMessage +
+                studentNotice.outcomeMessage,
             student: toAdvisingStudentSummary(student),
-            ...email,
+            emailSent: advisorNotice.emailSent,
+            emailPreviewUrl: advisorNotice.emailPreviewUrl,
+            studentEmailSent: studentNotice.emailSent,
+            studentEmailPreviewUrl: studentNotice.emailPreviewUrl,
         });
     } catch (error) {
         return next(error);
