@@ -577,3 +577,71 @@ export async function deleteCourseOfferingSlot(req, res, next) {
         return next(error);
     }
 }
+
+// Req 27: publish a course offering. Only published offerings appear during schedule
+// creation, graduation planning, or slot-change requests.
+export async function publishCourseOffering(req, res, next) {
+    try {
+        const { id } = req.params;
+        if (!id) {
+            throw validationError("Offering id is required.");
+        }
+
+        const offering = mongoose.isValidObjectId(id) ? await CourseOffering.findById(id) : null;
+        if (!offering) {
+            throw notFoundError("Course offering not found.");
+        }
+
+        offering.isPublished = true;
+        offering.publishedAt = new Date();
+        offering.publishedBy = req.user?._id ?? null;
+
+        await offering.save();
+
+        return res.json({
+            message: "Course offering published successfully.",
+            offering,
+        });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+// Req 27: unpublish a course offering.
+export async function unpublishCourseOffering(req, res, next) {
+    try {
+        const { id } = req.params;
+        if (!id) {
+            throw validationError("Offering id is required.");
+        }
+
+        const offering = mongoose.isValidObjectId(id) ? await CourseOffering.findById(id) : null;
+        if (!offering) {
+            throw notFoundError("Course offering not found.");
+        }
+
+        // TODO (blocked on 3A's Schedule model, Reqs 28-30 — doesn't exist yet): Req 27 says
+        // unpublishing "is blocked when it would invalidate an active or processed schedule."
+        // Once a Schedule model exists, add a check HERE, before the isPublished write below:
+        //   - Query Schedule documents that reference this offering — specifically, any
+        //     schedule whose assigned lecture/tutorial/lab slots point at one of this
+        //     offering's slot _ids (or however Schedule ends up referencing offerings/slots).
+        //   - Of those, check whether any has a status of "active" or "processed".
+        //   - If any match, throw a 400 naming the blocking schedule(s)/student(s) instead of
+        //     proceeding — do not silently unpublish out from under a live schedule.
+        // Not enforced yet. Unpublishing always succeeds for now — see docs/schema-agreement.md.
+
+        offering.isPublished = false;
+        offering.publishedAt = null;
+        offering.publishedBy = null;
+
+        await offering.save();
+
+        return res.json({
+            message: "Course offering unpublished successfully.",
+            offering,
+        });
+    } catch (error) {
+        return next(error);
+    }
+}

@@ -64,3 +64,22 @@ check catch it — chosen because the file's other validation messages are
 already this specific (see the slot/eligibleGroups messages), and a
 malformed id is a different problem from "that id doesn't exist," worth a
 distinct message.
+
+## Known gap: unpublishing doesn't check for active/processed schedules (Req 27)
+
+Req 27's text requires unpublishing to be "blocked when it would invalidate
+an active or processed schedule." This cannot be enforced yet — the
+`Schedule` model (3A, Reqs 28–30) doesn't exist yet, so there's nothing to
+check against. `unpublishCourseOffering` (`offerings.controller.js`)
+currently always succeeds; there's no guard at all.
+
+A `TODO` comment at the exact point the check belongs (immediately before
+the `isPublished = false` write) describes what it needs to do once
+`Schedule` exists: find any `Schedule` document referencing one of this
+offering's slots, filter to `status` `"active"` or `"processed"`, and block
+with a 400 naming the blocking schedule(s) if any match. Same category of
+gap as the cross-offering clash-detection limitation noted in
+`offerings.controller.js` for Reqs 22/25 (`assertNoInternalClashes` only
+checks within one offering, not against others) — both are "the data this
+check needs doesn't exist in the system yet," not an oversight in 2B's own
+code.
