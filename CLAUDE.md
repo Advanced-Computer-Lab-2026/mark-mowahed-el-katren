@@ -562,6 +562,21 @@ Sheet "MET and DMET Curriculum". Per semester blocks (1st to 6th+, then majors).
 - Every page needs an in-app way back (breadcrumb/back button/menu); consistent tables, buttons, spacing; inline error feedback and loading states (UX rubric).
 - Dev ports: client `5173`, API `5000`.
 
+### 9.1 Frontend Design System & UI Consistency
+The frontend uses a strict, lightweight **Notion-style** design system. To maintain visual consistency and achieve high marks on the UX/UI rubric, **you MUST use the predefined CSS variables and classes.** Do not hardcode HEX colors, custom border radii, or ad-hoc margins in individual components.
+
+**Location of Design System Files:**
+1. **`client/src/styles/tokens.css`**: The ultimate source of truth for the theme. It defines semantic variables for colors (`--bg-canvas`, `--text-primary`, `--border-subtle`), spacing (`--space-1` to `--space-6`), border-radius, and typography.
+2. **`client/src/styles/base.css`**: Defines the global resets and shared utility classes. 
+
+**Rules for Frontend Development:**
+- **Colors:** Never use raw colors (e.g., `#fff` or `blue`). Always use the CSS variables from `tokens.css` (e.g., `var(--bg-surface)`, `var(--text-secondary)`, `var(--accent)`).
+- **Cards & Layouts:** Use the `.card` class for any floating container or widget. It automatically applies the correct surface background, subtle border, and shadow.
+- **Buttons:** Always use `.btn` coupled with `.btn-primary` (for primary actions) or `.btn-outline-primary` (for secondary). Do not write custom button CSS.
+- **Badges:** Use `.badge` combined with `.badge-success`, `.badge-warning`, or `.badge-accent` for tags, statuses, or labels.
+- **Spacing:** Use `var(--space-X)` for margins and padding instead of arbitrary pixel values like `15px`.
+- **Calendar/Scheduling Colors:** Use `--session-lecture` (blue), `--session-tutorial` (brown), and `--session-lab` (green) to keep course blocks visually consistent across all dashboards.
+
 ---
 
 ## 10. Roadmap (vertical slices)
@@ -615,8 +630,36 @@ Other spec quirks: req 13's "Depends on" cell is a corrupted date; reqs 35-37 (s
 - **Testing:** there is no automated test suite yet; testing is manual via Postman against the seed data. Step 2 test checklist (all passing): login ok/bad password/missing field/inactive; `/me` valid and invalid token; logout then reuse of old token gives 401; seed domain checks; Probation boundary 3.70 vs 3.69; inactive students blocked. Step 4 (course catalogue) checklist: section 3b.5. Step 2B (course offerings) checklist: section 3c.5.
 - **Never** commit `.env`. **Never** paste real secrets or connection strings into chats.
 - **Keep your own `CLAUDE.md`/notes local** (e.g. via `.git/info/exclude`) if you're using a different file than this shared one for your own working notes, to avoid merge conflicts on this file between teammates.
+- **ALWAYS CHECK IF A TASK IS ALREADY DONE BEFORE IMPLEMENTING IT**: Different developers (1A, 2B, 3B, etc.) are working in parallel and merging in waves. Before scaffolding new files or models, verify if your assigned tasks have already been completed or partially scaffolded in the latest pull.
 
 ---
 
 ## 13. How to maintain this file
 At the end of each step update: (1) the layout tree, (2) the data model tables (new fields/collections), (3) the endpoint tables, (4) requirement status in 8.3, (5) seed contents in section 5, (6) roadmap status in section 10, (7) open questions in section 11. Keep it factual; mark anything not verified as such.
+
+---
+
+## 14. Recent Work by Dev 3B (Tasks 30-34 - Override & Schedule Views)
+
+Dev 3B has successfully built and merged the full stack implementation of Requirements 30-34 (Schedules & Overrides).
+
+### Backend Implementation
+1. **Model:** Created `OverrideRequest.js` (student, course, academicTerm, type [capacity/prerequisite/time_conflict], status, reason, advisor).
+2. **Controllers & Routes:** Created `overrides.controller.js` and `overrides.routes.js`.
+   - `POST /api/overrides`: Submits an override request. Validates that the requesting student has an assigned advisor.
+   - `GET /api/overrides/advisor`: Fetches pending overrides assigned to the logged-in advisor.
+   - `PUT /api/overrides/:id/resolve`: Approves or rejects the override.
+3. **Data Seeding:** Created `server/src/seed/seed-courses.js` which populates `AcademicTerm`, `Course`, `CourseOffering`, `ScheduleGroup`, and `StudentSchedule` with complex schema validations allowing us to test scheduling logic end-to-end via Postman.
+
+### Frontend Implementation
+1. **UI/UX Design:** Implemented beautiful, "Notion-inspired" light, calm, document-like aesthetics across the dashboard using `base.css` and `tokens.css`.
+   - Utilized specific AI skills during creation: `taste-skill`, `ui-ux-pro-max-skill`, and `awesome-design-md`.
+2. **Student Dashboard (`StudentDashboard.jsx`):** Fetches actual data from `GET /api/schedules/me` and maps it to a beautiful timeline view. Highlights any conflicts.
+3. **Advisor Dashboard (`AdvisorDashboard.jsx`):** Fetches real pending overrides from `GET /api/overrides/advisor`. Allows one-click resolution via `PUT` requests to the backend.
+4. **Dev Testing Token UI:** Added temporary password inputs on both dashboards for developers to easily paste Postman `Bearer` tokens (saved to `localStorage`) and test live API synchronization without a full frontend Login implementation.
+5. **Final Audit & Completion (Reqs 30-34):**
+   - **Req 30 (Assign to Group):** Implemented via `PUT /api/schedules/students/:studentId/standard-group` on the backend, and visually on a newly created `CoordinatorDashboard.jsx`. Tested successfully with atomic capacity limits and group mismatch validation.
+   - **Req 31 (Weekly Schedule):** 100% complete. Uses `GET /api/schedules/me` and maps all slots onto the visual calendar grid.
+   - **Req 32 (Credit Hours):** 100% complete. Fetches `GET /api/schedules/me/courses`, calculates sum, and dynamically injects `totalCreditHours` into the Registration Status sidebar on the Student Dashboard.
+   - **Req 33 (Course Details):** 100% complete. clicking any course block on the calendar opens a dynamic modal fetching `GET /api/schedules/me/courses/:offeringId` to list exact room/time details and credits.
+   - **Req 34 (Swap Options):** 100% complete. The Student Dashboard has a "View Swap Options" button which fetches `GET /api/schedules/me/swap-options` and renders the alternative schedules strictly filtered by identical course-loads.

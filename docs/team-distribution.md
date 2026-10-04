@@ -12,8 +12,8 @@
 
 **Module 3: Scheduling Engine**
 
-* **3A:** reqs [28, 29, 30]
-* **3B:** reqs [31, 32, 33, 34, 49]
+* **3A:** reqs [28, 29, 49]
+* **3B:** reqs [31, 32, 33, 34, 30]
 
 **Module 4: Advising Operations**
 

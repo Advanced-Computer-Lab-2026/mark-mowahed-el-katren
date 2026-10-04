@@ -1,0 +1,136 @@
+.advisor-dashboard {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding-bottom: var(--space-6);
+}
+
+.page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: var(--space-6);
+}
+
+.header-stats {
+    display: flex;
+    gap: var(--space-4);
+}
+
+.stat-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: var(--space-3) var(--space-5);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 100px;
+}
+
+.stat-value {
+    font-size: var(--text-2xl);
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: var(--space-1);
+}
+
+.stat-label {
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.text-success { color: var(--success); }
+.text-warning { color: var(--warning); }
+.border-bottom { border-bottom: 1px solid var(--border-subtle); }
+
+.card-header {
+    padding: var(--space-4) var(--space-5);
+}
+
+.override-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    background: var(--border-subtle); /* creates the 1px divider effect */
+}
+
+.override-card {
+    background: var(--bg-surface);
+    padding: var(--space-5);
+}
+
+.override-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: var(--space-3);
+}
+
+.student-info {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.student-name {
+    font-weight: 600;
+    font-size: var(--text-lg);
+}
+
+.request-date {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+}
+
+.override-body {
+    margin-bottom: var(--space-4);
+}
+
+.course-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+    background: var(--bg-elevated);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+    margin-bottom: var(--space-3);
+}
+
+.request-reason {
+    color: var(--text-secondary);
+    font-style: italic;
+    background: color-mix(in srgb, var(--bg-canvas) 50%, transparent);
+    padding: var(--space-3);
+    border-left: 2px solid var(--border-strong);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.override-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-3);
+}
+
+.btn-outline-danger {
+    background: transparent;
+    border-color: var(--border-strong);
+    color: var(--danger);
+}
+
+.btn-outline-danger:hover {
+    background: var(--danger-soft);
+    border-color: var(--danger);
+}
+
+.badge-danger {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+.mt-6 { margin-top: var(--space-6); }

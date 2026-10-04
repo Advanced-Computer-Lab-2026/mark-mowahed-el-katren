@@ -1,0 +1,34 @@
+import mongoose from "mongoose";
+import { scheduleEntrySchema } from "./ScheduleGroup.js";
+
+export const SCHEDULE_TYPES = ["standard", "advising"];
+export const STUDENT_SCHEDULE_STATUSES = ["draft", "ready_for_student_review", "processed"];
+
+/**
+ * A student's schedule for one academic term.
+ *  - standard (normal students): created from a ScheduleGroup (Req 30), status "processed".
+ *  - advising (advising students): built by an Advisor/Coordinator; "draft" ->
+ *    "ready_for_student_review" -> "processed".
+ * The registered courses are derived from `entries[].offering`.
+ */
+const studentScheduleSchema = new mongoose.Schema(
+    {
+        student: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+        academicTerm: { type: mongoose.Schema.Types.ObjectId, ref: "AcademicTerm", required: true },
+        scheduleType: { type: String, enum: SCHEDULE_TYPES, required: true },
+        scheduleGroup: { type: mongoose.Schema.Types.ObjectId, ref: "ScheduleGroup", default: null },
+        entries: { type: [scheduleEntrySchema], default: [] },
+        status: { type: String, enum: STUDENT_SCHEDULE_STATUSES, default: "draft" },
+        assignedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+        assignedAt: { type: Date, default: null },
+        readyForReviewAt: { type: Date, default: null },
+        readyForReviewBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    },
+    { timestamps: true }
+);
+
+studentScheduleSchema.index({ student: 1, academicTerm: 1 }, { unique: true });
+studentScheduleSchema.index({ "entries.offering": 1, status: 1 });
+
+const StudentSchedule = mongoose.model("StudentSchedule", studentScheduleSchema);
+export default StudentSchedule;
