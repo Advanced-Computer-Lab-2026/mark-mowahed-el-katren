@@ -562,6 +562,21 @@ Sheet "MET and DMET Curriculum". Per semester blocks (1st to 6th+, then majors).
 - Every page needs an in-app way back (breadcrumb/back button/menu); consistent tables, buttons, spacing; inline error feedback and loading states (UX rubric).
 - Dev ports: client `5173`, API `5000`.
 
+### 9.1 Frontend Design System & UI Consistency
+The frontend uses a strict, lightweight **Notion-style** design system. To maintain visual consistency and achieve high marks on the UX/UI rubric, **you MUST use the predefined CSS variables and classes.** Do not hardcode HEX colors, custom border radii, or ad-hoc margins in individual components.
+
+**Location of Design System Files:**
+1. **`client/src/styles/tokens.css`**: The ultimate source of truth for the theme. It defines semantic variables for colors (`--bg-canvas`, `--text-primary`, `--border-subtle`), spacing (`--space-1` to `--space-6`), border-radius, and typography.
+2. **`client/src/styles/base.css`**: Defines the global resets and shared utility classes. 
+
+**Rules for Frontend Development:**
+- **Colors:** Never use raw colors (e.g., `#fff` or `blue`). Always use the CSS variables from `tokens.css` (e.g., `var(--bg-surface)`, `var(--text-secondary)`, `var(--accent)`).
+- **Cards & Layouts:** Use the `.card` class for any floating container or widget. It automatically applies the correct surface background, subtle border, and shadow.
+- **Buttons:** Always use `.btn` coupled with `.btn-primary` (for primary actions) or `.btn-outline-primary` (for secondary). Do not write custom button CSS.
+- **Badges:** Use `.badge` combined with `.badge-success`, `.badge-warning`, or `.badge-accent` for tags, statuses, or labels.
+- **Spacing:** Use `var(--space-X)` for margins and padding instead of arbitrary pixel values like `15px`.
+- **Calendar/Scheduling Colors:** Use `--session-lecture` (blue), `--session-tutorial` (brown), and `--session-lab` (green) to keep course blocks visually consistent across all dashboards.
+
 ---
 
 ## 10. Roadmap (vertical slices)

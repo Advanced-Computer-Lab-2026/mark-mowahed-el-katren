@@ -41,7 +41,8 @@ export default function StudentDashboard() {
                     conflict: session.conflict || false 
                 })));
                 if(schedData.schedule.academicTerm) {
-                    setOverrideForm(prev => ({...prev, academicTermId: schedData.schedule.academicTerm}));
+                    const termId = typeof schedData.schedule.academicTerm === 'object' ? schedData.schedule.academicTerm._id : schedData.schedule.academicTerm;
+                    setOverrideForm(prev => ({...prev, academicTermId: termId}));
                 }
             }
 
@@ -184,6 +185,16 @@ export default function StudentDashboard() {
                         <div className="stat-row" style={{display: 'flex', justifyContent: 'space-between', marginBottom: '10px'}}>
                             <span className="muted">Total Credits</span>
                             <span className="font-medium">{totalCredits} / 18</span>
+                        </div>
+                        <div className="registered-courses-list" style={{marginBottom: '15px', borderTop: '1px solid #eee', paddingTop: '10px'}}>
+                            <h5 style={{fontSize: '12px', color: '#666', textTransform: 'uppercase', marginBottom: '8px'}}>Registered Courses</h5>
+                            {myCourses.length === 0 ? <p className="muted text-sm">No courses registered yet.</p> : null}
+                            {myCourses.map(c => (
+                                <div key={c.courseId} style={{display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '4px'}}>
+                                    <span>{c.courseCode}</span>
+                                    <span className="muted">{c.creditHours} cr</span>
+                                </div>
+                            ))}
                         </div>
                         <button className="btn btn-outline-primary w-full" onClick={fetchSwapOptions}>
                             View Swap Options
