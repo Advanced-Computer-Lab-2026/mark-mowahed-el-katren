@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import CourseOffering from "../models/CourseOffering.js";
 import AcademicTerm from "../models/AcademicTerm.js";
 import User from "../models/User.js";
+import StudentSchedule from "../models/StudentSchedule.js";
 import { findCourseById } from "../services/courseLookup.js";
 
 function validationError(message) {
@@ -620,16 +621,20 @@ export async function unpublishCourseOffering(req, res, next) {
             throw notFoundError("Course offering not found.");
         }
 
-        // TODO (blocked on 3A's Schedule model, Reqs 28-30 — doesn't exist yet): Req 27 says
-        // unpublishing "is blocked when it would invalidate an active or processed schedule."
-        // Once a Schedule model exists, add a check HERE, before the isPublished write below:
-        //   - Query Schedule documents that reference this offering — specifically, any
-        //     schedule whose assigned lecture/tutorial/lab slots point at one of this
-        //     offering's slot _ids (or however Schedule ends up referencing offerings/slots).
-        //   - Of those, check whether any has a status of "active" or "processed".
-        //   - If any match, throw a 400 naming the blocking schedule(s)/student(s) instead of
-        //     proceeding — do not silently unpublish out from under a live schedule.
-        // Not enforced yet. Unpublishing always succeeds for now — see docs/schema-agreement.md.
+        // Req 27: unpublishing "is blocked when it would invalidate an active or processed
+        // schedule." StudentSchedule now exists (Req 30), so enforce it: any schedule that
+        // references this offering and is processed or awaiting student review blocks it.
+        const blockingSchedules = await StudentSchedule.find({
+            "entries.offering": offering._id,
+            status: { $in: ["processed", "ready_for_student_review"] },
+        }).select("student status");
+        if (blockingSchedules.length > 0) {
+            throw validationError(
+                `Cannot unpublish: ${blockingSchedules.length} active or processed schedule(s) use this offering (students: ${blockingSchedules
+                    .map((schedule) => schedule.student.toString())
+                    .join(", ")}).`
+            );
+        }
 
         offering.isPublished = false;
         offering.publishedAt = null;

@@ -7,6 +7,7 @@ import authRoutes from "./routes/auth.routes.js";
 import termsRoutes from "./routes/terms.routes.js";
 import coursesRoutes from "./routes/courses.routes.js";
 import offeringsRoutes from "./routes/offerings.routes.js";
+import schedulesRoutes from "./routes/schedules.routes.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 
 const app = express();
@@ -29,6 +30,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/terms", termsRoutes);
 app.use("/api/courses", coursesRoutes);
 app.use("/api/offerings", offeringsRoutes);
+app.use("/api/schedules", schedulesRoutes);
 
 // --- error handling (must be last) ---
 app.use(notFound);
