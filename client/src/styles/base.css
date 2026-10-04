@@ -84,6 +84,18 @@ a {
     background: var(--bg-elevated);
 }
 
+.btn-outline-primary {
+    color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 35%, var(--border-strong));
+    background: var(--bg-elevated);
+}
+
+.btn-outline-primary:hover {
+    color: var(--accent-hover);
+    border-color: var(--accent);
+    background: var(--accent-soft);
+}
+
 .btn-primary {
     background: var(--accent);
     border-color: var(--accent);
@@ -159,6 +171,20 @@ a {
 .status-dot.down {
     background: var(--danger);
 }
+
+.session-loading {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-4);
+    color: var(--text-primary);
+    background: var(--bg-canvas);
+}
+
+.session-loading > div:last-child { display: grid; gap: 2px; }
+.session-loading span { color: var(--text-secondary); font-size: var(--text-sm); }
+.loading-mark { display: inline-flex; width: 48px; height: 48px; align-items: center; justify-content: center; color: var(--text-on-accent); border-radius: 13px; background: var(--accent); font-size: var(--text-xs); font-weight: 800; letter-spacing: .08em; }
 
 /* ---------- Tables ---------- */
 .table {
