@@ -9,6 +9,7 @@ export default function StudentDashboard() {
     const [schedule, setSchedule] = useState([]);
     const [myOverrides, setMyOverrides] = useState([]);
     const [totalCredits, setTotalCredits] = useState(0);
+    const [myCourses, setMyCourses] = useState([]);
     const [swapOptions, setSwapOptions] = useState([]);
     const [token, setToken] = useState(localStorage.getItem("student_token") || "");
     const [loading, setLoading] = useState(false);
@@ -49,6 +50,10 @@ export default function StudentDashboard() {
             if (coursesRes.ok) {
                 const coursesData = await coursesRes.json();
                 setTotalCredits(coursesData.totalCreditHours || 0);
+                setMyCourses(coursesData.courses || []);
+                if (coursesData.courses && coursesData.courses.length > 0) {
+                    setOverrideForm(prev => ({...prev, courseId: coursesData.courses[0].courseId}));
+                }
             }
 
             // Fetch Overrides
@@ -267,13 +272,16 @@ export default function StudentDashboard() {
                         </div>
                         <form onSubmit={submitOverride} style={{padding: '20px', display: 'flex', flexDirection: 'column', gap: '15px'}}>
                             <div>
-                                <label style={{display: 'block', marginBottom: '5px'}}>Course ID (Object ID)</label>
-                                <input required className="form-control" type="text" value={overrideForm.courseId} onChange={e => setOverrideForm({...overrideForm, courseId: e.target.value})} placeholder="e.g. 6ac236..." style={{width: '100%', padding: '8px', border: '1px solid #ddd', borderRadius: '4px'}}/>
+                                <label style={{display: 'block', marginBottom: '5px'}}>Course</label>
+                                <select className="form-control" value={overrideForm.courseId} onChange={e => setOverrideForm({...overrideForm, courseId: e.target.value})} style={{width: '100%', padding: '8px', border: '1px solid #ddd', borderRadius: '4px'}}>
+                                    {myCourses.map(course => (
+                                        <option key={course.courseId} value={course.courseId}>
+                                            {course.courseCode} - {course.courseName}
+                                        </option>
+                                    ))}
+                                </select>
                             </div>
-                            <div>
-                                <label style={{display: 'block', marginBottom: '5px'}}>Academic Term ID</label>
-                                <input required className="form-control" type="text" value={overrideForm.academicTermId} onChange={e => setOverrideForm({...overrideForm, academicTermId: e.target.value})} style={{width: '100%', padding: '8px', border: '1px solid #ddd', borderRadius: '4px'}}/>
-                            </div>
+                            {/* Academic Term ID is securely managed in the background, no need to show it here. */}
                             <div>
                                 <label style={{display: 'block', marginBottom: '5px'}}>Override Type</label>
                                 <select className="form-control" value={overrideForm.type} onChange={e => setOverrideForm({...overrideForm, type: e.target.value})} style={{width: '100%', padding: '8px', border: '1px solid #ddd', borderRadius: '4px'}}>

@@ -149,6 +149,7 @@ export async function getMyCourses(req, res, next) {
                 const { course } = entry.offering;
                 return {
                     offeringId: entry.offering._id,
+                    courseId: course._id,
                     courseCode: course.canonicalCode,
                     courseName: course.title,
                     creditHours: course.creditHours,
