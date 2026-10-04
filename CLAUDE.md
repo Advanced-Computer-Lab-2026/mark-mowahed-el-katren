@@ -615,8 +615,30 @@ Other spec quirks: req 13's "Depends on" cell is a corrupted date; reqs 35-37 (s
 - **Testing:** there is no automated test suite yet; testing is manual via Postman against the seed data. Step 2 test checklist (all passing): login ok/bad password/missing field/inactive; `/me` valid and invalid token; logout then reuse of old token gives 401; seed domain checks; Probation boundary 3.70 vs 3.69; inactive students blocked. Step 4 (course catalogue) checklist: section 3b.5. Step 2B (course offerings) checklist: section 3c.5.
 - **Never** commit `.env`. **Never** paste real secrets or connection strings into chats.
 - **Keep your own `CLAUDE.md`/notes local** (e.g. via `.git/info/exclude`) if you're using a different file than this shared one for your own working notes, to avoid merge conflicts on this file between teammates.
+- **ALWAYS CHECK IF A TASK IS ALREADY DONE BEFORE IMPLEMENTING IT**: Different developers (1A, 2B, 3B, etc.) are working in parallel and merging in waves. Before scaffolding new files or models, verify if your assigned tasks have already been completed or partially scaffolded in the latest pull.
 
 ---
 
 ## 13. How to maintain this file
 At the end of each step update: (1) the layout tree, (2) the data model tables (new fields/collections), (3) the endpoint tables, (4) requirement status in 8.3, (5) seed contents in section 5, (6) roadmap status in section 10, (7) open questions in section 11. Keep it factual; mark anything not verified as such.
+
+---
+
+## 14. Recent Work by Dev 3B (Tasks 30-34 - Override & Schedule Views)
+
+Dev 3B has successfully built and merged the full stack implementation of Requirements 30-34 (Schedules & Overrides).
+
+### Backend Implementation
+1. **Model:** Created `OverrideRequest.js` (student, course, academicTerm, type [capacity/prerequisite/time_conflict], status, reason, advisor).
+2. **Controllers & Routes:** Created `overrides.controller.js` and `overrides.routes.js`.
+   - `POST /api/overrides`: Submits an override request. Validates that the requesting student has an assigned advisor.
+   - `GET /api/overrides/advisor`: Fetches pending overrides assigned to the logged-in advisor.
+   - `PUT /api/overrides/:id/resolve`: Approves or rejects the override.
+3. **Data Seeding:** Created `server/src/seed/seed-courses.js` which populates `AcademicTerm`, `Course`, `CourseOffering`, `ScheduleGroup`, and `StudentSchedule` with complex schema validations allowing us to test scheduling logic end-to-end via Postman.
+
+### Frontend Implementation
+1. **UI/UX Design:** Implemented beautiful, "Notion-inspired" light, calm, document-like aesthetics across the dashboard using `base.css` and `tokens.css`.
+   - Utilized specific AI skills during creation: `taste-skill`, `ui-ux-pro-max-skill`, and `awesome-design-md`.
+2. **Student Dashboard (`StudentDashboard.jsx`):** Fetches actual data from `GET /api/schedules/me` and maps it to a beautiful timeline view. Highlights any conflicts.
+3. **Advisor Dashboard (`AdvisorDashboard.jsx`):** Fetches real pending overrides from `GET /api/overrides/advisor`. Allows one-click resolution via `PUT` requests to the backend.
+4. **Dev Testing Token UI:** Added temporary password inputs on both dashboards for developers to easily paste Postman `Bearer` tokens (saved to `localStorage`) and test live API synchronization without a full frontend Login implementation.
