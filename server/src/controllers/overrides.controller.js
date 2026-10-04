@@ -63,6 +63,18 @@ export async function getAdvisorOverrides(req, res, next) {
     }
 }
 
+export async function getMyOverrides(req, res, next) {
+    try {
+        const overrides = await OverrideRequest.find({ student: req.user._id })
+            .populate("course", "canonicalCode title")
+            .sort({ createdAt: -1 });
+
+        return res.json({ overrides });
+    } catch (error) {
+        return next(error);
+    }
+}
+
 // Advisor approves or rejects override (Task 34)
 export async function resolveOverrideRequest(req, res, next) {
     try {

@@ -47,3 +47,11 @@ each slot's `assignedCount` (blocked when a slot is full).
 ## Req 27 follow-up
 `unpublishCourseOffering` now blocks when any `processed` or `ready_for_student_review`
 StudentSchedule references the offering.
+
+## Final Note to Dev 3A (From Dev 3B)
+Hey 3A! Just a quick heads up:
+- I have **completely finished** Requirements 30, 31, 32, 33, and 34 on both Backend and Frontend.
+- My `CoordinatorDashboard.jsx` handles standard schedule assignments (Req 30), meaning the `PUT /api/schedules/students/:studentId/standard-group` endpoint is live and fully tested.
+- It strictly enforces that the group's `semester` and `major` perfectly match the student.
+- The `StudentDashboard.jsx` fetches and visualizes schedules, calculates total credits, and handles slot detail modals and swap options.
+- **You are good to go** to build the Create/Update Standard Schedule Templates (Reqs 28/29)! The models are rock solid.

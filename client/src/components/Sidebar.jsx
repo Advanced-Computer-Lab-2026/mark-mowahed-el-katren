@@ -4,9 +4,8 @@ import { Calendar, BookOpen, AlertCircle, Clock, Settings, LogOut } from "lucide
 export default function Sidebar() {
     const navItems = [
         { path: "/student", label: "My Schedule", icon: Calendar },
-        { path: "/student/courses", label: "Course Offerings", icon: BookOpen },
-        { path: "/student/overrides", label: "Override Requests", icon: AlertCircle },
-        { path: "/student/history", label: "Academic History", icon: Clock },
+        { path: "/advisor", label: "Advisor Dashboard", icon: BookOpen },
+        { path: "/coordinator", label: "Coordinator Dashboard", icon: Settings },
     ];
 
     return (
