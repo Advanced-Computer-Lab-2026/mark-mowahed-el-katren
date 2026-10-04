@@ -1,7 +1,7 @@
 # CLAUDE.md: University Scheduling System (GUC / MET)
 
 > Purpose: give any AI agent or new chat the full project context so it does NOT need to re-read the whole repo.
-> Status snapshot: **Step 1 (scaffold) and Step 2 (users, login, logout, /me, seed) are DONE and manually tested.** **Step 4 (course catalogue, reqs 18-21) is implemented**: curriculum-grounded `Course` model plus admin CRUD with hours, per-major semester overrides and prerequisite integrity (see section 3b). It was verified against an in-memory stand-in for Mongoose, not real Mongoose; items marked *unverified* in section 3b still need a Postman check. The course seed (all CS/DMET courses + 10 electives) and requirement 128 (CSV import) are still pending. **Course offerings (reqs 22, 23, 25, 26, 27) are DONE and manually tested end-to-end against real Course and AcademicTerm data** — create, list/view, update (with clash detection and majorScope enforcement), delete (offering or slot, blocked while students are assigned), and publish/unpublish. See section 3c. **Advisor-facing advising-student list, search, filters and details (reqs 50, 51, 52, 53, Dev 4A) are implemented on the backend** (section 3d); the frontend page for them is not built yet, and the endpoints were verified by import and unit checks only, not yet run against the database in this environment (Postman checklist in 3d.5). Everything else remains not started.
+> Status snapshot: **Requirements 1-4 are DONE and tested end to end.** This includes GUC-only login with no sign-up, email OTP password reset, session-revoking logout, and a role-aware profile UI. The reset code is single-use, bcrypt-hashed, expires after 10 minutes, allows five attempts, and has a 60-second resend cooldown. `/api/auth/me` includes an advising student's populated advisor and every student's latest schedule status. **Step 4 (course catalogue, reqs 18-21) is implemented**: curriculum-grounded `Course` model plus admin CRUD with hours, per-major semester overrides and prerequisite integrity (see section 3b); it was verified with an in-memory Mongoose stand-in, not real Mongoose. The all-course/elective seed and requirement 128 CSV import remain pending. **Course offerings (reqs 22, 23, 25, 26, 27) are DONE and manually tested end-to-end** against real Course and AcademicTerm data; see section 3c. **Requirements 30-34 have backend/frontend implementations** described in section 14; check the listed verification caveats before calling them fully verified. **Advisor-facing advising-student list, search, filters and details (reqs 50-53, Dev 4A) are implemented on the backend** (section 3d); that backend passed import/unit checks but has not yet been run against the database in this environment, and the dedicated frontend page is not built yet. Use the requirement table and feature sections below for current statuses; do not infer that all unlisted requirements are unstarted.
 > Keep this file updated at the end of every step (see "How to maintain this file" at the bottom).
 
 ---
@@ -38,19 +38,21 @@ university-scheduling-system/
 │       ├── config/db.js                  [seen]  connectDB()
 │       ├── models/
 │       │   ├── User.js                   [seen]  base User + 4 discriminators
+│       │   ├── PasswordResetOTP.js       [seen]  hashed, expiring, attempt-limited reset codes
 │       │   ├── AcademicTerm.js           [seen]  validated academic-term model
 │       │   ├── Course.js                 [seen]  curriculum-grounded course model (hours, per-major semester overrides, validated prerequisites); exports shared constants + `normalizeCourseCode`; req 128 CSV import deferred
 │       │   └── CourseOffering.js         [seen]  course offering with embedded lecture/tutorial/lab slots, virtual `remainingCapacity`; reqs 22, 23, 25, 26, 27
 │       ├── controllers/
 │       │   ├── health.controller.js      [not reviewed]  (needs `import mongoose from "mongoose"`)
-│       │   ├── auth.controller.js        [seen]  login, logout, getMe
+│       │   ├── auth.controller.js        [seen]  login, logout, forgot/reset password, enriched getMe
 │       │   ├── courses.controller.js     [seen]  admin CRUD for the course catalogue (reqs 18-21)
 │       │   ├── offerings.controller.js   [seen]  create/list/get/update/delete/publish/unpublish for course offerings (reqs 22, 23, 25, 26, 27)
 │       │   └── advisingStudents.controller.js [seen]  `listAdvisingStudents` (reqs 50-52: list, `?q=` search, combinable filters) and `getAdvisingStudent` (req 53: details); Dev 4A
 │       ├── utils/
 │       │   └── workflowStatus.js         [seen]  `deriveWorkflowStatus({ schedule, pendingOverrides })` and `deriveScheduleStatus(schedule)`; derived, never stored (Dev 4A)
 │       ├── services/
-│       │   └── courseLookup.js           [seen]  single-seam wrapper (`findCourseById`) around `Course.findById`; includes an `isValidObjectId` guard so a malformed id returns null (404) instead of throwing a CastError (500)
+│       │   ├── courseLookup.js           [seen]  single-seam wrapper (`findCourseById`) around `Course.findById`; includes an `isValidObjectId` guard so a malformed id returns null (404) instead of throwing a CastError (500)
+│       │   └── email.service.js          [seen]  SMTP/JSON delivery for password-reset codes
 │       ├── middleware/
 │       │   ├── auth.js                   [seen]  authenticate, requireRole, requireAdvisorInSystem
 │       │   └── errorHandler.js           [not reviewed]  exports errorHandler, notFound
@@ -62,10 +64,11 @@ university-scheduling-system/
 │       │   └── advisingStudents.routes.js [seen] /api/advising-students/* (advisor guard + `requireAdvisorInSystem`; mounted in app.js)
 │       └── seed/seed.js                  [seen]  `npm run seed`
 └── client/
-    └── src/                              [not reviewed]  main.jsx, App.jsx, index.css,
-        ├── api/axiosClient.js                            api/axiosClient.js, pages/HealthCheck.jsx,
-        ├── pages/HealthCheck.jsx                         components/ (empty)
-        └── components/
+    └── src/                              [seen]  role-aware React SPA
+        ├── auth/                         AuthContext + protected/public route guards
+        ├── api/axiosClient.js            shared API client and Bearer interceptor
+        ├── pages/                        login, reset, profile, health, role dashboards
+        └── components/                   responsive application shell and sidebar
 ```
 
 Notes:
@@ -75,9 +78,9 @@ Notes:
 
 ### package.json (server)
 - Name `university-scheduling-server`, `"type": "module"`, main `src/server.js`.
-- Scripts: `dev` = `nodemon src/server.js`, `start` = `node src/server.js`, `seed` = `node src/seed/seed.js`.
-- Dependencies: bcryptjs ^2.4.3, cors ^2.8.5, dotenv ^16.4.5, express ^4.19.2, jsonwebtoken ^9.0.2, mongoose ^8.5.0, morgan ^1.10.0, nodemailer ^6.9.14, and **`mongodb ^7.6.0` (unnecessary; Mongoose bundles its own driver; recommended to `npm uninstall mongodb`, unconfirmed whether done)**.
-- devDependencies: nodemon ^3.1.4.
+- Scripts: `dev` = `node --watch src/server.js`, `start` = `node src/server.js`, `seed` = `node src/seed/seed.js`.
+- Dependencies: bcryptjs ^2.4.3, cors ^2.8.5, dotenv ^16.4.5, express ^4.19.2, jsonwebtoken ^9.0.2, mongoose ^8.5.0, morgan ^1.10.0, and nodemailer ^10.0.14. Mongoose supplies the MongoDB driver; there is no separate direct `mongodb` dependency.
+- The development server uses Node's built-in watch mode, so no separate watcher dependency is required.
 
 ---
 
@@ -85,16 +88,16 @@ Notes:
 
 - **Three tier:** React SPA, then Express REST API (`/api/<resource>`), then MongoDB through Mongoose.
 - **Vertical slices:** build one end-to-end feature at a time. Each later step may add fields to existing schemas.
-- **Collections that exist today:** `users`, `academicterms`, `courses`, `courseofferings`. **Planned:** schedules, transcripts, preferences, notifications, wallettransactions, otps, activityhistory.
+- **Collections that exist today:** `users`, `passwordresetotps`, `academicterms`, `courses`, `courseofferings`, and schedule-related collections. **Planned:** transcripts, preferences, notifications, wallettransactions, activityhistory.
 - **RBAC:** `requireRole(...permissionRoles)` after `authenticate`. For list/search routes, a scoped-query helper must restrict what a given role can see (planned for the directory step).
-- **Security stack:** JWT (Bearer header, not cookies), bcryptjs (12 rounds), Mongoose validation (Joi optional), Nodemailer (Ethereal in dev; never email real `@guc.edu.eg` addresses from dev).
+- **Security stack:** JWT (Bearer header, not cookies), bcryptjs (12 rounds), Mongoose validation (Joi optional), and Nodemailer. Password-reset mail uses configured SMTP; without SMTP, non-production development uses Nodemailer's JSON transport and logs the code locally. Production refuses to send unless email delivery is configured.
 - **Why one collection + discriminators** (alternatives rejected): per-role collections (login would query 4 collections, email uniqueness not global, history polymorphic); flat optional fields (no per-role validation); `users` + `studentprofiles` (directory search needs `$lookup`). Discriminators give one query surface, per-role required fields, and global email uniqueness.
 - **Why `studentType` is a data field, not a role:** both student types share nearly the same schema; type is filtered together with other student fields (reqs 4, 6, 8); the spec does not say it changes per term; keeps the door open if it does. Req 6 lists both types together ("all GUC students"), so one `role: "student"` query returns both.
 - **Why store gpa AND academicStanding:** the Evaluation DB lists academic standing as a field the evaluator reads; req 8 filters on it; Mongoose virtuals cannot be used in queries. A stored derived field is filterable/indexable.
 - **Why slots are embedded subdocuments on CourseOffering, not a separate collection:** req 22 treats lecture/tutorial/lab groups as owned by one offering and always fetched together with it (req 23: "select an offering to view all of its details and slots"). `remainingCapacity` is a virtual (`maxCapacity - assignedCount`), never stored, so it can never drift from reality — matching the spec's "system-calculated remaining capacity" wording.
-- **Express app wiring (`app.js`):** CORS (`origin: CLIENT_ORIGIN || http://localhost:5173`, `credentials: true`; credentials is unnecessary since Bearer tokens are used, harmless), `express.json()`, `morgan` (`combined` in production, `dev` otherwise). Routes: `/api/health`, `/api/auth`, `/api/terms`, `/api/courses`, `/api/offerings`, `/api/schedules`, `/api/overrides`, `/api/advising-students`. Then `notFound`, then `errorHandler` (must stay last). New routers get mounted here under `/api/<resource>`.
-- **Server start (`server.js`):** `import "dotenv/config"`, then `dns.setServers(["8.8.8.8", "1.1.1.1"])` (a Windows workaround for `querySrv ECONNREFUSED` on `mongodb+srv://` URIs; harmless, and unnecessary with a standard `mongodb://` URI), `await connectDB()` then `app.listen(PORT || 5000)`; on failure logs and `process.exit(1)`.
-- **DB connect (`config/db.js`):** `connectDB()` throws if `MONGO_URI` is unset, registers connected/error/disconnected log listeners, then `mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 })`. The 10 s timeout makes a bad connection fail with a clear error instead of hanging silently.
+- **Express app wiring (`app.js`):** CORS (`origin: CLIENT_ORIGIN || http://localhost:5173`, `credentials: true`; credentials are unnecessary for Bearer-token auth but harmless), `express.json()`, and `morgan` (`combined` in production, `dev` otherwise). Routes currently include `/api/health`, `/api/auth`, `/api/terms`, `/api/courses`, `/api/offerings`, `/api/schedules`, `/api/overrides`, and `/api/advising-students`. Then `notFound`, then `errorHandler` (must stay last). New routers get mounted here under `/api/<resource>`.
+- **Server start (`server.js`):** loads dotenv, sets public DNS servers for Windows SRV lookup failures with `mongodb+srv://` URIs, calls `connectDB()`, then listens on `PORT || 5000`. The current development setup uses `PORT=5001`; on failure the server logs and exits.
+- **DB connect (`config/db.js`):** `connectDB()` throws if `MONGO_URI` is unset, registers connected/error/disconnected log listeners, then calls `mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 })` so an unreachable database fails promptly with an error.
 
 ---
 
@@ -372,9 +375,11 @@ An invalid enum value returns `400` with the allowed values listed. `advisor`, `
 
 | Method | Path | Guards | Body | Success | Errors |
 |---|---|---|---|---|---|
-| POST | `/login` | none | `{ email, password }` (strings) | `200 { token, user }` | `400` missing/non-string email or empty password ("Email and password are required."); `401` unknown email or wrong password ("Invalid email or password."); `403` correct password but `isActive=false` ("This account is deactivated.") |
+| POST | `/login` | none | `{ email, password }` (strings) | `200 { token, user }` | `400` missing/non-string credentials, empty password, or non-GUC email; `401` unknown email or wrong password; `403` correct password but `isActive=false` |
+| POST | `/forgot-password` | none | `{ email }` | `200 { message }` with the same generic response for an active, unknown, or deactivated account | `400` invalid/non-GUC email; unexpected server errors only |
+| POST | `/reset-password` | none | `{ email, code, newPassword }` | `200 { message: "Password reset successfully. You can now sign in." }` | `400` invalid email/code, expired/used/exhausted code, or password-policy failure |
 | POST | `/logout` | `authenticate` | none | `200 { message: "Logged out successfully." }` | 401/403 from `authenticate` |
-| GET | `/me` | `authenticate` | none | `200 { user }` | 401/403 from `authenticate` |
+| GET | `/me` | `authenticate` | none | `200 { user }`; students also receive `scheduleStatus` and `scheduleStatusLabel`, and advising students receive populated advisor name/email when assigned | 401/403 from `authenticate`; 404 only if the authenticated user disappears between middleware and controller |
 
 `user` in responses is `user.toJSON()` (no `passwordHash`, `__v`, or `id`; **includes `_id`, `role`, `permissionRole`**, and the role-specific fields).
 
@@ -383,24 +388,43 @@ An invalid enum value returns `400` with the allowed values listed. `advisor`, `
 
 `getJwtSecret()` throws a 500-tagged Error (`error.statusCode = 500`) if `JWT_SECRET` is missing.
 
-### 4.3 Logout
+### 4.3 Password-reset flow (`PasswordResetOTP.js`, `email.service.js`)
+- `POST /forgot-password` accepts only `@guc.edu.eg` and `@student.guc.edu.eg` addresses. It always gives the same success message for validly formatted active, unknown, and deactivated accounts to reduce account enumeration.
+- An active user receives a cryptographically generated six-digit code. Only its bcrypt hash is stored. A code expires after 10 minutes, starts with five attempts, is single-use, and has a 60-second resend cooldown. Issuing a new code consumes every older unused code for that user.
+- A failed delivery removes the just-created reset record. In non-production without `SMTP_HOST`, Nodemailer's JSON transport is used and the development-only code is logged. In production without mail configuration, the mail service throws a 503-tagged error; the controller removes the unusable code and retains the generic anti-enumeration response.
+- `POST /reset-password` requires 8-128 characters containing uppercase, lowercase, a number, and a special character. Wrong codes decrement `attemptsRemaining`; the fifth failure consumes the record. Successful consumption is conditional/atomic, updates the password hash, increments `tokenVersion` to revoke existing sessions, and consumes any remaining codes.
+- `expiresAt` has a MongoDB TTL index for eventual cleanup. Authorization never depends on TTL cleanup timing because queries also require a future `expiresAt`, `consumedAt: null`, and attempts remaining.
+
+### 4.4 Logout
 `User.updateOne({ _id: req.user._id }, { $inc: { tokenVersion: 1 } })`. Every token issued earlier (all devices) becomes invalid because `authenticate` compares `payload.tv` against the stored `tokenVersion`.
 
-### 4.4 Middleware (`middleware/auth.js`)
+### 4.5 Profile (`GET /me`)
+- Reloads the authenticated user rather than trusting a client-supplied id, so a user can only view their own profile.
+- Populates `advisor` with only `fullName` and `email`.
+- For students, fetches the latest `StudentSchedule` by `updatedAt` and adds a stable machine value (`scheduleStatus`) plus a human-readable `scheduleStatusLabel`. When no schedule exists, normal students show `Not assigned` and advising students show `Not started`.
+
+### 4.6 Middleware (`middleware/auth.js`)
 - **`authenticate`:** `Authorization: Bearer <token>` (regex `^Bearer\s+(.+)$`, case-insensitive) else `401 "Authentication required."`. Missing `JWT_SECRET` goes to `next(error)` with status 500. `jwt.verify` failure gives `401 "Invalid or expired token."`. Payload must be an object with string `sub` and integer `tv`, else the same 401. Loads `User.findById(sub)` (as the base model, so the correct discriminator document is returned); missing user or `tokenVersion !== tv` gives 401; then `!isActive` gives `403 "This account is deactivated."`. On success sets `req.user` (a full Mongoose document) and calls `next()`. Note ordering: stale token (401) is checked before deactivation (403).
 - **`requireRole(...allowedRoles)`:** compares `req.user.permissionRole` against the allowed list; `403 "You do not have permission to do this."` if not present. **Pass permission roles** (`"normal_student"`, `"advising_student"`, `"advisor"`, `"coordinator"`, `"administrator"`), not DB `role` values.
 - **`requireAdvisorInSystem`:** requires `req.user.role === "advisor"` and `inAdvisingSystem === true`, else `403 "This advisor is not in the advising system."`. Use it after `authenticate` on advisor-only routes.
 
-### 4.5 Standard route-guard patterns
+### 4.7 Standard route-guard patterns
 ```js
 router.get("/x", authenticate, requireRole("coordinator", "administrator"), handler);
 router.get("/y", authenticate, requireRole("advisor"), requireAdvisorInSystem, handler);
 router.get("/z", authenticate, requireRole("advising_student"), handler);
 ```
 
-### 4.6 JWT details
+### 4.8 JWT details
 - Payload: `{ sub: "<userId string>", tv: <int>, iat, exp }`. Lifetime from `JWT_EXPIRES_IN` (currently `10d` in `.env`; recommended `1d` to `2d`).
-- Client stores the token and sends `Authorization: Bearer <token>`. No cookies.
+- Client stores the token under `localStorage.auth_token`; the shared Axios interceptor sends `Authorization: Bearer <token>`. No cookies.
+
+### 4.9 Frontend authentication/profile implementation
+- `AuthProvider` restores a stored session through `/auth/me`, exposes login/logout/profile refresh, and clears rejected sessions. `ProtectedRoute` handles session loading, authentication, and role checks; `PublicOnlyRoute` keeps authenticated users out of the login screen.
+- `/login` has GUC-domain validation, accessible error/status feedback, password visibility control, and role-aware redirects. There is no sign-up UI.
+- `/forgot-password` is a three-state flow: request code, enter code/new password, and success. It includes a resend countdown, six-digit input constraints, live password-policy checks, confirmation matching, and routes back to sign-in.
+- `/profile` displays common account fields for every role. Student profiles additionally show student ID, student type, major, current semester, academic standing, schedule status, and the assigned advisor for advising students.
+- The responsive application shell and sidebar are generated from `permissionRole`; unauthorized role routes redirect to `/profile`. Logout calls the backend, clears the local session even if that request fails, and shows a one-time confirmation on the login screen.
 
 ---
 
@@ -493,17 +517,24 @@ Only `save()`/`create()` and `findOneAndUpdate`/`findByIdAndUpdate` keep standin
 
 | Key | Purpose | Notes |
 |---|---|---|
-| `PORT` | API port | `5000` |
+| `PORT` | API port | `5001` in the current development setup (`5000` code fallback) |
 | `CLIENT_ORIGIN` | CORS origin | `http://localhost:5173` |
 | `MONGO_URI` | Atlas connection | must include `/university_scheduling` before the `?`; password was leaked in an earlier chat and **must be rotated** (confirm done) |
 | `JWT_SECRET` | JWT signing | required, else login throws 500 |
 | `JWT_EXPIRES_IN` | token lifetime | currently `10d` (recommended shorter, `1d` to `2d`) |
+| `SMTP_HOST` | SMTP server hostname | optional in development; required for real delivery and effectively required in production |
+| `SMTP_PORT` | SMTP server port | defaults to `587` |
+| `SMTP_SECURE` | TLS mode | set to the string `true` for implicit TLS (commonly port 465); otherwise false |
+| `SMTP_USER` / `SMTP_PASS` | SMTP credentials | auth is attached only when `SMTP_USER` is present; keep both secret |
+| `MAIL_FROM` | sender identity | defaults to `GUC Scheduling <no-reply@guc.edu.eg>` |
 
-**Atlas on some Windows networks (known issue, seen on a phone hotspot):** a `mongodb+srv://` URI needs both an SRV and a TXT DNS lookup. Node's default resolver fails SRV with `querySrv ECONNREFUSED`; `dns.setServers` in `server.js` fixes SRV, but **TXT lookups were then blocked/timing out on every DNS server tried**, so the server hung silently before connecting. **Fix: use the standard `mongodb://host1,host2,host3/university_scheduling?...` connection string** (Atlas: Connect, Drivers, choose an older driver version if only the SRV string is shown), which needs no DNS lookups. Also add your current IP under Atlas Network Access (it changes between networks).
+Client variable: `VITE_API_URL` overrides the shared Axios base URL; it defaults to `http://localhost:5001/api`. Only variables prefixed with `VITE_` are exposed to the browser, so never put mail, JWT, or database secrets there.
 
-Hygiene: file is saved with Windows CRLF line endings (works with dotenv; use LF if odd trailing-`\r` bugs appear). Confirm `.env` is in `.gitignore`. Nodemailer/Ethereal credentials will be added in the OTP step.
+**Atlas on some Windows networks (known issue, seen on a phone hotspot):** a `mongodb+srv://` URI needs both an SRV and a TXT DNS lookup. Node's default resolver can fail SRV with `querySrv ECONNREFUSED`; `dns.setServers` in `server.js` fixes SRV, but TXT lookups may still be blocked or time out. If that happens, use the standard `mongodb://host1,host2,host3/university_scheduling?...` connection string from Atlas, which avoids DNS lookups. Also add your current IP under Atlas Network Access (it may change between networks).
 
-Commands (from `server/`): `npm run dev` (nodemon), `npm start`, `npm run seed`.
+Hygiene: the server `.env` is saved with Windows CRLF line endings (works with dotenv; use LF if odd trailing-`\r` bugs appear). Confirm `.env` files are in `.gitignore`. With no `SMTP_HOST`, development uses JSON transport and prints the reset code to the server console for local testing; it does not send a real email. Configure SMTP to verify actual inbox delivery before production deployment.
+
+Commands (from `server/`): `npm run dev` (Node watch mode), `npm start`, `npm run seed`.
 
 ---
 
@@ -521,9 +552,9 @@ Legend: DONE = implemented and tested; PART = partially; blank = not started.
 | Req | Depends | Who | Action (short) | Marks | Status |
 |---|---|---|---|---|---|
 | 1 | n/a | all | Log in with GUC email + password | 5 | DONE |
-| 2 | 1 | all | Reset password via OTP emailed to GUC email | 5 | next (Step 3) |
+| 2 | 1 | all | Reset password via OTP emailed to GUC email | 5 | DONE (SMTP-ready; development JSON transport verified end to end) |
 | 3 | 1 | all | Log out | 5 | DONE |
-| 4 | 1 | all | View own profile (students also: ID, type, major, semester, standing, assigned advisor, schedule status) | 5 | PART (`GET /me` returns the user doc; schedule status absent until schedules exist; own profile only) |
+| 4 | 1 | all | View own profile (students also: ID, type, major, semester, standing, assigned advisor, schedule status) | 5 | DONE (`GET /me` is self-only, populates advisor name/email, and returns the latest schedule status; complete responsive UI) |
 | 5 | 1 | all | View in-app notifications, mark read | 5 | Step 4 |
 | 6 | 1 | Coord/Admin | List all students + workflow status (full name, email, student ID, type, major, semester, advisor, workflow status, blocking step, last update) | 4 | |
 | 7 | 6 | Coord/Admin | Search student by ID, full name or email | 4 | |
@@ -618,12 +649,12 @@ Sheet "MET and DMET Curriculum". Per semester blocks (1st to 6th+, then majors).
 
 ---
 
-## 9. Frontend notes (client not yet built beyond scaffold)
-- Vite + React; `api/axiosClient.js` exists (base URL/interceptors unreviewed; expect to attach `Authorization: Bearer <token>`).
-- Only page so far: `pages/HealthCheck.jsx` calling `GET /api/health`.
-- Role-based UI must key off `user.permissionRole` from the login/`/me` response.
-- Every page needs an in-app way back (breadcrumb/back button/menu); consistent tables, buttons, spacing; inline error feedback and loading states (UX rubric).
-- Dev ports: client `5173`, API `5000`.
+## 9. Frontend notes
+- Vite + React Router SPA with a shared Axios client. `api/axiosClient.js` defaults to `http://localhost:5001/api`, honors `VITE_API_URL`, and attaches the token from `localStorage.auth_token`.
+- Implemented public pages: login, forgot/reset password, and health. Implemented protected pages: profile plus student, advisor, and coordinator dashboards; administrators currently land on the shared profile page.
+- `AuthContext` owns session restoration, login, logout, and profile refresh. Route guards and the sidebar key off `user.permissionRole`, never raw user input or a pasted token.
+- The responsive application shell provides reversible in-app navigation, mobile sidebar handling, loading states, and inline success/error feedback. New pages must preserve those patterns and must not rely on the browser back button.
+- Dev ports: client `5173`, API `5001` in the current environment.
 
 ### 9.1 Frontend Design System & UI Consistency
 The frontend uses a strict, lightweight **Notion-style** design system. To maintain visual consistency and achieve high marks on the UX/UI rubric, **you MUST use the predefined CSS variables and classes.** Do not hardcode HEX colors, custom border radii, or ad-hoc margins in individual components.
@@ -647,8 +678,8 @@ The frontend uses a strict, lightweight **Notion-style** design system. To maint
 | Step | Scope | Reqs | Status |
 |---|---|---|---|
 | 1 | Scaffold: server, client, Atlas connection, `/api/health` | n/a | DONE |
-| 2 | User model, login, logout, `/me`, seed | 1, 3, 4 (partial), 10 (partial) | DONE, tested |
-| 3 | OTP password reset: `models/OTP.js`, `POST /forgot-password`, `POST /reset-password`, Nodemailer (Ethereal in dev). OTP should be hashed, expiring, single-use, attempt-limited; reset must also bump `tokenVersion` | 2 | NEXT |
+| 2 | User model, login, logout, enriched self-only `/me`, role-aware auth/profile UI, seed | 1, 3, 4, 10 (partial) | **DONE, tested end to end across all five permission roles** |
+| 3 | OTP password reset: `models/PasswordResetOTP.js`, `POST /forgot-password`, `POST /reset-password`, SMTP/JSON Nodemailer transport, hashed/expiring/single-use/attempt-limited codes, and session revocation after reset | 2 | **DONE, tested end to end** (real SMTP credentials remain deployment configuration) |
 | 4 | Course catalogue: model-first from curriculum CSV, then admin CRUD `GET/POST/PUT/DELETE /api/courses` under `administrator` guard; keep requirement 128 separate and deferred | 18-21 | CRUD DONE (model + controller revised, stand-in tested; Postman checklist in 3b.5). **Remaining:** seed all CS/DMET courses + 10 electives from the curriculum in prerequisite order (Evaluation DB); req 128 CSV import stays deferred |
 | 4b | Academic terms: `models/AcademicTerm.js`, admin CRUD | 16-17 | DONE, tested manually (real dates created via Postman during 2B's offering testing) |
 | 2B | Course offerings: model, CRUD, clash detection (within-offering only), majorScope enforcement, publish/unpublish | 22, 23, 25, 26, 27 | **DONE, tested end-to-end against real Course/AcademicTerm data (see 3c.5 for the full Postman checklist, all passing).** Two documented gaps remain for later steps: cross-offering clash detection (needs a shared lookup once schedules/more offerings exist) and the unpublish-vs-active-schedule guard (needs the Schedule model from reqs 28-30). Both have `TODO`s in code and are written up in `docs/schema-agreement.md` |
@@ -695,7 +726,7 @@ Other spec quirks: req 13's "Depends on" cell is a corrupted date; reqs 35-37 (s
 - **Do not:** add sign-up, delete users, store plaintext secrets, change GPA with `updateOne`/`updateMany`, declare `role` as a schema field, merge `studentType` into `role`, set `creditHours` independently of the three hour fields, give `codePrefix` a default, re-add `courseFamily`/`isElectivePlaceholder`, store `xxxx` elective placeholders in `courses`, or let a client set `assignedCount` on a slot directly.
 - **When adding a new router:** create `routes/<x>.routes.js` + `controllers/<x>.controller.js`, mount in `app.js` as `app.use("/api/<x>", xRoutes)` above `notFound`/`errorHandler`.
 - **Seed:** when you add fields, update `seed.js` so evaluator-facing data stays valid; keep it repeatable.
-- **Testing:** there is no automated test suite yet; testing is manual via Postman against the seed data. Step 2 test checklist (all passing): login ok/bad password/missing field/inactive; `/me` valid and invalid token; logout then reuse of old token gives 401; seed domain checks; Probation boundary 3.70 vs 3.69; inactive students blocked. Step 4 (course catalogue) checklist: section 3b.5. Step 2B (course offerings) checklist: section 3c.5.
+- **Testing:** there is no committed automated test suite yet. Requirements 1-4 were verified through direct API checks plus browser testing against the seed data. Passing auth matrix: valid login for normal student, advising student, advisor, coordinator, and administrator; invalid domain 400; wrong password 401; inactive account 403; `/me` rejects invalid/stale tokens; self-only profile fields; populated advising-student advisor; latest/no-schedule labels; logout invalidates the old token; forgot-password uses a generic response; wrong OTP and reused OTP are rejected; a valid OTP changes the password and invalidates earlier sessions. The changed password was restored after testing and temporary codes were consumed. The production client build and server syntax checks pass; client and server dependency audits report zero vulnerabilities. Step 4 (course catalogue) checklist: section 3b.5. Step 2B (course offerings) checklist: section 3c.5.
 - **Never** commit `.env`. **Never** paste real secrets or connection strings into chats.
 - **Keep your own `CLAUDE.md`/notes local** (e.g. via `.git/info/exclude`) if you're using a different file than this shared one for your own working notes, to avoid merge conflicts on this file between teammates.
 - **ALWAYS CHECK IF A TASK IS ALREADY DONE BEFORE IMPLEMENTING IT**: Different developers (1A, 2B, 3B, etc.) are working in parallel and merging in waves. Before scaffolding new files or models, verify if your assigned tasks have already been completed or partially scaffolded in the latest pull.
@@ -724,7 +755,7 @@ Dev 3B has successfully built and merged the full stack implementation of Requir
    - Utilized specific AI skills during creation: `taste-skill`, `ui-ux-pro-max-skill`, and `awesome-design-md`.
 2. **Student Dashboard (`StudentDashboard.jsx`):** Fetches actual data from `GET /api/schedules/me` and maps it to a beautiful timeline view. Highlights any conflicts.
 3. **Advisor Dashboard (`AdvisorDashboard.jsx`):** Fetches real pending overrides from `GET /api/overrides/advisor`. Allows one-click resolution via `PUT` requests to the backend.
-4. **Dev Testing Token UI:** Added temporary password inputs on both dashboards for developers to easily paste Postman `Bearer` tokens (saved to `localStorage`) and test live API synchronization without a full frontend Login implementation.
+4. **Authentication integration (supersedes the old temporary token UI):** The application now has a complete login flow. `AuthProvider` owns `localStorage.auth_token`, the shared Axios client attaches the Bearer token, and protected/role-aware routes restore and validate sessions through `/api/auth/me`. Users never paste tokens into dashboard fields.
 5. **Final Audit & Completion (Reqs 30-34):**
    - **Req 30 (Assign to Group):** Implemented via `PUT /api/schedules/students/:studentId/standard-group` on the backend, and visually on a newly created `CoordinatorDashboard.jsx`. Tested successfully with atomic capacity limits and group mismatch validation.
    - **Req 31 (Weekly Schedule):** 100% complete. Uses `GET /api/schedules/me` and maps all slots onto the visual calendar grid.
@@ -745,7 +776,7 @@ Backend implemented, reviewed by import and unit checks, **not yet run against t
 4. **Small edits to other files:** `export` added to `OVERRIDE_TYPES` in `OverrideRequest.js` (Dev 3B's file, so the filter values cannot drift from the model; tell Dev 3B when merging). `config/db.js` now passes `serverSelectionTimeoutMS: 10000`; `server.js` sets public DNS servers (see section 2 and section 7).
 
 ### Frontend Implementation
-Not started. Planned: an advising-students page (table, search, filters, "My assigned students"), a details page with its own back link to the list, a route and sidebar link, using only `tokens.css`/`base.css` classes (section 9.1), and the temporary token-paste input used by the other dashboards. `AdvisorDashboard.jsx` (overrides, Dev 3B) is left untouched.
+Not started. Planned: an advising-students page (table, search, filters, "My assigned students"), a details page with its own back link to the list, a route and sidebar link, using only `tokens.css`/`base.css` classes (section 9.1), and the shared AuthProvider/session flow described in section 4. `AdvisorDashboard.jsx` (overrides, Dev 3B) is left untouched.
 
 ### Remaining
 Frontend for reqs 50-53; add the two missing advising reasons once req 54 transcripts exist; extend `deriveWorkflowStatus` with Sprint 2 states; run the 3d.5 checklist and fix anything it finds.
