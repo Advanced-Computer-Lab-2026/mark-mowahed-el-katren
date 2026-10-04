@@ -24,6 +24,10 @@ export async function submitOverrideRequest(req, res, next) {
             throw notFoundError("Student not found.");
         }
 
+        if (!student.advisor) {
+            throw validationError("You do not have an assigned advisor to review this request.");
+        }
+
         const override = await OverrideRequest.create({
             student: student._id,
             course: courseId,
