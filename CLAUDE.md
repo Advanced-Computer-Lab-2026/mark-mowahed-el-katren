@@ -1,7 +1,7 @@
 # CLAUDE.md: University Scheduling System (GUC / MET)
 
 > Purpose: give any AI agent or new chat the full project context so it does NOT need to re-read the whole repo.
-> Status snapshot: **Step 1 (scaffold) and Step 2 (users, login, logout, /me, seed) are DONE and manually tested.** **Step 4 (course catalogue, reqs 18-21) is implemented**: curriculum-grounded `Course` model plus admin CRUD with hours, per-major semester overrides and prerequisite integrity (see section 3b). It was verified against an in-memory stand-in for Mongoose, not real Mongoose; items marked *unverified* in section 3b still need a Postman check. The course seed (all CS/DMET courses + 10 electives) and requirement 128 (CSV import) are still pending. **Course offerings (reqs 22, 23, 25, 26, 27) are DONE and manually tested end-to-end against real Course and AcademicTerm data** — create, list/view, update (with clash detection and majorScope enforcement), delete (offering or slot, blocked while students are assigned), and publish/unpublish. See section 3c. Everything else remains not started.
+> Status snapshot: **Requirements 1-4 are DONE and tested end to end.** This includes GUC-only login with no sign-up, email OTP password reset, session-revoking logout, and a complete role-aware profile UI. The reset code is single-use, bcrypt-hashed, expires after 10 minutes, allows five attempts, and has a 60-second resend cooldown. `/api/auth/me` includes an advising student's populated advisor and every student's latest schedule status. **Step 4 (course catalogue, reqs 18-21) is implemented**: curriculum-grounded `Course` model plus admin CRUD with hours, per-major semester overrides and prerequisite integrity (see section 3b). It was verified against an in-memory stand-in for Mongoose, not real Mongoose; items marked *unverified* in section 3b still need a Postman check. The course seed (all CS/DMET courses + 10 electives) and requirement 128 (CSV import) are still pending. **Course offerings (reqs 22, 23, 25, 26, 27) are DONE and manually tested end-to-end against real Course and AcademicTerm data** — create, list/view, update (with clash detection and majorScope enforcement), delete (offering or slot, blocked while students are assigned), and publish/unpublish. See section 3c.
 > Keep this file updated at the end of every step (see "How to maintain this file" at the bottom).
 
 ---
@@ -38,16 +38,18 @@ university-scheduling-system/
 │       ├── config/db.js                  [seen]  connectDB()
 │       ├── models/
 │       │   ├── User.js                   [seen]  base User + 4 discriminators
+│       │   ├── PasswordResetOTP.js       [seen]  hashed, expiring, attempt-limited reset codes
 │       │   ├── AcademicTerm.js           [seen]  validated academic-term model
 │       │   ├── Course.js                 [seen]  curriculum-grounded course model (hours, per-major semester overrides, validated prerequisites); exports shared constants + `normalizeCourseCode`; req 128 CSV import deferred
 │       │   └── CourseOffering.js         [seen]  course offering with embedded lecture/tutorial/lab slots, virtual `remainingCapacity`; reqs 22, 23, 25, 26, 27
 │       ├── controllers/
 │       │   ├── health.controller.js      [not reviewed]  (needs `import mongoose from "mongoose"`)
-│       │   ├── auth.controller.js        [seen]  login, logout, getMe
+│       │   ├── auth.controller.js        [seen]  login, logout, forgot/reset password, enriched getMe
 │       │   ├── courses.controller.js     [seen]  admin CRUD for the course catalogue (reqs 18-21)
 │       │   └── offerings.controller.js   [seen]  create/list/get/update/delete/publish/unpublish for course offerings (reqs 22, 23, 25, 26, 27)
 │       ├── services/
-│       │   └── courseLookup.js           [seen]  single-seam wrapper (`findCourseById`) around `Course.findById`; includes an `isValidObjectId` guard so a malformed id returns null (404) instead of throwing a CastError (500)
+│       │   ├── courseLookup.js           [seen]  single-seam wrapper (`findCourseById`) around `Course.findById`; includes an `isValidObjectId` guard so a malformed id returns null (404) instead of throwing a CastError (500)
+│       │   └── email.service.js          [seen]  SMTP/JSON delivery for password-reset codes
 │       ├── middleware/
 │       │   ├── auth.js                   [seen]  authenticate, requireRole, requireAdvisorInSystem
 │       │   └── errorHandler.js           [not reviewed]  exports errorHandler, notFound
@@ -58,10 +60,11 @@ university-scheduling-system/
 │       │   └── offerings.routes.js       [seen]  /api/offerings/* (administrator guard; mounted in app.js)
 │       └── seed/seed.js                  [seen]  `npm run seed`
 └── client/
-    └── src/                              [not reviewed]  main.jsx, App.jsx, index.css,
-        ├── api/axiosClient.js                            api/axiosClient.js, pages/HealthCheck.jsx,
-        ├── pages/HealthCheck.jsx                         components/ (empty)
-        └── components/
+    └── src/                              [seen]  role-aware React SPA
+        ├── auth/                         AuthContext + protected/public route guards
+        ├── api/axiosClient.js            shared API client and Bearer interceptor
+        ├── pages/                        login, reset, profile, health, role dashboards
+        └── components/                   responsive application shell and sidebar
 ```
 
 Notes:
@@ -71,9 +74,9 @@ Notes:
 
 ### package.json (server)
 - Name `university-scheduling-server`, `"type": "module"`, main `src/server.js`.
-- Scripts: `dev` = `nodemon src/server.js`, `start` = `node src/server.js`, `seed` = `node src/seed/seed.js`.
-- Dependencies: bcryptjs ^2.4.3, cors ^2.8.5, dotenv ^16.4.5, express ^4.19.2, jsonwebtoken ^9.0.2, mongoose ^8.5.0, morgan ^1.10.0, nodemailer ^6.9.14, and **`mongodb ^7.6.0` (unnecessary; Mongoose bundles its own driver; recommended to `npm uninstall mongodb`, unconfirmed whether done)**.
-- devDependencies: nodemon ^3.1.4.
+- Scripts: `dev` = `node --watch src/server.js`, `start` = `node src/server.js`, `seed` = `node src/seed/seed.js`.
+- Dependencies: bcryptjs ^2.4.3, cors ^2.8.5, dotenv ^16.4.5, express ^4.19.2, jsonwebtoken ^9.0.2, mongoose ^8.5.0, morgan ^1.10.0, and nodemailer ^10.0.14. Mongoose supplies the MongoDB driver; there is no separate direct `mongodb` dependency.
+- The development server uses Node's built-in watch mode, so no separate watcher dependency is required.
 
 ---
 
@@ -81,7 +84,7 @@ Notes:
 
 - **Three tier:** React SPA, then Express REST API (`/api/<resource>`), then MongoDB through Mongoose.
 - **Vertical slices:** build one end-to-end feature at a time. Each later step may add fields to existing schemas.
-- **Collections that exist today:** `users`, `academicterms`, `courses`, `courseofferings`. **Planned:** schedules, transcripts, preferences, notifications, wallettransactions, otps, activityhistory.
+- **Collections that exist today:** `users`, `passwordresetotps`, `academicterms`, `courses`, `courseofferings`, and schedule-related collections. **Planned:** transcripts, preferences, notifications, wallettransactions, activityhistory.
 - **RBAC:** `requireRole(...permissionRoles)` after `authenticate`. For list/search routes, a scoped-query helper must restrict what a given role can see (planned for the directory step).
 - **Security stack:** JWT (Bearer header, not cookies), bcryptjs (12 rounds), Mongoose validation (Joi optional), Nodemailer (Ethereal in dev; never email real `@guc.edu.eg` addresses from dev).
 - **Why one collection + discriminators** (alternatives rejected): per-role collections (login would query 4 collections, email uniqueness not global, history polymorphic); flat optional fields (no per-role validation); `users` + `studentprofiles` (directory search needs `$lookup`). Discriminators give one query surface, per-role required fields, and global email uniqueness.
@@ -89,7 +92,7 @@ Notes:
 - **Why store gpa AND academicStanding:** the Evaluation DB lists academic standing as a field the evaluator reads; req 8 filters on it; Mongoose virtuals cannot be used in queries. A stored derived field is filterable/indexable.
 - **Why slots are embedded subdocuments on CourseOffering, not a separate collection:** req 22 treats lecture/tutorial/lab groups as owned by one offering and always fetched together with it (req 23: "select an offering to view all of its details and slots"). `remainingCapacity` is a virtual (`maxCapacity - assignedCount`), never stored, so it can never drift from reality — matching the spec's "system-calculated remaining capacity" wording.
 - **Express app wiring (`app.js`):** CORS (`origin: CLIENT_ORIGIN || http://localhost:5173`, `credentials: true`; credentials is unnecessary since Bearer tokens are used, harmless), `express.json()`, `morgan` (`combined` in production, `dev` otherwise). Routes: `/api/health`, `/api/auth`, `/api/terms`, `/api/courses`, `/api/offerings`. Then `notFound`, then `errorHandler` (must stay last). New routers get mounted here under `/api/<resource>`.
-- **Server start (`server.js`):** `import "dotenv/config"`, `await connectDB()` then `app.listen(PORT || 5000)`; on failure logs and `process.exit(1)`.
+- **Server start (`server.js`):** `import "dotenv/config"`, `await connectDB()` then `app.listen(PORT || 5000)`; the current development environment sets `PORT=5001` to avoid macOS services that commonly occupy 5000. On failure the server logs and exits.
 - **DB connect (`config/db.js`):** `connectDB()` throws if `MONGO_URI` is unset, registers connected/error/disconnected log listeners, then `mongoose.connect(uri)`.
 
 ---
@@ -432,7 +435,7 @@ Only `save()`/`create()` and `findOneAndUpdate`/`findByIdAndUpdate` keep standin
 
 | Key | Purpose | Notes |
 |---|---|---|
-| `PORT` | API port | `5000` |
+| `PORT` | API port | `5001` in the current development setup (`5000` code fallback) |
 | `CLIENT_ORIGIN` | CORS origin | `http://localhost:5173` |
 | `MONGO_URI` | Atlas connection | must include `/university_scheduling` before the `?`; password was leaked in an earlier chat and **must be rotated** (confirm done) |
 | `JWT_SECRET` | JWT signing | required, else login throws 500 |
@@ -440,7 +443,7 @@ Only `save()`/`create()` and `findOneAndUpdate`/`findByIdAndUpdate` keep standin
 
 Hygiene: file is saved with Windows CRLF line endings (works with dotenv; use LF if odd trailing-`\r` bugs appear). Confirm `.env` is in `.gitignore`. Nodemailer/Ethereal credentials will be added in the OTP step.
 
-Commands (from `server/`): `npm run dev` (nodemon), `npm start`, `npm run seed`.
+Commands (from `server/`): `npm run dev` (Node watch mode), `npm start`, `npm run seed`.
 
 ---
 
@@ -560,7 +563,7 @@ Sheet "MET and DMET Curriculum". Per semester blocks (1st to 6th+, then majors).
 - Only page so far: `pages/HealthCheck.jsx` calling `GET /api/health`.
 - Role-based UI must key off `user.permissionRole` from the login/`/me` response.
 - Every page needs an in-app way back (breadcrumb/back button/menu); consistent tables, buttons, spacing; inline error feedback and loading states (UX rubric).
-- Dev ports: client `5173`, API `5000`.
+- Dev ports: client `5173`, API `5001` in the current environment.
 
 ### 9.1 Frontend Design System & UI Consistency
 The frontend uses a strict, lightweight **Notion-style** design system. To maintain visual consistency and achieve high marks on the UX/UI rubric, **you MUST use the predefined CSS variables and classes.** Do not hardcode HEX colors, custom border radii, or ad-hoc margins in individual components.

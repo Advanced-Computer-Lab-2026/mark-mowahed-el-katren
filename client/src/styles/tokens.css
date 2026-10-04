@@ -18,6 +18,13 @@
     --c-success: #0f7b6c;
     --c-warning: #d9730d;
     --c-danger: #e03e3e;
+    --c-brand-deep: #13213d;
+    --c-brand-mid: #173866;
+    --c-brand-teal: #16556b;
+    --c-brand-reset: #263b69;
+    --c-brand-reset-end: #315f72;
+    --c-brand-highlight: #9ed8ff;
+    --c-brand-profile: #496fbd;
 
     /* Calendar session types */
     --c-lecture: #2383e2; /* blue */
@@ -49,6 +56,21 @@
     --warning-soft: rgba(217, 115, 13, 0.1);
     --danger: var(--c-danger);
     --danger-soft: rgba(224, 62, 62, 0.1);
+    --auth-text: #eef4ff;
+    --auth-text-82: rgba(238, 244, 255, 0.82);
+    --auth-text-72: rgba(238, 244, 255, 0.72);
+    --auth-text-62: rgba(238, 244, 255, 0.62);
+    --auth-text-50: rgba(238, 244, 255, 0.5);
+    --auth-surface-20: rgba(255, 255, 255, 0.2);
+    --auth-surface-14: rgba(255, 255, 255, 0.14);
+    --auth-surface-10: rgba(255, 255, 255, 0.1);
+    --auth-ring-1: rgba(255, 255, 255, 0.025);
+    --auth-ring-2: rgba(255, 255, 255, 0.018);
+    --auth-blue-glow: rgba(85, 145, 255, 0.28);
+    --auth-blue-glow-soft: rgba(85, 145, 255, 0.24);
+    --auth-green-glow: rgba(48, 206, 169, 0.16);
+    --overlay: rgba(20, 35, 60, 0.28);
+    --sidebar-shadow: rgba(20, 35, 60, 0.12);
 
     --session-lecture: var(--c-lecture);
     --session-tutorial: var(--c-tutorial);

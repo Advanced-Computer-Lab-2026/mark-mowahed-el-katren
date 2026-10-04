@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import axiosClient from "../api/axiosClient.js";
+import axiosClient, { API_BASE_URL } from "../api/axiosClient.js";
 
 /**
  * Placeholder landing page for the scaffold step. It calls GET /api/health
@@ -52,7 +52,7 @@ export default function HealthCheck() {
                     <p>
                         <span className="status-dot down" />
                         Could not reach the API at{" "}
-                        <code>{import.meta.env.VITE_API_URL || "http://localhost:5000/api"}</code>.
+                        <code>{API_BASE_URL}</code>.
                         Make sure the server is running (<code>npm run dev</code> in{" "}
                         <code>/server</code>).
                     </p>
