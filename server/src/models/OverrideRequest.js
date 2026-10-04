@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-const OVERRIDE_TYPES = ["capacity", "prerequisite", "time_conflict"];
+export const OVERRIDE_TYPES =["capacity", "prerequisite", "time_conflict"];
 const OVERRIDE_STATUSES = ["pending", "approved", "rejected"];
 
 const overrideRequestSchema = new mongoose.Schema(
