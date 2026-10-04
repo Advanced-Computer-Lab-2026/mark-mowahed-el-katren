@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { API_BASE_URL } from "../api/axiosClient.js";
+import { useAuth } from "../auth/AuthContext.jsx";
 import "./StudentDashboard.css"; // Reuse styling
 
 export default function CoordinatorDashboard() {
-    const [token, setToken] = useState(localStorage.getItem("coordinator_token") || "");
+    const { token } = useAuth();
     const [studentId, setStudentId] = useState("");
     const [scheduleGroupId, setScheduleGroupId] = useState("");
     const [message, setMessage] = useState(null);
@@ -12,10 +14,8 @@ export default function CoordinatorDashboard() {
         e.preventDefault();
         setMessage(null);
         setError(null);
-        localStorage.setItem("coordinator_token", token);
-
         try {
-            const res = await fetch(`http://localhost:5000/api/schedules/students/${studentId}/standard-group`, {
+            const res = await fetch(`${API_BASE_URL}/schedules/students/${studentId}/standard-group`, {
                 method: "PUT",
                 headers: {
                     "Content-Type": "application/json",
@@ -41,20 +41,6 @@ export default function CoordinatorDashboard() {
             <div className="card" style={{padding: '30px', width: '100%'}}>
                 <h2 style={{marginBottom: '20px'}}>Coordinator Dashboard (Dev)</h2>
                 
-                <div style={{marginBottom: '20px'}}>
-                    <label style={{display: 'block', marginBottom: '5px'}}>Coordinator Token</label>
-                    <input 
-                        type="password" 
-                        placeholder="Paste Coordinator Bearer Token" 
-                        value={token}
-                        onChange={(e) => setToken(e.target.value)} 
-                        className="form-control"
-                        style={{width: '100%', padding: '10px', borderRadius: '4px', border: '1px solid #ddd'}}
-                    />
-                </div>
-
-                <hr style={{margin: '20px 0', borderColor: '#eee'}} />
-
                 <h3 style={{marginBottom: '15px'}}>Assign Normal Student to Schedule Group (Req 30)</h3>
                 
                 {message && <div style={{padding: '10px', backgroundColor: '#e6fffa', color: '#047481', borderRadius: '4px', marginBottom: '15px'}}>{message}</div>}

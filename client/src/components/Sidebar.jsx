@@ -1,20 +1,37 @@
+import { useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Calendar, BookOpen, AlertCircle, Clock, Settings, LogOut } from "lucide-react";
+import { BookOpen, Calendar, LayoutDashboard, LogOut, UserRound, X } from "lucide-react";
+import { useAuth } from "../auth/AuthContext.jsx";
 
-export default function Sidebar() {
-    const navItems = [
-        { path: "/student", label: "My Schedule", icon: Calendar },
-        { path: "/advisor", label: "Advisor Dashboard", icon: BookOpen },
-        { path: "/coordinator", label: "Coordinator Dashboard", icon: Settings },
-    ];
+export default function Sidebar({ open, onClose }) {
+    const { user, logout } = useAuth();
+    const [loggingOut, setLoggingOut] = useState(false);
+    const navItems = [];
+
+    if (["normal_student", "advising_student"].includes(user.permissionRole)) {
+        navItems.push({ path: "/student", label: "My schedule", icon: Calendar });
+    }
+    if (user.permissionRole === "advisor") {
+        navItems.push({ path: "/advisor", label: "Advisor dashboard", icon: BookOpen });
+    }
+    if (user.permissionRole === "coordinator") {
+        navItems.push({ path: "/coordinator", label: "Coordinator dashboard", icon: LayoutDashboard });
+    }
+    navItems.push({ path: "/profile", label: "My profile", icon: UserRound });
+
+    async function handleLogout() {
+        setLoggingOut(true);
+        await logout();
+    }
 
     return (
-        <aside className="sidebar">
+        <aside className={`sidebar ${open ? "sidebar-open" : ""}`}>
             <div className="sidebar-brand">
                 <div className="brand-logo">
                     <BookOpen size={20} className="accent-color" />
                 </div>
                 <span className="brand-name">EduSched</span>
+                <button className="sidebar-close" type="button" aria-label="Close navigation" onClick={onClose}><X size={20} /></button>
             </div>
             
             <nav className="sidebar-nav">
@@ -35,14 +52,14 @@ export default function Sidebar() {
                 })}
             </nav>
 
+            <div className="sidebar-account">
+                <span className="sidebar-account-avatar">{user.fullName.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</span>
+                <div><strong>{user.fullName}</strong><span>{user.email}</span></div>
+            </div>
             <div className="sidebar-footer">
-                <button className="nav-item">
-                    <Settings size={18} />
-                    <span>Settings</span>
-                </button>
-                <button className="nav-item danger">
+                <button className="nav-item danger" type="button" onClick={handleLogout} disabled={loggingOut}>
                     <LogOut size={18} />
-                    <span>Log out</span>
+                    <span>{loggingOut ? "Signing out…" : "Log out"}</span>
                 </button>
             </div>
         </aside>
