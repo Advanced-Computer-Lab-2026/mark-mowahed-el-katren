@@ -1,4 +1,9 @@
 import "dotenv/config";
+import dns from "node:dns";
+
+// Node on Windows can fail SRV lookups for mongodb+srv:// URIs (querySrv ECONNREFUSED);
+// use public resolvers so the Atlas connection string resolves.
+dns.setServers(["8.8.8.8", "1.1.1.1"]);
 import app from "./app.js";
 import { connectDB } from "./config/db.js";
 

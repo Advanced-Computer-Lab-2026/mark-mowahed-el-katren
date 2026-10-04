@@ -1,7 +1,7 @@
 # CLAUDE.md: University Scheduling System (GUC / MET)
 
 > Purpose: give any AI agent or new chat the full project context so it does NOT need to re-read the whole repo.
-> Status snapshot: **Requirements 1-4 are DONE and tested end to end.** This includes GUC-only login with no sign-up, email OTP password reset, session-revoking logout, and a complete role-aware profile UI. The reset code is single-use, bcrypt-hashed, expires after 10 minutes, allows five attempts, and has a 60-second resend cooldown. `/api/auth/me` includes an advising student's populated advisor and every student's latest schedule status. **Step 4 (course catalogue, reqs 18-21) is implemented**: curriculum-grounded `Course` model plus admin CRUD with hours, per-major semester overrides and prerequisite integrity (see section 3b). It was verified against an in-memory stand-in for Mongoose, not real Mongoose; items marked *unverified* in section 3b still need a Postman check. The course seed (all CS/DMET courses + 10 electives) and requirement 128 (CSV import) are still pending. **Course offerings (reqs 22, 23, 25, 26, 27) are DONE and manually tested end-to-end against real Course and AcademicTerm data** — create, list/view, update (with clash detection and majorScope enforcement), delete (offering or slot, blocked while students are assigned), and publish/unpublish. See section 3c.
+> Status snapshot: **Requirements 1-4 are DONE and tested end to end.** This includes GUC-only login with no sign-up, email OTP password reset, session-revoking logout, and a role-aware profile UI. The reset code is single-use, bcrypt-hashed, expires after 10 minutes, allows five attempts, and has a 60-second resend cooldown. `/api/auth/me` includes an advising student's populated advisor and every student's latest schedule status. **Step 4 (course catalogue, reqs 18-21) is implemented**: curriculum-grounded `Course` model plus admin CRUD with hours, per-major semester overrides and prerequisite integrity (see section 3b); it was verified with an in-memory Mongoose stand-in, not real Mongoose. The all-course/elective seed and requirement 128 CSV import remain pending. **Course offerings (reqs 22, 23, 25, 26, 27) are DONE and manually tested end-to-end** against real Course and AcademicTerm data; see section 3c. **Requirements 30-34 have backend/frontend implementations** described in section 14; check the listed verification caveats before calling them fully verified. **Advisor-facing advising-student list, search, filters and details (reqs 50-53, Dev 4A) are implemented on the backend** (section 3d); that backend passed import/unit checks but has not yet been run against the database in this environment, and the dedicated frontend page is not built yet. Use the requirement table and feature sections below for current statuses; do not infer that all unlisted requirements are unstarted.
 > Keep this file updated at the end of every step (see "How to maintain this file" at the bottom).
 
 ---
@@ -46,7 +46,10 @@ university-scheduling-system/
 │       │   ├── health.controller.js      [not reviewed]  (needs `import mongoose from "mongoose"`)
 │       │   ├── auth.controller.js        [seen]  login, logout, forgot/reset password, enriched getMe
 │       │   ├── courses.controller.js     [seen]  admin CRUD for the course catalogue (reqs 18-21)
-│       │   └── offerings.controller.js   [seen]  create/list/get/update/delete/publish/unpublish for course offerings (reqs 22, 23, 25, 26, 27)
+│       │   ├── offerings.controller.js   [seen]  create/list/get/update/delete/publish/unpublish for course offerings (reqs 22, 23, 25, 26, 27)
+│       │   └── advisingStudents.controller.js [seen]  `listAdvisingStudents` (reqs 50-52: list, `?q=` search, combinable filters) and `getAdvisingStudent` (req 53: details); Dev 4A
+│       ├── utils/
+│       │   └── workflowStatus.js         [seen]  `deriveWorkflowStatus({ schedule, pendingOverrides })` and `deriveScheduleStatus(schedule)`; derived, never stored (Dev 4A)
 │       ├── services/
 │       │   ├── courseLookup.js           [seen]  single-seam wrapper (`findCourseById`) around `Course.findById`; includes an `isValidObjectId` guard so a malformed id returns null (404) instead of throwing a CastError (500)
 │       │   └── email.service.js          [seen]  SMTP/JSON delivery for password-reset codes
@@ -57,7 +60,8 @@ university-scheduling-system/
 │       │   ├── health.routes.js          [not reviewed]  GET /api/health
 │       │   ├── auth.routes.js            [seen]  /api/auth/*
 │       │   ├── courses.routes.js         [not reviewed]  /api/courses/* (administrator guard; mounted in app.js)
-│       │   └── offerings.routes.js       [seen]  /api/offerings/* (administrator guard; mounted in app.js)
+│       │   ├── offerings.routes.js       [seen]  /api/offerings/* (administrator guard; mounted in app.js)
+│       │   └── advisingStudents.routes.js [seen] /api/advising-students/* (advisor guard + `requireAdvisorInSystem`; mounted in app.js)
 │       └── seed/seed.js                  [seen]  `npm run seed`
 └── client/
     └── src/                              [seen]  role-aware React SPA
@@ -91,9 +95,9 @@ Notes:
 - **Why `studentType` is a data field, not a role:** both student types share nearly the same schema; type is filtered together with other student fields (reqs 4, 6, 8); the spec does not say it changes per term; keeps the door open if it does. Req 6 lists both types together ("all GUC students"), so one `role: "student"` query returns both.
 - **Why store gpa AND academicStanding:** the Evaluation DB lists academic standing as a field the evaluator reads; req 8 filters on it; Mongoose virtuals cannot be used in queries. A stored derived field is filterable/indexable.
 - **Why slots are embedded subdocuments on CourseOffering, not a separate collection:** req 22 treats lecture/tutorial/lab groups as owned by one offering and always fetched together with it (req 23: "select an offering to view all of its details and slots"). `remainingCapacity` is a virtual (`maxCapacity - assignedCount`), never stored, so it can never drift from reality — matching the spec's "system-calculated remaining capacity" wording.
-- **Express app wiring (`app.js`):** CORS (`origin: CLIENT_ORIGIN || http://localhost:5173`, `credentials: true`; credentials is unnecessary since Bearer tokens are used, harmless), `express.json()`, `morgan` (`combined` in production, `dev` otherwise). Routes: `/api/health`, `/api/auth`, `/api/terms`, `/api/courses`, `/api/offerings`. Then `notFound`, then `errorHandler` (must stay last). New routers get mounted here under `/api/<resource>`.
-- **Server start (`server.js`):** `import "dotenv/config"`, `await connectDB()` then `app.listen(PORT || 5000)`; the current development environment sets `PORT=5001` to avoid macOS services that commonly occupy 5000. On failure the server logs and exits.
-- **DB connect (`config/db.js`):** `connectDB()` throws if `MONGO_URI` is unset, registers connected/error/disconnected log listeners, then `mongoose.connect(uri)`.
+- **Express app wiring (`app.js`):** CORS (`origin: CLIENT_ORIGIN || http://localhost:5173`, `credentials: true`; credentials are unnecessary for Bearer-token auth but harmless), `express.json()`, and `morgan` (`combined` in production, `dev` otherwise). Routes currently include `/api/health`, `/api/auth`, `/api/terms`, `/api/courses`, `/api/offerings`, `/api/schedules`, `/api/overrides`, and `/api/advising-students`. Then `notFound`, then `errorHandler` (must stay last). New routers get mounted here under `/api/<resource>`.
+- **Server start (`server.js`):** loads dotenv, sets public DNS servers for Windows SRV lookup failures with `mongodb+srv://` URIs, calls `connectDB()`, then listens on `PORT || 5000`. The current development setup uses `PORT=5001`; on failure the server logs and exits.
+- **DB connect (`config/db.js`):** `connectDB()` throws if `MONGO_URI` is unset, registers connected/error/disconnected log listeners, then calls `mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 })` so an unreachable database fails promptly with an error.
 
 ---
 
@@ -308,6 +312,63 @@ Every single-id lookup (`AcademicTerm.findById`, `CourseOffering.findById`, the 
 
 ---
 
+## 3d. Advising students (advisor view): `/api/advising-students` (Dev 4A)
+
+Requirements 50, 51, 52, 53. **No new collection and no new stored fields**: everything shown is read from `users` (advising students), `studentschedules` and `overriderequests`, and the workflow values are derived on every request. Files: `controllers/advisingStudents.controller.js`, `routes/advisingStudents.routes.js`, `utils/workflowStatus.js`, mounted in `app.js` as `/api/advising-students`.
+
+### 3d.1 Access
+All routes use `authenticate`, `requireRole("advisor")` and `requireAdvisorInSystem`. **Any advisor in the advising system can see every advising student, including students assigned to other advisors** (spec: reqs 50-53). Normal students are never exposed: the queries are always scoped to `studentType: "advising"`. Inactive advising students are **included** (`isActive: false` is returned); the spec says "all advising students". Coordinators and administrators get 403 here (their student directory is reqs 6-9, not built yet).
+
+### 3d.2 Endpoints
+
+| Method | Path | Success | Errors |
+|---|---|---|---|
+| GET | `/` | `200 { students: [row] }` sorted by `studentId` | `400` invalid query value, `401`, `403` |
+| GET | `/:id` | `200 { student }` | `404` malformed id, unknown id, or id of a non-advising student; `401`, `403` |
+
+**List query parameters** (all optional; they combine with each other and with `q`; omitting one clears it; a repeated or non-string value such as `?major=CS&major=DMET` is a 400):
+
+| Param | Req | Values | Notes |
+|---|---|---|---|
+| `q` | 51 | text, max 100 chars | case-insensitive partial match on `studentId`, `fullName` or `email`; trimmed, blank means no search; regex characters are escaped |
+| `advisor` | 52 | `me`, `none`, or an advisor id | `me` is the "My assigned students" shortcut; `none` = unassigned; a malformed id is 400 |
+| `major` | 52 | `CS`, `DMET`, `none` | `none` = undeclared (`major: null`) |
+| `reason` | 52 | `probation`, `transfer`, `undeclared_major` | see 3d.3 |
+| `scheduleStatus` | 52 | `not_started`, `draft`, `ready_for_student_review`, `processed` | from the student's latest `StudentSchedule` |
+| `pendingRequestType` | 52 | `capacity`, `prerequisite`, `time_conflict` | from pending `OverrideRequest`s (`OVERRIDE_TYPES` is now exported from `OverrideRequest.js` so the filter cannot drift from the model) |
+
+An invalid enum value returns `400` with the allowed values listed. `advisor`, `major` and `reason` are applied in the student query; `scheduleStatus` and `pendingRequestType` come from other collections, so they are applied to the built rows (fine at this scale).
+
+**List row:** `_id`, `studentId`, `fullName`, `email`, `major`, `currentSemester`, `isActive`, `advisor` (`{ _id, fullName, email }` or `null`), `advisingReasons` (array of labels), `scheduleStatus`, `pendingRequestTypes`, `workflowStatus`, `blockingStep`, `lastUpdatedAt`.
+
+**Details (`/:id`):** the list row plus `gpa`, `academicStanding`, `faculty`, `isTransfer`, `transferNote`, `schedule` (`{ _id, status, academicTerm: { academicYear, season }, courseCount, readyForReviewAt, updatedAt }` or `null`) and `pendingRequests` (`[{ _id, type, reason, course: { canonicalCode, title }, createdAt }]`). Later requirements (54 academic history, 57 preferences, 59 allowance and bachelor-project eligibility, 61 mandatory candidates) add their own sections to this response.
+
+### 3d.3 Derived values
+- **Advising reasons (derived, not stored):** Probation = `academicStanding === "Probation"`; Transfer = `isTransfer`; Undeclared major = `major` is null. **Not supported yet:** "more than two failed courses in a season" and "unattended courses" (need transcripts, req 54). Add them to `ADVISING_REASONS` and `deriveAdvisingReasons` in the controller when transcripts exist.
+- **Workflow status and blocking step** (`utils/workflowStatus.js`, derived on every request, never stored on `User`): any pending override gives **Change Request Pending** (blocking step: advisor decision on the override request); otherwise no schedule gives **Not Started**; schedule `draft` gives **Draft**; `ready_for_student_review` gives **Ready for Student Review**; `processed` gives **Processed** (blocking step "None"). **Not derivable yet (Sprint 2 data):** Pending Approval, Awaiting Payment Choice, Deferred to Next Installment, Ready to Process, Reopened. Extend `deriveWorkflowStatus` when those models exist.
+- **Latest schedule** = the student's `StudentSchedule` with the newest `updatedAt` (one per student per term).
+- **`lastUpdatedAt`** = the latest of the student's own `updatedAt`, their latest schedule's `updatedAt` and their pending overrides' `updatedAt`. **Assumption:** falling back to the student's `updatedAt` when there is no schedule or request is not in the spec.
+
+### 3d.4 Known gaps
+- **Frontend not built.** Needs an advising-students page (table, search box, filters, "My assigned students" button) and a details page with its own way back to the list; see section 9 rules. It also needs the same dev token-paste input the other dashboards use until a login page exists.
+- **`reason=transfer` returns nothing against the current seed** (no seeded student has `isTransfer: true`).
+- **`scheduleStatus` and `pendingRequestType` show only `not_started`/empty against the current seed** unless a `StudentSchedule` or `OverrideRequest` is created for a student.
+- **Not run against the database by the author:** verified by syntax check, app import and a unit check of the status derivation only (the dev machine could not reach Atlas; see section 7). Run the checklist in 3d.5.
+
+### 3d.5 Manual test checklist (Postman, advisor token: `ahmed.advisor@guc.edu.eg` / `Password123!`)
+1. `GET /api/advising-students`: 10 students sorted by `studentId`, including ones assigned to other advisors; Lina Hossam has `advisor: null`; Seif and Ziad have `isActive: false`.
+2. `?q=nora`: Nora Nabil only; `?q=64-123`: Nora and Karim; `?q=zzz`: empty; `?q=%20`: all 10; `?q=.*`: empty, no crash; 101-character `q`: 400.
+3. `?advisor=me`: Nora, Adam; `?advisor=none`: Lina; `?advisor=abc`: 400.
+4. `?major=none`: Nora, Karim, Farah; `?major=CS`: Yassin, Adam, Seif, Ziad; `?major=Math`: 400 listing allowed values.
+5. `?reason=probation`: Karim, Maya, Jana, Ziad; `?reason=undeclared_major&advisor=me`: Nora (combined); `?reason=probation&q=a`: combined with search.
+6. `?scheduleStatus=not_started`: everyone until schedules exist.
+7. `GET /:id` for Karim (use `_id`, not `studentId`): 200, advisor Mariam (opened by Ahmed), `advisingReasons: ["Probation"]`, `workflowStatus: "Not Started"`, `schedule: null`, `pendingRequests: []`.
+8. `GET /abc`: 404; a valid but unknown id: 404; the `_id` of a normal student: 404.
+9. Guards: no Authorization header gives 401; a student token gives 403; `laila.advisor@guc.edu.eg` (not in the advising system) gives 403 "This advisor is not in the advising system."; coordinator token gives 403.
+10. Create a pending `POST /api/overrides` as an advising student with an assigned advisor, then re-open that student with the advisor token: `pendingRequests` has one item and `workflowStatus` is `Change Request Pending`; `?pendingRequestType=capacity` includes them.
+
+---
+
 ## 4. Auth system
 
 ### 4.1 Endpoints (all under `/api/auth`)
@@ -469,6 +530,8 @@ Only `save()`/`create()` and `findOneAndUpdate`/`findByIdAndUpdate` keep standin
 
 Client variable: `VITE_API_URL` overrides the shared Axios base URL; it defaults to `http://localhost:5001/api`. Only variables prefixed with `VITE_` are exposed to the browser, so never put mail, JWT, or database secrets there.
 
+**Atlas on some Windows networks (known issue, seen on a phone hotspot):** a `mongodb+srv://` URI needs both an SRV and a TXT DNS lookup. Node's default resolver can fail SRV with `querySrv ECONNREFUSED`; `dns.setServers` in `server.js` fixes SRV, but TXT lookups may still be blocked or time out. If that happens, use the standard `mongodb://host1,host2,host3/university_scheduling?...` connection string from Atlas, which avoids DNS lookups. Also add your current IP under Atlas Network Access (it may change between networks).
+
 Hygiene: the server `.env` is saved with Windows CRLF line endings (works with dotenv; use LF if odd trailing-`\r` bugs appear). Confirm `.env` files are in `.gitignore`. With no `SMTP_HOST`, development uses JSON transport and prints the reset code to the server console for local testing; it does not send a real email. Configure SMTP to verify actual inbox delivery before production deployment.
 
 Commands (from `server/`): `npm run dev` (Node watch mode), `npm start`, `npm run seed`.
@@ -523,10 +586,10 @@ Legend: DONE = implemented and tested; PART = partially; blank = not started.
 | 33 | 30 | Students | Select registered course to see slot details | 2 | |
 | 34 | 30,31 | Normal Student | View eligible destination groups + weekly schedules for whole-schedule swap (read only in Sprint 1) | 2 | |
 | 49 | 30 | Students | Download/print processed schedule | 2 | |
-| 50 | 1 | Advisor | View list of advising students | 2 | |
-| 51 | 49 | Advisor | Search advising student by ID/name/email | 2 | |
-| 52 | 49 | Advisor | Filter by advisor, major, advising reason, schedule status, pending-request type | 2 | |
-| 53 | 49,50,51 | Advisor | Open an advising student's details | 2 | |
+| 50 | 1 | Advisor | View list of advising students | 2 | PART (backend DONE: any advisor in the advising system lists all advising students with assigned advisor, workflow status, blocking step and last update; frontend not built; see 3d) |
+| 51 | 49 | Advisor | Search advising student by ID/name/email | 2 | PART (backend DONE: `?q=`; frontend not built; see 3d) |
+| 52 | 49 | Advisor | Filter by advisor, major, advising reason, schedule status, pending-request type | 2 | PART (backend DONE, combinable, "my students" via `advisor=me`; advising reasons limited to probation/transfer/undeclared major until transcripts exist; frontend not built; see 3d) |
+| 53 | 49,50,51 | Advisor | Open an advising student's details | 2 | PART (backend DONE: profile, advisor, reasons, schedule, pending requests; later reqs 54-61 add sections; frontend not built; see 3d) |
 | 54 | 1 | Adv Student/Advisor/Coord | Academic history: completed (with grades), current, remaining courses | 3 | |
 | 55 | 53 | same | Pick attended academic year, view transcript | 3 | |
 | 56 | 54 | same | Download transcript as PDF | 3 | |
@@ -620,6 +683,7 @@ The frontend uses a strict, lightweight **Notion-style** design system. To maint
 | 4 | Course catalogue: model-first from curriculum CSV, then admin CRUD `GET/POST/PUT/DELETE /api/courses` under `administrator` guard; keep requirement 128 separate and deferred | 18-21 | CRUD DONE (model + controller revised, stand-in tested; Postman checklist in 3b.5). **Remaining:** seed all CS/DMET courses + 10 electives from the curriculum in prerequisite order (Evaluation DB); req 128 CSV import stays deferred |
 | 4b | Academic terms: `models/AcademicTerm.js`, admin CRUD | 16-17 | DONE, tested manually (real dates created via Postman during 2B's offering testing) |
 | 2B | Course offerings: model, CRUD, clash detection (within-offering only), majorScope enforcement, publish/unpublish | 22, 23, 25, 26, 27 | **DONE, tested end-to-end against real Course/AcademicTerm data (see 3c.5 for the full Postman checklist, all passing).** Two documented gaps remain for later steps: cross-offering clash detection (needs a shared lookup once schedules/more offerings exist) and the unpublish-vs-active-schedule guard (needs the Schedule model from reqs 28-30). Both have `TODO`s in code and are written up in `docs/schema-agreement.md` |
+| 4A | Advising students (advisor view): `/api/advising-students` list, search, combinable filters, details; workflow status derived from schedules + overrides | 50-53 | **Backend DONE (see 3d, checklist 3d.5); frontend pending.** Remaining: advising-students page + details page, then extend reasons (needs req 54 transcripts) and workflow statuses (needs Sprint 2 data) |
 | 5 | Notifications collection + list/mark read (use `notifications` collection, not User fields) | 5 | |
 | 6 | Student directory: `GET /students`, `GET /students/:id`; scoped-query helper; search (ID/name/email); filters incl. `academicStanding`, `studentType`, `isActive` | 6-9 | |
 | 7 | Advisor management: add/remove advisor by email, assign/reassign (writes `advisorHistory`), email on add/remove, student sees advisor | 11-15 | |
@@ -643,6 +707,10 @@ Per-step checklist pattern: schema/model change, controller, route, mount in `ap
 11. `DMET 502` is semester 5 for DMET and 7 for CS. Is a default semester plus `majorSemesterOverrides` acceptable to the evaluator, or is a single `recommendedSemester` per course expected?
 12. Should `CHEMp`/`CHEMt` and `PHYSp`/`PHYSt` stay as four separate catalogue courses (current sheet reading) or be merged into `CHEM 102` and `PHYS 301` now that hours are modelled?
 13. Does req 25's "must not create a timetable conflict" mean within one offering's own slots only, or across every offering in a term? Currently only within-offering clashes are checked (see 3c.3); cross-offering checking needs a decision and a shared slot lookup.
+
+14. Reqs 50-53: should inactive advising students appear in the advisor's list? Currently yes (returned with `isActive: false`), because the spec says "all advising students".
+15. Req 52 advising reasons "more than two failed courses in a season" and "unattended courses" cannot be derived until transcripts exist (req 54, owned by another dev). Who supplies the failed/unattended course data, and in what shape?
+16. Req 6/50 workflow statuses beyond Not Started, Draft, Ready for Student Review, Change Request Pending and Processed (Pending Approval, Awaiting Payment Choice, Deferred to Next Installment, Ready to Process, Reopened) depend on Sprint 2 models; `deriveWorkflowStatus` must be extended then.
 
 Other spec quirks: req 13's "Depends on" cell is a corrupted date; reqs 35-37 (swaps) are Sprint 2, only the read-only view (req 34) is Sprint 1.
 
@@ -694,3 +762,21 @@ Dev 3B has successfully built and merged the full stack implementation of Requir
    - **Req 32 (Credit Hours):** 100% complete. Fetches `GET /api/schedules/me/courses`, calculates sum, and dynamically injects `totalCreditHours` into the Registration Status sidebar on the Student Dashboard.
    - **Req 33 (Course Details):** 100% complete. clicking any course block on the calendar opens a dynamic modal fetching `GET /api/schedules/me/courses/:offeringId` to list exact room/time details and credits.
    - **Req 34 (Swap Options):** 100% complete. The Student Dashboard has a "View Swap Options" button which fetches `GET /api/schedules/me/swap-options` and renders the alternative schedules strictly filtered by identical course-loads.
+
+---
+
+## 15. Recent Work by Dev 4A (Reqs 50-53: Advising Students, Advisor View)
+
+Backend implemented, reviewed by import and unit checks, **not yet run against the database in the author's environment** (Atlas was unreachable, see section 7). Full detail, endpoints, derived-value rules and the Postman checklist are in **section 3d**.
+
+### Backend Implementation
+1. **Controller:** `advisingStudents.controller.js` with `listAdvisingStudents` (reqs 50-52) and `getAdvisingStudent` (req 53). Search (`q`) and filters (`advisor`, `major`, `reason`, `scheduleStatus`, `pendingRequestType`) are query parameters on the same `GET /` endpoint and combine freely. Invalid values return 400 with the allowed values; malformed ids return 404 (guarded with `mongoose.isValidObjectId`).
+2. **Routes:** `advisingStudents.routes.js` behind `authenticate`, `requireRole("advisor")`, `requireAdvisorInSystem`; mounted in `app.js` as `/api/advising-students`.
+3. **Derivation:** `utils/workflowStatus.js` derives workflow status, blocking step and schedule status from `StudentSchedule` and pending `OverrideRequest`s. Nothing new is stored on `User`.
+4. **Small edits to other files:** `export` added to `OVERRIDE_TYPES` in `OverrideRequest.js` (Dev 3B's file, so the filter values cannot drift from the model; tell Dev 3B when merging). `config/db.js` now passes `serverSelectionTimeoutMS: 10000`; `server.js` sets public DNS servers (see section 2 and section 7).
+
+### Frontend Implementation
+Not started. Planned: an advising-students page (table, search, filters, "My assigned students"), a details page with its own back link to the list, a route and sidebar link, using only `tokens.css`/`base.css` classes (section 9.1), and the shared AuthProvider/session flow described in section 4. `AdvisorDashboard.jsx` (overrides, Dev 3B) is left untouched.
+
+### Remaining
+Frontend for reqs 50-53; add the two missing advising reasons once req 54 transcripts exist; extend `deriveWorkflowStatus` with Sprint 2 states; run the 3d.5 checklist and fix anything it finds.

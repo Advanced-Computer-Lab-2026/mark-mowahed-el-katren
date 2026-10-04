@@ -1,19 +1,17 @@
 import { useState, useEffect } from "react";
 import { CheckCircle2, XCircle, Clock, AlertCircle } from "lucide-react";
-import { API_BASE_URL } from "../api/axiosClient.js";
-import { useAuth } from "../auth/AuthContext.jsx";
 import "./AdvisorDashboard.css";
 
 export default function AdvisorDashboard() {
-    const { token } = useAuth();
     const [overrides, setOverrides] = useState([]);
+    const [token, setToken] = useState(localStorage.getItem("advisor_token") || "");
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
 
     const fetchOverrides = async (authToken) => {
         setLoading(true); setError(null);
         try {
-            const res = await fetch(`${API_BASE_URL}/overrides/advisor`, {
+            const res = await fetch("http://localhost:5000/api/overrides/advisor", {
                 headers: { Authorization: `Bearer ${authToken}` }
             });
             if (!res.ok) throw new Error("Failed to fetch overrides. Check token.");
@@ -27,12 +25,15 @@ export default function AdvisorDashboard() {
     };
 
     useEffect(() => {
-        if (token) fetchOverrides(token);
+        if (token) {
+            localStorage.setItem("advisor_token", token);
+            fetchOverrides(token);
+        }
     }, [token]);
 
     const handleAction = async (id, action) => {
         try {
-            const res = await fetch(`${API_BASE_URL}/overrides/${id}/resolve`, {
+            const res = await fetch(`http://localhost:5000/api/overrides/${id}/resolve`, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
                 body: JSON.stringify({ action: action === "approved" ? "approve" : "reject" })
@@ -57,7 +58,12 @@ export default function AdvisorDashboard() {
                     <p className="muted">Review and manage student override requests</p>
                 </div>
                 <div className="header-stats" style={{display: 'flex', gap: '15px', alignItems: 'center'}}>
-                    <button className="btn btn-primary" onClick={() => fetchOverrides(token)}>Refresh requests</button>
+                    <input 
+                        type="password" placeholder="Paste Advisor Token" value={token}
+                        onChange={(e) => setToken(e.target.value)} className="form-control"
+                        style={{padding: '5px 10px', borderRadius: '4px', border: '1px solid #ddd'}}
+                    />
+                    <button className="btn btn-primary" onClick={() => fetchOverrides(token)}>Sync API</button>
                     
                     <div className="stat-card" style={{marginLeft: '20px'}}>
                         <span className="stat-value text-warning">{pendingOverrides.length}</span>

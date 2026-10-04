@@ -24,5 +24,5 @@ export async function connectDB() {
         console.warn("[db] disconnected");
     });
 
-    await mongoose.connect(uri);
+    await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });
 }

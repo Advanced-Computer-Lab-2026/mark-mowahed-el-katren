@@ -1,19 +1,17 @@
 import { useState, useEffect } from "react";
 import { AlertCircle, Clock, Calendar as CalendarIcon, X } from "lucide-react";
-import { API_BASE_URL } from "../api/axiosClient.js";
-import { useAuth } from "../auth/AuthContext.jsx";
 import "./StudentDashboard.css";
 
 const days = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
 const timeSlots = ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00"];
 
 export default function StudentDashboard() {
-    const { token } = useAuth();
     const [schedule, setSchedule] = useState([]);
     const [myOverrides, setMyOverrides] = useState([]);
     const [totalCredits, setTotalCredits] = useState(0);
     const [myCourses, setMyCourses] = useState([]);
     const [swapOptions, setSwapOptions] = useState([]);
+    const [token, setToken] = useState(localStorage.getItem("student_token") || "");
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
 
@@ -27,7 +25,7 @@ export default function StudentDashboard() {
         setLoading(true); setError(null);
         try {
             // Fetch Schedule
-            const schedRes = await fetch(`${API_BASE_URL}/schedules/me`, { headers: { Authorization: `Bearer ${authToken}` } });
+            const schedRes = await fetch("http://localhost:5000/api/schedules/me", { headers: { Authorization: `Bearer ${authToken}` } });
             if (schedRes.ok) {
                 const schedData = await schedRes.json();
                 setSchedule(schedData.schedule.sessions.map((session, index) => ({
@@ -49,7 +47,7 @@ export default function StudentDashboard() {
             }
 
             // Fetch Courses (Req 32)
-            const coursesRes = await fetch(`${API_BASE_URL}/schedules/me/courses`, { headers: { Authorization: `Bearer ${authToken}` } });
+            const coursesRes = await fetch("http://localhost:5000/api/schedules/me/courses", { headers: { Authorization: `Bearer ${authToken}` } });
             if (coursesRes.ok) {
                 const coursesData = await coursesRes.json();
                 setTotalCredits(coursesData.totalCreditHours || 0);
@@ -60,7 +58,7 @@ export default function StudentDashboard() {
             }
 
             // Fetch Overrides
-            const overRes = await fetch(`${API_BASE_URL}/overrides/me`, { headers: { Authorization: `Bearer ${authToken}` } });
+            const overRes = await fetch("http://localhost:5000/api/overrides/me", { headers: { Authorization: `Bearer ${authToken}` } });
             if (overRes.ok) {
                 const overData = await overRes.json();
                 setMyOverrides(overData.overrides || []);
@@ -73,13 +71,16 @@ export default function StudentDashboard() {
     };
 
     useEffect(() => {
-        if (token) fetchData(token);
+        if (token) {
+            localStorage.setItem("student_token", token);
+            fetchData(token);
+        }
     }, [token]);
 
     const handleCourseClick = async (offeringId) => {
         if(!offeringId) return;
         try {
-            const res = await fetch(`${API_BASE_URL}/schedules/me/courses/${offeringId}`, { headers: { Authorization: `Bearer ${token}` } });
+            const res = await fetch(`http://localhost:5000/api/schedules/me/courses/${offeringId}`, { headers: { Authorization: `Bearer ${token}` } });
             if(res.ok) {
                 const data = await res.json();
                 setSelectedCourseDetails(data);
@@ -91,7 +92,7 @@ export default function StudentDashboard() {
 
     const fetchSwapOptions = async () => {
         try {
-            const res = await fetch(`${API_BASE_URL}/schedules/me/swap-options`, { headers: { Authorization: `Bearer ${token}` } });
+            const res = await fetch("http://localhost:5000/api/schedules/me/swap-options", { headers: { Authorization: `Bearer ${token}` } });
             if(res.ok) {
                 const data = await res.json();
                 setSwapOptions(data.options || []);
@@ -108,7 +109,7 @@ export default function StudentDashboard() {
     const submitOverride = async (e) => {
         e.preventDefault();
         try {
-            const res = await fetch(`${API_BASE_URL}/overrides`, {
+            const res = await fetch("http://localhost:5000/api/overrides", {
                 method: "POST",
                 headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
                 body: JSON.stringify(overrideForm)
@@ -131,8 +132,13 @@ export default function StudentDashboard() {
                 <div className="section-header">
                     <h3>Weekly Schedule</h3>
                     <div className="calendar-actions" style={{display: 'flex', gap: '10px'}}>
+                        <input 
+                            type="password" placeholder="Paste Student Token here" value={token}
+                            onChange={(e) => setToken(e.target.value)} className="form-control"
+                            style={{padding: '5px 10px', borderRadius: '4px', border: '1px solid #ddd'}}
+                        />
                         <button className="btn btn-primary" onClick={() => fetchData(token)}>
-                            <CalendarIcon size={16} /> Refresh schedule
+                            <CalendarIcon size={16} /> Sync API
                         </button>
                     </div>
                 </div>

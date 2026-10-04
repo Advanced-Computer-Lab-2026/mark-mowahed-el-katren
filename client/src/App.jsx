@@ -1,53 +1,29 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Layout from "./components/Layout";
-import { useAuth } from "./auth/AuthContext.jsx";
-import { getRoleHome } from "./auth/roleHome.js";
-import { ProtectedRoute, PublicOnlyRoute } from "./auth/ProtectedRoute.jsx";
 import StudentDashboard from "./pages/StudentDashboard";
 import AdvisorDashboard from "./pages/AdvisorDashboard";
 import CoordinatorDashboard from "./pages/CoordinatorDashboard";
 import HealthCheck from "./pages/HealthCheck";
-import LoginPage from "./pages/LoginPage.jsx";
-import ForgotPasswordPage from "./pages/ForgotPasswordPage.jsx";
-import ProfilePage from "./pages/ProfilePage.jsx";
-
-function HomeRedirect() {
-    const { user } = useAuth();
-    return <Navigate to={getRoleHome(user?.permissionRole)} replace />;
-}
 
 export default function App() {
     return (
-        <Routes>
-            <Route element={<PublicOnlyRoute />}>
-                <Route path="/login" element={<LoginPage />} />
-            </Route>
-            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-            <Route path="/health" element={<HealthCheck />} />
-
-            <Route element={<ProtectedRoute />}>
+        <BrowserRouter>
+            <Routes>
+                {/* Redirect root to student dashboard temporarily for dev */}
+                <Route path="/" element={<Navigate to="/student" replace />} />
+                
                 <Route element={<Layout />}>
-                    <Route path="/" element={<HomeRedirect />} />
-                    <Route path="/profile" element={<ProfilePage />} />
-
-                    <Route element={<ProtectedRoute allowedRoles={["normal_student", "advising_student"]} />}>
-                        <Route path="/student" element={<StudentDashboard />} />
-                        <Route path="/student/courses" element={<div className="state">Course offerings are being prepared.</div>} />
-                        <Route path="/student/overrides" element={<div className="state">Override requests are available from your schedule.</div>} />
-                        <Route path="/student/history" element={<div className="state">Academic history is being prepared.</div>} />
-                    </Route>
-
-                    <Route element={<ProtectedRoute allowedRoles={["advisor"]} />}>
-                        <Route path="/advisor" element={<AdvisorDashboard />} />
-                    </Route>
-
-                    <Route element={<ProtectedRoute allowedRoles={["coordinator"]} />}>
-                        <Route path="/coordinator" element={<CoordinatorDashboard />} />
-                    </Route>
+                    <Route path="/student" element={<StudentDashboard />} />
+                    <Route path="/advisor" element={<AdvisorDashboard />} />
+                    <Route path="/coordinator" element={<CoordinatorDashboard />} />
+                    {/* Placeholder routes for the other pages */}
+                    <Route path="/student/courses" element={<div className="state">Course Offerings (WIP)</div>} />
+                    <Route path="/student/overrides" element={<div className="state">Override Requests (WIP)</div>} />
+                    <Route path="/student/history" element={<div className="state">Academic History (WIP)</div>} />
                 </Route>
-            </Route>
-
-            <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+                
+                <Route path="/health" element={<HealthCheck />} />
+            </Routes>
+        </BrowserRouter>
     );
 }
