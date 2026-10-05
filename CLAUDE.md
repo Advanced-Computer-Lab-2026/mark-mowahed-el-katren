@@ -1,7 +1,7 @@
 # CLAUDE.md: University Scheduling System (GUC / MET)
 
 > Purpose: give any AI agent or new chat the full project context so it does NOT need to re-read the whole repo.
-> Status snapshot: **Requirements 1-4 are DONE and tested end to end.** This includes GUC-only login with no sign-up, email OTP password reset, session-revoking logout, and a role-aware profile UI. The reset code is single-use, bcrypt-hashed, expires after 10 minutes, allows five attempts, and has a 60-second resend cooldown. `/api/auth/me` includes an advising student's populated advisor and every student's latest schedule status. **Step 4 (course catalogue, reqs 18-21) is implemented**: curriculum-grounded `Course` model plus admin CRUD with hours, per-major semester overrides and prerequisite integrity (see section 3b); it was verified with an in-memory Mongoose stand-in, not real Mongoose. The all-course/elective seed and requirement 128 CSV import remain pending. **Course offerings (reqs 22, 23, 25, 26, 27) are DONE and manually tested end-to-end** against real Course and AcademicTerm data; see section 3c. **Requirements 30-34 have backend/frontend implementations** described in section 14; check the listed verification caveats before calling them fully verified. **Advisor-facing advising-student list, search, filters and details (reqs 50-53, Dev 4A) are implemented on the backend** (section 3d); that backend passed import/unit checks but has not yet been run against the database in this environment, and the dedicated frontend page is not built yet. Use the requirement table and feature sections below for current statuses; do not infer that all unlisted requirements are unstarted.
+> Status snapshot: **Requirements 1-4 are DONE and tested end to end.** This includes GUC-only login with no sign-up, email OTP password reset, session-revoking logout, and a role-aware profile UI. The reset code is single-use, bcrypt-hashed, expires after 10 minutes, allows five attempts, and has a 60-second resend cooldown. `/api/auth/me` includes an advising student's populated advisor and every student's latest schedule status. **Step 4 (course catalogue, reqs 18-21) is implemented**: curriculum-grounded `Course` model plus admin CRUD with hours, per-major semester overrides and prerequisite integrity (see section 3b); it was verified with an in-memory Mongoose stand-in, not real Mongoose. The all-course/elective seed and requirement 128 CSV import remain pending. **Course offerings (reqs 22, 23, 25, 26, 27) are DONE and manually tested end-to-end** against real Course and AcademicTerm data; see section 3c. **Requirements 6-10 (coordinator/admin student directory and account status) are implemented on the backend** at `/api/students` and `PATCH /api/users/:id/account-status`; Postman verification is pending (sections 3e and 3f). **Requirements 30-34 have backend/frontend implementations** described in section 14; check the listed verification caveats before calling them fully verified. **Advisor-facing advising-student list, search, filters and details (reqs 50-53, Dev 4A) are implemented on the backend** (section 3d); that backend passed import/unit checks but has not yet been run against the database in this environment, and the dedicated frontend page is not built yet. Use the requirement table and feature sections below for current statuses; do not infer that all unlisted requirements are unstarted.
 > Keep this file updated at the end of every step (see "How to maintain this file" at the bottom).
 
 ---
@@ -14,7 +14,7 @@
 4. **One `users` collection with Mongoose discriminators** (`student`, `advisor`, `coordinator`, `administrator`). The discriminator key is `role`.
 5. **Student type is NOT a role.** Students have `role: "student"` plus `studentType: "normal" | "advising"`. Route guards use a derived virtual `permissionRole` (`normal_student`, `advising_student`, `advisor`, `coordinator`, `administrator`). **Decision reviewed and deliberately kept.** Do not merge them.
 6. **Auth:** JWT Bearer, payload `{ sub, tv }` (`tv` = `tokenVersion`). Logout increments `tokenVersion`, which invalidates every previously issued token. bcryptjs with 12 rounds.
-7. **Deactivation = `isActive: false`**, never delete users (req 10 requires history to be preserved).
+7. **Deactivation = `isActive: false`**, never delete users (req 10 requires history to be preserved). It also increments `tokenVersion`, revoking existing sessions permanently, including after later reactivation.
 8. **`academicStanding` is stored AND derived from `gpa`.** Probation means GPA >= 3.70 (higher GPA = worse on the GUC scale). Derivation runs in a `pre("validate")` hook (covers `save()`/`create()`) and a `findOneAndUpdate` hook. **`updateOne`/`updateMany` on GPA bypass it. Do not change `gpa` that way** (see section 6.3).
 9. **Build style: vertical slices.** One feature end to end (schema, route, test) at a time. Do not build all schemas up front.
 10. **The seed script wipes the entire `users` collection** (`User.deleteMany({})`). Never run it against anything but a dev DB.
@@ -47,7 +47,9 @@ university-scheduling-system/
 │       │   ├── auth.controller.js        [seen]  login, logout, forgot/reset password, enriched getMe
 │       │   ├── courses.controller.js     [seen]  admin CRUD for the course catalogue (reqs 18-21)
 │       │   ├── offerings.controller.js   [seen]  create/list/get/update/delete/publish/unpublish for course offerings (reqs 22, 23, 25, 26, 27)
-│       │   └── advisingStudents.controller.js [seen]  `listAdvisingStudents` (reqs 50-52: list, `?q=` search, combinable filters) and `getAdvisingStudent` (req 53: details); Dev 4A
+│       │   ├── advisingStudents.controller.js [seen]  `listAdvisingStudents` (reqs 50-52: list, `?q=` search, combinable filters) and `getAdvisingStudent` (req 53: details); Dev 4A
+│       │   ├── students.controller.js         [new]   Req 6-9 coordinator/admin student directory list/search/filters/details
+│       │   └── users.controller.js            [new]   Req 10 administrator account activation/deactivation
 │       ├── utils/
 │       │   └── workflowStatus.js         [seen]  `deriveWorkflowStatus({ schedule, pendingOverrides })` and `deriveScheduleStatus(schedule)`; derived, never stored (Dev 4A)
 │       ├── services/
@@ -61,7 +63,9 @@ university-scheduling-system/
 │       │   ├── auth.routes.js            [seen]  /api/auth/*
 │       │   ├── courses.routes.js         [not reviewed]  /api/courses/* (administrator guard; mounted in app.js)
 │       │   ├── offerings.routes.js       [seen]  /api/offerings/* (administrator guard; mounted in app.js)
-│       │   └── advisingStudents.routes.js [seen] /api/advising-students/* (advisor guard + `requireAdvisorInSystem`; mounted in app.js)
+│       │   ├── advisingStudents.routes.js [seen] /api/advising-students/* (advisor guard + `requireAdvisorInSystem`; mounted in app.js)
+│       │   ├── students.routes.js         [new]   /api/students* (coordinator/administrator guard)
+│       │   └── users.routes.js            [new]   PATCH /api/users/:id/account-status (administrator guard)
 │       └── seed/seed.js                  [seen]  `npm run seed`
 └── client/
     └── src/                              [seen]  role-aware React SPA
@@ -95,7 +99,7 @@ Notes:
 - **Why `studentType` is a data field, not a role:** both student types share nearly the same schema; type is filtered together with other student fields (reqs 4, 6, 8); the spec does not say it changes per term; keeps the door open if it does. Req 6 lists both types together ("all GUC students"), so one `role: "student"` query returns both.
 - **Why store gpa AND academicStanding:** the Evaluation DB lists academic standing as a field the evaluator reads; req 8 filters on it; Mongoose virtuals cannot be used in queries. A stored derived field is filterable/indexable.
 - **Why slots are embedded subdocuments on CourseOffering, not a separate collection:** req 22 treats lecture/tutorial/lab groups as owned by one offering and always fetched together with it (req 23: "select an offering to view all of its details and slots"). `remainingCapacity` is a virtual (`maxCapacity - assignedCount`), never stored, so it can never drift from reality — matching the spec's "system-calculated remaining capacity" wording.
-- **Express app wiring (`app.js`):** CORS (`origin: CLIENT_ORIGIN || http://localhost:5173`, `credentials: true`; credentials are unnecessary for Bearer-token auth but harmless), `express.json()`, and `morgan` (`combined` in production, `dev` otherwise). Routes currently include `/api/health`, `/api/auth`, `/api/terms`, `/api/courses`, `/api/offerings`, `/api/schedules`, `/api/overrides`, and `/api/advising-students`. Then `notFound`, then `errorHandler` (must stay last). New routers get mounted here under `/api/<resource>`.
+- **Express app wiring (`app.js`):** CORS (`origin: CLIENT_ORIGIN || http://localhost:5173`, `credentials: true`; credentials are unnecessary for Bearer-token auth but harmless), `express.json()`, and `morgan` (`combined` in production, `dev` otherwise). Routes currently include `/api/health`, `/api/auth`, `/api/terms`, `/api/courses`, `/api/offerings`, `/api/schedules`, `/api/overrides`, `/api/advising-students`, `/api/students`, and `/api/users`. Then `notFound`, then `errorHandler` (must stay last). New routers get mounted here under `/api/<resource>`.
 - **Server start (`server.js`):** loads dotenv, sets public DNS servers for Windows SRV lookup failures with `mongodb+srv://` URIs, calls `connectDB()`, then listens on `PORT || 5000`. The current development setup uses `PORT=5001`; on failure the server logs and exits.
 - **DB connect (`config/db.js`):** `connectDB()` throws if `MONGO_URI` is unset, registers connected/error/disconnected log listeners, then calls `mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 })` so an unreachable database fails promptly with an error.
 
@@ -369,6 +373,26 @@ An invalid enum value returns `400` with the allowed values listed. `advisor`, `
 
 ---
 
+## 3e. Student directory (coordinator/admin): `/api/students` (Reqs 6-9 backend)
+
+`GET /api/students` is protected by `authenticate` and `requireRole("coordinator", "administrator")`. It returns both student types, sorted by student ID, with full name, email, student ID, student type, major, current semester, assigned advisor (name/email/id or null), academic standing, account activity, workflow status, blocking step and `lastUpdatedAt`. No new fields or collections are stored; workflow values are derived from `StudentSchedule` and pending `OverrideRequest` records.
+
+Optional query parameters implement Reqs 7-8 and combine with AND semantics: `q` searches student ID, full name and email (case-insensitive substring; special regex characters are escaped; max 100 characters); `studentType=normal|advising`; `advisor=<ObjectId>|none`; `major=CS|DMET|none`; `currentSemester=1..10`; `academicStanding=Probation|Good Academic Standing`; `workflowStatus=<valid status>`; `blockingStep=<exact derived label>`; and `accountStatus=active|inactive`. Blank parameters are ignored. Repeated/non-string parameters, invalid enum values, malformed advisor IDs, invalid semesters, and overlong values return 400. Workflow filter accepts the full statuses in the requirements, while only statuses derivable from current schedule/request data can currently match rows. Workflow and blocking-step filters run after row derivation; student fields and text search are applied in the database query.
+
+For advising students, the existing derivation produces Not Started, Draft, Ready for Student Review, Change Request Pending or Processed from available records. For normal students, no schedule means Not Started; an existing standard schedule means Schedule Assigned. Swap Request Open, Swap Completed, Swap Withdrawn and Swap Expired require the later swap-request data model, which does not exist yet.
+
+`lastUpdatedAt` is the latest of the selected schedule's `updatedAt` and any pending override request's `updatedAt`. It is `null` when neither workflow record exists. General student account `updatedAt` is intentionally excluded so profile changes do not make workflow activity look newer.
+
+`GET /api/students/:id` implements the backend data retrieval for Req 9. It accepts a student document ObjectId, supports either student type, and returns the directory row plus faculty, GPA, transfer details, deactivation time, latest schedule summary (including term and standard group where applicable), and pending override request summaries. Malformed and unknown IDs both return 404. The same coordinator/administrator guard applies. The frontend action to select a row and navigate to this endpoint is still pending.
+
+Files: `controllers/students.controller.js`, `routes/students.routes.js`, `utils/workflowStatus.js`, mounted in `app.js`. Postman checks for list/search/filters/details, both allowed roles, denied roles, both student types, and status/timestamp derivation are pending.
+
+## 3f. Account activation and deactivation (Req 10)
+
+`PATCH /api/users/:id/account-status` is restricted to administrators and accepts `{ "isActive": true|false }`. It only updates the existing user document, preserving schedule, academic and other history. Deactivation records `deactivatedAt` and `deactivatedBy` and increments `tokenVersion`, so previously issued tokens stay invalid even after reactivation. Reactivation clears the deactivation audit fields. The handler rejects non-boolean values, malformed/unknown IDs, self-deactivation, and deactivation of the last active administrator. The response returns the updated user through `toJSON()` (password hash excluded). Repeating the current status is idempotent. Postman verification is pending.
+
+Files: `controllers/users.controller.js`, `routes/users.routes.js`, mounted in `app.js` as `/api/users`.
+
 ## 4. Auth system
 
 ### 4.1 Endpoints (all under `/api/auth`)
@@ -404,7 +428,7 @@ An invalid enum value returns `400` with the allowed values listed. `advisor`, `
 - For students, fetches the latest `StudentSchedule` by `updatedAt` and adds a stable machine value (`scheduleStatus`) plus a human-readable `scheduleStatusLabel`. When no schedule exists, normal students show `Not assigned` and advising students show `Not started`.
 
 ### 4.6 Middleware (`middleware/auth.js`)
-- **`authenticate`:** `Authorization: Bearer <token>` (regex `^Bearer\s+(.+)$`, case-insensitive) else `401 "Authentication required."`. Missing `JWT_SECRET` goes to `next(error)` with status 500. `jwt.verify` failure gives `401 "Invalid or expired token."`. Payload must be an object with string `sub` and integer `tv`, else the same 401. Loads `User.findById(sub)` (as the base model, so the correct discriminator document is returned); missing user or `tokenVersion !== tv` gives 401; then `!isActive` gives `403 "This account is deactivated."`. On success sets `req.user` (a full Mongoose document) and calls `next()`. Note ordering: stale token (401) is checked before deactivation (403).
+- **`authenticate`:** `Authorization: Bearer <token>` (regex `^Bearer\s+(.+)$`, case-insensitive) else `401 "Authentication required."`. Missing `JWT_SECRET` goes to `next(error)` with status 500. `jwt.verify` failure gives `401 "Invalid or expired token."`. Payload must be an object with string `sub` and integer `tv`, else the same 401. Loads `User.findById(sub)` (as the base model, so the correct discriminator document is returned); missing user or `tokenVersion !== tv` gives 401; then `!isActive` gives `403 "This account is deactivated."`. On success sets `req.user` (a full Mongoose document) and calls `next()`. Since account deactivation also increments `tokenVersion`, bearer tokens issued before deactivation now fail with 401; the 403 inactive-account branch remains a guard for any inactive account with a current token version.
 - **`requireRole(...allowedRoles)`:** compares `req.user.permissionRole` against the allowed list; `403 "You do not have permission to do this."` if not present. **Pass permission roles** (`"normal_student"`, `"advising_student"`, `"advisor"`, `"coordinator"`, `"administrator"`), not DB `role` values.
 - **`requireAdvisorInSystem`:** requires `req.user.role === "advisor"` and `inAdvisingSystem === true`, else `403 "This advisor is not in the advising system."`. Use it after `authenticate` on advisor-only routes.
 
@@ -556,11 +580,11 @@ Legend: DONE = implemented and tested; PART = partially; blank = not started.
 | 3 | 1 | all | Log out | 5 | DONE |
 | 4 | 1 | all | View own profile (students also: ID, type, major, semester, standing, assigned advisor, schedule status) | 5 | DONE (`GET /me` is self-only, populates advisor name/email, and returns the latest schedule status; complete responsive UI) |
 | 5 | 1 | all | View in-app notifications, mark read | 5 | Step 4 |
-| 6 | 1 | Coord/Admin | List all students + workflow status (full name, email, student ID, type, major, semester, advisor, workflow status, blocking step, last update) | 4 | |
-| 7 | 6 | Coord/Admin | Search student by ID, full name or email | 4 | |
-| 8 | 6 | Coord/Admin | Filter by student type, advisor, major, semester, academic standing, workflow status, blocking step, account status | 4 | |
-| 9 | 6,7 | Coord/Admin | Select a student from results to open details | 4 | |
-| 10 | 9 | Admin | Activate/deactivate user account (no history deletion) | 2 | PART (login/authenticate already enforce `isActive`; no admin endpoint yet) |
+| 6 | 1 | Coord/Admin | List all students + workflow status (full name, email, student ID, type, major, semester, advisor, workflow status, blocking step, last update) | 4 | PART (backend endpoint implemented; Postman verification pending, see 3e) |
+| 7 | 6 | Coord/Admin | Search student by ID, full name or email | 4 | PART (backend `q` search implemented; Postman verification pending, see 3e) |
+| 8 | 6 | Coord/Admin | Filter by student type, advisor, major, semester, academic standing, workflow status, blocking step, account status | 4 | PART (backend combinable filters implemented; Postman verification pending, see 3e) |
+| 9 | 6,7 | Coord/Admin | Select a student from results to open details | 4 | PART (backend `GET /api/students/:id` implemented; frontend selection and Postman verification pending) |
+| 10 | 9 | Admin | Activate/deactivate user account (no history deletion) | 2 | PART (backend `PATCH /api/users/:id/account-status` implemented; Postman verification pending) |
 | 11 | 1 | Coord | Add advisor by GUC email | 2 | |
 | 12 | 1 | Coord | Remove advisor from advising system by email | 2 | |
 | 13 | "11, 12" (cell is a corrupted date, `2026-11-12`) | Advisor | Receive email when added/removed | 2 | |
@@ -685,9 +709,9 @@ The frontend uses a strict, lightweight **Notion-style** design system. To maint
 | 2B | Course offerings: model, CRUD, clash detection (within-offering only), majorScope enforcement, publish/unpublish | 22, 23, 25, 26, 27 | **DONE, tested end-to-end against real Course/AcademicTerm data (see 3c.5 for the full Postman checklist, all passing).** Two documented gaps remain for later steps: cross-offering clash detection (needs a shared lookup once schedules/more offerings exist) and the unpublish-vs-active-schedule guard (needs the Schedule model from reqs 28-30). Both have `TODO`s in code and are written up in `docs/schema-agreement.md` |
 | 4A | Advising students (advisor view): `/api/advising-students` list, search, combinable filters, details; workflow status derived from schedules + overrides | 50-53 | **Backend DONE (see 3d, checklist 3d.5); frontend pending.** Remaining: advising-students page + details page, then extend reasons (needs req 54 transcripts) and workflow statuses (needs Sprint 2 data) |
 | 5 | Notifications collection + list/mark read (use `notifications` collection, not User fields) | 5 | |
-| 6 | Student directory: `GET /students`, `GET /students/:id`; scoped-query helper; search (ID/name/email); filters incl. `academicStanding`, `studentType`, `isActive` | 6-9 | |
+| 6 | Student directory: `GET /students`, `GET /students/:id`; scoped-query helper; search (ID/name/email); filters incl. `academicStanding`, `studentType`, `isActive` | 6-9 | **Reqs 6-9 backend implemented** at `GET /api/students` and `GET /api/students/:id`; frontend remains. Postman verification pending. |
 | 7 | Advisor management: add/remove advisor by email, assign/reassign (writes `advisorHistory`), email on add/remove, student sees advisor | 11-15 | |
-| 8+ (tentative) | Admin: deactivate/activate endpoint (10) with guards; standard schedule templates and assignment (28-30 — **can now build directly on the offerings from Step 2B**); schedule viewing (31-34, 49); advisor lists, transcripts, preferences, mandatory candidates, wallet (50-58, 61, 89); then Sprint 2 | | |
+| 8+ (tentative) | Standard schedule templates and assignment (28-30 — **can now build directly on the offerings from Step 2B**); schedule viewing (31-34, 49); advisor lists, transcripts, preferences, mandatory candidates, wallet (50-58, 61, 89); then Sprint 2 | | |
 
 Per-step checklist pattern: schema/model change, controller, route, mount in `app.js`, seed additions, manual Postman test, update this file.
 
