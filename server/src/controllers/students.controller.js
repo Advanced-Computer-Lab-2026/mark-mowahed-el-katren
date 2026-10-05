@@ -1,0 +1,287 @@
+import mongoose from "mongoose";
+import OverrideRequest from "../models/OverrideRequest.js";
+import StudentSchedule from "../models/StudentSchedule.js";
+import { Student } from "../models/User.js";
+import { deriveWorkflowStatus } from "../utils/workflowStatus.js";
+
+const MAX_SEARCH_LENGTH = 100;
+const MAX_FILTER_LENGTH = 100;
+const STUDENT_TYPES = ["normal", "advising"];
+const MAJORS = ["CS", "DMET", "none"];
+const ACADEMIC_STANDINGS = ["Probation", "Good Academic Standing"];
+const WORKFLOW_STATUSES = [
+    "Not Started",
+    "Schedule Assigned",
+    "Swap Request Open",
+    "Swap Completed",
+    "Swap Withdrawn",
+    "Swap Expired",
+    "Draft",
+    "Ready for Student Review",
+    "Change Request Pending",
+    "Pending Approval",
+    "Awaiting Payment Choice",
+    "Deferred to Next Installment",
+    "Ready to Process",
+    "Processed",
+    "Reopened",
+];
+const ACCOUNT_STATUSES = ["active", "inactive"];
+
+function httpError(statusCode, message) {
+    const error = new Error(message);
+    error.statusCode = statusCode;
+    return error;
+}
+
+function readParam(value, name, maxLength = MAX_FILTER_LENGTH) {
+    if (value === undefined) {
+        return null;
+    }
+
+    if (typeof value !== "string") {
+        throw httpError(400, `${name} must be a single value.`);
+    }
+
+    const text = value.trim();
+    if (text === "") {
+        return null;
+    }
+    if (text.length > maxLength) {
+        throw httpError(400, `${name} must be at most ${maxLength} characters.`);
+    }
+
+    return text;
+}
+
+function readEnumParam(value, name, allowed) {
+    const text = readParam(value, name);
+    if (text !== null && !allowed.includes(text)) {
+        throw httpError(400, `${name} must be one of: ${allowed.join(", ")}.`);
+    }
+    return text;
+}
+
+function escapeRegex(value) {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function buildStudentConditions(query) {
+    const conditions = [];
+    const search = readParam(query.q, "q", MAX_SEARCH_LENGTH);
+    if (search !== null) {
+        const pattern = new RegExp(escapeRegex(search), "i");
+        conditions.push({
+            $or: [{ studentId: pattern }, { fullName: pattern }, { email: pattern }],
+        });
+    }
+
+    const studentType = readEnumParam(query.studentType, "studentType", STUDENT_TYPES);
+    if (studentType !== null) {
+        conditions.push({ studentType });
+    }
+
+    const advisor = readParam(query.advisor, "advisor");
+    if (advisor !== null) {
+        if (advisor === "none") {
+            conditions.push({ advisor: null });
+        } else if (mongoose.isValidObjectId(advisor)) {
+            conditions.push({ advisor });
+        } else {
+            throw httpError(400, 'advisor must be "none" or a valid advisor id.');
+        }
+    }
+
+    const major = readEnumParam(query.major, "major", MAJORS);
+    if (major !== null) {
+        conditions.push({ major: major === "none" ? null : major });
+    }
+
+    const semester = readParam(query.currentSemester, "currentSemester");
+    if (semester !== null) {
+        if (!/^\d+$/.test(semester)) {
+            throw httpError(400, "currentSemester must be an integer from 1 to 10.");
+        }
+        const currentSemester = Number(semester);
+        if (currentSemester < 1 || currentSemester > 10) {
+            throw httpError(400, "currentSemester must be an integer from 1 to 10.");
+        }
+        conditions.push({ currentSemester });
+    }
+
+    const academicStanding = readEnumParam(
+        query.academicStanding,
+        "academicStanding",
+        ACADEMIC_STANDINGS
+    );
+    if (academicStanding !== null) {
+        conditions.push({ academicStanding });
+    }
+
+    const accountStatus = readEnumParam(query.accountStatus, "accountStatus", ACCOUNT_STATUSES);
+    if (accountStatus !== null) {
+        conditions.push({ isActive: accountStatus === "active" });
+    }
+
+    return {
+        conditions,
+        workflowStatus: readEnumParam(query.workflowStatus, "workflowStatus", WORKFLOW_STATUSES),
+        blockingStep: readParam(query.blockingStep, "blockingStep"),
+    };
+}
+
+function idKey(id) {
+    return id.toString();
+}
+
+function latestWorkflowUpdate(schedule, pendingOverrides) {
+    const dates = [schedule?.updatedAt, ...pendingOverrides.map((request) => request.updatedAt)]
+        .filter(Boolean)
+        .map((date) => new Date(date));
+
+    return dates.length ? new Date(Math.max(...dates.map((date) => date.getTime()))) : null;
+}
+
+function toStudentRow(student, schedule, pendingOverrides) {
+    const { workflowStatus, blockingStep } = deriveWorkflowStatus({
+        schedule,
+        pendingOverrides,
+        studentType: student.studentType,
+    });
+
+    return {
+        _id: student._id,
+        fullName: student.fullName,
+        email: student.email,
+        studentId: student.studentId ?? null,
+        studentType: student.studentType,
+        major: student.major ?? null,
+        currentSemester: student.currentSemester,
+        advisor: student.advisor
+            ? {
+                _id: student.advisor._id,
+                fullName: student.advisor.fullName,
+                email: student.advisor.email,
+            }
+            : null,
+        workflowStatus,
+        blockingStep,
+        lastUpdatedAt: latestWorkflowUpdate(schedule, pendingOverrides),
+        academicStanding: student.academicStanding,
+        isActive: student.isActive,
+    };
+}
+
+/** Req 6: list normal and advising students with derived workflow information. */
+export async function listStudents(req, res, next) {
+    try {
+        const { conditions, workflowStatus, blockingStep } = buildStudentConditions(req.query);
+        const students = await Student.find(conditions.length ? { $and: conditions } : {})
+            .populate("advisor", "fullName email")
+            .sort({ studentId: 1, fullName: 1 });
+        const studentIds = students.map((student) => student._id);
+
+        const [schedules, pendingRequests] = studentIds.length
+            ? await Promise.all([
+                StudentSchedule.find({ student: { $in: studentIds } }).sort({ updatedAt: -1 }),
+                OverrideRequest.find({
+                    student: { $in: studentIds },
+                    status: "pending",
+                }).sort({ updatedAt: -1 }),
+            ])
+            : [[], []];
+
+        const latestScheduleByStudent = new Map();
+        for (const schedule of schedules) {
+            const key = idKey(schedule.student);
+            if (!latestScheduleByStudent.has(key)) {
+                latestScheduleByStudent.set(key, schedule);
+            }
+        }
+
+        const pendingByStudent = new Map();
+        for (const request of pendingRequests) {
+            const key = idKey(request.student);
+            if (!pendingByStudent.has(key)) {
+                pendingByStudent.set(key, []);
+            }
+            pendingByStudent.get(key).push(request);
+        }
+
+        const rows = students.map((student) => {
+            const key = idKey(student._id);
+            return toStudentRow(
+                student,
+                latestScheduleByStudent.get(key) ?? null,
+                pendingByStudent.get(key) ?? []
+            );
+        }).filter((row) => workflowStatus === null || row.workflowStatus === workflowStatus)
+            .filter((row) => blockingStep === null || row.blockingStep === blockingStep);
+
+        return res.status(200).json({ students: rows });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+/** Req 9: open a normal or advising student from the directory results. */
+export async function getStudent(req, res, next) {
+    try {
+        const { id } = req.params;
+        if (!mongoose.isValidObjectId(id)) {
+            throw httpError(404, "Student not found.");
+        }
+
+        const student = await Student.findById(id).populate("advisor", "fullName email");
+        if (!student) {
+            throw httpError(404, "Student not found.");
+        }
+
+        const [schedule, pendingRequests] = await Promise.all([
+            StudentSchedule.findOne({ student: student._id })
+                .sort({ updatedAt: -1 })
+                .populate("academicTerm", "academicYear season")
+                .populate("scheduleGroup", "groupNumber major semester"),
+            OverrideRequest.find({ student: student._id, status: "pending" })
+                .sort({ updatedAt: -1 })
+                .populate("course", "canonicalCode title")
+                .populate("academicTerm", "academicYear season"),
+        ]);
+
+        const directoryRow = toStudentRow(student, schedule, pendingRequests);
+        return res.status(200).json({
+            student: {
+                ...directoryRow,
+                faculty: student.faculty,
+                gpa: student.gpa,
+                isTransfer: student.isTransfer,
+                transferNote: student.transferNote ?? null,
+                deactivatedAt: student.deactivatedAt ?? null,
+                schedule: schedule
+                    ? {
+                        _id: schedule._id,
+                        scheduleType: schedule.scheduleType,
+                        status: schedule.status,
+                        academicTerm: schedule.academicTerm,
+                        scheduleGroup: schedule.scheduleGroup,
+                        courseCount: new Set(schedule.entries.map((entry) => idKey(entry.offering)))
+                            .size,
+                        assignedAt: schedule.assignedAt,
+                        readyForReviewAt: schedule.readyForReviewAt,
+                        updatedAt: schedule.updatedAt,
+                    }
+                    : null,
+                pendingRequests: pendingRequests.map((request) => ({
+                    _id: request._id,
+                    type: request.type,
+                    reason: request.reason,
+                    course: request.course,
+                    academicTerm: request.academicTerm,
+                    updatedAt: request.updatedAt,
+                })),
+            },
+        });
+    } catch (error) {
+        return next(error);
+    }
+}

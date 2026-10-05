@@ -10,6 +10,8 @@ import offeringsRoutes from "./routes/offerings.routes.js";
 import schedulesRoutes from "./routes/schedules.routes.js";
 import overridesRoutes from "./routes/overrides.routes.js";
 import advisingStudentsRoutes from "./routes/advisingStudents.routes.js";
+import studentsRoutes from "./routes/students.routes.js";
+import usersRoutes from "./routes/users.routes.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 
 const app = express();
@@ -35,6 +37,8 @@ app.use("/api/offerings", offeringsRoutes);
 app.use("/api/schedules", schedulesRoutes);
 app.use("/api/overrides", overridesRoutes);
 app.use("/api/advising-students", advisingStudentsRoutes);
+app.use("/api/students", studentsRoutes);
+app.use("/api/users", usersRoutes);
 
 // --- error handling (must be last) ---
 app.use(notFound);
