@@ -21,6 +21,7 @@ export default function Layout() {
         "/staff/student-preferences": "Student preferences",
         "/admin/courses": "Course catalogue",
         "/admin/terms": "Academic terms",
+        "/admin/offerings": "Course offerings",
         "/profile": "My profile",
     };
 

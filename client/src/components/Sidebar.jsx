@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Bell, BookOpen, Calendar, CalendarDays, ClipboardList, LayoutDashboard, LogOut, UserRound, WalletCards, X } from "lucide-react";
+import { Bell, BookOpen, Calendar, CalendarDays, ClipboardList, Layers, LayoutDashboard, LogOut, UserRound, WalletCards, X } from "lucide-react";
 import { useAuth } from "../auth/AuthContext.jsx";
 
 export default function Sidebar({ open, onClose }) {
@@ -33,6 +33,7 @@ export default function Sidebar({ open, onClose }) {
         navItems.push(
             { path: "/admin/courses", label: "Course catalogue", icon: BookOpen },
             { path: "/admin/terms", label: "Academic terms", icon: CalendarDays },
+            { path: "/admin/offerings", label: "Course offerings", icon: Layers },
             { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList }
         );
     }
