@@ -184,6 +184,27 @@ function assertSlotsHaveNoAssignedStudents(slots) {
     throw validationError(`Cannot remove the following slot(s) because they have assigned students: ${names}.`);
 }
 
+// Req 27: a published offering cannot be unpublished while a schedule that depends on it
+// is active or processed. Same "throw naming every blocker, not just the first" shape as
+// assertSlotsHaveNoAssignedStudents above — this one queries StudentSchedule instead of
+// filtering an already-loaded array, since schedules live in a different collection.
+async function assertNoBlockingSchedules(offeringId) {
+    const blockingSchedules = await StudentSchedule.find({
+        "entries.offering": offeringId,
+        status: { $in: ["processed", "ready_for_student_review"] },
+    }).select("student status");
+
+    if (blockingSchedules.length === 0) {
+        return;
+    }
+
+    const names = blockingSchedules
+        .map((schedule) => `${schedule._id.toString()} (student ${schedule.student.toString()}, status "${schedule.status}")`)
+        .join("; ");
+
+    throw validationError(`Cannot unpublish: the following schedule(s) are still active or processed: ${names}.`);
+}
+
 export async function createCourseOffering(req, res, next) {
     try {
         const rawBody = req.body ?? {};
@@ -622,19 +643,8 @@ export async function unpublishCourseOffering(req, res, next) {
         }
 
         // Req 27: unpublishing "is blocked when it would invalidate an active or processed
-        // schedule." StudentSchedule now exists (Req 30), so enforce it: any schedule that
-        // references this offering and is processed or awaiting student review blocks it.
-        const blockingSchedules = await StudentSchedule.find({
-            "entries.offering": offering._id,
-            status: { $in: ["processed", "ready_for_student_review"] },
-        }).select("student status");
-        if (blockingSchedules.length > 0) {
-            throw validationError(
-                `Cannot unpublish: ${blockingSchedules.length} active or processed schedule(s) use this offering (students: ${blockingSchedules
-                    .map((schedule) => schedule.student.toString())
-                    .join(", ")}).`
-            );
-        }
+        // schedule." StudentSchedule now exists (Req 30), so enforce it.
+        await assertNoBlockingSchedules(offering._id);
 
         offering.isPublished = false;
         offering.publishedAt = null;
