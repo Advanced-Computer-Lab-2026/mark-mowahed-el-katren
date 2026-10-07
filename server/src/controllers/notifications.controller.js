@@ -7,14 +7,14 @@ export async function listNotifications(req, res, next) {
     try {
         const filter = { recipient: req.user._id };
         if (req.query.unreadOnly === "true") {
-            filter.$or = [{ readAt: null }, { isRead: false }];
+            filter.isRead = { $ne: true };
         }
         const requestedLimit = Number.parseInt(req.query.limit, 10);
         const limit = Math.min(Math.max(requestedLimit || 50, 1), LIST_LIMIT);
         const notifications = await Notification.find(filter).sort({ createdAt: -1, _id: -1 }).limit(limit);
         const unreadCount = await Notification.countDocuments({
             recipient: req.user._id,
-            $or: [{ readAt: null }, { isRead: false }],
+            isRead: { $ne: true },
         });
         return res.json({ notifications: notifications.map((notification) => notification.toJSON()), unreadCount });
     } catch (error) {
@@ -26,7 +26,7 @@ export async function getUnreadCount(req, res, next) {
     try {
         const unreadCount = await Notification.countDocuments({
             recipient: req.user._id,
-            $or: [{ readAt: null }, { isRead: false }],
+            isRead: { $ne: true },
         });
         return res.json({ unreadCount });
     } catch (error) {
@@ -43,7 +43,7 @@ export async function markNotificationRead(req, res, next) {
         if (!notification) {
             return res.status(404).json({ message: "Notification not found." });
         }
-        if (!notification.isRead || !notification.readAt) {
+        if (!notification.isRead) {
             notification.set({ isRead: true, readAt: new Date() });
             await notification.save();
         }
@@ -56,7 +56,7 @@ export async function markNotificationRead(req, res, next) {
 export async function markAllNotificationsRead(req, res, next) {
     try {
         const result = await Notification.updateMany(
-            { recipient: req.user._id, $or: [{ readAt: null }, { isRead: false }] },
+            { recipient: req.user._id, isRead: { $ne: true } },
             { $set: { readAt: new Date(), isRead: true } }
         );
         return res.json({
