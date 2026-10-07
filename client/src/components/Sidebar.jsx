@@ -64,7 +64,7 @@ export default function Sidebar({ open, onClose }) {
                         <NavLink 
                             key={item.path} 
                             to={item.path} 
-                            end={item.path === '/student'}
+                            end={item.path === '/student' || item.path === '/coordinator'}
                             className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
                         >
                             <Icon size={18} />
