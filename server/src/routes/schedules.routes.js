@@ -6,6 +6,7 @@ import {
     getMySchedule,
     getMySwapOptions,
     getStudentSchedule,
+    listScheduleGroups,
 } from "../controllers/schedules.controller.js";
 import { authenticate, requireRole } from "../middleware/auth.js";
 
@@ -23,6 +24,8 @@ router.get("/me/swap-options", requireRole("normal_student"), getMySwapOptions);
 
 // Req 31: staff viewing a student's schedule.
 router.get("/students/:studentId", requireRole("advisor", "coordinator", "administrator"), getStudentSchedule);
+
+router.get("/groups", requireRole("coordinator"), listScheduleGroups);
 
 // Req 30: assign or reassign a normal student to a standard schedule group.
 router.put("/students/:studentId/standard-group", requireRole("coordinator"), assignStudentToGroup);

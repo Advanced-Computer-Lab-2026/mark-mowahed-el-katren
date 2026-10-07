@@ -97,6 +97,9 @@ export default function ProfilePage() {
                             <ProfileField icon={CalendarClock} label="Current semester" value={`Semester ${user.currentSemester}`} />
                             <ProfileField icon={ShieldCheck} label="Academic standing" value={user.academicStanding} />
                             <ProfileField icon={CalendarClock} label="Schedule status" value={user.scheduleStatusLabel} />
+                            {user.studentType !== "advising" && (
+                                <ProfileField icon={UserRound} label="Lecture group" value={user.scheduleGroupNumber ? `Group ${user.scheduleGroupNumber}` : "Not assigned"} />
+                            )}
                             {user.studentType === "advising" && (
                                 <ProfileField icon={UserRound} label="Assigned advisor" value={user.advisor ? `${user.advisor.fullName} · ${user.advisor.email}` : "Not assigned"} wide />
                             )}

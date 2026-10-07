@@ -14,6 +14,7 @@ const slotSchema = new mongoose.Schema(
         room: { type: String, required: true, trim: true },
         maxCapacity: { type: Number, required: true, min: 1 },
         assignedCount: { type: Number, default: 0, min: 0 },
+        isBiweekly: { type: Boolean, default: false },
     },
     { timestamps: true }
 );

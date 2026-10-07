@@ -19,6 +19,7 @@ export default function Layout() {
         "/advisor": "Advisor dashboard",
         "/coordinator": "Coordinator dashboard",
         "/staff/student-preferences": "Student preferences",
+        "/staff/student-schedules": "Student schedules",
         "/admin/courses": "Course catalogue",
         "/admin/terms": "Academic terms",
         "/profile": "My profile",
@@ -34,7 +35,7 @@ export default function Layout() {
                 <header className="layout-header">
                     <div className="layout-header-title">
                         <button className="mobile-menu-button" type="button" aria-label="Open navigation" onClick={() => setSidebarOpen(true)}><Menu size={21} /></button>
-                        <div><span>University portal</span><h2>{pageTitles[location.pathname] || (location.pathname.startsWith("/staff/student-preferences/") ? "Student preferences" : "GUC Scheduling")}</h2></div>
+                        <div><span>University portal</span><h2>{pageTitles[location.pathname] || (location.pathname.startsWith("/staff/student-preferences/") ? "Student preferences" : location.pathname.startsWith("/staff/student-schedules/") ? "Student schedules" : "GUC Scheduling")}</h2></div>
                     </div>
                     <div className="user-profile">
                         <div className="user-profile-copy"><strong>{user.fullName}</strong><span>{roleLabel}</span></div>

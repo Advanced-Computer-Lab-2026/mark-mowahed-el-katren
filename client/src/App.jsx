@@ -16,6 +16,7 @@ import AcademicTermsPage from "./pages/AcademicTermsPage.jsx";
 import CourseCatalogPage from "./pages/CourseCatalogPage.jsx";
 import NotificationsPage from "./pages/NotificationsPage.jsx";
 import StaffPreferencesPage from "./pages/StaffPreferencesPage.jsx";
+import StaffStudentSchedulePage from "./pages/StaffStudentSchedulePage.jsx";
 
 function HomeRedirect() {
     const { user } = useAuth();
@@ -64,6 +65,8 @@ export default function App() {
                     <Route element={<ProtectedRoute allowedRoles={["advisor", "coordinator", "administrator"]} />}>
                         <Route path="/staff/student-preferences" element={<StaffPreferencesPage />} />
                         <Route path="/staff/student-preferences/:studentId" element={<StaffPreferencesPage />} />
+                        <Route path="/staff/student-schedules" element={<StaffStudentSchedulePage />} />
+                        <Route path="/staff/student-schedules/:studentId" element={<StaffStudentSchedulePage />} />
                     </Route>
                 </Route>
             </Route>

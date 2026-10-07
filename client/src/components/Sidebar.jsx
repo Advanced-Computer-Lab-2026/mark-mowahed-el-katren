@@ -20,20 +20,23 @@ export default function Sidebar({ open, onClose }) {
     if (user.permissionRole === "advisor") {
         navItems.push(
             { path: "/advisor", label: "Advisor dashboard", icon: BookOpen },
-            { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList }
+            { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList },
+            { path: "/staff/student-schedules", label: "Student schedules", icon: Calendar }
         );
     }
     if (user.permissionRole === "coordinator") {
         navItems.push(
             { path: "/coordinator", label: "Coordinator dashboard", icon: LayoutDashboard },
-            { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList }
+            { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList },
+            { path: "/staff/student-schedules", label: "Student schedules", icon: Calendar }
         );
     }
     if (user.permissionRole === "administrator") {
         navItems.push(
             { path: "/admin/courses", label: "Course catalogue", icon: BookOpen },
             { path: "/admin/terms", label: "Academic terms", icon: CalendarDays },
-            { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList }
+            { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList },
+            { path: "/staff/student-schedules", label: "Student schedules", icon: Calendar }
         );
     }
     navItems.push({ path: "/profile", label: "My profile", icon: UserRound });
