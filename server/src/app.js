@@ -12,8 +12,10 @@ import overridesRoutes from "./routes/overrides.routes.js";
 import advisingStudentsRoutes from "./routes/advisingStudents.routes.js";
 import studentsRoutes from "./routes/students.routes.js";
 import usersRoutes from "./routes/users.routes.js";
-import advisorsRoutes from "./routes/advisors.routes.js";
 import notificationsRoutes from "./routes/notifications.routes.js";
+import schedulingPreferencesRoutes from "./routes/schedulingPreferences.routes.js";
+import walletRoutes from "./routes/wallet.routes.js";
+import advisorsRoutes from "./routes/advisors.routes.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 
 const app = express();
@@ -43,6 +45,8 @@ app.use("/api/students", studentsRoutes);
 app.use("/api/users", usersRoutes);
 app.use("/api/advisors", advisorsRoutes);
 app.use("/api/notifications", notificationsRoutes);
+app.use("/api/preferences", schedulingPreferencesRoutes);
+app.use("/api/wallet", walletRoutes);
 
 // --- error handling (must be last) ---
 app.use(notFound);

@@ -1,7 +1,8 @@
-# CLAUDE.md: University Scheduling System (GUC / MET)
+﻿# CLAUDE.md: University Scheduling System (GUC / MET)
 
 > Purpose: give any AI agent or new chat the full project context so it does NOT need to re-read the whole repo.
-> Status snapshot: **Requirements 1-4 are DONE and tested end to end.** This includes GUC-only login with no sign-up, email OTP password reset, session-revoking logout, and a role-aware profile UI. The reset code is single-use, bcrypt-hashed, expires after 10 minutes, allows five attempts, and has a 60-second resend cooldown. `/api/auth/me` includes an advising student's populated advisor and every student's latest schedule status. **Requirements 16-21 now have administrator frontend screens** for creating/updating academic terms and managing the course catalogue (list, search, details, create, update, delete); production build is verified, while database-backed browser verification remains pending. **Step 4 (course catalogue, reqs 18-21) backend** is implemented: curriculum-grounded `Course` model plus admin CRUD with hours, per-major semester overrides and prerequisite integrity (see section 3b); it was verified with an in-memory Mongoose stand-in, not real Mongoose. The all-course/elective seed and requirement 128 CSV import remain pending. **Course offerings (reqs 22, 23, 25, 26, 27) are DONE and manually tested end-to-end** against real Course and AcademicTerm data; see section 3c. **Requirements 6-10 (coordinator/admin student directory and account status) are implemented on the backend** at `/api/students` and `PATCH /api/users/:id/account-status`; Postman verification is pending (sections 3e and 3f). **Requirements 30-34 have backend/frontend implementations** described in section 14; check the listed verification caveats before calling them fully verified. **Advisor-facing advising-student list, search, filters and details (reqs 50-53, Dev 4A) are implemented on the backend** (section 3d); that backend passed import/unit checks but has not yet been run against the database in this environment, and the dedicated frontend page is not built yet. Use the requirement table and feature sections below for current statuses; do not infer that all unlisted requirements are unstarted.
+> Status snapshot: **Requirements 1-4 are DONE and tested end to end.** This includes GUC-only login with no sign-up, email OTP password reset, session-revoking logout, and a role-aware profile UI. The reset code is single-use, bcrypt-hashed, expires after 10 minutes, allows five attempts, and has a 60-second resend cooldown. `/api/auth/me` includes an advising student's populated advisor and every student's latest schedule status. **Requirements 16-21 have administrator frontend screens** for creating/updating academic terms and managing the course catalogue; production build is verified, while database-backed browser verification remains pending. **Step 4 (course catalogue, reqs 18-21) backend** is implemented: curriculum-grounded `Course` model plus admin CRUD with hours, per-major semester overrides and prerequisite integrity (see section 3b); it was verified with an in-memory Mongoose stand-in, not real Mongoose. The all-course/elective seed and requirement 128 CSV import remain pending. **Course offerings (reqs 22, 23, 25, 26, 27) are DONE and manually tested end-to-end** against real Course and AcademicTerm data; see section 3c. **Requirements 6-10 (coordinator/admin student directory and account status) are implemented on the backend** at `/api/students` and `PATCH /api/users/:id/account-status`; Postman verification is pending (sections 3e and 3f). **Requirements 30-34 have backend/frontend implementations** described in section 14; check the listed verification caveats before calling them fully verified. **Advisor-facing advising-student list, search, filters and details (reqs 50-53, Dev 4A) are implemented on the backend** (section 3d); that backend passed import/unit checks but has not yet been run against the database in this environment, and the dedicated frontend page is not built yet.
+> Current work by this team: Req 5 notification model/API/inbox UI; Req 57 preference model/API/student page; Req 58 preference summaries plus advisor/coordinator student lookup/detail UI; Req 89 wallet model/API/student page. Reqs 57 and 89 passed Postman checks per user report. Browser checks for Req 57's save/update/persistence flow and the new Req 5 and Req 58 UI are recorded in section 16. A real notification record is not available in the checked database, so individual and bulk read actions still need a populated-data test. Req 58 still has no schedule-drafting editor; preferences are visible from the staff student detail page.
 > Keep this file updated at the end of every step (see "How to maintain this file" at the bottom).
 
 ---
@@ -27,7 +28,59 @@
 
 Paths below are inside the repo root `university-scheduling-system/`. Files marked **[seen]** were reviewed in detail; **[not reviewed]** exist (per the plan) but their contents were not inspected when this file was written.
 
+### Layout before merging `main`
+
 ```
+university-scheduling-system/
+â”œâ”€â”€ server/
+â”‚   â”œâ”€â”€ package.json                      [seen]  scripts: dev, start, seed
+â”‚   â”œâ”€â”€ .env                              [seen]  never commit; keys listed in section 7
+â”‚   â””â”€â”€ src/
+â”‚       â”œâ”€â”€ server.js                     [seen]  loads dotenv, connects DB, then app.listen
+â”‚       â”œâ”€â”€ app.js                        [seen]  middleware + route mounting + error handlers
+â”‚       â”œâ”€â”€ config/db.js                  [seen]  connectDB()
+â”‚       â”œâ”€â”€ models/
+â”‚       â”‚   â”œâ”€â”€ User.js                   [seen]  base User + 4 discriminators
+â”‚       â”‚   â”œâ”€â”€ PasswordResetOTP.js       [seen]  hashed, expiring, attempt-limited reset codes
+â”‚       â”‚   â”œâ”€â”€ AcademicTerm.js           [seen]  validated academic-term model
+â”‚       â”‚   â”œâ”€â”€ Course.js                 [seen]  curriculum-grounded course model (hours, per-major semester overrides, validated prerequisites); exports shared constants + `normalizeCourseCode`; req 128 CSV import deferred
+â”‚       â”‚   â””â”€â”€ CourseOffering.js         [seen]  course offering with embedded lecture/tutorial/lab slots, virtual `remainingCapacity`; reqs 22, 23, 25, 26, 27
+â”‚       â”œâ”€â”€ controllers/
+â”‚       â”‚   â”œâ”€â”€ health.controller.js      [not reviewed]  (needs `import mongoose from "mongoose"`)
+â”‚       â”‚   â”œâ”€â”€ auth.controller.js        [seen]  login, logout, forgot/reset password, enriched getMe
+â”‚       â”‚   â”œâ”€â”€ courses.controller.js     [seen]  admin CRUD for the course catalogue (reqs 18-21)
+â”‚       â”‚   â”œâ”€â”€ offerings.controller.js   [seen]  create/list/get/update/delete/publish/unpublish for course offerings (reqs 22, 23, 25, 26, 27)
+â”‚       â”‚   â”œâ”€â”€ advisingStudents.controller.js [seen]  `listAdvisingStudents` (reqs 50-52: list, `?q=` search, combinable filters) and `getAdvisingStudent` (req 53: details); Dev 4A
+â”‚       â”‚   â”œâ”€â”€ students.controller.js         [new]   Req 6-9 coordinator/admin student directory list/search/filters/details
+â”‚       â”‚   â””â”€â”€ users.controller.js            [new]   Req 10 administrator account activation/deactivation
+â”‚       â”œâ”€â”€ utils/
+â”‚       â”‚   â””â”€â”€ workflowStatus.js         [seen]  `deriveWorkflowStatus({ schedule, pendingOverrides })` and `deriveScheduleStatus(schedule)`; derived, never stored (Dev 4A)
+â”‚       â”œâ”€â”€ services/
+â”‚       â”‚   â”œâ”€â”€ courseLookup.js           [seen]  single-seam wrapper (`findCourseById`) around `Course.findById`; includes an `isValidObjectId` guard so a malformed id returns null (404) instead of throwing a CastError (500)
+â”‚       â”‚   â””â”€â”€ email.service.js          [seen]  SMTP/JSON delivery for password-reset codes
+â”‚       â”œâ”€â”€ middleware/
+â”‚       â”‚   â”œâ”€â”€ auth.js                   [seen]  authenticate, requireRole, requireAdvisorInSystem
+â”‚       â”‚   â””â”€â”€ errorHandler.js           [not reviewed]  exports errorHandler, notFound
+â”‚       â”œâ”€â”€ routes/
+â”‚       â”‚   â”œâ”€â”€ health.routes.js          [not reviewed]  GET /api/health
+â”‚       â”‚   â”œâ”€â”€ auth.routes.js            [seen]  /api/auth/*
+â”‚       â”‚   â”œâ”€â”€ courses.routes.js         [not reviewed]  /api/courses/* (administrator guard; mounted in app.js)
+â”‚       â”‚   â”œâ”€â”€ offerings.routes.js       [seen]  /api/offerings/* (administrator guard; mounted in app.js)
+â”‚       â”‚   â”œâ”€â”€ advisingStudents.routes.js [seen] /api/advising-students/* (advisor guard + `requireAdvisorInSystem`; mounted in app.js)
+â”‚       â”‚   â”œâ”€â”€ students.routes.js         [new]   /api/students* (coordinator/administrator guard)
+â”‚       â”‚   â””â”€â”€ users.routes.js            [new]   PATCH /api/users/:id/account-status (administrator guard)
+â”‚       â””â”€â”€ seed/seed.js                  [seen]  `npm run seed`
+â””â”€â”€ client/
+    â””â”€â”€ src/                              [seen]  role-aware React SPA
+        â”œâ”€â”€ auth/                         AuthContext + protected/public route guards
+        â”œâ”€â”€ api/axiosClient.js            shared API client and Bearer interceptor
+        â”œâ”€â”€ pages/                        login, reset, profile, health, role dashboards
+        â””â”€â”€ components/                   responsive application shell and sidebar
+```
+
+### Current layout after merging `main`
+
+```text
 university-scheduling-system/
 ├── server/
 │   ├── package.json                      [seen]  scripts: dev, start, seed
@@ -85,6 +138,8 @@ university-scheduling-system/
         └── components/                   responsive application shell and sidebar
 ```
 
+New files for Req 5, 57, 58 and 89 are listed in section 16.
+
 Notes:
 - The original planning doc said `scripts/seed.js`; the **actual** location is `server/src/seed/seed.js` (from `package.json`: `"seed": "node src/seed/seed.js"`). Seed imports use `../config/db.js` and `../models/User.js`.
 - File naming convention: `<resource>.controller.js`, `<resource>.routes.js`, models are PascalCase (`User.js`). (When files were uploaded to chat they appeared as `auth_controller.js` etc.; that is only the upload renaming.)
@@ -102,14 +157,14 @@ Notes:
 
 - **Three tier:** React SPA, then Express REST API (`/api/<resource>`), then MongoDB through Mongoose.
 - **Vertical slices:** build one end-to-end feature at a time. Each later step may add fields to existing schemas.
-- **Collections that exist today:** `users`, `passwordresetotps`, `academicterms`, `courses`, `courseofferings`, and schedule-related collections. **Planned:** transcripts, preferences, notifications, wallettransactions, activityhistory.
+- **Collections that exist today:** `users`, `passwordresetotps`, `academicterms`, `courses`, `courseofferings`, `notifications`, `schedulingpreferences`, `wallettransactions`, and schedule-related collections. **Planned:** transcripts, activityhistory.
 - **RBAC:** `requireRole(...permissionRoles)` after `authenticate`. For list/search routes, a scoped-query helper must restrict what a given role can see (planned for the directory step).
 - **Security stack:** JWT (Bearer header, not cookies), bcryptjs (12 rounds), Mongoose validation (Joi optional), and Nodemailer. Password-reset mail uses configured SMTP; without SMTP, non-production development uses Nodemailer's JSON transport and logs the code locally. Production refuses to send unless email delivery is configured.
 - **Why one collection + discriminators** (alternatives rejected): per-role collections (login would query 4 collections, email uniqueness not global, history polymorphic); flat optional fields (no per-role validation); `users` + `studentprofiles` (directory search needs `$lookup`). Discriminators give one query surface, per-role required fields, and global email uniqueness.
 - **Why `studentType` is a data field, not a role:** both student types share nearly the same schema; type is filtered together with other student fields (reqs 4, 6, 8); the spec does not say it changes per term; keeps the door open if it does. Req 6 lists both types together ("all GUC students"), so one `role: "student"` query returns both.
 - **Why store gpa AND academicStanding:** the Evaluation DB lists academic standing as a field the evaluator reads; req 8 filters on it; Mongoose virtuals cannot be used in queries. A stored derived field is filterable/indexable.
-- **Why slots are embedded subdocuments on CourseOffering, not a separate collection:** req 22 treats lecture/tutorial/lab groups as owned by one offering and always fetched together with it (req 23: "select an offering to view all of its details and slots"). `remainingCapacity` is a virtual (`maxCapacity - assignedCount`), never stored, so it can never drift from reality — matching the spec's "system-calculated remaining capacity" wording.
-- **Express app wiring (`app.js`):** CORS (`origin: CLIENT_ORIGIN || http://localhost:5173`, `credentials: true`; credentials are unnecessary for Bearer-token auth but harmless), `express.json()`, and `morgan` (`combined` in production, `dev` otherwise). Routes currently include `/api/health`, `/api/auth`, `/api/terms`, `/api/courses`, `/api/offerings`, `/api/schedules`, `/api/overrides`, `/api/advising-students`, `/api/students`, and `/api/users`. Then `notFound`, then `errorHandler` (must stay last). New routers get mounted here under `/api/<resource>`.
+- **Why slots are embedded subdocuments on CourseOffering, not a separate collection:** req 22 treats lecture/tutorial/lab groups as owned by one offering and always fetched together with it (req 23: "select an offering to view all of its details and slots"). `remainingCapacity` is a virtual (`maxCapacity - assignedCount`), never stored, so it can never drift from reality â€” matching the spec's "system-calculated remaining capacity" wording.
+- **Express app wiring (`app.js`):** CORS (`origin: CLIENT_ORIGIN || http://localhost:5173`, `credentials: true`; credentials are unnecessary for Bearer-token auth but harmless), `express.json()`, and `morgan` (`combined` in production, `dev` otherwise). Routes currently include `/api/health`, `/api/auth`, `/api/terms`, `/api/courses`, `/api/offerings`, `/api/schedules`, `/api/overrides`, `/api/advising-students`, `/api/students`, `/api/users`, `/api/notifications`, `/api/preferences`, and `/api/wallet`. Then `notFound`, then `errorHandler` (must stay last). New routers get mounted here under `/api/<resource>`.
 - **Server start (`server.js`):** loads dotenv, sets public DNS servers for Windows SRV lookup failures with `mongodb+srv://` URIs, calls `connectDB()`, then listens on `PORT || 5000`. The current development setup uses `PORT=5001`; on failure the server logs and exits.
 - **DB connect (`config/db.js`):** `connectDB()` throws if `MONGO_URI` is unset, registers connected/error/disconnected log listeners, then calls `mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 })` so an unreachable database fails promptly with an error.
 
@@ -151,6 +206,7 @@ Exports: `default User` (base model), named `Student`, `Advisor`, `Coordinator`,
 | `faculty` | String | `"MET"` | required, enum `["MET"]` |
 | `major` | String | `null` | enum `CS`, `DMET`, or null (major is declared at semester 5; null before) |
 | `currentSemester` | Number | req | integer 1 to 10 |
+| `walletBalance` | Number | `0` | minimum 0 EGP; rounded to 2 decimal places; read by Req 89 |
 | `gpa` | Number | req | 0.7 to 5.0; setter rounds to 2 decimals |
 | `academicStanding` | String | req | enum `Probation`, `Good Academic Standing`; **derived**, do not set manually |
 | `isTransfer` | Boolean | `false` | advising reason (req 59) |
@@ -158,7 +214,7 @@ Exports: `default User` (base model), named `Student`, `Advisor`, `Coordinator`,
 | `advisor` | ObjectId ref User | `null` | current assigned advisor (should be an active advisor) |
 | `advisorHistory` | `[{advisor, assignedAt, unassignedAt, assignedBy}]` | `[]` | embedded, `_id: false`; `advisor`, `assignedAt`, `assignedBy` required; `unassignedAt` default null |
 
-**Planned later (not present yet):** `walletBalance` (req 89, advising students, EGP).
+`walletBalance` is stored on the Student discriminator for Requirement 89 (EGP). Transaction history is stored in the `wallettransactions` collection.
 
 **Hooks on `studentSchema`:**
 - `pre("validate")`: if `gpa` is a finite number, set `academicStanding = deriveAcademicStanding(gpa)`. Runs on `save()` and `create()`.
@@ -197,14 +253,14 @@ Requirements 18-21. Exports: `default Course`; named `COURSE_TYPES`, `FACULTIES`
 | `title` | String | req | trim, 2 to 220 chars. The API also accepts `name` as an alias on input |
 | `courseType` | String | req | enum `core`, `elective`, `huma` (lowercase). Req 18's "course type" |
 | `faculty` | String | `"MET"` | required, enum `["MET"]` |
-| `majorScope` | String | `"BOTH"` | enum `CS`, `DMET`, `BOTH`. Req 18's "faculty/major". **Enforced on course offerings too** — see 3c.1 |
+| `majorScope` | String | `"BOTH"` | enum `CS`, `DMET`, `BOTH`. Req 18's "faculty/major". **Enforced on course offerings too** â€” see 3c.1 |
 | `recommendedSemester` | Number | req | integer 1 to 10. Default semester for every major in scope |
 | `majorSemesterOverrides` | single nested `{ CS?, DMET? }` | `undefined` | each integer 1 to 10; a key is only allowed if `majorScope` includes that major. Exists because **`DMET 502` is semester 5 for DMET and semester 7 for CS** |
-| `offeringSeason` | String | `"Any"` | enum `Winter`, `Spring`, `Summer`, `Any`. **Checked against the academic term's season when a course offering is created or updated** — see 3c.1 |
+| `offeringSeason` | String | `"Any"` | enum `Winter`, `Spring`, `Summer`, `Any`. **Checked against the academic term's season when a course offering is created or updated** â€” see 3c.1 |
 | `lectureHours` / `tutorialHours` / `labHours` | Number | `0` | integer 0 to 20. Sheet rule: 2 hours = 1 lecture/tutorial/lab (drives the group counts in req 22). Odd values exist (PHYS 101 has 3 lecture hours) |
 | `creditHours` | Number | derived | **always `lectureHours + tutorialHours + labHours`** (set in the hook); min 1. Req 18-20's "credit hours". Never set independently |
 | `prerequisites` | `[String]` | `[]` | canonical codes only; hook normalizes (`DMET603` becomes `DMET 603`) and de-duplicates; a course may not list itself |
-| `isActive` | Boolean | `true` | **Not yet checked when creating a course offering** — see 3c.3 |
+| `isActive` | Boolean | `true` | **Not yet checked when creating a course offering** â€” see 3c.3 |
 | `createdAt`/`updatedAt` | Date | auto | `timestamps: true` |
 
 Method: `course.recommendedSemesterFor(major)` returns the override for that major if present, else `recommendedSemester`; returns `null` if the course is not offered to that major.
@@ -260,7 +316,7 @@ Requirements 22, 23, 25, 26, 27. Exports: `default CourseOffering`. Implemented 
 | `course` | ObjectId ref `Course` | required | looked up through `services/courseLookup.js`, not `Course.findById` directly (see 3c.4) |
 | `academicTerm` | ObjectId ref `AcademicTerm` | required | the course's `offeringSeason` must be `"Any"` or match this term's `season`, checked on create and on update if either changes |
 | `instructors` | `[ObjectId ref User]` | `[]` | every id must resolve to a user whose `role` is `advisor`, `coordinator`, or `administrator`; a malformed or non-matching id in the array returns a 400 naming the exact index (e.g. `instructorIds[2] is not a valid id.`) rather than a generic "not found" |
-| `eligibleGroups` | `[{major, semester}]` | `[]` | `semester` 1 to 10; `major` is `"CS"`, `"DMET"`, or `null`. **Must match the course's `majorScope`** unless the course's `majorScope` is `"BOTH"` (resolved with 2A — see 3c.3); violating this returns a 400 naming the offending group, its major, and the course's actual `majorScope` |
+| `eligibleGroups` | `[{major, semester}]` | `[]` | `semester` 1 to 10; `major` is `"CS"`, `"DMET"`, or `null`. **Must match the course's `majorScope`** unless the course's `majorScope` is `"BOTH"` (resolved with 2A â€” see 3c.3); violating this returns a 400 naming the offending group, its major, and the course's actual `majorScope` |
 | `isPublished` | Boolean | `false` | req 27 |
 | `publishedAt` | Date | `null` | set to `now` on publish, cleared to `null` on unpublish |
 | `publishedBy` | ObjectId ref `User` | `null` | set/cleared alongside `publishedAt` |
@@ -278,10 +334,10 @@ Requirements 22, 23, 25, 26, 27. Exports: `default CourseOffering`. Implemented 
 | `startTime` / `endTime` | String | `HH:MM` 24-hour; `startTime` must be before `endTime` |
 | `room` | String | |
 | `maxCapacity` | Number | integer, min 1 |
-| `assignedCount` | Number | default 0; **never settable by the client**, even if sent in a request body — always server-derived |
+| `assignedCount` | Number | default 0; **never settable by the client**, even if sent in a request body â€” always server-derived |
 | `remainingCapacity` | virtual | `maxCapacity - assignedCount`; **never stored**, so it cannot drift from the real values (matches the spec's "system-calculated" wording) |
 
-Unique index on `{course, academicTerm}` — one offering per course per term.
+Unique index on `{course, academicTerm}` â€” one offering per course per term.
 
 ### 3c.2 Endpoints (all under `/api/offerings`, administrator only)
 
@@ -293,26 +349,26 @@ Unique index on `{course, academicTerm}` — one offering per course per term.
 | PUT | `/:id` | `200 { message, offering }` | req 25. Partial update; empty body returns the offering unchanged. Re-runs the season check (if `academicTermId` changes), the majorScope check (if `eligibleGroups` changes), and clash detection (if `slots` changes) |
 | DELETE | `/:id` | `204` | req 26. Deletes the whole offering; blocked (400) if any slot has `assignedCount > 0` |
 | DELETE | `/:id/slots/:slotId` | `200 { message, offering }` | req 26. Deletes one slot; blocked (400) if that slot has `assignedCount > 0`, or if it is the offering's only remaining slot (schema requires at least one) |
-| PUT | `/:id/publish` | `200 { message, offering }` | req 27. Sets `isPublished: true`, `publishedAt`, `publishedBy`. No "already published" guard — republishing just re-stamps the timestamp/author (treated as idempotent, not an error) |
-| PUT | `/:id/unpublish` | `200 { message, offering }` | req 27. Clears all three fields. **Always succeeds today — see 3c.3** |
+| PUT | `/:id/publish` | `200 { message, offering }` | req 27. Sets `isPublished: true`, `publishedAt`, `publishedBy`. No "already published" guard â€” republishing just re-stamps the timestamp/author (treated as idempotent, not an error) |
+| PUT | `/:id/unpublish` | `200 { message, offering }` | req 27. Clears all three fields. **Always succeeds today â€” see 3c.3** |
 
 Every single-id lookup (`AcademicTerm.findById`, `CourseOffering.findById`, the `course` lookup via `courseLookup.js`) and the instructor-array lookup (`User.find({_id: {$in: instructorIds}})`) is guarded with `mongoose.isValidObjectId(...)` before querying, so a malformed id returns a clean 404/400 instead of an uncaught `CastError` (500). See 3c.4.
 
 ### 3c.3 Known gaps (relevant to whoever builds Schedules, reqs 28-30)
 
-- **Cross-offering clash detection is not implemented.** Clash detection (on create and update) only compares slots *within the same offering request* — same room/instructor, overlapping time, same day. A slot that clashes with a slot on a **different** offering already in the database is not caught. This needs a shared lookup across all offerings for a term, which doesn't exist yet. Flagged for Req 25's "must not create a timetable conflict" wording, which likely means cross-offering too.
-- **Unpublish does not check for active/processed schedules.** Req 27 says unpublishing should be blocked if it would invalidate an active or processed schedule. This can't be enforced because the `Schedule` model (reqs 28-30) does not exist yet. A `TODO` comment sits in `unpublishCourseOffering` (`offerings.controller.js`) exactly where the check needs to go, describing what it should do once `Schedule` exists: query for any schedule referencing this offering's slots, filter to "active"/"processed" status, and return 400 naming the blocker if found. **Decision: deliberately deferred (Option A), not a missed requirement** — see `docs/schema-agreement.md`.
+- **Cross-offering clash detection is not implemented.** Clash detection (on create and update) only compares slots *within the same offering request* â€” same room/instructor, overlapping time, same day. A slot that clashes with a slot on a **different** offering already in the database is not caught. This needs a shared lookup across all offerings for a term, which doesn't exist yet. Flagged for Req 25's "must not create a timetable conflict" wording, which likely means cross-offering too.
+- **Unpublish does not check for active/processed schedules.** Req 27 says unpublishing should be blocked if it would invalidate an active or processed schedule. This can't be enforced because the `Schedule` model (reqs 28-30) does not exist yet. A `TODO` comment sits in `unpublishCourseOffering` (`offerings.controller.js`) exactly where the check needs to go, describing what it should do once `Schedule` exists: query for any schedule referencing this offering's slots, filter to "active"/"processed" status, and return 400 naming the blocker if found. **Decision: deliberately deferred (Option A), not a missed requirement** â€” see `docs/schema-agreement.md`.
 - **`course.isActive` is not checked when creating an offering.** Nothing currently stops an offering from being created against a retired/inactive course. Not in the original requirement text; flagged as a sensible future addition, not yet built.
-- **`majorScope` vs `eligibleGroups` — resolved, not a gap.** Confirmed with 2A: if a course's `majorScope` is `"CS"` or `"DMET"`, every `eligibleGroups` entry on its offerings must match; `"BOTH"` allows either. Enforced in `offerings.controller.js` on both create and update.
+- **`majorScope` vs `eligibleGroups` â€” resolved, not a gap.** Confirmed with 2A: if a course's `majorScope` is `"CS"` or `"DMET"`, every `eligibleGroups` entry on its offerings must match; `"BOTH"` allows either. Enforced in `offerings.controller.js` on both create and update.
 
 ### 3c.4 Controller behaviour worth knowing
 
-- **`course` is never fetched with `Course.findById` directly** inside the offerings controller — it goes through `findCourseById` in `services/courseLookup.js`. This was originally a swap-point while `Course.js` didn't exist (returning a mock); it is now a thin real wrapper, but is kept as the single seam so any future change to how courses are looked up only touches one file.
-- **Validation order is cheapest-and-most-fundamental first:** presence checks on ids, before any database query, before the more detailed slot-shape/clash/majorScope checks — so a malformed request fails fast without wasted queries.
+- **`course` is never fetched with `Course.findById` directly** inside the offerings controller â€” it goes through `findCourseById` in `services/courseLookup.js`. This was originally a swap-point while `Course.js` didn't exist (returning a mock); it is now a thin real wrapper, but is kept as the single seam so any future change to how courses are looked up only touches one file.
+- **Validation order is cheapest-and-most-fundamental first:** presence checks on ids, before any database query, before the more detailed slot-shape/clash/majorScope checks â€” so a malformed request fails fast without wasted queries.
 - **A `PUT` with a `slots` array is a full replace, not a patch.** Any existing slot not referenced by `_id` in the new array is treated as a removal (and is blocked if that slot has `assignedCount > 0`). There is currently no "add one slot without resending the others" endpoint shape.
 - **`assignedCount` is always server-controlled.** Even if a client sends it in a request body, it is ignored; only the value already on the stored document is ever used or carried over during an update.
 
-### 3c.5 Manual test checklist (Postman, administrator token) — all verified passing
+### 3c.5 Manual test checklist (Postman, administrator token) â€” all verified passing
 
 1. Create a course offering for a real course + real term with one slot: 201, `remainingCapacity` correctly shown as `maxCapacity`.
 2. Repeat with a malformed `courseId` (e.g. `"not-a-real-id"`): clean 404 "Course not found.", not a 500.
@@ -561,7 +617,7 @@ An external "brutal honesty" review once suggested merging `studentType` into ro
 - `creditHours` equals the curriculum's Total Hours (the only per-course hours figure on the sheet). English/German courses list a single figure ("2 Hours"/"4 Hours") and are stored as `lectureHours`.
 - Elective/Seminar `xxxx` rows are degree-plan slots, not catalogue courses; they are never stored in `courses`.
 - Per-major semesters are modelled as a default `recommendedSemester` plus an optional `majorSemesterOverrides` map (only `DMET 502` needs it today).
-- An offering update that would silently drop a slot with `assignedCount > 0` is blocked, the same as an explicit delete — not explicitly in the spec for req 25, but added as a direct consequence of the req 26 rule so `PUT` can't be used to bypass it.
+- An offering update that would silently drop a slot with `assignedCount > 0` is blocked, the same as an explicit delete â€” not explicitly in the spec for req 25, but added as a direct consequence of the req 26 rule so `PUT` can't be used to bypass it.
 
 ### 6.3 Known gap: `academicStanding` can go stale
 Only `save()`/`create()` and `findOneAndUpdate`/`findByIdAndUpdate` keep standing in sync. `Student.updateOne(...)`/`updateMany(...)` with `gpa`, `bulkWrite`, `replaceOne`, edits through the base `User` model, and manual Atlas edits do **not**. Currently harmless: nothing in the code edits GPA (the seed uses `create`). **Rule for agents: change GPA only via `student.gpa = x; await student.save()` or `Student.findOneAndUpdate(...)` using the `Student` model.** A fix (register the same hook for `["findOneAndUpdate","updateOne","updateMany"]` via one shared function) was designed but deliberately deferred; apply it if any feature starts editing GPA with `updateOne`/`updateMany`.
@@ -610,7 +666,7 @@ Legend: DONE = implemented and tested; PART = partially; blank = not started.
 | 2 | 1 | all | Reset password via OTP emailed to GUC email | 5 | DONE (SMTP-ready; development JSON transport verified end to end) |
 | 3 | 1 | all | Log out | 5 | DONE |
 | 4 | 1 | all | View own profile (students also: ID, type, major, semester, standing, assigned advisor, schedule status) | 5 | DONE (`GET /me` is self-only, populates advisor name/email, and returns the latest schedule status; complete responsive UI) |
-| 5 | 1 | all | View in-app notifications, mark read | 5 | Step 4 |
+| 5 | 1 | all | View in-app notifications, mark read | 5 | PART (recipient-scoped inbox UI, unread filter, individual/bulk mark-read controls, and advisor add/remove event creation implemented; browser empty states checked, but no notification records exist in the checked DB to exercise read actions; Postman verification pending) |
 | 6 | 1 | Coord/Admin | List all students + workflow status (full name, email, student ID, type, major, semester, advisor, workflow status, blocking step, last update) | 4 | PART (backend endpoint implemented; Postman verification pending, see 3e) |
 | 7 | 6 | Coord/Admin | Search student by ID, full name or email | 4 | PART (backend `q` search implemented; Postman verification pending, see 3e) |
 | 8 | 6 | Coord/Admin | Filter by student type, advisor, major, semester, academic standing, workflow status, blocking step, account status | 4 | PART (backend combinable filters implemented; Postman verification pending, see 3e) |
@@ -628,11 +684,11 @@ Legend: DONE = implemented and tested; PART = partially; blank = not started.
 | 20 | 19 | Admin | Update course | 2 | DONE (admin-only editor; backend re-validates prerequisites and code changes) |
 | 21 | 19 | Admin | Delete course | 2 | DONE (admin-only UI with confirmation; backend blocks prerequisite dependents) |
 | 128 | 18 | Admin | Bulk import courses from CSV | 2 | |
-| 22 | 16,18 | Admin | Create course offering with lecture/tutorial/lab slots | 2 | DONE (admin-only create; validates slot shapes; blocks same-room/instructor timetable clashes within the offering; enforces `eligibleGroups.major` against the course's `majorScope`; checks the course's `offeringSeason` against the term's `season`; tested end-to-end against real Course/AcademicTerm data — see 3c) |
-| 23 | 1 | Admin | View offerings for a term, open one | 2 | DONE (admin-only list-by-term and get-one; both populate `course`/`academicTerm`/`instructors`; tested end-to-end — see 3c) |
-| 25 | 23 | Admin | Update offering or a slot | 2 | DONE (admin-only; re-runs the season check, majorScope check, and clash detection as relevant fields change; blocks shrinking a slot's capacity below its `assignedCount`; blocks dropping an assigned slot via update — see 3c) |
-| 26 | 23 | Admin | Delete offering or a slot | 2 | DONE (admin-only; delete whole offering or one slot; blocked while the affected slot(s) have `assignedCount > 0`; blocks deleting an offering's last remaining slot — see 3c) |
-| 27 | 16,26 | Admin | Publish/unpublish offerings for a term | 2 | DONE (admin-only; sets/clears `isPublished`, `publishedAt`, `publishedBy`. **Known gap:** unpublish does not yet block on active/processed schedules — see 3c.3) |
+| 22 | 16,18 | Admin | Create course offering with lecture/tutorial/lab slots | 2 | DONE (admin-only create; validates slot shapes; blocks same-room/instructor timetable clashes within the offering; enforces `eligibleGroups.major` against the course's `majorScope`; checks the course's `offeringSeason` against the term's `season`; tested end-to-end against real Course/AcademicTerm data â€” see 3c) |
+| 23 | 1 | Admin | View offerings for a term, open one | 2 | DONE (admin-only list-by-term and get-one; both populate `course`/`academicTerm`/`instructors`; tested end-to-end â€” see 3c) |
+| 25 | 23 | Admin | Update offering or a slot | 2 | DONE (admin-only; re-runs the season check, majorScope check, and clash detection as relevant fields change; blocks shrinking a slot's capacity below its `assignedCount`; blocks dropping an assigned slot via update â€” see 3c) |
+| 26 | 23 | Admin | Delete offering or a slot | 2 | DONE (admin-only; delete whole offering or one slot; blocked while the affected slot(s) have `assignedCount > 0`; blocks deleting an offering's last remaining slot â€” see 3c) |
+| 27 | 16,26 | Admin | Publish/unpublish offerings for a term | 2 | DONE (admin-only; sets/clears `isPublished`, `publishedAt`, `publishedBy`. **Known gap:** unpublish does not yet block on active/processed schedules â€” see 3c.3) |
 | 28 | 26 | Coord | Create standard schedule template (normal students) by major, semester, study group | 2 | |
 | 29 | 27 | Coord | Update standard template | 2 | |
 | 30 | 27 | Coord | Assign/reassign normal students to a standard group | 2 | |
@@ -648,10 +704,10 @@ Legend: DONE = implemented and tested; PART = partially; blank = not started.
 | 54 | 1 | Adv Student/Advisor/Coord | Academic history: completed (with grades), current, remaining courses | 3 | |
 | 55 | 53 | same | Pick attended academic year, view transcript | 3 | |
 | 56 | 54 | same | Download transcript as PDF | 3 | |
-| 57 | 31 | Advising Student | Submit/update scheduling preferences before advising deadline | 2 | |
-| 58 | 52,56 | Advisor/Coord | View submitted preferences while drafting schedule | 2 | |
+| 57 | 31 | Advising Student | Submit/update scheduling preferences before advising deadline | 2 | PART (backend and advising-student page implemented; Postman checked per user report; browser save, edit, ranking, note, all six preference types, reload persistence, and restoration of test data verified; requires a term with an open advising deadline) |
+| 58 | 52,56 | Advisor/Coord | View submitted preferences while drafting schedule | 2 | PART (staff student lookup/search and details UI displays the preference summary for advisor/coordinator; verified against DB with Nora's saved preference and Karim's empty state; no draft schedule editor/API exists, so preferences are not yet embedded in an editing workflow; Postman verification pending) |
 | 61 | 53 | Advisor/Coord | View failed + unattended courses as mandatory-course candidates | 2 | |
-| 89 | 1 | Advising Student | View wallet balance + transaction history | 2 | |
+| 89 | 1 | Advising Student | View wallet balance + transaction history | 2 | PART (advising-student API and wallet page implemented; Postman checked per user report; browser page and local read request showed 0 EGP and no transactions; payment/refund transaction creation belongs to later requirements) |
 | 128 | 18 | Admin | Bulk import courses from CSV | 2 | |
 
 (Req 24 "duplicate offerings from a previous term" is Sprint 2.)
@@ -706,7 +762,7 @@ Sheet "MET and DMET Curriculum". Per semester blocks (1st to 6th+, then majors).
 
 ## 9. Frontend notes
 - Vite + React Router SPA with a shared Axios client. `api/axiosClient.js` defaults to `http://localhost:5001/api`, honors `VITE_API_URL`, and attaches the token from `localStorage.auth_token`.
-- Implemented public pages: login, forgot/reset password, and health. Implemented protected pages: profile plus student, advisor, and coordinator dashboards; administrators currently land on the shared profile page.
+- Implemented public pages: login, forgot/reset password, and health. Implemented protected pages: profile, student/advisor/coordinator dashboards, advising-student scheduling preferences and wallet, authenticated notification inbox, and advisor/coordinator/administrator lookup and detail pages for advising-student preferences; administrators also have course and academic-term pages.
 - `AuthContext` owns session restoration, login, logout, and profile refresh. Route guards and the sidebar key off `user.permissionRole`, never raw user input or a pasted token.
 - The responsive application shell provides reversible in-app navigation, mobile sidebar handling, loading states, and inline success/error feedback. New pages must preserve those patterns and must not rely on the browser back button.
 - Dev ports: client `5173`, API `5001` in the current environment.
@@ -745,7 +801,10 @@ The frontend uses a strict, lightweight **Notion-style** design system. To maint
 | 4b | Academic terms: `models/AcademicTerm.js`, admin CRUD | 16-17 | Backend DONE, manually tested; administrator frontend DONE (production build passes, live UI/API verification pending) |
 | 2B | Course offerings: model, CRUD, clash detection (within-offering only), majorScope enforcement, publish/unpublish | 22, 23, 25, 26, 27 | **DONE, tested end-to-end against real Course/AcademicTerm data (see 3c.5 for the full Postman checklist, all passing).** Two documented gaps remain for later steps: cross-offering clash detection (needs a shared lookup once schedules/more offerings exist) and the unpublish-vs-active-schedule guard (needs the Schedule model from reqs 28-30). Both have `TODO`s in code and are written up in `docs/schema-agreement.md` |
 | 4A | Advising students (advisor view): `/api/advising-students` list, search, combinable filters, details; workflow status derived from schedules + overrides | 50-53 | **Backend DONE (see 3d, checklist 3d.5); frontend pending.** Remaining: advising-students page + details page, then extend reasons (needs req 54 transcripts) and workflow statuses (needs Sprint 2 data) |
-| 5 | Notifications collection + list/mark read (use `notifications` collection, not User fields) | 5 | |
+| 5 | Notifications collection + list/mark read (use `notifications` collection, not User fields) | 5 | Backend APIs, advisor add/remove event creation, and inbox UI implemented at `/notifications`; browser empty/unread states checked; populated read-action and Postman verification pending |
+| 5A | Advising student scheduling preferences, ranked by priority and editable before the term advising deadline | 57 | Backend and advising-student page implemented; Postman checked per user report; browser create/update/ranking/note/persistence flow verified against the DB; original record restored |
+| 5B | Expose submitted preferences to advisor/coordinator during schedule preparation | 58 | Backend detail responses and staff student-search/details UI implemented at `/staff/student-preferences`; advisor and coordinator browser checks verified saved and empty preference states; schedule editor/API not present, so not integrated into draft editing; Postman verification pending |
+| 5C | Advising student wallet balance and transaction history | 89 | Backend and student page implemented; Postman checked successfully per user report; transactions are read-only until payment requirements |
 | 6 | Student directory: `GET /students`, `GET /students/:id`; scoped-query helper; search (ID/name/email); filters incl. `academicStanding`, `studentType`, `isActive` | 6-9 | **Reqs 6-9 backend implemented** at `GET /api/students` and `GET /api/students/:id`; frontend remains. Postman verification pending. |
 | 7 | Advisor management: add/remove advisor by email, assign/reassign (writes `advisorHistory`), email on add/remove, student sees advisor | 11-15 | **Backend implemented; partial Postman verification recorded in 3g.** Coordinator advisor-management UI remains; verify add/remove email previews and real SMTP delivery, and req 14 preservation with existing schedule/requests/plans before marking remaining requirements complete. Req 15 is confirmed. |
 | 8+ (tentative) | Standard schedule templates and assignment (28-30 — **can now build directly on the offerings from Step 2B**); schedule viewing (31-34, 49); advisor lists, transcripts, preferences, mandatory candidates, wallet (50-58, 61, 89); then Sprint 2 | | |
@@ -841,3 +900,36 @@ Not started. Planned: an advising-students page (table, search, filters, "My ass
 
 ### Remaining
 Frontend for reqs 50-53; add the two missing advising reasons once req 54 transcripts exist; extend `deriveWorkflowStatus` with Sprint 2 states; run the 3d.5 checklist and fix anything it finds.
+
+## 16. Current user work (Requirements 5, 57, 58 and 89)
+
+These implementations are present in the current `mokh` branch. No automated test suite has been run for these features. Per user report, Requirements 57 and 89 passed Postman checks. Reqs 5 and 58 still need Postman verification. Browser/database checks for Req 57 saved and reloaded a temporary second preference (including ranked order and note), covered all six preference types, then restored the original Nora preference to Preferred Day: Monday with a blank note. This exposed and fixed a UI payload bug: the page had sent fields invalid for the selected preference type; the UI now serializes only the fields allowed for that type. Req 5 inbox UI was checked as Nora and Ahmed, including All and Unread empty states; both accounts currently have no notification records, so mark-one/read-all persistence could not be exercised. Req 58 staff lookup/search and detail display were checked against the connected DB as an advisor and coordinator: Nora's saved preference rendered, and Karim's no-preference empty state rendered. A shared staff route initially matched the advisor guard for coordinators; routes were consolidated under a combined role guard and coordinator access then passed. The staff page uses existing detail APIs; no draft schedule editor exists yet. Req 89's browser page and local read request previously showed a 0 EGP balance and no transactions for the test student. Client production builds pass; no data was seeded or deleted during the recent UI checks.
+
+### Requirement 5: In-app notifications
+- Model: `server/src/models/Notification.js`, stored in `notifications`. Fields include recipient, type, title, message, optional related resource/id, `readAt`, and timestamps.
+- Endpoints: `GET /api/notifications` (optional `unreadOnly=true`, `limit` 1-100); `GET /api/notifications/unread-count`; `PATCH /api/notifications/:id/read`; `PATCH /api/notifications/read-all`. All roles authenticate; queries and writes are scoped to `req.user._id`.
+- Controller/route: `server/src/controllers/notifications.controller.js`, `server/src/routes/notifications.routes.js`; mounted in `server/src/app.js`.
+- The advisor add/remove flows create in-app notifications through `utils/notifyUser.js`; notification rows are not seeded.
+- UI: `client/src/pages/NotificationsPage.jsx` and `.css`, protected route `/notifications`, available to all authenticated roles. Includes all/unread filtering, unread count, refresh, individual mark-read and mark-all-read controls.
+- Status: API and inbox UI implemented. Browser empty/unread states were verified for student and advisor accounts, but no notification records existed to test read mutations. Postman verification remains pending. Other notification event types belong to later requirements.
+
+### Requirement 57: Advising student scheduling preferences
+- Model: `server/src/models/SchedulingPreference.js`, one record per advising student and term. Ranked items support preferred/avoided days and time ranges, preferred group numbers, desired days off, and an optional note.
+- Endpoints under `/api/preferences`, restricted to `advising_student`: `GET /terms`, `GET /me?academicTermId=...`, and `PUT /me`. The PUT validates ranks and preference values and rejects changes after `AcademicTerm.advisingDeadline`.
+- UI: `client/src/pages/SchedulingPreferencesPage.jsx` and `.css`, protected route `/student/preferences`, advising-student sidebar link. Terms are selected in the UI; rankings can be reordered and saved.
+- Controller/route: `server/src/controllers/schedulingPreferences.controller.js`, `server/src/routes/schedulingPreferences.routes.js`; mounted in `app.js`.
+- Status: backend and UI implemented; Postman checked per user report. Browser/database save and update flow verified for all six preference types, priority order, note, and reload persistence; test data restored to its original state. The endpoint requires an academic term with a future advising deadline to submit/update successfully.
+
+### Requirement 58: Staff visibility of submitted preferences
+- `GET /api/advising-students/:id` (advisor in advising system) and `GET /api/students/:id` (coordinator/administrator) include `student.schedulingPreferences` for advising students. An optional `academicTermId` selects the term; otherwise the schedule term is used, falling back to the most recently updated preference.
+- The summary returns the term, preferences sorted by priority, note, `submittedAt`, and `updatedAt`. A student with no matching preference returns `null`.
+- Shared lookup: `server/src/services/schedulingPreferenceLookup.js`. Controllers: `server/src/controllers/advisingStudents.controller.js` and `server/src/controllers/students.controller.js`.
+- UI: `client/src/pages/StaffPreferencesPage.jsx` and `.css`, routes `/staff/student-preferences` and `/staff/student-preferences/:studentId`; advisor, coordinator and administrator navigation can open the advising-student search/list and detail preference summary. This uses `/api/advising-students` for advisors and `/api/students?studentType=advising` for coordinator/admin, then their corresponding detail APIs.
+- Status: advisor and coordinator browser checks verified search/list, a populated preference summary and the no-preference state against the database. Postman verification is pending. No advisor draft schedule editor or advising schedule create/update API exists yet, so the summary is not embedded in schedule drafting.
+
+### Requirement 89: Advising student wallet
+- `walletBalance` is a Student discriminator field, defaults to 0, is non-negative and rounded to cents. `server/src/models/WalletTransaction.js` defines refund-credit/payment-debit history with amount, date, related request/payment, and resulting balance.
+- `GET /api/wallet/me?page=1&limit=25` is restricted to the signed-in advising student; `limit` is 1-100. It returns EGP balance, transactions and pagination.
+- UI: `client/src/pages/WalletPage.jsx` and `.css`, protected route `/student/wallet`, advising-student sidebar link.
+- Controller/route: `server/src/controllers/wallet.controller.js`, `server/src/routes/wallet.routes.js`; mounted in `app.js`.
+- Status: read API and UI implemented; Postman checked per user report. Local browser rendering and the read API returned a 0 EGP balance with no transactions for the tested student. This requirement adds no transaction-creation endpoint; payment and refund workflows belong to later requirements. A new/seeded student defaults to a 0 EGP balance and empty history until transactions exist.

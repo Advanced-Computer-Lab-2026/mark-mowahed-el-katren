@@ -3,16 +3,20 @@ import Notification from "../models/Notification.js";
 
 const LIST_LIMIT = 100;
 
-// Every query is scoped to req.user, so a user can only ever see or change their own notifications.
-
 export async function listNotifications(req, res, next) {
     try {
-        const [notifications, unreadCount] = await Promise.all([
-            Notification.find({ recipient: req.user._id }).sort({ createdAt: -1 }).limit(LIST_LIMIT),
-            Notification.countDocuments({ recipient: req.user._id, isRead: false }),
-        ]);
-
-        return res.json({ notifications, unreadCount });
+        const filter = { recipient: req.user._id };
+        if (req.query.unreadOnly === "true") {
+            filter.isRead = { $ne: true };
+        }
+        const requestedLimit = Number.parseInt(req.query.limit, 10);
+        const limit = Math.min(Math.max(requestedLimit || 50, 1), LIST_LIMIT);
+        const notifications = await Notification.find(filter).sort({ createdAt: -1, _id: -1 }).limit(limit);
+        const unreadCount = await Notification.countDocuments({
+            recipient: req.user._id,
+            isRead: { $ne: true },
+        });
+        return res.json({ notifications: notifications.map((notification) => notification.toJSON()), unreadCount });
     } catch (error) {
         return next(error);
     }
@@ -20,7 +24,10 @@ export async function listNotifications(req, res, next) {
 
 export async function getUnreadCount(req, res, next) {
     try {
-        const unreadCount = await Notification.countDocuments({ recipient: req.user._id, isRead: false });
+        const unreadCount = await Notification.countDocuments({
+            recipient: req.user._id,
+            isRead: { $ne: true },
+        });
         return res.json({ unreadCount });
     } catch (error) {
         return next(error);
@@ -29,23 +36,18 @@ export async function getUnreadCount(req, res, next) {
 
 export async function markNotificationRead(req, res, next) {
     try {
-        const { id } = req.params;
-
-        // A malformed id can't match anything; answer 404 instead of a 500 CastError.
-        const notification = mongoose.isValidObjectId(id)
-            ? await Notification.findOne({ _id: id, recipient: req.user._id })
-            : null;
-
+        if (!mongoose.isValidObjectId(req.params.id)) {
+            return res.status(404).json({ message: "Notification not found." });
+        }
+        const notification = await Notification.findOne({ _id: req.params.id, recipient: req.user._id });
         if (!notification) {
             return res.status(404).json({ message: "Notification not found." });
         }
-
         if (!notification.isRead) {
             notification.set({ isRead: true, readAt: new Date() });
             await notification.save();
         }
-
-        return res.json({ notification });
+        return res.json({ notification: notification.toJSON() });
     } catch (error) {
         return next(error);
     }
@@ -53,12 +55,15 @@ export async function markNotificationRead(req, res, next) {
 
 export async function markAllNotificationsRead(req, res, next) {
     try {
-        const { modifiedCount } = await Notification.updateMany(
-            { recipient: req.user._id, isRead: false },
-            { $set: { isRead: true, readAt: new Date() } }
+        const result = await Notification.updateMany(
+            { recipient: req.user._id, isRead: { $ne: true } },
+            { $set: { readAt: new Date(), isRead: true } }
         );
-
-        return res.json({ message: `${modifiedCount} notification(s) marked as read.`, modifiedCount });
+        return res.json({
+            message: `${result.modifiedCount} notification(s) marked as read.`,
+            markedRead: result.modifiedCount,
+            modifiedCount: result.modifiedCount,
+        });
     } catch (error) {
         return next(error);
     }

@@ -1,40 +1,16 @@
 import mongoose from "mongoose";
 
-// Req 5: in-app notifications. One document per recipient, so read state is per user.
+// One notification document per recipient keeps read state scoped to each user.
 const notificationSchema = new mongoose.Schema(
     {
-        recipient: {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: "User",
-            required: true,
-            index: true,
-        },
-        // Machine-readable kind, e.g. "advisor_added", so the client can group or style them later.
-        type: {
-            type: String,
-            required: true,
-            trim: true,
-        },
-        title: {
-            type: String,
-            required: true,
-            trim: true,
-            maxlength: 200,
-        },
-        message: {
-            type: String,
-            required: true,
-            trim: true,
-            maxlength: 2000,
-        },
-        isRead: {
-            type: Boolean,
-            default: false,
-        },
-        readAt: {
-            type: Date,
-            default: null,
-        },
+        recipient: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
+        type: { type: String, required: true, trim: true, maxlength: 80 },
+        title: { type: String, required: true, trim: true, maxlength: 160 },
+        message: { type: String, required: true, trim: true, maxlength: 2000 },
+        relatedResource: { type: String, trim: true, maxlength: 80 },
+        relatedResourceId: { type: mongoose.Schema.Types.ObjectId },
+        isRead: { type: Boolean, default: false },
+        readAt: { type: Date, default: null, index: true },
     },
     {
         timestamps: true,
@@ -49,4 +25,5 @@ const notificationSchema = new mongoose.Schema(
 
 notificationSchema.index({ recipient: 1, createdAt: -1 });
 
-export default mongoose.model("Notification", notificationSchema);
+const Notification = mongoose.model("Notification", notificationSchema);
+export default Notification;

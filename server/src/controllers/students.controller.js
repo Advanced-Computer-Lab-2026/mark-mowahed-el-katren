@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import OverrideRequest from "../models/OverrideRequest.js";
 import StudentSchedule from "../models/StudentSchedule.js";
+import { getStudentSchedulingPreferenceSummary } from "../services/schedulingPreferenceLookup.js";
 import { Advisor, Student } from "../models/User.js";
 import { deriveWorkflowStatus } from "../utils/workflowStatus.js";
 import { formatDate, notifyUser } from "../utils/notifyUser.js";
@@ -243,8 +244,16 @@ export async function getStudent(req, res, next) {
             throw httpError(404, "Student not found.");
         }
 
+        const scheduleFilter = { student: student._id };
+        if (req.query.academicTermId !== undefined) {
+            if (typeof req.query.academicTermId !== "string" || !mongoose.isValidObjectId(req.query.academicTermId)) {
+                throw httpError(400, "academicTermId must be a valid id.");
+            }
+            scheduleFilter.academicTerm = req.query.academicTermId;
+        }
+
         const [schedule, pendingRequests] = await Promise.all([
-            StudentSchedule.findOne({ student: student._id })
+            StudentSchedule.findOne(scheduleFilter)
                 .sort({ updatedAt: -1 })
                 .populate("academicTerm", "academicYear season")
                 .populate("scheduleGroup", "groupNumber major semester"),
@@ -253,6 +262,9 @@ export async function getStudent(req, res, next) {
                 .populate("course", "canonicalCode title")
                 .populate("academicTerm", "academicYear season"),
         ]);
+        const schedulingPreferences = student.studentType === "advising"
+            ? await getStudentSchedulingPreferenceSummary(student._id, req.query.academicTermId, schedule?.academicTerm)
+            : null;
 
         const directoryRow = toStudentRow(student, schedule, pendingRequests);
         return res.status(200).json({
@@ -278,6 +290,7 @@ export async function getStudent(req, res, next) {
                         updatedAt: schedule.updatedAt,
                     }
                     : null,
+                schedulingPreferences,
                 pendingRequests: pendingRequests.map((request) => ({
                     _id: request._id,
                     type: request.type,

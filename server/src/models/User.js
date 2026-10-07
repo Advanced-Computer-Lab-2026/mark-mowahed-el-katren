@@ -167,6 +167,16 @@ const studentSchema = new mongoose.Schema({
         max: 10,
         validate: Number.isInteger,
     },
+    walletBalance: {
+        type: Number,
+        required: true,
+        min: 0,
+        default: 0,
+        set(value) {
+            const amount = Number(value);
+            return Number.isFinite(amount) ? Math.round((amount + Number.EPSILON) * 100) / 100 : value;
+        },
+    },
     gpa: {
         type: Number,
         required: true,
