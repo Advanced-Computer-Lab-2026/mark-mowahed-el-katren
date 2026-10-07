@@ -12,7 +12,29 @@ const TYPES = [
     ["preferred_group", "Preferred group"],
     ["desired_day_off", "Desired day off"],
 ];
-const emptyPreference = (type = "preferred_day") => ({ type, day: "Monday", startTime: "09:00", endTime: "12:00", groupNumber: "" });
+function emptyPreference(type = "preferred_day") {
+    if (type === "preferred_group") return { type, groupNumber: "" };
+    if (["preferred_time_range", "avoided_time_range"].includes(type)) {
+        return { type, day: "Monday", startTime: "09:00", endTime: "12:00" };
+    }
+    return { type, day: "Monday" };
+}
+
+function serializePreference(item, priority) {
+    if (item.type === "preferred_group") {
+        return { type: item.type, priority, groupNumber: item.groupNumber };
+    }
+    if (["preferred_time_range", "avoided_time_range"].includes(item.type)) {
+        return {
+            type: item.type,
+            priority,
+            day: item.day,
+            startTime: item.startTime,
+            endTime: item.endTime,
+        };
+    }
+    return { type: item.type, priority, day: item.day };
+}
 
 function formatDate(value) {
     return new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
@@ -98,7 +120,7 @@ export default function SchedulingPreferencesPage() {
             const payload = {
                 academicTermId: termId,
                 note,
-                preferences: preferences.map((item, index) => ({ ...item, priority: index + 1 })),
+                preferences: preferences.map((item, index) => serializePreference(item, index + 1)),
             };
             const { data } = await axiosClient.put("/preferences/me", payload);
             setPreferences(data.preference.preferences);

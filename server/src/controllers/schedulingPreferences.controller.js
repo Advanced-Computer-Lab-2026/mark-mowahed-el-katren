@@ -8,6 +8,13 @@ function httpError(statusCode, message) {
     return error;
 }
 
+function rejectUnexpectedFields(item, allowedFields, index) {
+    const unexpectedField = Object.keys(item).find((key) => !allowedFields.has(key));
+    if (unexpectedField) {
+        throw httpError(400, `preferences[${index}].${unexpectedField} is not valid for this preference type.`);
+    }
+}
+
 function validatePreferenceItems(value) {
     if (!Array.isArray(value)) throw httpError(400, "preferences must be an array.");
     const priorities = new Set();
@@ -29,6 +36,7 @@ function validatePreferenceItems(value) {
         priorities.add(priority);
 
         if (dayTypes.has(type)) {
+            rejectUnexpectedFields(item, new Set(["type", "priority", "day"]), index);
             if (!SCHEDULING_DAYS.includes(item.day)) {
                 throw httpError(400, `preferences[${index}].day must be one of: ${SCHEDULING_DAYS.join(", ")}.`);
             }
@@ -36,6 +44,7 @@ function validatePreferenceItems(value) {
         }
 
         if (timeTypes.has(type)) {
+            rejectUnexpectedFields(item, new Set(["type", "priority", "day", "startTime", "endTime"]), index);
             if (!SCHEDULING_DAYS.includes(item.day) || !timePattern.test(item.startTime ?? "") || !timePattern.test(item.endTime ?? "")) {
                 throw httpError(400, `preferences[${index}] requires a valid day, startTime and endTime (HH:mm).`);
             }
@@ -43,6 +52,7 @@ function validatePreferenceItems(value) {
             return { type, priority, day: item.day, startTime: item.startTime, endTime: item.endTime };
         }
 
+        rejectUnexpectedFields(item, new Set(["type", "priority", "groupNumber"]), index);
         const groupNumber = typeof item.groupNumber === "string" ? item.groupNumber.trim() : "";
         if (!groupNumber || groupNumber.length > 50) {
             throw httpError(400, `preferences[${index}].groupNumber must be a non-empty string of at most 50 characters.`);
