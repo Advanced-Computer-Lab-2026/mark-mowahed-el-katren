@@ -65,21 +65,38 @@ already this specific (see the slot/eligibleGroups messages), and a
 malformed id is a different problem from "that id doesn't exist," worth a
 distinct message.
 
-## Known gap: unpublishing doesn't check for active/processed schedules (Req 27)
+## Resolved: unpublishing checks for active/processed schedules (Req 27)
 
-Req 27's text requires unpublishing to be "blocked when it would invalidate
-an active or processed schedule." This cannot be enforced yet — the
-`Schedule` model (3A, Reqs 28–30) doesn't exist yet, so there's nothing to
-check against. `unpublishCourseOffering` (`offerings.controller.js`)
-currently always succeeds; there's no guard at all.
+**No longer a gap.** `StudentSchedule` now exists (built by Dev 3B for Req
+30, merged into this branch), so the guard the earlier `TODO` was waiting
+on is implemented.
 
-A `TODO` comment at the exact point the check belongs (immediately before
-the `isPublished = false` write) describes what it needs to do once
-`Schedule` exists: find any `Schedule` document referencing one of this
-offering's slots, filter to `status` `"active"` or `"processed"`, and block
-with a 400 naming the blocking schedule(s) if any match. Same category of
-gap as the cross-offering clash-detection limitation noted in
-`offerings.controller.js` for Reqs 22/25 (`assertNoInternalClashes` only
-checks within one offering, not against others) — both are "the data this
-check needs doesn't exist in the system yet," not an oversight in 2B's own
-code.
+**What counts as blocking:** any `StudentSchedule` document whose
+`entries[].offering` references this offering, with `status` equal to
+`"processed"` or `"ready_for_student_review"`. A `"draft"` schedule does
+not block — nothing is live for the student yet. These are
+`StudentSchedule`'s own three status values (`server/src/models/StudentSchedule.js`);
+`"ready_for_student_review"` blocks alongside `"processed"` because an
+advising student can already see that schedule at that point, even though
+it isn't final yet.
+
+**Where it lives:** `assertNoBlockingSchedules(offeringId)` in
+`offerings.controller.js`, next to the file's other shared guard helpers
+(`assertSlotsHaveNoAssignedStudents`, etc.). It queries `StudentSchedule`
+for the two blocking statuses on the given offering id and, if any match,
+throws a single 400 naming every blocking schedule individually (schedule
+id, student id, status) — the same "name every blocker, not just the
+first/a count" convention `assertSlotsHaveNoAssignedStudents` already uses
+for Req 25/26. `unpublishCourseOffering` calls it once, before writing
+`isPublished = false`.
+
+**History:** originally landed as an inline check (a `StudentSchedule.find`
++ a count-only error message) by whoever merged 3B's scheduling work into
+this branch, since it unblocked trivially once `StudentSchedule` existed.
+Refactored into the named helper above and the message style aligned with
+the rest of the file's guards — functionally identical, just now consistent
+with 2B's own conventions.
+
+The cross-offering clash-detection limitation (`assertNoInternalClashes`
+only checks within one offering, Reqs 22/25) is unrelated and still open —
+not resolved by this change.
