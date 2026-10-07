@@ -704,10 +704,10 @@ Legend: DONE = implemented and tested; PART = partially; blank = not started.
 | 54 | 1 | Adv Student/Advisor/Coord | Academic history: completed (with grades), current, remaining courses | 3 | |
 | 55 | 53 | same | Pick attended academic year, view transcript | 3 | |
 | 56 | 54 | same | Download transcript as PDF | 3 | |
-| 57 | 31 | Advising Student | Submit/update scheduling preferences before advising deadline | 2 | PART (backend and advising-student page implemented; Postman checked successfully per user report) |
-| 58 | 52,56 | Advisor/Coord | View submitted preferences while drafting schedule | 2 | PART (ranked preferences and `updatedAt` included in advisor/coordinator student detail responses; no draft schedule editor/API; Postman verification pending) |
+| 57 | 31 | Advising Student | Submit/update scheduling preferences before advising deadline | 2 | PART (backend and advising-student page implemented; Postman checked per user report; browser page and read endpoints checked locally, but save was not re-tested) |
+| 58 | 52,56 | Advisor/Coord | View submitted preferences while drafting schedule | 2 | PART (ranked preferences and `updatedAt` included in advisor/coordinator student detail responses; local details request returned `null` because the tested student has no saved preferences; no draft schedule editor/API; Postman verification pending) |
 | 61 | 53 | Advisor/Coord | View failed + unattended courses as mandatory-course candidates | 2 | |
-| 89 | 1 | Advising Student | View wallet balance + transaction history | 2 | PART (advising-student API and wallet page implemented; Postman checked successfully per user report; payment/refund transaction creation belongs to later requirements) |
+| 89 | 1 | Advising Student | View wallet balance + transaction history | 2 | PART (advising-student API and wallet page implemented; Postman checked per user report; browser page and local read request showed 0 EGP and no transactions; payment/refund transaction creation belongs to later requirements) |
 | 128 | 18 | Admin | Bulk import courses from CSV | 2 | |
 
 (Req 24 "duplicate offerings from a previous term" is Sprint 2.)
@@ -903,7 +903,7 @@ Frontend for reqs 50-53; add the two missing advising reasons once req 54 transc
 
 ## 16. Current user work (Requirements 5, 57, 58 and 89)
 
-These implementations are present in the current `mokh` branch. No automated tests have been run for these features. Per user report, Requirements 57 and 89 passed Postman checks; Requirements 5 and 58 remain unchecked in Postman.
+These implementations are present in the current `mokh` branch. No automated tests have been run for these features. Per user report, Requirements 57 and 89 passed Postman checks; Requirements 5 and 58 remain unchecked in Postman. After merging `main`, the client production build and server import passed. Local browser checks confirmed the advising-student preferences and wallet pages render; read-only authenticated API requests returned terms and preferences for Req 57, an empty notification inbox for Req 5, an empty 0 EGP wallet for Req 89, and a 200 details response with no preference summary for Req 58 because the queried student has no saved preferences. No database writes were made during these checks.
 
 ### Requirement 5: In-app notifications
 - Model: `server/src/models/Notification.js`, stored in `notifications`. Fields include recipient, type, title, message, optional related resource/id, `readAt`, and timestamps.
@@ -917,17 +917,17 @@ These implementations are present in the current `mokh` branch. No automated tes
 - Endpoints under `/api/preferences`, restricted to `advising_student`: `GET /terms`, `GET /me?academicTermId=...`, and `PUT /me`. The PUT validates ranks and preference values and rejects changes after `AcademicTerm.advisingDeadline`.
 - UI: `client/src/pages/SchedulingPreferencesPage.jsx` and `.css`, protected route `/student/preferences`, advising-student sidebar link. Terms are selected in the UI; rankings can be reordered and saved.
 - Controller/route: `server/src/controllers/schedulingPreferences.controller.js`, `server/src/routes/schedulingPreferences.routes.js`; mounted in `app.js`.
-- Status: backend and UI implemented; Postman checked successfully per user report. Browser verification has not been reported. The endpoint requires an academic term with a future advising deadline to submit/update successfully.
+- Status: backend and UI implemented; Postman checked per user report. Local browser rendering and read-only API paths were checked, but the save flow was not re-tested. The endpoint requires an academic term with a future advising deadline to submit/update successfully.
 
 ### Requirement 58: Staff visibility of submitted preferences
 - `GET /api/advising-students/:id` (advisor in advising system) and `GET /api/students/:id` (coordinator/administrator) include `student.schedulingPreferences` for advising students. An optional `academicTermId` selects the term; otherwise the schedule term is used, falling back to the most recently updated preference.
 - The summary returns the term, preferences sorted by priority, note, `submittedAt`, and `updatedAt`. A student with no matching preference returns `null`.
 - Shared lookup: `server/src/services/schedulingPreferenceLookup.js`. Controllers: `server/src/controllers/advisingStudents.controller.js` and `server/src/controllers/students.controller.js`.
-- Status: data is available through details APIs, not Postman verified. No advisor draft schedule editor or advising schedule create/update API exists yet, so preferences are not shown inside an editing workflow.
+- Status: data is available through details APIs, not Postman verified. A local details request for a student with no preference record returned `null`, so the non-empty preference summary path remains unverified. No advisor draft schedule editor or advising schedule create/update API exists yet, so preferences are not shown inside an editing workflow.
 
 ### Requirement 89: Advising student wallet
 - `walletBalance` is a Student discriminator field, defaults to 0, is non-negative and rounded to cents. `server/src/models/WalletTransaction.js` defines refund-credit/payment-debit history with amount, date, related request/payment, and resulting balance.
 - `GET /api/wallet/me?page=1&limit=25` is restricted to the signed-in advising student; `limit` is 1-100. It returns EGP balance, transactions and pagination.
 - UI: `client/src/pages/WalletPage.jsx` and `.css`, protected route `/student/wallet`, advising-student sidebar link.
 - Controller/route: `server/src/controllers/wallet.controller.js`, `server/src/routes/wallet.routes.js`; mounted in `app.js`.
-- Status: read API and UI implemented; Postman checked successfully per user report. Browser verification has not been reported. This requirement adds no transaction-creation endpoint; payment and refund workflows belong to later requirements. A new/seeded student defaults to a 0 EGP balance and empty history until transactions exist.
+- Status: read API and UI implemented; Postman checked per user report. Local browser rendering and the read API returned a 0 EGP balance with no transactions for the tested student. This requirement adds no transaction-creation endpoint; payment and refund workflows belong to later requirements. A new/seeded student defaults to a 0 EGP balance and empty history until transactions exist.
