@@ -2,8 +2,9 @@ import mongoose from "mongoose";
 import OverrideRequest from "../models/OverrideRequest.js";
 import StudentSchedule from "../models/StudentSchedule.js";
 import { getStudentSchedulingPreferenceSummary } from "../services/schedulingPreferenceLookup.js";
-import { Student } from "../models/User.js";
+import { Advisor, Student } from "../models/User.js";
 import { deriveWorkflowStatus } from "../utils/workflowStatus.js";
+import { formatDate, notifyUser } from "../utils/notifyUser.js";
 
 const MAX_SEARCH_LENGTH = 100;
 const MAX_FILTER_LENGTH = 100;
@@ -173,6 +174,11 @@ function toStudentRow(student, schedule, pendingOverrides) {
     };
 }
 
+const ADVISOR_POPULATE = ["advisor", "advisorHistory.advisor", "advisorHistory.assignedBy"].map((path) => ({
+    path,
+    select: "fullName email",
+}));
+
 /** Req 6: list normal and advising students with derived workflow information. */
 export async function listStudents(req, res, next) {
     try {
@@ -233,7 +239,7 @@ export async function getStudent(req, res, next) {
             throw httpError(404, "Student not found.");
         }
 
-        const student = await Student.findById(id).populate("advisor", "fullName email");
+        const student = await Student.findById(id).populate(ADVISOR_POPULATE);
         if (!student) {
             throw httpError(404, "Student not found.");
         }
@@ -269,6 +275,7 @@ export async function getStudent(req, res, next) {
                 isTransfer: student.isTransfer,
                 transferNote: student.transferNote ?? null,
                 deactivatedAt: student.deactivatedAt ?? null,
+                advisorHistory: student.advisorHistory,
                 schedule: schedule
                     ? {
                         _id: schedule._id,
@@ -293,6 +300,155 @@ export async function getStudent(req, res, next) {
                     updatedAt: request.updatedAt,
                 })),
             },
+        });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+function toAdvisingStudentSummary(student) {
+    return {
+        _id: student._id,
+        fullName: student.fullName,
+        email: student.email,
+        studentId: student.studentId,
+        currentSemester: student.currentSemester,
+        major: student.major,
+        isActive: student.isActive,
+        advisor: student.advisor,
+        advisorHistory: student.advisorHistory,
+    };
+}
+
+export async function getMyAdvisor(req, res, next) {
+    try {
+        const student = await Student.findById(req.user._id).populate("advisor", "fullName email");
+
+        if (!student?.advisor) {
+            return res.json({ advisor: null });
+        }
+
+        const currentEntry = student.advisorHistory.find((entry) => !entry.unassignedAt);
+        return res.json({
+            advisor: {
+                fullName: student.advisor.fullName,
+                email: student.advisor.email,
+                assignedAt: currentEntry?.assignedAt ?? null,
+            },
+        });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+export async function listAdvisingStudents(req, res, next) {
+    try {
+        const students = await Student.find({ studentType: "advising" })
+            .sort({ fullName: 1 })
+            .populate(ADVISOR_POPULATE);
+        return res.json({ students: students.map(toAdvisingStudentSummary) });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+export async function assignAdvisor(req, res, next) {
+    try {
+        const { id } = req.params;
+        const advisorId = req.body?.advisorId;
+
+        if (typeof advisorId !== "string" || !mongoose.isValidObjectId(advisorId)) {
+            throw httpError(400, "advisorId is required.");
+        }
+
+        const student = mongoose.isValidObjectId(id) ? await Student.findById(id) : null;
+        if (!student) {
+            throw httpError(404, "Student not found.");
+        }
+
+        if (student.studentType !== "advising") {
+            throw httpError(409, `${student.fullName} is not an advising student, so they cannot have an advisor.`);
+        }
+
+        const advisor = await Advisor.findById(advisorId);
+        if (!advisor) {
+            throw httpError(404, "Advisor not found.");
+        }
+
+        if (!advisor.inAdvisingSystem) {
+            throw httpError(409, `${advisor.fullName} is not in the advising system. Add them first.`);
+        }
+
+        if (!advisor.isActive) {
+            throw httpError(409, `${advisor.fullName}'s account is deactivated.`);
+        }
+
+        if (student.advisor?.equals(advisor._id)) {
+            throw httpError(409, `${advisor.fullName} is already ${student.fullName}'s advisor.`);
+        }
+
+        const now = new Date();
+        const previousAdvisor = student.advisor
+            ? await Advisor.findById(student.advisor).select("fullName")
+            : null;
+
+        const openEntry = student.advisorHistory.find((entry) => !entry.unassignedAt);
+        if (openEntry) {
+            openEntry.unassignedAt = now;
+        }
+
+        student.advisorHistory.push({
+            advisor: advisor._id,
+            assignedAt: now,
+            assignedBy: req.user._id,
+        });
+        student.advisor = advisor._id;
+        await student.save();
+
+        await student.populate(ADVISOR_POPULATE);
+
+        // Both sides are told (email + inbox): the new advisor gets the student's details,
+        // and the student gets their new advisor's full name and GUC email.
+        const studentDetails = [
+            student.studentId,
+            `semester ${student.currentSemester}`,
+            student.major ?? "no major yet",
+        ].filter(Boolean).join(", ");
+
+        const [advisorNotice, studentNotice] = await Promise.all([
+            notifyUser(advisor, {
+                type: "student_assigned",
+                title: `New advising student: ${student.fullName}`,
+                message:
+                    `${req.user.fullName} (Coordinator) assigned ${student.fullName} (${studentDetails}) to you ` +
+                    `as an advising student on ${formatDate(now)}.\n` +
+                    (previousAdvisor ? `Their previous advisor was ${previousAdvisor.fullName}.\n` : "") +
+                    `You can contact them at ${student.email}.`,
+            }),
+            notifyUser(student, {
+                type: "advisor_changed",
+                title: previousAdvisor ? "Your advisor has changed" : "You have been assigned an advisor",
+                message:
+                    `Your ${previousAdvisor ? "new " : ""}advisor is ${advisor.fullName} (${advisor.email}).\n` +
+                    `${req.user.fullName} (Coordinator) made this change on ${formatDate(now)}.\n` +
+                    (previousAdvisor
+                        ? `Your previous advisor was ${previousAdvisor.fullName}. Your schedule, requests and plans are unchanged.`
+                        : "You can contact your advisor at the email above."),
+            }),
+        ]);
+
+        return res.json({
+            message:
+                (previousAdvisor
+                    ? `${student.fullName} was reassigned to ${advisor.fullName}.`
+                    : `${advisor.fullName} was assigned to ${student.fullName}.`) +
+                advisorNotice.outcomeMessage +
+                studentNotice.outcomeMessage,
+            student: toAdvisingStudentSummary(student),
+            emailSent: advisorNotice.emailSent,
+            emailPreviewUrl: advisorNotice.emailPreviewUrl,
+            studentEmailSent: studentNotice.emailSent,
+            studentEmailPreviewUrl: studentNotice.emailPreviewUrl,
         });
     } catch (error) {
         return next(error);

@@ -17,6 +17,8 @@ export default function Layout() {
         "/student/wallet": "My wallet",
         "/advisor": "Advisor dashboard",
         "/coordinator": "Coordinator dashboard",
+        "/admin/courses": "Course catalogue",
+        "/admin/terms": "Academic terms",
         "/profile": "My profile",
     };
 
