@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
-import { BookOpen, Calendar, CalendarDays, ClipboardList, LayoutDashboard, LogOut, UserRound, WalletCards, X } from "lucide-react";
+import { Bell, BookOpen, Calendar, CalendarDays, ClipboardList, LayoutDashboard, LogOut, UserRound, WalletCards, X } from "lucide-react";
 import { useAuth } from "../auth/AuthContext.jsx";
 
 export default function Sidebar({ open, onClose }) {
     const { user, logout } = useAuth();
     const [loggingOut, setLoggingOut] = useState(false);
     const navItems = [];
+
+    navItems.push({ path: "/notifications", label: "Notifications", icon: Bell });
 
     if (["normal_student", "advising_student"].includes(user.permissionRole)) {
         navItems.push({ path: "/student", label: "My schedule", icon: Calendar });
@@ -16,15 +18,22 @@ export default function Sidebar({ open, onClose }) {
         }
     }
     if (user.permissionRole === "advisor") {
-        navItems.push({ path: "/advisor", label: "Advisor dashboard", icon: BookOpen });
+        navItems.push(
+            { path: "/advisor", label: "Advisor dashboard", icon: BookOpen },
+            { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList }
+        );
     }
     if (user.permissionRole === "coordinator") {
-        navItems.push({ path: "/coordinator", label: "Coordinator dashboard", icon: LayoutDashboard });
+        navItems.push(
+            { path: "/coordinator", label: "Coordinator dashboard", icon: LayoutDashboard },
+            { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList }
+        );
     }
     if (user.permissionRole === "administrator") {
         navItems.push(
             { path: "/admin/courses", label: "Course catalogue", icon: BookOpen },
-            { path: "/admin/terms", label: "Academic terms", icon: CalendarDays }
+            { path: "/admin/terms", label: "Academic terms", icon: CalendarDays },
+            { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList }
         );
     }
     navItems.push({ path: "/profile", label: "My profile", icon: UserRound });
