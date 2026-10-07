@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
-import { BookOpen, Calendar, LayoutDashboard, LogOut, UserRound, X } from "lucide-react";
+import { BookOpen, Calendar, CalendarDays, LayoutDashboard, LogOut, UserRound, X } from "lucide-react";
 import { useAuth } from "../auth/AuthContext.jsx";
 
 export default function Sidebar({ open, onClose }) {
@@ -16,6 +16,12 @@ export default function Sidebar({ open, onClose }) {
     }
     if (user.permissionRole === "coordinator") {
         navItems.push({ path: "/coordinator", label: "Coordinator dashboard", icon: LayoutDashboard });
+    }
+    if (user.permissionRole === "administrator") {
+        navItems.push(
+            { path: "/admin/courses", label: "Course catalogue", icon: BookOpen },
+            { path: "/admin/terms", label: "Academic terms", icon: CalendarDays }
+        );
     }
     navItems.push({ path: "/profile", label: "My profile", icon: UserRound });
 

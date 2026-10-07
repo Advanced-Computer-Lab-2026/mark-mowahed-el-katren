@@ -1,7 +1,7 @@
 # CLAUDE.md: University Scheduling System (GUC / MET)
 
 > Purpose: give any AI agent or new chat the full project context so it does NOT need to re-read the whole repo.
-> Status snapshot: **Requirements 1-4 are DONE and tested end to end.** This includes GUC-only login with no sign-up, email OTP password reset, session-revoking logout, and a role-aware profile UI. The reset code is single-use, bcrypt-hashed, expires after 10 minutes, allows five attempts, and has a 60-second resend cooldown. `/api/auth/me` includes an advising student's populated advisor and every student's latest schedule status. **Step 4 (course catalogue, reqs 18-21) is implemented**: curriculum-grounded `Course` model plus admin CRUD with hours, per-major semester overrides and prerequisite integrity (see section 3b); it was verified with an in-memory Mongoose stand-in, not real Mongoose. The all-course/elective seed and requirement 128 CSV import remain pending. **Course offerings (reqs 22, 23, 25, 26, 27) are DONE and manually tested end-to-end** against real Course and AcademicTerm data; see section 3c. **Requirements 6-10 (coordinator/admin student directory and account status) are implemented on the backend** at `/api/students` and `PATCH /api/users/:id/account-status`; Postman verification is pending (sections 3e and 3f). **Requirements 30-34 have backend/frontend implementations** described in section 14; check the listed verification caveats before calling them fully verified. **Advisor-facing advising-student list, search, filters and details (reqs 50-53, Dev 4A) are implemented on the backend** (section 3d); that backend passed import/unit checks but has not yet been run against the database in this environment, and the dedicated frontend page is not built yet. Use the requirement table and feature sections below for current statuses; do not infer that all unlisted requirements are unstarted.
+> Status snapshot: **Requirements 1-4 are DONE and tested end to end.** This includes GUC-only login with no sign-up, email OTP password reset, session-revoking logout, and a role-aware profile UI. The reset code is single-use, bcrypt-hashed, expires after 10 minutes, allows five attempts, and has a 60-second resend cooldown. `/api/auth/me` includes an advising student's populated advisor and every student's latest schedule status. **Requirements 16-21 now have administrator frontend screens** for creating/updating academic terms and managing the course catalogue (list, search, details, create, update, delete); production build is verified, while database-backed browser verification remains pending. **Step 4 (course catalogue, reqs 18-21) backend** is implemented: curriculum-grounded `Course` model plus admin CRUD with hours, per-major semester overrides and prerequisite integrity (see section 3b); it was verified with an in-memory Mongoose stand-in, not real Mongoose. The all-course/elective seed and requirement 128 CSV import remain pending. **Course offerings (reqs 22, 23, 25, 26, 27) are DONE and manually tested end-to-end** against real Course and AcademicTerm data; see section 3c. **Requirements 6-10 (coordinator/admin student directory and account status) are implemented on the backend** at `/api/students` and `PATCH /api/users/:id/account-status`; Postman verification is pending (sections 3e and 3f). **Requirements 30-34 have backend/frontend implementations** described in section 14; check the listed verification caveats before calling them fully verified. **Advisor-facing advising-student list, search, filters and details (reqs 50-53, Dev 4A) are implemented on the backend** (section 3d); that backend passed import/unit checks but has not yet been run against the database in this environment, and the dedicated frontend page is not built yet. Use the requirement table and feature sections below for current statuses; do not infer that all unlisted requirements are unstarted.
 > Keep this file updated at the end of every step (see "How to maintain this file" at the bottom).
 
 ---
@@ -78,7 +78,10 @@ university-scheduling-system/
     └── src/                              [seen]  role-aware React SPA
         ├── auth/                         AuthContext + protected/public route guards
         ├── api/axiosClient.js            shared API client and Bearer interceptor
-        ├── pages/                        login, reset, profile, health, role dashboards
+        ├── pages/                        login, reset, profile, health, role dashboards, academic terms, course catalogue
+        │   ├── AcademicTermsPage.jsx     [new] administrator create/update term UI (reqs 16-17)
+        │   ├── CourseCatalogPage.jsx     [new] administrator catalogue/search/details/CRUD UI (reqs 18-21)
+        │   └── AdminPages.css            [new] shared administrator resource-page styles
         └── components/                   responsive application shell and sidebar
 ```
 
@@ -618,12 +621,12 @@ Legend: DONE = implemented and tested; PART = partially; blank = not started.
 | 13 | "11, 12" (cell is a corrupted date, `2026-11-12`) | Advisor | Receive email when added/removed | 2 | PART (email + in-app notification helper implemented; Ethereal preview observed for reassignment, but add/remove email preview and real SMTP delivery remain unverified; see 3g) |
 | 14 | 11 | Coord | Assign/reassign advisor to advising student (history preserved) | 2 | PART (backend assignment tested in Postman; populated history shows closed previous and open current assignment; preservation with non-empty schedule/requests/plans and coordinator UI pending; see 3g) |
 | 15 | 14 | Advising Student | View assigned advisor's name + email | 2 | DONE (advising student verified the assigned advisor name/email in Postman; see 3g) |
-| 16 | 1 | Admin | Create academic term (registration + advising-season dates) | 2 | DONE (admin-only create endpoint + validation) |
-| 17 | 16 | Admin | Update academic term | 2 | DONE (admin-only update endpoint + validation) |
-| 18 | 1 | Admin | Create course in catalogue | 2 | DONE (admin-only create; code, name, credit hours, type, faculty/major, recommended semester, season, prerequisites validated; see 3b) |
-| 19 | 1 | Admin | View catalogue + course details | 2 | DONE (admin-only list + view endpoints; responses include `creditHours`) |
-| 20 | 19 | Admin | Update course | 2 | DONE (admin-only partial update; re-validates prerequisites; blocks recoding a course that is a prerequisite) |
-| 21 | 19 | Admin | Delete course | 2 | DONE (admin-only delete; blocked while another course lists it as a prerequisite) |
+| 16 | 1 | Admin | Create academic term (registration + advising-season dates) | 2 | DONE (admin-only backend and administrator UI; database-backed browser verification pending) |
+| 17 | 16 | Admin | Update academic term | 2 | DONE (admin-only backend and administrator UI; database-backed browser verification pending) |
+| 18 | 1 | Admin | Create course in catalogue | 2 | DONE (admin-only backend and administrator form; validates curriculum fields and derives credit hours; see 3b) |
+| 19 | 1 | Admin | View catalogue + course details | 2 | DONE (admin-only list/search/details UI backed by list/detail endpoints) |
+| 20 | 19 | Admin | Update course | 2 | DONE (admin-only editor; backend re-validates prerequisites and code changes) |
+| 21 | 19 | Admin | Delete course | 2 | DONE (admin-only UI with confirmation; backend blocks prerequisite dependents) |
 | 128 | 18 | Admin | Bulk import courses from CSV | 2 | |
 | 22 | 16,18 | Admin | Create course offering with lecture/tutorial/lab slots | 2 | DONE (admin-only create; validates slot shapes; blocks same-room/instructor timetable clashes within the offering; enforces `eligibleGroups.major` against the course's `majorScope`; checks the course's `offeringSeason` against the term's `season`; tested end-to-end against real Course/AcademicTerm data — see 3c) |
 | 23 | 1 | Admin | View offerings for a term, open one | 2 | DONE (admin-only list-by-term and get-one; both populate `course`/`academicTerm`/`instructors`; tested end-to-end — see 3c) |
@@ -723,6 +726,12 @@ The frontend uses a strict, lightweight **Notion-style** design system. To maint
 - **Spacing:** Use `var(--space-X)` for margins and padding instead of arbitrary pixel values like `15px`.
 - **Calendar/Scheduling Colors:** Use `--session-lecture` (blue), `--session-tutorial` (brown), and `--session-lab` (green) to keep course blocks visually consistent across all dashboards.
 
+### 9.2 Administrator course and term pages
+- `/admin/courses` is the administrator-only course catalogue: searchable/filterable list, fetched course details, and create/update/delete actions.
+- `/admin/terms` is the administrator-only academic-term list and create/update form for registration, term, teaching, advising, and whole-schedule-swap dates.
+- Administrator navigation and role-home redirect expose both pages; page navigation is in-app and reversible without browser history.
+- These screens use the shared Axios client and display server validation/authorization errors inline. The client production build passes; live database-backed interaction still needs browser verification.
+
 ---
 
 ## 10. Roadmap (vertical slices)
@@ -732,8 +741,8 @@ The frontend uses a strict, lightweight **Notion-style** design system. To maint
 | 1 | Scaffold: server, client, Atlas connection, `/api/health` | n/a | DONE |
 | 2 | User model, login, logout, enriched self-only `/me`, role-aware auth/profile UI, seed | 1, 3, 4, 10 (partial) | **DONE, tested end to end across all five permission roles** |
 | 3 | OTP password reset: `models/PasswordResetOTP.js`, `POST /forgot-password`, `POST /reset-password`, SMTP/JSON Nodemailer transport, hashed/expiring/single-use/attempt-limited codes, and session revocation after reset | 2 | **DONE, tested end to end** (real SMTP credentials remain deployment configuration) |
-| 4 | Course catalogue: model-first from curriculum CSV, then admin CRUD `GET/POST/PUT/DELETE /api/courses` under `administrator` guard; keep requirement 128 separate and deferred | 18-21 | CRUD DONE (model + controller revised, stand-in tested; Postman checklist in 3b.5). **Remaining:** seed all CS/DMET courses + 10 electives from the curriculum in prerequisite order (Evaluation DB); req 128 CSV import stays deferred |
-| 4b | Academic terms: `models/AcademicTerm.js`, admin CRUD | 16-17 | DONE, tested manually (real dates created via Postman during 2B's offering testing) |
+| 4 | Course catalogue: model-first from curriculum CSV, then admin CRUD `GET/POST/PUT/DELETE /api/courses` under `administrator` guard; keep requirement 128 separate and deferred | 18-21 | Backend CRUD DONE (model + controller revised, stand-in tested; Postman checklist in 3b.5); administrator frontend DONE (production build passes, live UI/API verification pending). **Remaining:** seed all CS/DMET courses + 10 electives from the curriculum in prerequisite order (Evaluation DB); req 128 CSV import stays deferred |
+| 4b | Academic terms: `models/AcademicTerm.js`, admin CRUD | 16-17 | Backend DONE, manually tested; administrator frontend DONE (production build passes, live UI/API verification pending) |
 | 2B | Course offerings: model, CRUD, clash detection (within-offering only), majorScope enforcement, publish/unpublish | 22, 23, 25, 26, 27 | **DONE, tested end-to-end against real Course/AcademicTerm data (see 3c.5 for the full Postman checklist, all passing).** Two documented gaps remain for later steps: cross-offering clash detection (needs a shared lookup once schedules/more offerings exist) and the unpublish-vs-active-schedule guard (needs the Schedule model from reqs 28-30). Both have `TODO`s in code and are written up in `docs/schema-agreement.md` |
 | 4A | Advising students (advisor view): `/api/advising-students` list, search, combinable filters, details; workflow status derived from schedules + overrides | 50-53 | **Backend DONE (see 3d, checklist 3d.5); frontend pending.** Remaining: advising-students page + details page, then extend reasons (needs req 54 transcripts) and workflow statuses (needs Sprint 2 data) |
 | 5 | Notifications collection + list/mark read (use `notifications` collection, not User fields) | 5 | |

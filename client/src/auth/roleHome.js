@@ -4,5 +4,6 @@ export function getRoleHome(permissionRole) {
     }
     if (permissionRole === "advisor") return "/advisor";
     if (permissionRole === "coordinator") return "/coordinator";
+    if (permissionRole === "administrator") return "/admin/courses";
     return "/profile";
 }
