@@ -474,7 +474,7 @@ Backend implementation is in `controllers/advisors.controller.js`, `controllers/
 | GET | `/api/students/me/advisor` | Advising student reads their own assigned advisor's name, email and assignment time |
 | GET | `/api/auth/me` | Existing self-profile route also returns the student's populated advisor name/email |
 
-Assignment/reassignment updates only the student's current advisor and `advisorHistory`: the previous open history entry is closed with `unassignedAt`, and a new entry records advisor, `assignedAt` and `assignedBy`. It does not update schedule, requests or plans. The coordinator/admin student detail response (`GET /api/students/:id`) includes populated advisor history for verification. The dedicated coordinator-facing advisor-management UI is not implemented.
+Assignment/reassignment updates only the student's current advisor and `advisorHistory`: the previous open history entry is closed with `unassignedAt`, and a new entry records advisor, `assignedAt` and `assignedBy`. It does not update schedule, requests or plans. The coordinator/admin student detail response (`GET /api/students/:id`) includes populated advisor history for verification. The coordinator-facing UI is described in section 9.3.
 
 Adding/removing an advisor creates an in-app notification and attempts an email to that advisor. Assignment/reassignment creates in-app notifications and attempts email to both the new advisor and student. `notifyUser` reports mail outcome in the action response; a mail failure is logged and does not undo the saved change. With `NODE_ENV=development` and no `SMTP_HOST`, `config/mailer.js` uses an Ethereal test inbox and returns preview URLs; this does not deliver to real GUC inboxes. Real delivery requires valid SMTP configuration in `server/.env`.
 
@@ -672,11 +672,11 @@ Legend: DONE = implemented and tested; PART = partially; blank = not started.
 | 8 | 6 | Coord/Admin | Filter by student type, advisor, major, semester, academic standing, workflow status, blocking step, account status | 4 | PART (backend combinable filters implemented; Postman verification pending, see 3e) |
 | 9 | 6,7 | Coord/Admin | Select a student from results to open details | 4 | PART (backend `GET /api/students/:id` implemented; frontend selection and Postman verification pending) |
 | 10 | 9 | Admin | Activate/deactivate user account (no history deletion) | 2 | PART (backend `PATCH /api/users/:id/account-status` implemented; Postman verification pending) |
-| 11 | 1 | Coord | Add advisor by GUC email | 2 | PART (backend lookup/add endpoints implemented and exercised; coordinator UI pending; see 3g) |
-| 12 | 1 | Coord | Remove advisor from advising system by email | 2 | PART (backend remove endpoint implemented; blocked while students remain assigned; coordinator UI pending; see 3g) |
+| 11 | 1 | Coord | Add advisor by GUC email | 2 | PART (backend lookup/add endpoints implemented and exercised; coordinator UI `/coordinator/advisors` implemented, browser verification pending; see 3g and 9.3) |
+| 12 | 1 | Coord | Remove advisor from advising system by email | 2 | PART (backend remove endpoint implemented; blocked while students remain assigned; same coordinator UI `/coordinator/advisors`, browser verification pending; see 3g and 9.3) |
 | 13 | "11, 12" (cell is a corrupted date, `2026-11-12`) | Advisor | Receive email when added/removed | 2 | PART (email + in-app notification helper implemented; Ethereal preview observed for reassignment, but add/remove email preview and real SMTP delivery remain unverified; see 3g) |
-| 14 | 11 | Coord | Assign/reassign advisor to advising student (history preserved) | 2 | PART (backend assignment tested in Postman; populated history shows closed previous and open current assignment; preservation with non-empty schedule/requests/plans and coordinator UI pending; see 3g) |
-| 15 | 14 | Advising Student | View assigned advisor's name + email | 2 | DONE (advising student verified the assigned advisor name/email in Postman; see 3g) |
+| 14 | 11 | Coord | Assign/reassign advisor to advising student (history preserved) | 2 | PART (backend assignment tested in Postman; populated history shows closed previous and open current assignment; coordinator UI `/coordinator/advisor-assignments` implemented; preservation with non-empty schedule/requests/plans and browser verification pending; see 3g and 9.3) |
+| 15 | 14 | Advising Student | View assigned advisor's name + email | 2 | DONE (advising student verified the assigned advisor name/email in Postman; client page `/student/advisor` implemented, browser verification pending; see 3g and 9.3) |
 | 16 | 1 | Admin | Create academic term (registration + advising-season dates) | 2 | DONE (admin-only backend and administrator UI; database-backed browser verification pending) |
 | 17 | 16 | Admin | Update academic term | 2 | DONE (admin-only backend and administrator UI; database-backed browser verification pending) |
 | 18 | 1 | Admin | Create course in catalogue | 2 | DONE (admin-only backend and administrator form; validates curriculum fields and derives credit hours; see 3b) |
@@ -789,6 +789,14 @@ The frontend uses a strict, lightweight **Notion-style** design system. To maint
 - These screens use the shared Axios client and display server validation/authorization errors inline. The client production build passes; live database-backed interaction still needs browser verification.
 
 ---
+
+### 9.3 Advisor management pages (Reqs 11-15)
+- `/coordinator/advisors` (`pages/ManageAdvisorsPage.jsx`, coordinator only): GUC email field with debounced `GET /api/advisors/lookup` that shows the advisor's full name, status and assigned-student count; Add (`POST /api/advisors`) or Remove (`POST /api/advisors/remove`, with confirmation, disabled while students are assigned) depending on status; table of all advisors whose rows fill in the email.
+- `/coordinator/advisor-assignments` (`pages/AssignAdvisorsPage.jsx`, coordinator only): searchable advising-student table (`GET /api/students/advising`), detail panel with current advisor, dropdown of active in-system advisors (`GET /api/advisors`), Assign/Reassign (`PUT /api/students/:id/advisor`, confirmation on reassignment) and the advisor history timeline.
+- `/student/advisor` (`pages/MyAdvisorPage.jsx`, advising students only): assigned advisor's name, `mailto:` GUC email and assignment date from `GET /api/students/me/advisor`, or an empty state.
+- Sidebar entries: coordinator "Manage advisors" and "Assign advisors"; advising student "My advisor". Header titles are registered in `Layout.jsx`.
+- Styling reuses `AdminPages.css` (page header, panels, forms, tables) plus `pages/AdvisorPages.css` for the person card, history timeline and `.alert-warning` (shown when an action saved but its notification email failed). Ethereal preview links are intentionally not shown in the UI.
+- The client production build passes and the endpoints were checked with the seeded accounts; the pages themselves still need browser verification.
 
 ## 10. Roadmap (vertical slices)
 

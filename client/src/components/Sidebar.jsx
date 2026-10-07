@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Bell, BookOpen, Calendar, CalendarDays, ClipboardList, Layers, LayoutDashboard, LogOut, UserRound, WalletCards, X } from "lucide-react";
+import { Bell, BookOpen, Calendar, CalendarDays, ClipboardList, Layers, LayoutDashboard, LogOut, UserCheck, UserCog, UserRound, WalletCards, X } from "lucide-react";
 import { useAuth } from "../auth/AuthContext.jsx";
 
 export default function Sidebar({ open, onClose }) {
@@ -15,6 +15,7 @@ export default function Sidebar({ open, onClose }) {
         if (user.permissionRole === "advising_student") {
             navItems.push({ path: "/student/preferences", label: "Scheduling preferences", icon: ClipboardList });
             navItems.push({ path: "/student/wallet", label: "My wallet", icon: WalletCards });
+            navItems.push({ path: "/student/advisor", label: "My advisor", icon: UserCheck });
         }
     }
     if (user.permissionRole === "advisor") {
@@ -26,6 +27,8 @@ export default function Sidebar({ open, onClose }) {
     if (user.permissionRole === "coordinator") {
         navItems.push(
             { path: "/coordinator", label: "Coordinator dashboard", icon: LayoutDashboard },
+            { path: "/coordinator/advisors", label: "Manage advisors", icon: UserCog },
+            { path: "/coordinator/advisor-assignments", label: "Assign advisors", icon: UserCheck },
             { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList }
         );
     }
@@ -62,7 +65,7 @@ export default function Sidebar({ open, onClose }) {
                         <NavLink 
                             key={item.path} 
                             to={item.path} 
-                            end={item.path === '/student'}
+                            end={item.path === '/student' || item.path === '/coordinator'}
                             className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
                         >
                             <Icon size={18} />
