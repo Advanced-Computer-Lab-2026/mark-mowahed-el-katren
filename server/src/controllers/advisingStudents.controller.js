@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import OverrideRequest, { OVERRIDE_TYPES } from "../models/OverrideRequest.js";
 import StudentSchedule, { STUDENT_SCHEDULE_STATUSES } from "../models/StudentSchedule.js";
+import { getStudentSchedulingPreferenceSummary } from "../services/schedulingPreferenceLookup.js";
 import { Student } from "../models/User.js";
 import { deriveScheduleStatus, deriveWorkflowStatus } from "../utils/workflowStatus.js";
 
@@ -178,12 +179,25 @@ export async function getAdvisingStudent(req, res, next) {
             throw httpError(404, "Advising student not found.");
         }
 
+        const scheduleFilter = { student: student._id };
+        if (req.query.academicTermId !== undefined) {
+            if (typeof req.query.academicTermId !== "string" || !mongoose.isValidObjectId(req.query.academicTermId)) {
+                throw httpError(400, "academicTermId must be a valid id.");
+            }
+            scheduleFilter.academicTerm = req.query.academicTermId;
+        }
+
         const [schedule, pendingOverrides] = await Promise.all([
-            StudentSchedule.findOne({ student: student._id }).sort({ updatedAt: -1 }).populate("academicTerm", "academicYear season"),
+            StudentSchedule.findOne(scheduleFilter).sort({ updatedAt: -1 }).populate("academicTerm", "academicYear season"),
             OverrideRequest.find({ student: student._id, status: "pending" })
                 .populate("course", "canonicalCode title")
                 .sort({ createdAt: -1 }),
         ]);
+        const schedulingPreferences = await getStudentSchedulingPreferenceSummary(
+            student._id,
+            req.query.academicTermId,
+            schedule?.academicTerm
+        );
 
         const row = toListRow(student, schedule, pendingOverrides);
 
@@ -205,6 +219,7 @@ export async function getAdvisingStudent(req, res, next) {
                           updatedAt: schedule.updatedAt,
                       }
                     : null,
+                schedulingPreferences,
                 pendingRequests: pendingOverrides.map((override) => ({
                     _id: override._id,
                     type: override.type,
