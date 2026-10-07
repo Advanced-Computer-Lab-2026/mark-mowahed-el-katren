@@ -143,19 +143,21 @@ export async function getMyCourses(req, res, next) {
     try {
         const schedule = await loadOwnSchedule(req);
 
-        const courses = schedule.entries
-            .filter((entry) => entry.offering?.course)
-            .map((entry) => {
+        const uniqueOfferings = new Map();
+        schedule.entries.forEach((entry) => {
+            if (entry.offering?.course && !uniqueOfferings.has(entry.offering._id.toString())) {
                 const { course } = entry.offering;
-                return {
+                uniqueOfferings.set(entry.offering._id.toString(), {
                     offeringId: entry.offering._id,
                     courseId: course._id,
                     courseCode: course.canonicalCode,
                     courseName: course.title,
                     creditHours: course.creditHours,
-                };
-            });
+                });
+            }
+        });
 
+        const courses = Array.from(uniqueOfferings.values());
         const totalCreditHours = courses.reduce((sum, course) => sum + (course.creditHours ?? 0), 0);
 
         return res.json({ academicTerm: schedule.academicTerm, courses, totalCreditHours });

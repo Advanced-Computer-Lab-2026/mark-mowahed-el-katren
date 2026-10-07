@@ -318,6 +318,7 @@
     font-size: var(--text-xs);
     font-weight: 600;
     color: var(--text-primary);
+}
 
 .sidebar-overlay { display: none; }
 

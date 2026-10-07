@@ -165,11 +165,11 @@ async function seedCourses() {
         const isMath = course.codePrefix === "MATH";
         const isSwe = course.codeNumber === "603";
         
-        const lecStart = isMath ? "08:30" : isSwe ? "11:45" : "10:00";
-        const lecEnd = isMath ? "10:00" : isSwe ? "13:15" : "11:30";
+        const lecStart = isMath ? "08:15" : isSwe ? "11:45" : "10:00";
+        const lecEnd = isMath ? "09:45" : isSwe ? "13:15" : "11:30";
         
-        const tutStart = isMath ? "10:00" : isSwe ? "08:30" : "11:45";
-        const tutEnd = isMath ? "11:30" : isSwe ? "10:00" : "13:15";
+        const tutStart = isMath ? "10:00" : isSwe ? "08:15" : "11:45";
+        const tutEnd = isMath ? "11:30" : isSwe ? "09:45" : "13:15";
 
         const labStart = isSwe ? "13:45" : "13:45";
         const labEnd = isSwe ? "15:15" : "15:15";
