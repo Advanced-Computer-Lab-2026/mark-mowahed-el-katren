@@ -15,6 +15,8 @@ export default function Layout() {
         "/student": "My schedule",
         "/advisor": "Advisor dashboard",
         "/coordinator": "Coordinator dashboard",
+        "/admin/courses": "Course catalogue",
+        "/admin/terms": "Academic terms",
         "/profile": "My profile",
     };
 

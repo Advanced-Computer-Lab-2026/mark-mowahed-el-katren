@@ -10,6 +10,8 @@ import HealthCheck from "./pages/HealthCheck";
 import LoginPage from "./pages/LoginPage.jsx";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage.jsx";
 import ProfilePage from "./pages/ProfilePage.jsx";
+import AcademicTermsPage from "./pages/AcademicTermsPage.jsx";
+import CourseCatalogPage from "./pages/CourseCatalogPage.jsx";
 
 function HomeRedirect() {
     const { user } = useAuth();
@@ -43,6 +45,11 @@ export default function App() {
 
                     <Route element={<ProtectedRoute allowedRoles={["coordinator"]} />}>
                         <Route path="/coordinator" element={<CoordinatorDashboard />} />
+                    </Route>
+
+                    <Route element={<ProtectedRoute allowedRoles={["administrator"]} />}>
+                        <Route path="/admin/terms" element={<AcademicTermsPage />} />
+                        <Route path="/admin/courses" element={<CourseCatalogPage />} />
                     </Route>
                 </Route>
             </Route>
