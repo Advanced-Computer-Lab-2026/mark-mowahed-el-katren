@@ -13,6 +13,8 @@ export default function Layout() {
     const roleLabel = user.permissionRole.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
     const pageTitles = {
         "/student": "My schedule",
+        "/student/preferences": "Scheduling preferences",
+        "/student/wallet": "My wallet",
         "/advisor": "Advisor dashboard",
         "/coordinator": "Coordinator dashboard",
         "/profile": "My profile",

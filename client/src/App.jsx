@@ -10,6 +10,8 @@ import HealthCheck from "./pages/HealthCheck";
 import LoginPage from "./pages/LoginPage.jsx";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage.jsx";
 import ProfilePage from "./pages/ProfilePage.jsx";
+import SchedulingPreferencesPage from "./pages/SchedulingPreferencesPage.jsx";
+import WalletPage from "./pages/WalletPage.jsx";
 
 function HomeRedirect() {
     const { user } = useAuth();
@@ -32,6 +34,10 @@ export default function App() {
 
                     <Route element={<ProtectedRoute allowedRoles={["normal_student", "advising_student"]} />}>
                         <Route path="/student" element={<StudentDashboard />} />
+                        <Route element={<ProtectedRoute allowedRoles={["advising_student"]} />}>
+                            <Route path="/student/preferences" element={<SchedulingPreferencesPage />} />
+                            <Route path="/student/wallet" element={<WalletPage />} />
+                        </Route>
                         <Route path="/student/courses" element={<div className="state">Course offerings are being prepared.</div>} />
                         <Route path="/student/overrides" element={<div className="state">Override requests are available from your schedule.</div>} />
                         <Route path="/student/history" element={<div className="state">Academic history is being prepared.</div>} />

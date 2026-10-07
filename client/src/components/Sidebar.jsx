@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
-import { BookOpen, Calendar, LayoutDashboard, LogOut, UserRound, X } from "lucide-react";
+import { BookOpen, Calendar, ClipboardList, LayoutDashboard, LogOut, UserRound, WalletCards, X } from "lucide-react";
 import { useAuth } from "../auth/AuthContext.jsx";
 
 export default function Sidebar({ open, onClose }) {
@@ -10,6 +10,10 @@ export default function Sidebar({ open, onClose }) {
 
     if (["normal_student", "advising_student"].includes(user.permissionRole)) {
         navItems.push({ path: "/student", label: "My schedule", icon: Calendar });
+        if (user.permissionRole === "advising_student") {
+            navItems.push({ path: "/student/preferences", label: "Scheduling preferences", icon: ClipboardList });
+            navItems.push({ path: "/student/wallet", label: "My wallet", icon: WalletCards });
+        }
     }
     if (user.permissionRole === "advisor") {
         navItems.push({ path: "/advisor", label: "Advisor dashboard", icon: BookOpen });
@@ -59,7 +63,7 @@ export default function Sidebar({ open, onClose }) {
             <div className="sidebar-footer">
                 <button className="nav-item danger" type="button" onClick={handleLogout} disabled={loggingOut}>
                     <LogOut size={18} />
-                    <span>{loggingOut ? "Signing out…" : "Log out"}</span>
+                    <span>{loggingOut ? "Signing out..." : "Log out"}</span>
                 </button>
             </div>
         </aside>

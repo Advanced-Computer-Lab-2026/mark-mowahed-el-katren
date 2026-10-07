@@ -92,7 +92,7 @@ Notes:
 
 - **Three tier:** React SPA, then Express REST API (`/api/<resource>`), then MongoDB through Mongoose.
 - **Vertical slices:** build one end-to-end feature at a time. Each later step may add fields to existing schemas.
-- **Collections that exist today:** `users`, `passwordresetotps`, `academicterms`, `courses`, `courseofferings`, and schedule-related collections. **Planned:** transcripts, preferences, notifications, wallettransactions, activityhistory.
+- **Collections that exist today:** `users`, `passwordresetotps`, `academicterms`, `courses`, `courseofferings`, `notifications`, `schedulingpreferences`, `wallettransactions`, and schedule-related collections. **Planned:** transcripts, activityhistory.
 - **RBAC:** `requireRole(...permissionRoles)` after `authenticate`. For list/search routes, a scoped-query helper must restrict what a given role can see (planned for the directory step).
 - **Security stack:** JWT (Bearer header, not cookies), bcryptjs (12 rounds), Mongoose validation (Joi optional), and Nodemailer. Password-reset mail uses configured SMTP; without SMTP, non-production development uses Nodemailer's JSON transport and logs the code locally. Production refuses to send unless email delivery is configured.
 - **Why one collection + discriminators** (alternatives rejected): per-role collections (login would query 4 collections, email uniqueness not global, history polymorphic); flat optional fields (no per-role validation); `users` + `studentprofiles` (directory search needs `$lookup`). Discriminators give one query surface, per-role required fields, and global email uniqueness.
@@ -148,7 +148,7 @@ Exports: `default User` (base model), named `Student`, `Advisor`, `Coordinator`,
 | `advisor` | ObjectId ref User | `null` | current assigned advisor (should be an active advisor) |
 | `advisorHistory` | `[{advisor, assignedAt, unassignedAt, assignedBy}]` | `[]` | embedded, `_id: false`; `advisor`, `assignedAt`, `assignedBy` required; `unassignedAt` default null |
 
-**Planned later (not present yet):** `walletBalance` (req 89, advising students, EGP).
+`walletBalance` is stored on the Student discriminator for Requirement 89 (EGP). Transaction history is stored in the `wallettransactions` collection.
 
 **Hooks on `studentSchema`:**
 - `pre("validate")`: if `gpa` is a finite number, set `academicStanding = deriveAcademicStanding(gpa)`. Runs on `save()` and `create()`.
@@ -579,7 +579,7 @@ Legend: DONE = implemented and tested; PART = partially; blank = not started.
 | 2 | 1 | all | Reset password via OTP emailed to GUC email | 5 | DONE (SMTP-ready; development JSON transport verified end to end) |
 | 3 | 1 | all | Log out | 5 | DONE |
 | 4 | 1 | all | View own profile (students also: ID, type, major, semester, standing, assigned advisor, schedule status) | 5 | DONE (`GET /me` is self-only, populates advisor name/email, and returns the latest schedule status; complete responsive UI) |
-| 5 | 1 | all | View in-app notifications, mark read | 5 | Step 4 |
+| 5 | 1 | all | View in-app notifications, mark read | 5 | PART (model/list/read endpoints implemented; fixture/event creation and Postman verification pending) |
 | 6 | 1 | Coord/Admin | List all students + workflow status (full name, email, student ID, type, major, semester, advisor, workflow status, blocking step, last update) | 4 | PART (backend endpoint implemented; Postman verification pending, see 3e) |
 | 7 | 6 | Coord/Admin | Search student by ID, full name or email | 4 | PART (backend `q` search implemented; Postman verification pending, see 3e) |
 | 8 | 6 | Coord/Admin | Filter by student type, advisor, major, semester, academic standing, workflow status, blocking step, account status | 4 | PART (backend combinable filters implemented; Postman verification pending, see 3e) |
@@ -617,10 +617,10 @@ Legend: DONE = implemented and tested; PART = partially; blank = not started.
 | 54 | 1 | Adv Student/Advisor/Coord | Academic history: completed (with grades), current, remaining courses | 3 | |
 | 55 | 53 | same | Pick attended academic year, view transcript | 3 | |
 | 56 | 54 | same | Download transcript as PDF | 3 | |
-| 57 | 31 | Advising Student | Submit/update scheduling preferences before advising deadline | 2 | |
+| 57 | 31 | Advising Student | Submit/update scheduling preferences before advising deadline | 2 | PART (backend and advising-student page implemented; Postman verification pending) |
 | 58 | 52,56 | Advisor/Coord | View submitted preferences while drafting schedule | 2 | |
 | 61 | 53 | Advisor/Coord | View failed + unattended courses as mandatory-course candidates | 2 | |
-| 89 | 1 | Advising Student | View wallet balance + transaction history | 2 | |
+| 89 | 1 | Advising Student | View wallet balance + transaction history | 2 | PART (advising-student API and wallet page implemented; payment/refund transaction creation belongs to later requirements; verification pending) |
 | 128 | 18 | Admin | Bulk import courses from CSV | 2 | |
 
 (Req 24 "duplicate offerings from a previous term" is Sprint 2.)
@@ -708,10 +708,11 @@ The frontend uses a strict, lightweight **Notion-style** design system. To maint
 | 4b | Academic terms: `models/AcademicTerm.js`, admin CRUD | 16-17 | DONE, tested manually (real dates created via Postman during 2B's offering testing) |
 | 2B | Course offerings: model, CRUD, clash detection (within-offering only), majorScope enforcement, publish/unpublish | 22, 23, 25, 26, 27 | **DONE, tested end-to-end against real Course/AcademicTerm data (see 3c.5 for the full Postman checklist, all passing).** Two documented gaps remain for later steps: cross-offering clash detection (needs a shared lookup once schedules/more offerings exist) and the unpublish-vs-active-schedule guard (needs the Schedule model from reqs 28-30). Both have `TODO`s in code and are written up in `docs/schema-agreement.md` |
 | 4A | Advising students (advisor view): `/api/advising-students` list, search, combinable filters, details; workflow status derived from schedules + overrides | 50-53 | **Backend DONE (see 3d, checklist 3d.5); frontend pending.** Remaining: advising-students page + details page, then extend reasons (needs req 54 transcripts) and workflow statuses (needs Sprint 2 data) |
-| 5 | Notifications collection + list/mark read (use `notifications` collection, not User fields) | 5 | |
+| 5 | Notifications collection + list/mark read (use `notifications` collection, not User fields) | 5 | Backend implemented at `/api/notifications`; event creation and Postman verification pending |
+| 5A | Advising student scheduling preferences, ranked by priority and editable before the term advising deadline | 57 | Backend and advising-student page implemented; Postman verification pending |
 | 6 | Student directory: `GET /students`, `GET /students/:id`; scoped-query helper; search (ID/name/email); filters incl. `academicStanding`, `studentType`, `isActive` | 6-9 | **Reqs 6-9 backend implemented** at `GET /api/students` and `GET /api/students/:id`; frontend remains. Postman verification pending. |
 | 7 | Advisor management: add/remove advisor by email, assign/reassign (writes `advisorHistory`), email on add/remove, student sees advisor | 11-15 | |
-| 8+ (tentative) | Standard schedule templates and assignment (28-30 — **can now build directly on the offerings from Step 2B**); schedule viewing (31-34, 49); advisor lists, transcripts, preferences, mandatory candidates, wallet (50-58, 61, 89); then Sprint 2 | | |
+| 8+ (tentative) | Standard schedule templates and assignment (28-30 — **can now build directly on the offerings from Step 2B**); schedule viewing (31-34, 49); advisor lists, transcripts, preference review (58), mandatory candidates, wallet (89); then Sprint 2 | | |
 
 Per-step checklist pattern: schema/model change, controller, route, mount in `app.js`, seed additions, manual Postman test, update this file.
 
@@ -804,3 +805,14 @@ Not started. Planned: an advising-students page (table, search, filters, "My ass
 
 ### Remaining
 Frontend for reqs 50-53; add the two missing advising reasons once req 54 transcripts exist; extend `deriveWorkflowStatus` with Sprint 2 states; run the 3d.5 checklist and fix anything it finds.
+
+### Requirement 57 (Scheduling Preferences)
+- Added `SchedulingPreference` records, unique per advising student and academic term, with ranked preferred/avoided days and time ranges, preferred group numbers, desired days off, an optional note, and submission/update timestamps.
+- Added advisor-student-only endpoints under `/api/preferences`: `GET /terms`, `GET /me?academicTermId=...`, and `PUT /me` (upsert, deadline checked against `AcademicTerm.advisingDeadline`). Preferences do not alter or override schedule validation.
+- Backend code is implemented but has not been run or verified against a database. Postman checklist: log in as an active advising student; `GET /api/preferences/terms`; `PUT /api/preferences/me` with a term ID and ranked preferences; repeat `PUT` to verify update; `GET /api/preferences/me?academicTermId=...` to verify persistence; confirm normal students/staff receive 403 and a post-deadline update is rejected.
+
+New Requirement 57 files: server/src/models/SchedulingPreference.js, server/src/controllers/schedulingPreferences.controller.js, and server/src/routes/schedulingPreferences.routes.js; mounted at /api/preferences in server/src/app.js.
+### Requirement 89 (Advising Student Wallet)
+- Added a walletBalance field to Student records, defaulting to 0 EGP, plus a WalletTransaction ledger for refund credits and payment debits with amount, date, related request/payment, and resulting balance.
+- Added advising-student-only GET /api/wallet/me with paginated history and linked /student/wallet page.
+- Read-only implementation; transaction creation is left for the later payment/refund requirements. Postman and database verification pending.
