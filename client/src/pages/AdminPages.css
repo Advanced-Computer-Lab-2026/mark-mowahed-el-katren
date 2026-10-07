@@ -160,19 +160,22 @@
     accent-color: var(--accent);
 }
 
-.term-list {
+.term-list,
+.offering-list {
     display: grid;
     gap: var(--space-3);
 }
 
-.term-card {
+.term-card,
+.offering-card {
     padding: var(--space-4);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-md);
     background: var(--bg-elevated);
 }
 
-.term-card-heading {
+.term-card-heading,
+.offering-card-heading {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
@@ -180,11 +183,19 @@
     margin-bottom: var(--space-3);
 }
 
-.term-card-heading h3 {
+.term-card-heading h3,
+.offering-card-heading h3 {
     margin-top: var(--space-2);
 }
 
+.offering-card-heading p {
+    margin-top: var(--space-1);
+    color: var(--text-secondary);
+    font-size: var(--text-sm);
+}
+
 .term-date-grid,
+.offering-meta-grid,
 .course-detail-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -193,17 +204,72 @@
 }
 
 .term-date-grid dt,
+.offering-meta-grid dt,
 .course-detail-grid dt {
     color: var(--text-secondary);
     font-size: var(--text-xs);
 }
 
 .term-date-grid dd,
+.offering-meta-grid dd,
 .course-detail-grid dd {
     margin: 2px 0 0;
     font-size: var(--text-sm);
     font-weight: 600;
     overflow-wrap: anywhere;
+}
+
+.offering-meta-grid {
+    margin-bottom: var(--space-3);
+}
+
+.offering-meta-wide {
+    grid-column: 1 / -1;
+}
+
+.offering-slot-table {
+    min-width: 520px;
+    margin-bottom: var(--space-3);
+}
+
+.repeatable-row,
+.slot-row {
+    min-width: 0;
+    padding: var(--space-3);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+}
+
+.repeatable-row {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-3);
+}
+
+.repeatable-row .form-field {
+    flex: 1;
+}
+
+.slot-row-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+}
+
+.slot-row-heading strong {
+    color: var(--text-secondary);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.icon-button:disabled {
+    color: var(--text-muted);
+    cursor: not-allowed;
 }
 
 .admin-empty {
@@ -398,8 +464,14 @@
 
     .admin-form-grid,
     .term-date-grid,
+    .offering-meta-grid,
     .course-detail-grid {
         grid-template-columns: 1fr;
+    }
+
+    .repeatable-row {
+        align-items: stretch;
+        flex-direction: column;
     }
 
     .admin-hours-grid {
