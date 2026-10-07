@@ -3,6 +3,7 @@ import { AlertCircle, Clock, Calendar as CalendarIcon, X } from "lucide-react";
 import { API_BASE_URL } from "../api/axiosClient.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import "./StudentDashboard.css";
+import GucCalendar from "../components/GucCalendar.jsx";
 
 const days = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
 const timeSlots = ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00"];
@@ -140,34 +141,10 @@ export default function StudentDashboard() {
                 {error && <div style={{color: 'red', margin: '10px 0'}}>{error}</div>}
                 {loading && <div style={{margin: '10px 0'}}>Loading data...</div>}
 
-                <div className="calendar-grid-container">
-                    <div className="calendar-timeline">
-                        <div className="time-col">
-                            {timeSlots.map(time => <div key={time} className="time-slot-label">{time}</div>)}
-                        </div>
-                        <div className="days-col">
-                            {days.map(day => (
-                                <div key={day} className="day-col">
-                                    <div className="day-label">{day.substring(0,3)}</div>
-                                    <div className="day-content">
-                                        {schedule.filter(c => c.day === day).map(course => (
-                                            <div 
-                                                key={course.id} 
-                                                className={`schedule-block type-${course.type.toLowerCase()} ${course.conflict ? 'has-conflict' : ''}`}
-                                                onClick={() => handleCourseClick(course.offeringId)}
-                                                style={{cursor: 'pointer'}}
-                                            >
-                                                <div className="block-title">{course.course}</div>
-                                                <div className="block-type">{course.type}</div>
-                                                <div className="block-time">{course.start} - {course.end}</div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                </div>
+                <GucCalendar 
+                    sessions={schedule}
+                    onSessionClick={handleCourseClick}
+                />
             </div>
 
             <div className="action-sidebar">
@@ -178,7 +155,7 @@ export default function StudentDashboard() {
                     <div className="panel-content">
                         <div className="stat-row" style={{display: 'flex', justifyContent: 'space-between', marginBottom: '10px'}}>
                             <span className="muted">Total Credits</span>
-                            <span className="font-medium">{totalCredits} / 18</span>
+                            <span className="font-medium">{totalCredits}</span>
                         </div>
                         <div className="registered-courses-list" style={{marginBottom: '15px', borderTop: '1px solid #eee', paddingTop: '10px'}}>
                             <h5 style={{fontSize: '12px', color: '#666', textTransform: 'uppercase', marginBottom: '8px'}}>Registered Courses</h5>
@@ -247,21 +224,21 @@ export default function StudentDashboard() {
                         <p><strong>Credits:</strong> {selectedCourseDetails.course?.creditHours}</p>
                         
                         <div style={{marginTop: '15px'}}>
-                            {selectedCourseDetails.lecture && (
-                                <div style={{marginBottom: '10px'}}>
-                                    <strong>Lecture:</strong> {selectedCourseDetails.lecture.day} {selectedCourseDetails.lecture.startTime}-{selectedCourseDetails.lecture.endTime} in {selectedCourseDetails.lecture.room}
+                            {selectedCourseDetails.lectures?.map((lecture, i) => (
+                                <div key={`lec-${i}`} style={{marginBottom: '10px'}}>
+                                    <strong>Lecture:</strong> {lecture.day} {lecture.startTime}-{lecture.endTime} in {lecture.room} {lecture.isBiweekly ? '(Bi-weekly)' : ''}
                                 </div>
-                            )}
-                            {selectedCourseDetails.tutorial && (
-                                <div style={{marginBottom: '10px'}}>
-                                    <strong>Tutorial:</strong> {selectedCourseDetails.tutorial.day} {selectedCourseDetails.tutorial.startTime}-{selectedCourseDetails.tutorial.endTime} in {selectedCourseDetails.tutorial.room}
+                            ))}
+                            {selectedCourseDetails.tutorials?.map((tutorial, i) => (
+                                <div key={`tut-${i}`} style={{marginBottom: '10px'}}>
+                                    <strong>Tutorial:</strong> {tutorial.day} {tutorial.startTime}-{tutorial.endTime} in {tutorial.room} {tutorial.isBiweekly ? '(Bi-weekly)' : ''}
                                 </div>
-                            )}
-                            {selectedCourseDetails.lab && (
-                                <div style={{marginBottom: '10px'}}>
-                                    <strong>Lab:</strong> {selectedCourseDetails.lab.day} {selectedCourseDetails.lab.startTime}-{selectedCourseDetails.lab.endTime} in {selectedCourseDetails.lab.room}
+                            ))}
+                            {selectedCourseDetails.labs?.map((lab, i) => (
+                                <div key={`lab-${i}`} style={{marginBottom: '10px'}}>
+                                    <strong>Lab:</strong> {lab.day} {lab.startTime}-{lab.endTime} in {lab.room} {lab.isBiweekly ? '(Bi-weekly)' : ''}
                                 </div>
-                            )}
+                            ))}
                         </div>
                     </div>
                 </div>

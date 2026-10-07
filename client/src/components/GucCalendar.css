@@ -1,0 +1,128 @@
+.guc-calendar-container {
+    width: 100%;
+    overflow-x: auto;
+    background: #fff;
+    border-radius: var(--radius-md);
+}
+
+.guc-calendar {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 900px;
+    font-size: 0.85rem;
+    color: #333;
+}
+
+.guc-calendar th,
+.guc-calendar td {
+    border: 1px solid #e0e0e0;
+    text-align: center;
+    vertical-align: middle;
+}
+
+.guc-calendar th {
+    background: #f8f9fa;
+    padding: 1rem 0.5rem;
+    font-weight: 500;
+    color: #666;
+}
+
+.day-col-header {
+    width: 80px;
+}
+
+.day-name {
+    font-weight: 600;
+    padding: 1rem 0.5rem;
+}
+
+.free-cell {
+    background-color: #8af0f0; /* Cyan color matching the screenshot */
+    height: 70px;
+}
+
+.free-day {
+    background-color: #8af0f0;
+}
+
+.free-content {
+    font-weight: 600;
+    color: #000;
+}
+
+.session-cell-container {
+    padding: 0;
+    height: 70px;
+    vertical-align: top;
+}
+
+.stacked-sessions {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.guc-session-block {
+    display: flex;
+    flex: 1;
+    min-height: 70px;
+    border-bottom: 1px solid #e0e0e0;
+}
+
+.guc-session-block:last-child {
+    border-bottom: none;
+}
+
+.guc-session-block:hover {
+    background-color: #f5f5f5;
+}
+
+.guc-session-block.has-conflict {
+    border: 2px dashed var(--danger);
+    background: color-mix(in srgb, var(--danger) 10%, #fff);
+}
+
+.guc-session-group,
+.guc-session-room,
+.guc-session-course {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 0.25rem;
+    border-right: 1px solid #e0e0e0;
+}
+
+.guc-session-course {
+    border-right: none;
+    flex: 1;
+}
+
+.guc-session-group {
+    width: 60px;
+    color: #555;
+    font-size: 0.8rem;
+}
+
+.guc-session-room {
+    width: 60px;
+    color: #555;
+    font-size: 0.8rem;
+}
+
+.guc-session-course strong {
+    font-size: 0.85rem;
+    color: #222;
+}
+
+.guc-session-course span {
+    font-size: 0.8rem;
+    color: #666;
+}
+
+.guc-session-biweekly {
+    font-size: 0.75rem;
+    color: #e67e22;
+    font-style: italic;
+    margin-top: 2px;
+}

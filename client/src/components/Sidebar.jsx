@@ -21,7 +21,8 @@ export default function Sidebar({ open, onClose }) {
     if (user.permissionRole === "advisor") {
         navItems.push(
             { path: "/advisor", label: "Advisor dashboard", icon: BookOpen },
-            { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList }
+            { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList },
+            { path: "/staff/student-schedules", label: "Student schedules", icon: Calendar }
         );
     }
     if (user.permissionRole === "coordinator") {
@@ -29,7 +30,8 @@ export default function Sidebar({ open, onClose }) {
             { path: "/coordinator", label: "Coordinator dashboard", icon: LayoutDashboard },
             { path: "/coordinator/advisors", label: "Manage advisors", icon: UserCog },
             { path: "/coordinator/advisor-assignments", label: "Assign advisors", icon: UserCheck },
-            { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList }
+            { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList },
+            { path: "/staff/student-schedules", label: "Student schedules", icon: Calendar }
         );
     }
     if (user.permissionRole === "administrator") {
@@ -37,7 +39,8 @@ export default function Sidebar({ open, onClose }) {
             { path: "/admin/courses", label: "Course catalogue", icon: BookOpen },
             { path: "/admin/terms", label: "Academic terms", icon: CalendarDays },
             { path: "/admin/offerings", label: "Course offerings", icon: Layers },
-            { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList }
+            { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList },
+            { path: "/staff/student-schedules", label: "Student schedules", icon: Calendar }
         );
     }
     navItems.push({ path: "/profile", label: "My profile", icon: UserRound });

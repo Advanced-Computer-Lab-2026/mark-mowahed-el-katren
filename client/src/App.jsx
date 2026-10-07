@@ -17,6 +17,7 @@ import CourseCatalogPage from "./pages/CourseCatalogPage.jsx";
 import CourseOfferingsPage from "./pages/CourseOfferingsPage.jsx";
 import NotificationsPage from "./pages/NotificationsPage.jsx";
 import StaffPreferencesPage from "./pages/StaffPreferencesPage.jsx";
+import StaffStudentSchedulePage from "./pages/StaffStudentSchedulePage.jsx";
 import ManageAdvisorsPage from "./pages/ManageAdvisorsPage.jsx";
 import AssignAdvisorsPage from "./pages/AssignAdvisorsPage.jsx";
 import MyAdvisorPage from "./pages/MyAdvisorPage.jsx";
@@ -72,6 +73,8 @@ export default function App() {
                     <Route element={<ProtectedRoute allowedRoles={["advisor", "coordinator", "administrator"]} />}>
                         <Route path="/staff/student-preferences" element={<StaffPreferencesPage />} />
                         <Route path="/staff/student-preferences/:studentId" element={<StaffPreferencesPage />} />
+                        <Route path="/staff/student-schedules" element={<StaffStudentSchedulePage />} />
+                        <Route path="/staff/student-schedules/:studentId" element={<StaffStudentSchedulePage />} />
                     </Route>
                 </Route>
             </Route>

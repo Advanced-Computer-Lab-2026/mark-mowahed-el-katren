@@ -174,26 +174,27 @@ export async function getMyCourseDetails(req, res, next) {
         assertValidId(offeringId, "offeringId");
 
         const schedule = await loadOwnSchedule(req);
-        const entry = schedule.entries.find((e) => e.offering?._id.equals(offeringId));
-        if (!entry) {
+        const entries = schedule.entries.filter((e) => e.offering?._id.equals(offeringId));
+        if (entries.length === 0) {
             throw notFoundError("You are not registered in this course.");
         }
 
-        const { course } = entry.offering;
-        const sessions = buildSessions([entry]);
-        const pick = (type) => sessions.find((s) => s.type === type) ?? null;
+        const { course } = entries[0].offering;
+        const sessions = buildSessions(entries);
+        
+        const filterSessions = (type) => sessions.filter((s) => s.type === type);
 
         return res.json({
             course: {
-                offeringId: entry.offering._id,
+                offeringId: entries[0].offering._id,
                 courseCode: course.canonicalCode,
                 courseName: course.title,
                 creditHours: course.creditHours,
-                instructors: entry.offering.instructors,
+                instructors: entries[0].offering.instructors,
             },
-            lecture: pick("lecture"),
-            tutorial: pick("tutorial"),
-            lab: pick("lab"),
+            lectures: filterSessions("lecture"),
+            tutorials: filterSessions("tutorial"),
+            labs: filterSessions("lab"),
         });
     } catch (error) {
         return next(error);
@@ -391,6 +392,26 @@ export async function assignStudentToGroup(req, res, next) {
             const [offeringId, slotId] = parseKey(key);
             await decrementSlot(offeringId, slotId).catch(() => {});
         }
+        return next(error);
+    }
+}
+
+// Coordinator helper for the Req 30 assignment form: published standard groups to pick from.
+export async function listScheduleGroups(req, res, next) {
+    try {
+        const groups = await ScheduleGroup.find({ status: "published" })
+            .select("major semester groupNumber academicTerm")
+            .sort({ semester: 1, major: 1, groupNumber: 1 });
+        const standard = await StudentSchedule.find({ scheduleType: "standard" })
+            .sort({ updatedAt: -1 })
+            .select("student scheduleGroup");
+        const assignments = {};
+        for (const item of standard) {
+            const key = String(item.student);
+            if (!(key in assignments) && item.scheduleGroup) assignments[key] = String(item.scheduleGroup);
+        }
+        return res.json({ groups, assignments });
+    } catch (error) {
         return next(error);
     }
 }

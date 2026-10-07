@@ -266,9 +266,11 @@ export async function getMe(req, res, next) {
         if (user.role === "student") {
             const schedule = await StudentSchedule.findOne({ student: user._id })
                 .sort({ updatedAt: -1 })
-                .select("status updatedAt");
+                .select("status updatedAt scheduleGroup")
+                .populate("scheduleGroup", "groupNumber");
             profile.scheduleStatus = schedule?.status || "not_started";
             profile.scheduleStatusLabel = scheduleStatusLabel(user, schedule);
+            profile.scheduleGroupNumber = schedule?.scheduleGroup?.groupNumber ?? null;
         }
 
         return res.json({ user: profile });

@@ -51,6 +51,7 @@ export function buildSessions(entries) {
                 startTime: slot.startTime,
                 endTime: slot.endTime,
                 room: slot.room,
+                isBiweekly: slot.isBiweekly,
             });
         }
     }
