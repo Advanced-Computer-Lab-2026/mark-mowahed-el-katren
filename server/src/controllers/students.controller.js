@@ -173,6 +173,11 @@ function toStudentRow(student, schedule, pendingOverrides) {
     };
 }
 
+const ADVISOR_POPULATE = ["advisor", "advisorHistory.advisor", "advisorHistory.assignedBy"].map((path) => ({
+    path,
+    select: "fullName email",
+}));
+
 /** Req 6: list normal and advising students with derived workflow information. */
 export async function listStudents(req, res, next) {
     try {
@@ -233,7 +238,7 @@ export async function getStudent(req, res, next) {
             throw httpError(404, "Student not found.");
         }
 
-        const student = await Student.findById(id).populate("advisor", "fullName email");
+        const student = await Student.findById(id).populate(ADVISOR_POPULATE);
         if (!student) {
             throw httpError(404, "Student not found.");
         }
@@ -258,6 +263,7 @@ export async function getStudent(req, res, next) {
                 isTransfer: student.isTransfer,
                 transferNote: student.transferNote ?? null,
                 deactivatedAt: student.deactivatedAt ?? null,
+                advisorHistory: student.advisorHistory,
                 schedule: schedule
                     ? {
                         _id: schedule._id,
@@ -286,11 +292,6 @@ export async function getStudent(req, res, next) {
         return next(error);
     }
 }
-
-const ADVISOR_POPULATE = ["advisor", "advisorHistory.advisor", "advisorHistory.assignedBy"].map((path) => ({
-    path,
-    select: "fullName email",
-}));
 
 function toAdvisingStudentSummary(student) {
     return {

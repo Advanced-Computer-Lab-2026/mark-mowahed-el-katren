@@ -36,22 +36,27 @@ university-scheduling-system/
 │       ├── server.js                     [seen]  loads dotenv, connects DB, then app.listen
 │       ├── app.js                        [seen]  middleware + route mounting + error handlers
 │       ├── config/db.js                  [seen]  connectDB()
+│       ├── config/mailer.js              [seen]  SMTP or Ethereal test email transport
 │       ├── models/
 │       │   ├── User.js                   [seen]  base User + 4 discriminators
 │       │   ├── PasswordResetOTP.js       [seen]  hashed, expiring, attempt-limited reset codes
 │       │   ├── AcademicTerm.js           [seen]  validated academic-term model
 │       │   ├── Course.js                 [seen]  curriculum-grounded course model (hours, per-major semester overrides, validated prerequisites); exports shared constants + `normalizeCourseCode`; req 128 CSV import deferred
-│       │   └── CourseOffering.js         [seen]  course offering with embedded lecture/tutorial/lab slots, virtual `remainingCapacity`; reqs 22, 23, 25, 26, 27
+│       │   ├── CourseOffering.js         [seen]  course offering with embedded lecture/tutorial/lab slots, virtual `remainingCapacity`; reqs 22, 23, 25, 26, 27
+│       │   └── Notification.js           [seen]  per-recipient in-app notifications
 │       ├── controllers/
 │       │   ├── health.controller.js      [not reviewed]  (needs `import mongoose from "mongoose"`)
 │       │   ├── auth.controller.js        [seen]  login, logout, forgot/reset password, enriched getMe
 │       │   ├── courses.controller.js     [seen]  admin CRUD for the course catalogue (reqs 18-21)
 │       │   ├── offerings.controller.js   [seen]  create/list/get/update/delete/publish/unpublish for course offerings (reqs 22, 23, 25, 26, 27)
 │       │   ├── advisingStudents.controller.js [seen]  `listAdvisingStudents` (reqs 50-52: list, `?q=` search, combinable filters) and `getAdvisingStudent` (req 53: details); Dev 4A
-│       │   ├── students.controller.js         [new]   Req 6-9 coordinator/admin student directory list/search/filters/details
+│       │   ├── students.controller.js         [seen]  Req 6-9 coordinator/admin directory; reqs 14-15 assignment and own-advisor endpoints
+│       │   ├── advisors.controller.js         [seen]  Req 11-12 coordinator advisor lookup/add/remove
+│       │   ├── notifications.controller.js   [seen]  Req 5 authenticated inbox and read-state endpoints
 │       │   └── users.controller.js            [new]   Req 10 administrator account activation/deactivation
 │       ├── utils/
-│       │   └── workflowStatus.js         [seen]  `deriveWorkflowStatus({ schedule, pendingOverrides })` and `deriveScheduleStatus(schedule)`; derived, never stored (Dev 4A)
+│       │   ├── workflowStatus.js         [seen]  `deriveWorkflowStatus({ schedule, pendingOverrides })` and `deriveScheduleStatus(schedule)`; derived, never stored (Dev 4A)
+│       │   └── notifyUser.js              [seen]  in-app notification + email attempt helper
 │       ├── services/
 │       │   ├── courseLookup.js           [seen]  single-seam wrapper (`findCourseById`) around `Course.findById`; includes an `isValidObjectId` guard so a malformed id returns null (404) instead of throwing a CastError (500)
 │       │   └── email.service.js          [seen]  SMTP/JSON delivery for password-reset codes
@@ -64,7 +69,9 @@ university-scheduling-system/
 │       │   ├── courses.routes.js         [not reviewed]  /api/courses/* (administrator guard; mounted in app.js)
 │       │   ├── offerings.routes.js       [seen]  /api/offerings/* (administrator guard; mounted in app.js)
 │       │   ├── advisingStudents.routes.js [seen] /api/advising-students/* (advisor guard + `requireAdvisorInSystem`; mounted in app.js)
-│       │   ├── students.routes.js         [new]   /api/students* (coordinator/administrator guard)
+│       │   ├── students.routes.js         [seen]  /api/students* directory, advisor assignment, and own-advisor routes
+│       │   ├── advisors.routes.js         [seen]  /api/advisors* (coordinator guard)
+│       │   ├── notifications.routes.js    [seen]  /api/notifications* (authenticated user-scoped inbox)
 │       │   └── users.routes.js            [new]   PATCH /api/users/:id/account-status (administrator guard)
 │       └── seed/seed.js                  [seen]  `npm run seed`
 └── client/
@@ -383,7 +390,7 @@ For advising students, the existing derivation produces Not Started, Draft, Read
 
 `lastUpdatedAt` is the latest of the selected schedule's `updatedAt` and any pending override request's `updatedAt`. It is `null` when neither workflow record exists. General student account `updatedAt` is intentionally excluded so profile changes do not make workflow activity look newer.
 
-`GET /api/students/:id` implements the backend data retrieval for Req 9. It accepts a student document ObjectId, supports either student type, and returns the directory row plus faculty, GPA, transfer details, deactivation time, latest schedule summary (including term and standard group where applicable), and pending override request summaries. Malformed and unknown IDs both return 404. The same coordinator/administrator guard applies. The frontend action to select a row and navigate to this endpoint is still pending.
+`GET /api/students/:id` implements the backend data retrieval for Req 9. It accepts a student document ObjectId, supports either student type, and returns the directory row plus faculty, GPA, transfer details, deactivation time, populated `advisorHistory` (advisor and assigning-staff name/email, assignment and unassignment timestamps), latest schedule summary (including term and standard group where applicable), and pending override request summaries. Malformed and unknown IDs both return 404. The same coordinator/administrator guard applies. The frontend action to select a row and navigate to this endpoint is still pending.
 
 Files: `controllers/students.controller.js`, `routes/students.routes.js`, `utils/workflowStatus.js`, mounted in `app.js`. Postman checks for list/search/filters/details, both allowed roles, denied roles, both student types, and status/timestamp derivation are pending.
 
@@ -392,6 +399,27 @@ Files: `controllers/students.controller.js`, `routes/students.routes.js`, `utils
 `PATCH /api/users/:id/account-status` is restricted to administrators and accepts `{ "isActive": true|false }`. It only updates the existing user document, preserving schedule, academic and other history. Deactivation records `deactivatedAt` and `deactivatedBy` and increments `tokenVersion`, so previously issued tokens stay invalid even after reactivation. Reactivation clears the deactivation audit fields. The handler rejects non-boolean values, malformed/unknown IDs, self-deactivation, and deactivation of the last active administrator. The response returns the updated user through `toJSON()` (password hash excluded). Repeating the current status is idempotent. Postman verification is pending.
 
 Files: `controllers/users.controller.js`, `routes/users.routes.js`, mounted in `app.js` as `/api/users`.
+
+## 3g. Advisor management and student advisor view (Reqs 11-15)
+
+Backend implementation is in `controllers/advisors.controller.js`, `controllers/students.controller.js`, `routes/advisors.routes.js`, `routes/students.routes.js`, and `utils/notifyUser.js`; `/api/advisors` and `/api/notifications` are mounted in `app.js`. Coordinator advisor-management routes require `authenticate` and `requireRole("coordinator")`.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/advisors` | List advisor accounts with membership status |
+| GET | `/api/advisors/lookup?email=` | Validate a GUC staff email and find an existing advisor account; returns name, status and assigned-student count |
+| POST | `/api/advisors` | Add an existing active advisor account to the advising system by `{ "email": "..." }`; no account is created |
+| POST | `/api/advisors/remove` | Remove an advisor by `{ "email": "..." }`; blocked while assigned students remain |
+| PUT | `/api/students/:id/advisor` | Assign/reassign an advising student by `{ "advisorId": "<advisor ObjectId>" }` |
+| GET | `/api/students/advising` | Coordinator list of advising students and populated advisor history |
+| GET | `/api/students/me/advisor` | Advising student reads their own assigned advisor's name, email and assignment time |
+| GET | `/api/auth/me` | Existing self-profile route also returns the student's populated advisor name/email |
+
+Assignment/reassignment updates only the student's current advisor and `advisorHistory`: the previous open history entry is closed with `unassignedAt`, and a new entry records advisor, `assignedAt` and `assignedBy`. It does not update schedule, requests or plans. The coordinator/admin student detail response (`GET /api/students/:id`) includes populated advisor history for verification. The dedicated coordinator-facing advisor-management UI is not implemented.
+
+Adding/removing an advisor creates an in-app notification and attempts an email to that advisor. Assignment/reassignment creates in-app notifications and attempts email to both the new advisor and student. `notifyUser` reports mail outcome in the action response; a mail failure is logged and does not undo the saved change. With `NODE_ENV=development` and no `SMTP_HOST`, `config/mailer.js` uses an Ethereal test inbox and returns preview URLs; this does not deliver to real GUC inboxes. Real delivery requires valid SMTP configuration in `server/.env`.
+
+**Verification snapshot:** Postman responses have confirmed advisor assignment/reassignment, populated history (including closed and open entries), in-app notifications, successful Ethereal email preview generation for reassignment, and Req 15 advisor name/email visibility to the advising student. Actual SMTP inbox delivery is not verified. Removal while an advisor has assigned students returns 409 by team policy; reassign those students first.
 
 ## 4. Auth system
 
@@ -585,11 +613,11 @@ Legend: DONE = implemented and tested; PART = partially; blank = not started.
 | 8 | 6 | Coord/Admin | Filter by student type, advisor, major, semester, academic standing, workflow status, blocking step, account status | 4 | PART (backend combinable filters implemented; Postman verification pending, see 3e) |
 | 9 | 6,7 | Coord/Admin | Select a student from results to open details | 4 | PART (backend `GET /api/students/:id` implemented; frontend selection and Postman verification pending) |
 | 10 | 9 | Admin | Activate/deactivate user account (no history deletion) | 2 | PART (backend `PATCH /api/users/:id/account-status` implemented; Postman verification pending) |
-| 11 | 1 | Coord | Add advisor by GUC email | 2 | |
-| 12 | 1 | Coord | Remove advisor from advising system by email | 2 | |
-| 13 | "11, 12" (cell is a corrupted date, `2026-11-12`) | Advisor | Receive email when added/removed | 2 | |
-| 14 | 11 | Coord | Assign/reassign advisor to advising student (history preserved) | 2 | |
-| 15 | 14 | Advising Student | View assigned advisor's name + email | 2 | |
+| 11 | 1 | Coord | Add advisor by GUC email | 2 | PART (backend lookup/add endpoints implemented and exercised; coordinator UI pending; see 3g) |
+| 12 | 1 | Coord | Remove advisor from advising system by email | 2 | PART (backend remove endpoint implemented; blocked while students remain assigned; coordinator UI pending; see 3g) |
+| 13 | "11, 12" (cell is a corrupted date, `2026-11-12`) | Advisor | Receive email when added/removed | 2 | PART (email + in-app notification helper implemented; Ethereal preview observed for reassignment, but add/remove email preview and real SMTP delivery remain unverified; see 3g) |
+| 14 | 11 | Coord | Assign/reassign advisor to advising student (history preserved) | 2 | PART (backend assignment tested in Postman; populated history shows closed previous and open current assignment; preservation with non-empty schedule/requests/plans and coordinator UI pending; see 3g) |
+| 15 | 14 | Advising Student | View assigned advisor's name + email | 2 | DONE (advising student verified the assigned advisor name/email in Postman; see 3g) |
 | 16 | 1 | Admin | Create academic term (registration + advising-season dates) | 2 | DONE (admin-only create endpoint + validation) |
 | 17 | 16 | Admin | Update academic term | 2 | DONE (admin-only update endpoint + validation) |
 | 18 | 1 | Admin | Create course in catalogue | 2 | DONE (admin-only create; code, name, credit hours, type, faculty/major, recommended semester, season, prerequisites validated; see 3b) |
@@ -710,7 +738,7 @@ The frontend uses a strict, lightweight **Notion-style** design system. To maint
 | 4A | Advising students (advisor view): `/api/advising-students` list, search, combinable filters, details; workflow status derived from schedules + overrides | 50-53 | **Backend DONE (see 3d, checklist 3d.5); frontend pending.** Remaining: advising-students page + details page, then extend reasons (needs req 54 transcripts) and workflow statuses (needs Sprint 2 data) |
 | 5 | Notifications collection + list/mark read (use `notifications` collection, not User fields) | 5 | |
 | 6 | Student directory: `GET /students`, `GET /students/:id`; scoped-query helper; search (ID/name/email); filters incl. `academicStanding`, `studentType`, `isActive` | 6-9 | **Reqs 6-9 backend implemented** at `GET /api/students` and `GET /api/students/:id`; frontend remains. Postman verification pending. |
-| 7 | Advisor management: add/remove advisor by email, assign/reassign (writes `advisorHistory`), email on add/remove, student sees advisor | 11-15 | |
+| 7 | Advisor management: add/remove advisor by email, assign/reassign (writes `advisorHistory`), email on add/remove, student sees advisor | 11-15 | **Backend implemented; partial Postman verification recorded in 3g.** Coordinator advisor-management UI remains; verify add/remove email previews and real SMTP delivery, and req 14 preservation with existing schedule/requests/plans before marking remaining requirements complete. Req 15 is confirmed. |
 | 8+ (tentative) | Standard schedule templates and assignment (28-30 — **can now build directly on the offerings from Step 2B**); schedule viewing (31-34, 49); advisor lists, transcripts, preferences, mandatory candidates, wallet (50-58, 61, 89); then Sprint 2 | | |
 
 Per-step checklist pattern: schema/model change, controller, route, mount in `app.js`, seed additions, manual Postman test, update this file.
