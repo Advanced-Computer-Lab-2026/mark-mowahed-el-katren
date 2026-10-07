@@ -4,22 +4,76 @@
     background: var(--bg-canvas);
 }
 
-/* Sidebar */
+/* Sidebar: pinned to the full viewport height so the account card and
+   "Log out" are always visible without scrolling the page. */
 .sidebar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    flex: 0 0 var(--sidebar-width);
+    flex-direction: column;
     width: var(--sidebar-width);
+    height: 100vh;
+    height: 100dvh;
+    padding: var(--space-4) 0;
+    overflow: hidden;
     background: var(--bg-surface);
     border-right: 1px solid var(--border-subtle);
-    display: flex;
-    flex-direction: column;
-    padding: var(--space-4) 0;
+    transition: margin-left 180ms ease, visibility 180ms ease;
+}
+
+/* Desktop collapse (toggled from the header button). */
+.layout-root.sidebar-collapsed .sidebar {
+    margin-left: calc(-1 * var(--sidebar-width));
+    visibility: hidden;
 }
 
 .sidebar-brand {
-    padding: 0 var(--space-4);
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    margin-bottom: var(--space-6);
+    padding: 0 var(--space-4);
+    margin-bottom: var(--space-5);
+}
+
+/* Header toggle and the drawer's close button share one icon-button style. */
+.sidebar-toggle,
+.sidebar-close {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    color: var(--text-secondary);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--bg-elevated);
+    cursor: pointer;
+    transition: all var(--transition);
+}
+
+.sidebar-toggle:hover,
+.sidebar-close:hover {
+    color: var(--text-primary);
+    background: var(--bg-hover);
+}
+
+.sidebar-toggle:focus-visible,
+.sidebar-close:focus-visible {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* The close button only exists for the mobile drawer. */
+.sidebar-close {
+    display: none;
+    margin-left: auto;
+    width: 34px;
+    height: 34px;
 }
 
 .brand-logo {
@@ -43,11 +97,16 @@
     letter-spacing: -0.01em;
 }
 
+/* The nav takes the remaining height; on very short screens only the nav
+   scrolls, so the account card and "Log out" stay in view. */
 .sidebar-nav {
     flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
+    gap: 2px;
     padding: 0 var(--space-2);
+    overflow-y: auto;
 }
 
 .nav-section-title {
@@ -93,8 +152,41 @@
     color: var(--danger);
 }
 
+.sidebar-account {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: var(--space-3);
+    margin: var(--space-3) var(--space-3);
+    padding: var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+}
+
+.sidebar-account-avatar {
+    display: inline-flex;
+    width: 34px;
+    height: 34px;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    color: var(--accent);
+    border-radius: var(--radius-md);
+    background: var(--accent-soft);
+    font-size: var(--text-xs);
+    font-weight: 700;
+}
+
+.sidebar-account div { min-width: 0; display: grid; gap: 1px; }
+.sidebar-account strong,
+.sidebar-account span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-account strong { font-size: var(--text-xs); }
+.sidebar-account div > span { color: var(--text-muted); font-size: 0.68rem; }
+
 .sidebar-footer {
-    padding: var(--space-4) var(--space-2) 0;
+    flex: 0 0 auto;
+    padding: var(--space-3) var(--space-2) 0;
     border-top: 1px solid var(--border-subtle);
 }
 
@@ -107,33 +199,60 @@
 }
 
 .layout-header {
-    height: 64px;
-    padding: 0 var(--space-6);
+    position: sticky;
+    top: 0;
+    z-index: 20;
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: var(--space-4);
+    height: 64px;
+    padding: 0 var(--space-6);
     border-bottom: 1px solid var(--border-subtle);
-    background: var(--bg-surface);
+    background: color-mix(in srgb, var(--bg-elevated) 92%, transparent);
+    backdrop-filter: blur(12px);
+}
+
+.layout-header-title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.layout-header-title div { display: grid; gap: 1px; min-width: 0; }
+.layout-header-title span { color: var(--text-muted); font-size: var(--text-xs); line-height: 1.2; }
+.layout-header-title h2 {
+    overflow: hidden;
+    font-size: var(--text-lg);
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .user-profile {
     display: flex;
+    flex: 0 0 auto;
     align-items: center;
     gap: var(--space-3);
 }
+
+.user-profile-copy { display: grid; gap: 1px; text-align: right; }
+.user-profile-copy strong { font-size: var(--text-sm); line-height: 1.2; }
+.user-profile-copy span { color: var(--text-muted); font-size: var(--text-xs); line-height: 1.2; }
 
 .avatar {
     width: 32px;
     height: 32px;
     border-radius: 50%;
-    background: var(--bg-elevated);
-    border: 1px solid var(--border-strong);
+    background: var(--accent-soft);
+    border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--border-subtle));
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: var(--text-xs);
     font-weight: 600;
-    color: var(--text-primary);
+    color: var(--accent);
 }
 
 .layout-content {
@@ -141,6 +260,7 @@
     padding: var(--space-6);
     overflow-y: auto;
 }
+
 
 .user-profile-copy {
     display: flex;
@@ -198,4 +318,36 @@
     font-size: var(--text-xs);
     font-weight: 600;
     color: var(--text-primary);
+
+.sidebar-overlay { display: none; }
+
+/* Phones and small tablets: the sidebar becomes a slide-in drawer. */
+@media (max-width: 860px) {
+    .sidebar,
+    .layout-root.sidebar-collapsed .sidebar {
+        position: fixed;
+        left: 0;
+        margin-left: 0;
+        visibility: visible;
+        transform: translateX(-102%);
+        transition: transform 180ms ease;
+    }
+    .sidebar.sidebar-open { transform: translateX(0); box-shadow: 12px 0 36px var(--sidebar-shadow); }
+    .sidebar-close { display: inline-flex; }
+    .sidebar-overlay { display: block; position: fixed; inset: 0; z-index: 25; padding: 0; border: 0; background: var(--overlay); }
+    .layout-header { padding: 0 var(--space-4); }
+    .layout-content { padding: var(--space-4); }
+}
+
+@media (max-width: 520px) {
+    .layout-header { height: 58px; }
+    .layout-header-title div > span,
+    .user-profile-copy { display: none; }
+    .layout-header-title h2 { font-size: var(--text-base); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sidebar,
+    .layout-root.sidebar-collapsed .sidebar { transition: none; }
+
 }
