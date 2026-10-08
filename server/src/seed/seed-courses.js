@@ -35,7 +35,7 @@ async function seedCourses() {
     });
 
     console.log("Seeding Courses...");
-    
+
     const coreCourseData = [
         ["CSEN", "102", "Introduction to Computer Science", 1, 2, 2, 2],
         ["MATH", "103", "Maths", 1, 4, 4, 0],
@@ -164,10 +164,10 @@ async function seedCourses() {
         // give each offering different slots based on course code to avoid overlap
         const isMath = course.codePrefix === "MATH";
         const isSwe = course.codeNumber === "603";
-        
+
         const lecStart = isMath ? "08:15" : isSwe ? "11:45" : "10:00";
         const lecEnd = isMath ? "09:45" : isSwe ? "13:15" : "11:30";
-        
+
         const tutStart = isMath ? "10:00" : isSwe ? "08:15" : "11:45";
         const tutEnd = isMath ? "11:30" : isSwe ? "09:45" : "13:15";
 
@@ -223,9 +223,9 @@ async function seedCourses() {
         const lectures = offering.slots.filter(s => s.type === "lecture");
         const tutorials = offering.slots.filter(s => s.type === "tutorial");
         const labs = offering.slots.filter(s => s.type === "lab");
-        
+
         const maxSlots = Math.max(lectures.length, tutorials.length, labs.length);
-        
+
         for (let i = 0; i < maxSlots; i++) {
             entries.push({
                 offering: offering._id,
@@ -234,7 +234,7 @@ async function seedCourses() {
                 labSlot: labs[i] ? labs[i]._id : null,
             });
         }
-        
+
         return entries;
     };
 
@@ -263,17 +263,30 @@ async function seedCourses() {
     });
 
     console.log("Seeding a Student Schedule...");
-    const normalStudent = await Student.findOne({ studentType: "normal" });
-    if (normalStudent) {
+    const normalStudents = await Student.find({ studentType: "normal" });
+    for (const student of normalStudents) {
         await StudentSchedule.create({
-            student: normalStudent._id,
+            student: student._id,
             academicTerm: term._id,
             scheduleType: "standard",
             scheduleGroup: group1._id,
             status: "processed",
             entries: group1.entries
         });
-        console.log(`Created schedule for normal student ${normalStudent.email} (Group 1)`);
+        console.log(`Created schedule for normal student ${student.email} (Group 1)`);
+    }
+
+    const advisingStudents = await Student.find({ studentType: "advising" });
+    for (const student of advisingStudents) {
+        await StudentSchedule.create({
+            student: student._id,
+            academicTerm: term._id,
+            scheduleType: "standard",
+            scheduleGroup: group1._id,
+            status: "processed",
+            entries: group1.entries
+        });
+        console.log(`Created schedule for advising student ${student.email} (Group 1)`);
     }
 
     console.log("Course and Schedule Seed Complete!");
