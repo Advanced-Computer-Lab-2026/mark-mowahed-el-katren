@@ -30,6 +30,7 @@ export default function Sidebar({ open, onClose }) {
             { path: "/coordinator", label: "Coordinator dashboard", icon: LayoutDashboard },
             { path: "/coordinator/advisors", label: "Manage advisors", icon: UserCog },
             { path: "/coordinator/advisor-assignments", label: "Assign advisors", icon: UserCheck },
+            { path: "/coordinator/schedule-groups", label: "Schedule templates", icon: CalendarDays },
             { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList },
             { path: "/staff/student-schedules", label: "Student schedules", icon: Calendar }
         );

@@ -6,6 +6,7 @@ import { ProtectedRoute, PublicOnlyRoute } from "./auth/ProtectedRoute.jsx";
 import StudentDashboard from "./pages/StudentDashboard";
 import AdvisorDashboard from "./pages/AdvisorDashboard";
 import CoordinatorDashboard from "./pages/CoordinatorDashboard";
+import ScheduleGroupsPage from "./pages/ScheduleGroupsPage.jsx";
 import HealthCheck from "./pages/HealthCheck";
 import LoginPage from "./pages/LoginPage.jsx";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage.jsx";
@@ -62,6 +63,7 @@ export default function App() {
                         <Route path="/coordinator" element={<CoordinatorDashboard />} />
                         <Route path="/coordinator/advisors" element={<ManageAdvisorsPage />} />
                         <Route path="/coordinator/advisor-assignments" element={<AssignAdvisorsPage />} />
+                        <Route path="/coordinator/schedule-groups" element={<ScheduleGroupsPage />} />
                     </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={["administrator"]} />}>

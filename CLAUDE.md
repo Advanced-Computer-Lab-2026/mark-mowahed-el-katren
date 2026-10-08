@@ -805,6 +805,13 @@ The frontend uses a strict, lightweight **Notion-style** design system. To maint
 - Styling reuses `AdminPages.css` (page header, panels, forms, tables) plus `pages/AdvisorPages.css` for the person card, history timeline and `.alert-warning` (shown when an action saved but its notification email failed). Ethereal preview links are intentionally not shown in the UI.
 - The client production build passes and the endpoints were checked with the seeded accounts; the pages themselves still need browser verification.
 
+### 9.4 Standard schedule template management (Reqs 28-29)
+- `/coordinator/schedule-groups` is coordinator-only and keeps Dev 3B's `/coordinator` Req 30 assignment dashboard intact.
+- The page lists templates by selected term, shows each template's selected sessions, and supports creating drafts/published groups and editing existing templates.
+- The editor loads terms and published offerings from `GET /api/schedule-groups/options`; eligible offerings are filtered by major and semester, and their embedded slots populate lecture/tutorial/lab selectors.
+- Template mutations use `POST /api/schedule-groups` and `PUT /api/schedule-groups/:id`. Backend validation is authoritative; updates to groups with assigned students are rejected with 409.
+- API and UI are implemented. Production build passes; Postman endpoint and browser/database verification remain pending.
+
 ## 10. Roadmap (vertical slices)
 
 | Step | Scope | Reqs | Status |
