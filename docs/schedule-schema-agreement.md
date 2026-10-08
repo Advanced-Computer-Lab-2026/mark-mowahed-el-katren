@@ -44,6 +44,26 @@ each slot's `assignedCount` (blocked when a slot is full).
 | 33 | `GET /me/courses/:offeringId` | normal / advising student |
 | 34 | `GET /me/swap-options` | normal student |
 
+## 3A template-management endpoints
+
+Coordinator-only routes are mounted separately under `/api/schedule-groups`, leaving
+the Req 30 assignment route and `GET /api/schedules/groups` contract unchanged.
+
+| Method + path | Purpose |
+|---|---|
+| `GET /options` | Return academic terms and, when `academicTermId` is provided, the published offerings in that term |
+| `GET /` | List templates; optional `academicTermId`, `status`, `major` (`CS`, `DMET`, `none`), and `semester` filters |
+| `GET /:id` | Read one template |
+| `POST /` | Create a draft/published template from `{ academicTermId, major, semester, groupNumber, entries, status? }` |
+| `PUT /:id` | Partially update template fields |
+
+`entries` use `{ offering, lectureSlot, tutorialSlot, labSlot }`; slot references are
+embedded slot IDs. The API checks published offerings, term membership, exact
+major/semester eligibility, slot existence/type, duplicate course selection, and
+overlapping selected sessions. A published group must contain at least one offering.
+Updates are rejected with 409 while any `StudentSchedule` is assigned to the group;
+students must be reassigned before the template is changed.
+
 ## Req 27 follow-up
 `unpublishCourseOffering` now blocks when any `processed` or `ready_for_student_review`
 StudentSchedule references the offering.

@@ -96,12 +96,15 @@ university-scheduling-system/
 │       │   ├── AcademicTerm.js           [seen]  validated academic-term model
 │       │   ├── Course.js                 [seen]  curriculum-grounded course model (hours, per-major semester overrides, validated prerequisites); exports shared constants + `normalizeCourseCode`; req 128 CSV import deferred
 │       │   ├── CourseOffering.js         [seen]  course offering with embedded lecture/tutorial/lab slots, virtual `remainingCapacity`; reqs 22, 23, 25, 26, 27
+│       │   ├── ScheduleGroup.js          [seen]  standard schedule template/group schema (reqs 28-30; shared with Dev 3B assignment)
+│       │   ├── StudentSchedule.js        [seen]  per-student schedule and group assignment reference (Dev 3B)
 │       │   └── Notification.js           [seen]  per-recipient in-app notifications
 │       ├── controllers/
 │       │   ├── health.controller.js      [not reviewed]  (needs `import mongoose from "mongoose"`)
 │       │   ├── auth.controller.js        [seen]  login, logout, forgot/reset password, enriched getMe
 │       │   ├── courses.controller.js     [seen]  admin CRUD for the course catalogue (reqs 18-21)
 │       │   ├── offerings.controller.js   [seen]  create/list/get/update/delete/publish/unpublish for course offerings (reqs 22, 23, 25, 26, 27)
+│       │   ├── scheduleGroups.controller.js [new] coordinator list/detail/create/update for standard templates (reqs 28-29)
 │       │   ├── advisingStudents.controller.js [seen]  `listAdvisingStudents` (reqs 50-52: list, `?q=` search, combinable filters) and `getAdvisingStudent` (req 53: details); Dev 4A
 │       │   ├── students.controller.js         [seen]  Req 6-9 coordinator/admin directory; reqs 14-15 assignment and own-advisor endpoints
 │       │   ├── advisors.controller.js         [seen]  Req 11-12 coordinator advisor lookup/add/remove
@@ -109,6 +112,7 @@ university-scheduling-system/
 │       │   └── users.controller.js            [new]   Req 10 administrator account activation/deactivation
 │       ├── utils/
 │       │   ├── workflowStatus.js         [seen]  `deriveWorkflowStatus({ schedule, pendingOverrides })` and `deriveScheduleStatus(schedule)`; derived, never stored (Dev 4A)
+│       │   ├── scheduleConflicts.js      [new] shared overlapping-session check for standard templates
 │       │   └── notifyUser.js              [seen]  in-app notification + email attempt helper
 │       ├── services/
 │       │   ├── courseLookup.js           [seen]  single-seam wrapper (`findCourseById`) around `Course.findById`; includes an `isValidObjectId` guard so a malformed id returns null (404) instead of throwing a CastError (500)
@@ -121,6 +125,7 @@ university-scheduling-system/
 │       │   ├── auth.routes.js            [seen]  /api/auth/*
 │       │   ├── courses.routes.js         [not reviewed]  /api/courses/* (administrator guard; mounted in app.js)
 │       │   ├── offerings.routes.js       [seen]  /api/offerings/* (administrator guard; mounted in app.js)
+│       │   ├── scheduleGroups.routes.js  [new] /api/schedule-groups/* (coordinator guard; Req 28-29)
 │       │   ├── advisingStudents.routes.js [seen] /api/advising-students/* (advisor guard + `requireAdvisorInSystem`; mounted in app.js)
 │       │   ├── students.routes.js         [seen]  /api/students* directory, advisor assignment, and own-advisor routes
 │       │   ├── advisors.routes.js         [seen]  /api/advisors* (coordinator guard)
@@ -131,9 +136,11 @@ university-scheduling-system/
     └── src/                              [seen]  role-aware React SPA
         ├── auth/                         AuthContext + protected/public route guards
         ├── api/axiosClient.js            shared API client and Bearer interceptor
-        ├── pages/                        login, reset, profile, health, role dashboards, academic terms, course catalogue
+        ├── pages/                        login, reset, profile, health, role dashboards, academic terms, course catalogue, schedule templates
         │   ├── AcademicTermsPage.jsx     [new] administrator create/update term UI (reqs 16-17)
         │   ├── CourseCatalogPage.jsx     [new] administrator catalogue/search/details/CRUD UI (reqs 18-21)
+        │   ├── ScheduleGroupsPage.jsx    [new] coordinator standard-template list/create/update UI (reqs 28-29)
+        │   ├── ScheduleGroupsPage.css    [new] responsive schedule-template styles
         │   └── AdminPages.css            [new] shared administrator resource-page styles
         └── components/                   responsive application shell and sidebar
 ```
@@ -164,7 +171,7 @@ Notes:
 - **Why `studentType` is a data field, not a role:** both student types share nearly the same schema; type is filtered together with other student fields (reqs 4, 6, 8); the spec does not say it changes per term; keeps the door open if it does. Req 6 lists both types together ("all GUC students"), so one `role: "student"` query returns both.
 - **Why store gpa AND academicStanding:** the Evaluation DB lists academic standing as a field the evaluator reads; req 8 filters on it; Mongoose virtuals cannot be used in queries. A stored derived field is filterable/indexable.
 - **Why slots are embedded subdocuments on CourseOffering, not a separate collection:** req 22 treats lecture/tutorial/lab groups as owned by one offering and always fetched together with it (req 23: "select an offering to view all of its details and slots"). `remainingCapacity` is a virtual (`maxCapacity - assignedCount`), never stored, so it can never drift from reality â€” matching the spec's "system-calculated remaining capacity" wording.
-- **Express app wiring (`app.js`):** CORS (`origin: CLIENT_ORIGIN || http://localhost:5173`, `credentials: true`; credentials are unnecessary for Bearer-token auth but harmless), `express.json()`, and `morgan` (`combined` in production, `dev` otherwise). Routes currently include `/api/health`, `/api/auth`, `/api/terms`, `/api/courses`, `/api/offerings`, `/api/schedules`, `/api/overrides`, `/api/advising-students`, `/api/students`, `/api/users`, `/api/notifications`, `/api/preferences`, and `/api/wallet`. Then `notFound`, then `errorHandler` (must stay last). New routers get mounted here under `/api/<resource>`.
+- **Express app wiring (`app.js`):** CORS (`origin: CLIENT_ORIGIN || http://localhost:5173`, `credentials: true`; credentials are unnecessary for Bearer-token auth but harmless), `express.json()`, and `morgan` (`combined` in production, `dev` otherwise). Routes currently include `/api/health`, `/api/auth`, `/api/terms`, `/api/courses`, `/api/offerings`, `/api/schedule-groups`, `/api/schedules`, `/api/overrides`, `/api/advising-students`, `/api/students`, `/api/users`, `/api/notifications`, `/api/preferences`, and `/api/wallet`. Then `notFound`, then `errorHandler` (must stay last). New routers get mounted here under `/api/<resource>`.
 - **Server start (`server.js`):** loads dotenv, sets public DNS servers for Windows SRV lookup failures with `mongodb+srv://` URIs, calls `connectDB()`, then listens on `PORT || 5000`. The current development setup uses `PORT=5001`; on failure the server logs and exits.
 - **DB connect (`config/db.js`):** `connectDB()` throws if `MONGO_URI` is unset, registers connected/error/disconnected log listeners, then calls `mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 })` so an unreachable database fails promptly with an error.
 
@@ -689,8 +696,8 @@ Legend: DONE = implemented and tested; PART = partially; blank = not started.
 | 25 | 23 | Admin | Update offering or a slot | 2 | DONE (admin-only; re-runs the season check, majorScope check, and clash detection as relevant fields change; blocks shrinking a slot's capacity below its `assignedCount`; blocks dropping an assigned slot via update â€” see 3c) |
 | 26 | 23 | Admin | Delete offering or a slot | 2 | DONE (admin-only; delete whole offering or one slot; blocked while the affected slot(s) have `assignedCount > 0`; blocks deleting an offering's last remaining slot â€” see 3c) |
 | 27 | 16,26 | Admin | Publish/unpublish offerings for a term | 2 | DONE (admin-only; sets/clears `isPublished`, `publishedAt`, `publishedBy`. **Known gap:** unpublish does not yet block on active/processed schedules â€” see 3c.3) |
-| 28 | 26 | Coord | Create standard schedule template (normal students) by major, semester, study group | 2 | |
-| 29 | 27 | Coord | Update standard template | 2 | |
+| 28 | 26 | Coord | Create standard schedule template (normal students) by major, semester, study group | 2 | PART (coordinator-only backend and `/coordinator/schedule-groups` UI; validates published offerings, term, eligibility, slot references and clashes; Postman/browser verification pending) |
+| 29 | 27 | Coord | Update standard template | 2 | PART (coordinator-only partial update API and UI; blocks edits while students are assigned; Postman/browser verification pending) |
 | 30 | 27 | Coord | Assign/reassign normal students to a standard group | 2 | |
 | 31 | 1 | all | View weekly schedule (course code/name, lecture/tutorial/lab times + locations) | 5 | |
 | 32 | 30 | Students | View registered courses, credit hours, total | 2 | |
@@ -815,7 +822,7 @@ The frontend uses a strict, lightweight **Notion-style** design system. To maint
 | 5C | Advising student wallet balance and transaction history | 89 | Backend and student page implemented; Postman checked successfully per user report; transactions are read-only until payment requirements |
 | 6 | Student directory: `GET /students`, `GET /students/:id`; scoped-query helper; search (ID/name/email); filters incl. `academicStanding`, `studentType`, `isActive` | 6-9 | **Reqs 6-9 backend implemented** at `GET /api/students` and `GET /api/students/:id`; frontend remains. Postman verification pending. |
 | 7 | Advisor management: add/remove advisor by email, assign/reassign (writes `advisorHistory`), email on add/remove, student sees advisor | 11-15 | **Backend implemented; partial Postman verification recorded in 3g.** Coordinator advisor-management UI remains; verify add/remove email previews and real SMTP delivery, and req 14 preservation with existing schedule/requests/plans before marking remaining requirements complete. Req 15 is confirmed. |
-| 8+ (tentative) | Standard schedule templates and assignment (28-30 — **can now build directly on the offerings from Step 2B**); schedule viewing (31-34, 49); advisor lists, transcripts, preferences, mandatory candidates, wallet (50-58, 61, 89); then Sprint 2 | | |
+| 8+ (tentative) | Standard schedule templates and assignment (28-30 — **can now build directly on the offerings from Step 2B**); schedule viewing (31-34, 49); advisor lists, transcripts, preferences, mandatory candidates, wallet (50-58, 61, 89); then Sprint 2 | | Req 28-29 backend and coordinator UI implemented; Postman and browser verification pending. |
 
 Per-step checklist pattern: schema/model change, controller, route, mount in `app.js`, seed additions, manual Postman test, update this file.
 
