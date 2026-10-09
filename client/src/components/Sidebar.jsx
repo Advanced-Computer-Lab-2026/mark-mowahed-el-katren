@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Bell, BookOpen, Calendar, CalendarDays, ClipboardList, FileUp, GraduationCap, Layers, LayoutDashboard, LogOut, UserCheck, UserCog, UserRound, WalletCards, X } from "lucide-react";
+import { Bell, BookOpen, Calendar, CalendarDays, ClipboardList, FileUp, GraduationCap, Layers, LayoutDashboard, LogOut, UserCheck, UserCog, UserRound, Users, WalletCards, X } from "lucide-react";
 import { useAuth } from "../auth/AuthContext.jsx";
 
 export default function Sidebar({ open, onClose }) {
@@ -32,6 +32,7 @@ export default function Sidebar({ open, onClose }) {
             { path: "/coordinator", label: "Coordinator dashboard", icon: LayoutDashboard },
             { path: "/coordinator/advisors", label: "Manage advisors", icon: UserCog },
             { path: "/coordinator/advisor-assignments", label: "Assign advisors", icon: UserCheck },
+            { path: "/staff/students", label: "Student directory", icon: Users },
             { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList },
             { path: "/staff/student-schedules", label: "Student schedules", icon: Calendar },
             { path: "/staff/academic-history", label: "Academic history", icon: GraduationCap }
@@ -43,6 +44,7 @@ export default function Sidebar({ open, onClose }) {
             { path: "/admin/courses/import", label: "Import courses", icon: FileUp },
             { path: "/admin/terms", label: "Academic terms", icon: CalendarDays },
             { path: "/admin/offerings", label: "Course offerings", icon: Layers },
+            { path: "/staff/students", label: "Student directory", icon: Users },
             { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList },
             { path: "/staff/student-schedules", label: "Student schedules", icon: Calendar },
             { path: "/staff/academic-history", label: "Academic history", icon: GraduationCap }
