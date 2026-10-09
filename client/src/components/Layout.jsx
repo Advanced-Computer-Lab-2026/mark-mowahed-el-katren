@@ -55,6 +55,7 @@ export default function Layout() {
         "/student/history": "Academic history",
         "/staff/academic-history": "Academic history",
         "/admin/courses": "Course catalogue",
+        "/admin/courses/import": "Import courses",
         "/admin/terms": "Academic terms",
         "/admin/offerings": "Course offerings",
         "/profile": "My profile",

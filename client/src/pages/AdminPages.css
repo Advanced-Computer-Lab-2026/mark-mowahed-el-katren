@@ -303,6 +303,103 @@
     margin-bottom: var(--space-4);
 }
 
+.catalog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.course-import-panel {
+    width: min(100%, 900px);
+    margin: 0 auto;
+}
+
+.course-import-panel .admin-panel-heading {
+    align-items: center;
+}
+
+.course-import-guidance {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--bg-elevated);
+    color: var(--text-secondary);
+    font-size: var(--text-sm);
+}
+
+.course-import-guidance strong {
+    color: var(--text-primary);
+}
+
+.course-import-guidance code {
+    color: var(--text-primary);
+}
+
+.course-import-file {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    color: var(--accent);
+    background: var(--bg-elevated);
+}
+
+.course-import-file span {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+
+.course-import-file strong {
+    overflow-wrap: anywhere;
+    color: var(--text-primary);
+}
+
+.course-import-file small {
+    color: var(--text-secondary);
+}
+
+.course-import-errors {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--border-subtle));
+    border-radius: var(--radius-md);
+    background: var(--danger-soft);
+}
+
+.course-import-errors h3 {
+    color: var(--danger);
+    font-size: var(--text-base);
+}
+
+.course-import-errors .admin-table {
+    min-width: 520px;
+}
+
+.course-import-result {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+}
+
+.course-import-result > svg {
+    flex: 0 0 auto;
+}
+
+.course-import-result div {
+    display: grid;
+    gap: var(--space-1);
+}
+
+.course-import-result p {
+    margin: 0;
+}
+
 .catalog-search {
     display: flex;
     flex: 1;
@@ -449,6 +546,16 @@
     }
 
     .admin-catalog-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .catalog-actions {
+        display: grid;
+        grid-template-columns: 1fr;
+    }
+
+    .course-import-panel .admin-panel-heading {
         align-items: stretch;
         flex-direction: column;
     }

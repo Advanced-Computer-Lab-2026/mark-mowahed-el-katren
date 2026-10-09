@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { BookOpen, Check, Pencil, Plus, RotateCcw, Save, Search, Trash2, X } from "lucide-react";
+import { BookOpen, Check, FileUp, Pencil, Plus, RotateCcw, Save, Search, Trash2, X } from "lucide-react";
+import { Link } from "react-router-dom";
 import axiosClient from "../api/axiosClient.js";
 import "./AdminPages.css";
 
@@ -222,7 +223,10 @@ export default function CourseCatalogPage() {
                         <option value="huma">Humanities</option>
                     </select>
                 </label>
-                <button className="btn btn-primary" type="button" onClick={startCreate}><Plus size={16} /> Add course</button>
+                <div className="catalog-actions">
+                    <Link className="btn btn-outline-primary" to="/admin/courses/import"><FileUp size={16} /> Import CSV</Link>
+                    <button className="btn btn-primary" type="button" onClick={startCreate}><Plus size={16} /> Add course</button>
+                </div>
             </div>
 
             <div className="admin-columns admin-catalog-columns">

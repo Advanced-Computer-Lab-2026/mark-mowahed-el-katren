@@ -14,6 +14,7 @@ import SchedulingPreferencesPage from "./pages/SchedulingPreferencesPage.jsx";
 import WalletPage from "./pages/WalletPage.jsx";
 import AcademicTermsPage from "./pages/AcademicTermsPage.jsx";
 import CourseCatalogPage from "./pages/CourseCatalogPage.jsx";
+import CourseCsvImportPage from "./pages/CourseCsvImportPage.jsx";
 import CourseOfferingsPage from "./pages/CourseOfferingsPage.jsx";
 import NotificationsPage from "./pages/NotificationsPage.jsx";
 import StaffPreferencesPage from "./pages/StaffPreferencesPage.jsx";
@@ -69,6 +70,7 @@ export default function App() {
                     <Route element={<ProtectedRoute allowedRoles={["administrator"]} />}>
                         <Route path="/admin/terms" element={<AcademicTermsPage />} />
                         <Route path="/admin/courses" element={<CourseCatalogPage />} />
+                        <Route path="/admin/courses/import" element={<CourseCsvImportPage />} />
                         <Route path="/admin/offerings" element={<CourseOfferingsPage />} />
                     </Route>
 
