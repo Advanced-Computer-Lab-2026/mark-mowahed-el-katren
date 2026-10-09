@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Bell, BookOpen, Calendar, CalendarDays, ClipboardList, GraduationCap, Layers, LayoutDashboard, LogOut, UserCheck, UserCog, UserRound, WalletCards, X } from "lucide-react";
+import { Bell, BookOpen, Calendar, CalendarDays, ClipboardList, FileUp, GraduationCap, Layers, LayoutDashboard, LogOut, UserCheck, UserCog, UserRound, WalletCards, X } from "lucide-react";
 import { useAuth } from "../auth/AuthContext.jsx";
 
 export default function Sidebar({ open, onClose }) {
@@ -40,6 +40,7 @@ export default function Sidebar({ open, onClose }) {
     if (user.permissionRole === "administrator") {
         navItems.push(
             { path: "/admin/courses", label: "Course catalogue", icon: BookOpen },
+            { path: "/admin/courses/import", label: "Import courses", icon: FileUp },
             { path: "/admin/terms", label: "Academic terms", icon: CalendarDays },
             { path: "/admin/offerings", label: "Course offerings", icon: Layers },
             { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList },
@@ -72,7 +73,7 @@ export default function Sidebar({ open, onClose }) {
                         <NavLink 
                             key={item.path} 
                             to={item.path} 
-                            end={item.path === '/student' || item.path === '/coordinator'}
+                            end={item.path === '/student' || item.path === '/coordinator' || item.path === "/admin/courses"}
                             className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
                         >
                             <Icon size={18} />

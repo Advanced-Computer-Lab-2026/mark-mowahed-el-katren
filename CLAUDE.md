@@ -1,7 +1,7 @@
 # CLAUDE.md: University Scheduling System (GUC / MET)
 
 > Purpose: give any AI agent or new chat the full project context so it does NOT need to re-read the whole repo.
-> Status snapshot: **Requirements 1-4 are DONE and tested end to end.** This includes GUC-only login with no sign-up, email OTP password reset, session-revoking logout, and a role-aware profile UI. The reset code is single-use, bcrypt-hashed, expires after 10 minutes, allows five attempts, and has a 60-second resend cooldown. `/api/auth/me` includes an advising student's populated advisor and every student's latest schedule status. **Requirements 16-21 have administrator frontend screens** for creating/updating academic terms and managing the course catalogue; production build is verified, while database-backed browser verification remains pending. **Step 4 (course catalogue, reqs 18-21) backend** is implemented: curriculum-grounded `Course` model plus admin CRUD with hours, per-major semester overrides and prerequisite integrity (see section 3b); it was verified with an in-memory Mongoose stand-in, not real Mongoose. The all-course/elective seed and requirement 128 CSV import remain pending. **Course offerings (reqs 22, 23, 25, 26, 27) are DONE and manually tested end-to-end** against real Course and AcademicTerm data; see section 3c. **Requirements 6-10 (coordinator/admin student directory and account status) are implemented on the backend** at `/api/students` and `PATCH /api/users/:id/account-status`; Postman verification is pending (sections 3e and 3f). **Requirements 30-34 have backend/frontend implementations** described in section 14; check the listed verification caveats before calling them fully verified. **Advisor-facing advising-student list, search, filters and details (reqs 50-53, Dev 4A) are implemented on the backend** (section 3d); that backend passed import/unit checks but has not yet been run against the database in this environment, and the dedicated frontend page is not built yet.
+> Status snapshot: **Requirements 1-4 are DONE and tested end to end.** This includes GUC-only login with no sign-up, email OTP password reset, session-revoking logout, and a role-aware profile UI. The reset code is single-use, bcrypt-hashed, expires after 10 minutes, allows five attempts, and has a 60-second resend cooldown. `/api/auth/me` includes an advising student's populated advisor and every student's latest schedule status. **Requirements 16-21 have administrator frontend screens** for creating/updating academic terms and managing the course catalogue; production build is verified, while database-backed browser verification remains pending. **Step 4 (course catalogue, reqs 18-21) backend** is implemented: curriculum-grounded `Course` model plus admin CRUD with hours, per-major semester overrides and prerequisite integrity (see section 3b); it was verified with an in-memory Mongoose stand-in, not real Mongoose. The all-course/elective seed remains pending. Requirement 128's administrator-only CSV import endpoint, atomic server implementation, and upload screen are present; browser/API verification remains pending (section 3b.6). **Course offerings (reqs 22, 23, 25, 26, 27) are DONE and manually tested end-to-end** against real Course and AcademicTerm data; see section 3c. **Requirements 6-10 (coordinator/admin student directory and account status) are implemented on the backend** at `/api/students` and `PATCH /api/users/:id/account-status`; Postman verification is pending (sections 3e and 3f). **Requirements 30-34 have backend/frontend implementations** described in section 14; check the listed verification caveats before calling them fully verified. **Advisor-facing advising-student list, search, filters and details (reqs 50-53, Dev 4A) are implemented on the backend** (section 3d); that backend passed import/unit checks but has not yet been run against the database in this environment, and the dedicated frontend page is not built yet.
 > Current work by this team: Req 5 notification model/API/inbox UI; Req 57 preference model/API/student page; Req 58 preference summaries plus advisor/coordinator student lookup/detail UI; Req 89 wallet model/API/student page. Reqs 57 and 89 passed Postman checks per user report. Browser checks for Req 57's save/update/persistence flow and the new Req 5 and Req 58 UI are recorded in section 16. A real notification record is not available in the checked database, so individual and bulk read actions still need a populated-data test. Req 58 still has no schedule-drafting editor; preferences are visible from the staff student detail page.
 > Keep this file updated at the end of every step (see "How to maintain this file" at the bottom).
 
@@ -94,13 +94,13 @@ university-scheduling-system/
 │       │   ├── User.js                   [seen]  base User + 4 discriminators
 │       │   ├── PasswordResetOTP.js       [seen]  hashed, expiring, attempt-limited reset codes
 │       │   ├── AcademicTerm.js           [seen]  validated academic-term model
-│       │   ├── Course.js                 [seen]  curriculum-grounded course model (hours, per-major semester overrides, validated prerequisites); exports shared constants + `normalizeCourseCode`; req 128 CSV import deferred
+│       │   ├── Course.js                 [seen]  curriculum-grounded course model (hours, per-major semester overrides, validated prerequisites); exports shared constants + `normalizeCourseCode`
 │       │   ├── CourseOffering.js         [seen]  course offering with embedded lecture/tutorial/lab slots, virtual `remainingCapacity`; reqs 22, 23, 25, 26, 27
 │       │   └── Notification.js           [seen]  per-recipient in-app notifications
 │       ├── controllers/
 │       │   ├── health.controller.js      [not reviewed]  (needs `import mongoose from "mongoose"`)
 │       │   ├── auth.controller.js        [seen]  login, logout, forgot/reset password, enriched getMe
-│       │   ├── courses.controller.js     [seen]  admin CRUD for the course catalogue (reqs 18-21)
+│       │   ├── courses.controller.js     [seen]  admin CRUD and CSV import for the course catalogue (reqs 18-21, 128)
 │       │   ├── offerings.controller.js   [seen]  create/list/get/update/delete/publish/unpublish for course offerings (reqs 22, 23, 25, 26, 27)
 │       │   ├── advisingStudents.controller.js [seen]  `listAdvisingStudents` (reqs 50-52: list, `?q=` search, combinable filters) and `getAdvisingStudent` (req 53: details); Dev 4A
 │       │   ├── students.controller.js         [seen]  Req 6-9 coordinator/admin directory; reqs 14-15 assignment and own-advisor endpoints
@@ -112,14 +112,15 @@ university-scheduling-system/
 │       │   └── notifyUser.js              [seen]  in-app notification + email attempt helper
 │       ├── services/
 │       │   ├── courseLookup.js           [seen]  single-seam wrapper (`findCourseById`) around `Course.findById`; includes an `isValidObjectId` guard so a malformed id returns null (404) instead of throwing a CastError (500)
+│       │   ├── courseCsvImport.js        [new]   CSV parsing, row validation, prerequisite graph validation and transactional all-or-nothing import (req 128)
 │       │   └── email.service.js          [seen]  SMTP/JSON delivery for password-reset codes
 │       ├── middleware/
 │       │   ├── auth.js                   [seen]  authenticate, requireRole, requireAdvisorInSystem
-│       │   └── errorHandler.js           [not reviewed]  exports errorHandler, notFound
+│       │   └── errorHandler.js           [seen]  exports errorHandler, notFound; honors standard parser error status codes
 │       ├── routes/
 │       │   ├── health.routes.js          [not reviewed]  GET /api/health
 │       │   ├── auth.routes.js            [seen]  /api/auth/*
-│       │   ├── courses.routes.js         [not reviewed]  /api/courses/* (administrator guard; mounted in app.js)
+│       │   ├── courses.routes.js         [seen]  /api/courses/* including CSV import (administrator guard; mounted in app.js)
 │       │   ├── offerings.routes.js       [seen]  /api/offerings/* (administrator guard; mounted in app.js)
 │       │   ├── advisingStudents.routes.js [seen] /api/advising-students/* (advisor guard + `requireAdvisorInSystem`; mounted in app.js)
 │       │   ├── students.routes.js         [seen]  /api/students* directory, advisor assignment, and own-advisor routes
@@ -131,9 +132,10 @@ university-scheduling-system/
     └── src/                              [seen]  role-aware React SPA
         ├── auth/                         AuthContext + protected/public route guards
         ├── api/axiosClient.js            shared API client and Bearer interceptor
-        ├── pages/                        login, reset, profile, health, role dashboards, academic terms, course catalogue
+        ├── pages/                        login, reset, profile, health, role dashboards, academic terms, course catalogue, course CSV import
         │   ├── AcademicTermsPage.jsx     [new] administrator create/update term UI (reqs 16-17)
         │   ├── CourseCatalogPage.jsx     [new] administrator catalogue/search/details/CRUD UI (reqs 18-21)
+        │   ├── CourseCsvImportPage.jsx   [new] administrator CSV upload, row-level errors, and import result UI (req 128)
         │   └── AdminPages.css            [new] shared administrator resource-page styles
         └── components/                   responsive application shell and sidebar
 ```
@@ -165,7 +167,7 @@ Notes:
 - **Why store gpa AND academicStanding:** the Evaluation DB lists academic standing as a field the evaluator reads; req 8 filters on it; Mongoose virtuals cannot be used in queries. A stored derived field is filterable/indexable.
 - **Why slots are embedded subdocuments on CourseOffering, not a separate collection:** req 22 treats lecture/tutorial/lab groups as owned by one offering and always fetched together with it (req 23: "select an offering to view all of its details and slots"). `remainingCapacity` is a virtual (`maxCapacity - assignedCount`), never stored, so it can never drift from reality â€” matching the spec's "system-calculated remaining capacity" wording.
 - **Express app wiring (`app.js`):** CORS (`origin: CLIENT_ORIGIN || http://localhost:5173`, `credentials: true`; credentials are unnecessary for Bearer-token auth but harmless), `express.json()`, and `morgan` (`combined` in production, `dev` otherwise). Routes currently include `/api/health`, `/api/auth`, `/api/terms`, `/api/courses`, `/api/offerings`, `/api/schedules`, `/api/overrides`, `/api/advising-students`, `/api/students`, `/api/users`, `/api/notifications`, `/api/preferences`, and `/api/wallet`. Then `notFound`, then `errorHandler` (must stay last). New routers get mounted here under `/api/<resource>`.
-- **Server start (`server.js`):** loads dotenv, sets public DNS servers for Windows SRV lookup failures with `mongodb+srv://` URIs, calls `connectDB()`, then listens on `PORT || 5000`. The current development setup uses `PORT=5001`; on failure the server logs and exits.
+- **Server and seed startup (`server.js`, `seed/seed.js`):** both load dotenv and set public DNS servers for Windows SRV lookup failures with `mongodb+srv://` URIs before calling `connectDB()`. The server then listens on `PORT || 5000`; on failure it logs and exits. The seed still deletes the entire `users` collection, so use it only against a development database.
 - **DB connect (`config/db.js`):** `connectDB()` throws if `MONGO_URI` is unset, registers connected/error/disconnected log listeners, then calls `mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 })` so an unreachable database fails promptly with an error.
 
 ---
@@ -267,12 +269,13 @@ Method: `course.recommendedSemesterFor(major)` returns the override for that maj
 
 **Removed in the Step 4 revision:** `courseFamily` (overlapped `courseType` and could contradict it), `isElectivePlaceholder`, and the `codePrefix` default. Documents saved before the revision may still carry the old fields in Atlas; Mongoose ignores them.
 
-### 3b.2 Endpoints (all under `/api/courses`, administrator only; route file not reviewed)
+### 3b.2 Endpoints (all under `/api/courses`, administrator only)
 
 | Method | Path | Success | Errors |
 |---|---|---|---|
 | GET | `/` | `200 { courses }` sorted by `canonicalCode` | n/a |
 | GET | `/:id` | `200 { course }` | `404` unknown or malformed id |
+| POST | `/import` | `200 { message, createdCount, updatedCount, createdCodes, updatedCodes }` | `415` unsupported content type, `422` CSV/row errors, `409` concurrent catalogue change, `503` transactions unavailable |
 | POST | `/` | `201 { message, course }` | `400` validation, `409` duplicate `canonicalCode` |
 | PUT | `/:id` | `200 { message, course }` (partial update; empty body returns 200 "No course fields were provided for update.") | `400`, `404`, `409` |
 | DELETE | `/:id` | `200 { message, course }` | `404`, `409` while another course lists it as a prerequisite |
@@ -281,18 +284,21 @@ Method: `course.recommendedSemesterFor(major)` returns the override for that maj
 
 **Update:** every field optional. A missing half of the code falls back to the stored value (the prefix or number can change alone); omitted hour fields keep their stored value; `majorSemesterOverrides: null` clears the override.
 
+**CSV import (`POST /import`):** send the raw UTF-8 CSV request body with `Content-Type: text/csv` or `application/csv` (maximum 2 MB and 2,000 course rows). Required columns are course code, name, credit hours, course type, faculty/major, recommended semester, offering season, and prerequisites. Header aliases are accepted; faculty and major may be separate columns, or combined as values such as `MET/CS`. Optional lecture/tutorial/lab hour columns must be supplied together and sum to credit hours. Without them, credit hours up to 20 are represented as lecture hours with zero tutorial/lab hours. Prerequisites may be separated by semicolon, pipe, or comma inside a quoted CSV cell; `X`, `none`, and blank mean no prerequisites. Existing codes are matched by normalized `canonicalCode`; CSV fields overwrite their corresponding values, while fields absent from the CSV (such as `isActive` and semester overrides) are preserved on updates.
+
 ### 3b.3 Controller behaviour worth knowing
 - **Strict parsing, no coercion:** `recommendedSemester` rejects `true`, `null`, `""`, `2.5`; `isActive` accepts only booleans or `"true"`/`"false"`.
 - **Prerequisite integrity:** each prerequisite must already exist, must not be the course itself, and must not create a loop (A needs B needs C needs A). The check re-runs on update when prerequisites or the code change.
+- **Req 128 CSV import:** validates headers and every row before writing, then checks the prospective catalogue prerequisite graph so rows can refer to other rows in the same file. Any row error returns `422` with `row`, `field`, and `message` entries and leaves the catalogue unchanged. Valid rows are saved in one MongoDB transaction; new codes are created and matching codes updated. MongoDB transactions require a replica set or sharded cluster.
 - **Safe delete/recode:** deleting a course, or changing its code, is blocked (409, with the dependents listed) while another course lists it as a prerequisite. **TODO (offerings step), not yet done:** also block while the course has course offerings (so an offering is never left pointing at a deleted course).
-- **Error mapping (`toHttpError`, local to the controller):** `ValidationError` becomes 400; a duplicate key on `canonicalCode` becomes 409; **any other duplicate-key error is logged and left as a server error** instead of being mislabelled as "code already exists". Malformed ids return 404, not a 500 `CastError`. `errorHandler.js` was not reviewed, so this keeps status codes correct either way.
+- **Error mapping (`toHttpError`, local to the controller):** `ValidationError` becomes 400; a duplicate key on `canonicalCode` becomes 409; **any other duplicate-key error is logged and left as a server error** instead of being mislabelled as "code already exists". Malformed ids return 404, not a 500 `CastError`. The shared `errorHandler.js` also preserves standard parser status codes such as 413.
 
 ### 3b.4 Caveats and history
 - **The "409 on every course after CSEN 102" incident:** the controller returned 409 for any duplicate-key error. A stale unique index (e.g. on an old `code` field) was the leading theory, but `db.courses.getIndexes()` showed only `_id_` and `canonicalCode_1`, and the problem stopped after the database was inspected in MongoDB Compass. **The root cause was never conclusively identified** (other suspects: a leftover `code` in the request body, which used to override prefix/number silently, or mongosh and the app pointing at different databases). The fixes above make a recurrence self-diagnosing.
 - **Index hygiene:** Mongoose creates indexes the schema declares but never drops old ones. After changing a unique field, run `db.courses.getIndexes()`; the expected result is exactly `_id_` and `canonicalCode_1`. `Course.syncIndexes()` drops anything not in the schema, so use it on a dev DB only.
 - **Old test documents:** courses created before the revision have no hour fields, so editing them fails validation (`creditHours` min 1). Drop the `courses` collection instead of migrating test data.
-- **Insertion order:** prerequisites must exist before the course that needs them, so the course seed must insert in dependency order. Req 128 (all-or-nothing CSV import) will need a two-pass validation rather than reusing this per-row check.
-- **`X` is not accepted** as a prerequisite by the API (the sheet uses it for "none"); importers and the seed must drop it.
+- **Insertion order:** prerequisites must exist before the course that needs them, so the course seed must insert in dependency order. The Req 128 importer validates the prospective catalogue first, allowing prerequisite references to later rows in the same file.
+- **`X` is not accepted** as a prerequisite by the CRUD API (the sheet uses it for "none"); the CSV importer maps it to an empty prerequisite list, and the seed must drop it.
 - **Unverified against real Mongoose** (the stand-in harness emulates them): clearing `majorSemesterOverrides` via `course.majorSemesterOverrides = undefined`, `this.invalidate()` inside `pre("validate")`, and `error.keyPattern` being present on E11000.
 
 ### 3b.5 Manual test checklist (Postman, administrator token)
@@ -302,6 +308,18 @@ Method: `course.recommendedSemesterFor(major)` returns the override for that maj
 4. Delete a course that another course requires: 409 with the dependents named; delete a leaf course: 200.
 5. Create `DMET 502` with `recommendedSemester: 5` and `majorSemesterOverrides: { "CS": 7 }`, then `PUT` `{ "majorSemesterOverrides": null }`: field disappears.
 6. Send `creditHours: 9` with hours summing to 4: 400. Also try a loop (`PUT` a prerequisite that already depends on the course): 400.
+
+### 3b.6 Requirement 128 CSV import
+
+`POST /api/courses/import` accepts raw CSV text in a `text/csv` or `application/csv` request body. It is administrator-only. The service parses quoted CSV fields, validates all row values, resolves prerequisites against both existing and uploaded courses, and commits creates/updates inside one MongoDB transaction. Invalid files return `422` row errors and do not write any courses. Transaction support is required for the all-or-nothing guarantee. The endpoint, service, and administrator client UI are implemented. The UI is at `/admin/courses/import`, linked from the course catalogue and administrator sidebar; it sends raw CSV text, displays server row/field errors, and shows created/updated counts and codes on success. A downloadable CSV template is included. UI/API/browser verification remains pending.
+
+Manual verification checklist (not yet run; perform in the browser after the client is running):
+1. Import a valid file containing two new courses where the first lists the second as a prerequisite: both are created and the forward reference is accepted.
+2. Import the same file again with changed titles: no new documents are created and both existing records are updated.
+3. Include duplicate normalized codes, an invalid enum/value, an unknown prerequisite, and a prerequisite cycle; each returns row-level errors and leaves all course documents unchanged.
+4. Try missing headers, malformed quoted CSV, unsupported content type, and an oversized body; receive clear 4xx responses.
+5. Send the request as a non-administrator; it is denied by the existing course router guard.
+6. In the browser as an administrator, open `/admin/courses/import`, download the template, import a valid CSV, then submit an invalid row and verify row-level errors are shown and the catalogue is unchanged.
 
 ---
 
@@ -641,7 +659,7 @@ Only `save()`/`create()` and `findOneAndUpdate`/`findByIdAndUpdate` keep standin
 
 Client variable: `VITE_API_URL` overrides the shared Axios base URL; it defaults to `http://localhost:5001/api`. Only variables prefixed with `VITE_` are exposed to the browser, so never put mail, JWT, or database secrets there.
 
-**Atlas on some Windows networks (known issue, seen on a phone hotspot):** a `mongodb+srv://` URI needs both an SRV and a TXT DNS lookup. Node's default resolver can fail SRV with `querySrv ECONNREFUSED`; `dns.setServers` in `server.js` fixes SRV, but TXT lookups may still be blocked or time out. If that happens, use the standard `mongodb://host1,host2,host3/university_scheduling?...` connection string from Atlas, which avoids DNS lookups. Also add your current IP under Atlas Network Access (it may change between networks).
+**Atlas on some Windows networks (known issue, seen on a phone hotspot):** a `mongodb+srv://` URI needs both an SRV and a TXT DNS lookup. Node's default resolver can fail SRV with `querySrv ECONNREFUSED`; `dns.setServers` in `server.js` and `seed/seed.js` fixes SRV, but TXT lookups may still be blocked or time out. If that happens, use the standard `mongodb://host1,host2,host3/university_scheduling?...` connection string from Atlas, which avoids DNS lookups. Also add your current IP under Atlas Network Access (it may change between networks).
 
 Hygiene: the server `.env` is saved with Windows CRLF line endings (works with dotenv; use LF if odd trailing-`\r` bugs appear). Confirm `.env` files are in `.gitignore`. With no `SMTP_HOST`, development uses JSON transport and prints the reset code to the server console for local testing; it does not send a real email. Configure SMTP to verify actual inbox delivery before production deployment.
 
@@ -683,7 +701,7 @@ Legend: DONE = implemented and tested; PART = partially; blank = not started.
 | 19 | 1 | Admin | View catalogue + course details | 2 | DONE (admin-only list/search/details UI backed by list/detail endpoints) |
 | 20 | 19 | Admin | Update course | 2 | DONE (admin-only editor; backend re-validates prerequisites and code changes) |
 | 21 | 19 | Admin | Delete course | 2 | DONE (admin-only UI with confirmation; backend blocks prerequisite dependents) |
-| 128 | 18 | Admin | Bulk import courses from CSV | 2 | |
+| 128 | 18 | Admin | Bulk import courses from CSV | 2 | PART (administrator-only server and client upload UI implemented; browser/API verification pending; see 3b.6) |
 | 22 | 16,18 | Admin | Create course offering with lecture/tutorial/lab slots | 2 | DONE (admin-only create; validates slot shapes; blocks same-room/instructor timetable clashes within the offering; enforces `eligibleGroups.major` against the course's `majorScope`; checks the course's `offeringSeason` against the term's `season`; tested end-to-end against real Course/AcademicTerm data â€” see 3c) |
 | 23 | 1 | Admin | View offerings for a term, open one | 2 | DONE (admin-only list-by-term and get-one; both populate `course`/`academicTerm`/`instructors`; tested end-to-end â€” see 3c) |
 | 25 | 23 | Admin | Update offering or a slot | 2 | DONE (admin-only; re-runs the season check, majorScope check, and clash detection as relevant fields change; blocks shrinking a slot's capacity below its `assignedCount`; blocks dropping an assigned slot via update â€” see 3c) |
@@ -708,7 +726,7 @@ Legend: DONE = implemented and tested; PART = partially; blank = not started.
 | 58 | 52,56 | Advisor/Coord | View submitted preferences while drafting schedule | 2 | PART (staff student lookup/search and details UI displays the preference summary for advisor/coordinator; verified against DB with Nora's saved preference and Karim's empty state; no draft schedule editor/API exists, so preferences are not yet embedded in an editing workflow; Postman verification pending) |
 | 61 | 53 | Advisor/Coord | View failed + unattended courses as mandatory-course candidates | 2 | PART (staff academic-history detail lists latest failed and unattended courses that were not later passed; API checked for Karim and Farah) |
 | 89 | 1 | Advising Student | View wallet balance + transaction history | 2 | PART (advising-student API and wallet page implemented; Postman checked per user report; browser page and local read request showed 0 EGP and no transactions; payment/refund transaction creation belongs to later requirements) |
-| 128 | 18 | Admin | Bulk import courses from CSV | 2 | |
+| 128 | 18 | Admin | Bulk import courses from CSV | 2 | PART (administrator-only server and client upload UI implemented; browser/API verification pending; see 3b.6) |
 
 (Req 24 "duplicate offerings from a previous term" is Sprint 2.)
 
@@ -784,6 +802,7 @@ The frontend uses a strict, lightweight **Notion-style** design system. To maint
 
 ### 9.2 Administrator course and term pages
 - `/admin/courses` is the administrator-only course catalogue: searchable/filterable list, fetched course details, and create/update/delete actions.
+- `/admin/courses/import` is the administrator-only CSV import screen linked from the catalogue and sidebar. It submits raw CSV, displays row-level server errors, and reports created/updated codes on success; browser verification is pending.
 - `/admin/terms` is the administrator-only academic-term list and create/update form for registration, term, teaching, advising, and whole-schedule-swap dates.
 - Administrator navigation and role-home redirect expose both pages; page navigation is in-app and reversible without browser history.
 - These screens use the shared Axios client and display server validation/authorization errors inline. The client production build passes; live database-backed interaction still needs browser verification.
@@ -805,7 +824,7 @@ The frontend uses a strict, lightweight **Notion-style** design system. To maint
 | 1 | Scaffold: server, client, Atlas connection, `/api/health` | n/a | DONE |
 | 2 | User model, login, logout, enriched self-only `/me`, role-aware auth/profile UI, seed | 1, 3, 4, 10 (partial) | **DONE, tested end to end across all five permission roles** |
 | 3 | OTP password reset: `models/PasswordResetOTP.js`, `POST /forgot-password`, `POST /reset-password`, SMTP/JSON Nodemailer transport, hashed/expiring/single-use/attempt-limited codes, and session revocation after reset | 2 | **DONE, tested end to end** (real SMTP credentials remain deployment configuration) |
-| 4 | Course catalogue: model-first from curriculum CSV, then admin CRUD `GET/POST/PUT/DELETE /api/courses` under `administrator` guard; keep requirement 128 separate and deferred | 18-21 | Backend CRUD DONE (model + controller revised, stand-in tested; Postman checklist in 3b.5); administrator frontend DONE (production build passes, live UI/API verification pending). **Remaining:** seed all CS/DMET courses + 10 electives from the curriculum in prerequisite order (Evaluation DB); req 128 CSV import stays deferred |
+| 4 | Course catalogue: curriculum-grounded model and admin CRUD, plus requirement 128 CSV import | 18-21, 128 | CRUD backend and administrator frontend implemented; live catalogue UI/API verification pending. Requirement 128 server import and administrator upload UI implemented with row-level error display and transactional all-or-nothing writes; browser/API verification pending (section 3b.6). **Remaining:** browser verification and seed all CS/DMET courses + 10 electives from the curriculum in prerequisite order (Evaluation DB) |
 | 4b | Academic terms: `models/AcademicTerm.js`, admin CRUD | 16-17 | Backend DONE, manually tested; administrator frontend DONE (production build passes, live UI/API verification pending) |
 | 2B | Course offerings: model, CRUD, clash detection (within-offering only), majorScope enforcement, publish/unpublish | 22, 23, 25, 26, 27 | **DONE, tested end-to-end against real Course/AcademicTerm data (see 3c.5 for the full Postman checklist, all passing).** Two documented gaps remain for later steps: cross-offering clash detection (needs a shared lookup once schedules/more offerings exist) and the unpublish-vs-active-schedule guard (needs the Schedule model from reqs 28-30). Both have `TODO`s in code and are written up in `docs/schema-agreement.md` |
 | 4A | Advising students (advisor view): `/api/advising-students` list, search, combinable filters, details; workflow status derived from schedules + overrides | 50-53 | **Backend DONE (see 3d, checklist 3d.5); frontend pending.** Transcript reasons `unattended` and `failed_season` are now included. Remaining: advising-students page + details page, and Sprint 2 workflow statuses |

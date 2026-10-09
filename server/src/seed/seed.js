@@ -1,4 +1,5 @@
 import "dotenv/config";
+import dns from "node:dns";
 import mongoose from "mongoose";
 import { connectDB } from "../config/db.js";
 import {
@@ -10,6 +11,9 @@ import {
 } from "../models/User.js";
 
 const TEST_PASSWORD = "Password123!";
+
+// Match the API's resolver workaround for Atlas SRV lookups on Windows.
+dns.setServers(["8.8.8.8", "1.1.1.1"]);
 
 async function seed() {
     await connectDB();

@@ -8,6 +8,7 @@ import Course, {
     OFFERING_SEASONS,
     normalizeCourseCode,
 } from "../models/Course.js";
+import { CourseCsvImportError, importCoursesFromCsv } from "../services/courseCsvImport.js";
 
 /* ------------------------------------------------------------------ */
 /* Errors                                                              */
@@ -347,6 +348,30 @@ export async function listCourses(req, res, next) {
         const courses = await Course.find().sort({ canonicalCode: 1 });
         return res.json({ courses });
     } catch (error) {
+        return next(toHttpError(error));
+    }
+}
+
+export async function importCoursesCsv(req, res, next) {
+    if (typeof req.body !== "string") {
+        return res.status(415).json({
+            message: "Upload the CSV body with Content-Type text/csv or application/csv.",
+        });
+    }
+
+    try {
+        const result = await importCoursesFromCsv(req.body);
+        return res.json({
+            message: "Course CSV import completed successfully.",
+            ...result,
+        });
+    } catch (error) {
+        if (error instanceof CourseCsvImportError) {
+            return res.status(error.statusCode).json({
+                message: error.message,
+                errors: error.errors,
+            });
+        }
         return next(toHttpError(error));
     }
 }
