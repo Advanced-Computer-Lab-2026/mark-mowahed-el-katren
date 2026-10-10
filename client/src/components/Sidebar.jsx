@@ -22,6 +22,7 @@ export default function Sidebar({ open, onClose }) {
     if (user.permissionRole === "advisor") {
         navItems.push(
             { path: "/advisor", label: "Advisor dashboard", icon: BookOpen },
+            { path: "/advisor/students", label: "Advising students", icon: Users },
             { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList },
             { path: "/staff/student-schedules", label: "Student schedules", icon: Calendar },
             { path: "/staff/academic-history", label: "Academic history", icon: GraduationCap }
@@ -75,7 +76,7 @@ export default function Sidebar({ open, onClose }) {
                         <NavLink 
                             key={item.path} 
                             to={item.path} 
-                            end={item.path === '/student' || item.path === '/coordinator' || item.path === "/admin/courses"}
+                            end={item.path === '/student' || item.path === '/coordinator' || item.path === "/advisor" || item.path === "/admin/courses"}
                             className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
                         >
                             <Icon size={18} />

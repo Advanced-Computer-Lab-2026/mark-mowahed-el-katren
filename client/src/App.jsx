@@ -26,6 +26,8 @@ import AssignAdvisorsPage from "./pages/AssignAdvisorsPage.jsx";
 import MyAdvisorPage from "./pages/MyAdvisorPage.jsx";
 import StudentDirectoryPage from "./pages/StudentDirectoryPage.jsx";
 import StudentDetailsPage from "./pages/StudentDetailsPage.jsx";
+import AdvisingStudentsPage from "./pages/AdvisingStudentsPage.jsx";
+import AdvisingStudentDetailPage from "./pages/AdvisingStudentDetailPage.jsx";
 
 function HomeRedirect() {
     const { user } = useAuth();
@@ -61,6 +63,8 @@ export default function App() {
 
                     <Route element={<ProtectedRoute allowedRoles={["advisor"]} />}>
                         <Route path="/advisor" element={<AdvisorDashboard />} />
+                        <Route path="/advisor/students" element={<AdvisingStudentsPage />} />
+                        <Route path="/advisor/students/:id" element={<AdvisingStudentDetailPage />} />
                     </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={["coordinator"]} />}>

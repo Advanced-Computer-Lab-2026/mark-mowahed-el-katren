@@ -47,6 +47,7 @@ export default function Layout() {
         "/student/advisor": "My advisor",
         "/notifications": "Notifications",
         "/advisor": "Advisor dashboard",
+        "/advisor/students": "Advising students",
         "/coordinator": "Coordinator dashboard",
         "/coordinator/advisors": "Manage advisors",
         "/coordinator/advisor-assignments": "Assign advisors",
@@ -100,7 +101,7 @@ export default function Layout() {
                         >
                             <ToggleIcon size={18} />
                         </button>
-                        <div><span>University portal</span><h2>{pageTitles[location.pathname] || (location.pathname.startsWith("/staff/academic-history/") ? "Academic history" : location.pathname.startsWith("/staff/student-preferences/") ? "Student preferences" : location.pathname.startsWith("/staff/student-schedules/") ? "Student schedules" : location.pathname.startsWith("/staff/students/") ? "Student details" : "GUC Scheduling")}</h2></div>
+                        <div><span>University portal</span><h2>{pageTitles[location.pathname] || (location.pathname.startsWith("/advisor/students/") ? "Advising student" : location.pathname.startsWith("/staff/students/") ? "Student details" : location.pathname.startsWith("/staff/academic-history/") ? "Academic history" : location.pathname.startsWith("/staff/student-preferences/") ? "Student preferences" : location.pathname.startsWith("/staff/student-schedules/") ? "Student schedules" : "GUC Scheduling")}</h2></div>
                     </div>
                     <div className="user-profile">
                         <div className="user-profile-copy"><strong>{user.fullName}</strong><span>{roleLabel}</span></div>
