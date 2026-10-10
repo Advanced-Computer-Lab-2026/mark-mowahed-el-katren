@@ -82,13 +82,14 @@ export default function ScheduleGroupsPage() {
     const formTerm = terms.find((term) => term._id === form.academicTermId);
     const selectableOfferings = useMemo(
         () =>
-            offerings.filter((offering) =>
-                offering.eligibleGroups?.some(
+            offerings.filter((offering) => {
+                if (!offering.eligibleGroups || offering.eligibleGroups.length === 0) return true;
+                return offering.eligibleGroups.some(
                     (eligible) =>
                         eligible.semester === Number(form.semester) &&
                         (eligible.major || "") === form.major
-                )
-            ),
+                );
+            }),
         [offerings, form.major, form.semester]
     );
 

@@ -181,7 +181,7 @@ async function validateEntries({ academicTermId, major, semester, entries }) {
         }
         seenCourses.add(courseId);
 
-        const isEligible = offering.eligibleGroups.some(
+        const isEligible = !offering.eligibleGroups || offering.eligibleGroups.length === 0 || offering.eligibleGroups.some(
             (group) => group.semester === semester && (group.major ?? null) === major
         );
         if (!isEligible) {
