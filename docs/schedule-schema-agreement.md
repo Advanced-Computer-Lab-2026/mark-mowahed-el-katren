@@ -29,6 +29,11 @@ Unique index: `{ academicTerm, major, semester, groupNumber }`.
 - Updating a group that students are assigned to: reassigning their `assignedCount`
   is NOT automatic. Block it, or coordinate with 3B's assignment logic.
 
+The create and update endpoints reject overlapping selected sessions with HTTP 400.
+The validation compares every selected slot pair on the same day using their
+`startTime` and `endTime`, and identifies both course codes and session types in
+the error message.
+
 ## StudentSchedule (3B owns)
 One per `{ student, academicTerm }`. `scheduleType`: `standard` | `advising`;
 `status`: `draft` | `ready_for_student_review` | `processed`. Assigning a student to a

@@ -155,7 +155,8 @@ function parseEntries(value) {
 
 async function validateEntries({ academicTermId, major, semester, entries }) {
     const offeringIds = [...new Set(entries.map((entry) => String(entry.offering?._id ?? entry.offering)))];
-    const offerings = await CourseOffering.find({ _id: { $in: offeringIds } });
+    const offerings = await CourseOffering.find({ _id: { $in: offeringIds } })
+        .populate("course", "canonicalCode");
     const offeringsById = new Map(offerings.map((offering) => [String(offering._id), offering]));
     const selectedSessions = [];
     const seenCourses = new Set();
@@ -174,7 +175,7 @@ async function validateEntries({ academicTermId, major, semester, entries }) {
             throw validationError(`Course offering in entries[${index}] belongs to a different academic term.`);
         }
 
-        const courseId = String(offering.course);
+        const courseId = String(offering.course?._id ?? offering.course);
         if (seenCourses.has(courseId)) {
             throw validationError(`entries[${index}] selects a second offering for the same course.`);
         }
@@ -198,14 +199,21 @@ async function validateEntries({ academicTermId, major, semester, entries }) {
             if (!slot || slot.type !== type) {
                 throw validationError(`entries[${index}].${field} does not reference a valid ${type} slot.`);
             }
-            selectedSessions.push({ ...slot.toObject(), courseId, field });
+            selectedSessions.push({
+                ...slot.toObject(),
+                courseId,
+                courseCode: offering.course?.canonicalCode,
+                type,
+            });
         }
     }
 
     const clash = findScheduleClash(selectedSessions);
     if (clash) {
+        const describeSession = (session) =>
+            `${session.courseCode || "Course"} ${session.type[0].toUpperCase()}${session.type.slice(1)}`;
         throw validationError(
-            `Selected sessions clash on ${clash.first.day}: ${clash.first.startTime}-${clash.first.endTime} overlaps ${clash.second.startTime}-${clash.second.endTime}.`
+            `Timetable clash detected between ${describeSession(clash.first)} and ${describeSession(clash.second)} on ${clash.first.day} (${clash.first.startTime}-${clash.first.endTime} overlaps ${clash.second.startTime}-${clash.second.endTime}).`
         );
     }
 }

@@ -6,7 +6,6 @@ import Course from "../models/Course.js";
 import CourseOffering from "../models/CourseOffering.js";
 import ScheduleGroup from "../models/ScheduleGroup.js";
 import StudentSchedule from "../models/StudentSchedule.js";
-import { Student } from "../models/User.js";
 import OverrideRequest from "../models/OverrideRequest.js";
 
 async function seedCourses() {
@@ -111,7 +110,7 @@ async function seedCourses() {
         let overrides = undefined;
 
         const code = `${prefix} ${num}`;
-        
+
         const csOnly = ["CSEN 502", "CSEN 603", "CSEN 604", "CSEN 702", "CSEN 703", "CSEN 704", "CSEN 901", "CSEN 903", "CSEN 1001", "CSEN 1002", "CSEN 1003"];
         const dmetOnly = ["DMET 601", "DMET 603", "DMET 702", "DMET 703", "DMET 704", "DMET 706", "DMET 901", "DMET 902", "DMET 904", "DMET 1001", "DMET 1002", "DMET 1003"];
 
@@ -168,109 +167,12 @@ async function seedCourses() {
         });
     }));
 
-    const seededGroupEligibility = { major: "CS", semester: 5 };
-
-
-    console.log("Seeding Course Offerings and Schedules...");
-    const getEntriesForOffering = (offering) => {
-        const entries = [];
-        const lectures = offering.slots.filter(s => s.type === "lecture");
-        const tutorials = offering.slots.filter(s => s.type === "tutorial");
-        const labs = offering.slots.filter(s => s.type === "lab");
-        const maxSlots = Math.max(lectures.length, tutorials.length, labs.length);
-        for (let i = 0; i < maxSlots; i++) {
-            entries.push({
-                offering: offering._id,
-                lectureSlot: lectures[i] ? lectures[i]._id : null,
-                tutorialSlot: tutorials[i] ? tutorials[i]._id : null,
-                labSlot: labs[i] ? labs[i]._id : null,
-            });
-        }
-        return entries;
-    };
-
-    const createOffering = async (course, term) => {
-        const existing = await CourseOffering.findOne({ course: course._id, academicTerm: term._id });
-        if (existing) return existing;
-
-        const lecStart = "10:00";
-        const lecEnd = "11:30";
-        const tutStart = "11:45";
-        const tutEnd = "13:15";
-        const labStart = "13:45";
-        const labEnd = "15:15";
-
-        const slots = [
-            { type: "lecture", groupNumber: "1", day: "Monday", startTime: lecStart, endTime: lecEnd, room: "H1", maxCapacity: 50, assignedCount: 10 },
-            { type: "tutorial", groupNumber: "1", day: "Tuesday", startTime: tutStart, endTime: tutEnd, room: "T1", maxCapacity: 25, assignedCount: 10 },
-        ];
-        if (course.labHours > 0) {
-            slots.push({ type: "lab", groupNumber: "1", day: "Wednesday", startTime: labStart, endTime: labEnd, room: "L1", maxCapacity: 25, assignedCount: 10 });
-        }
-        return await CourseOffering.create({
-            course: course._id,
-            academicTerm: term._id,
-            isPublished: true,
-            slots: slots
-        });
-    };
-
-    const allStudents = await Student.find();
-    
-    // Create a group for each (major, semester) combination
-    const groupMap = new Map();
-
-    for (const student of allStudents) {
-        if (!student.major || student.major === "") continue; // skip null major
-        const key = student.major + "_" + student.currentSemester;
-        if (!groupMap.has(key)) {
-            // Find 2 courses for this major and semester
-            const eligibleCourses = coreCourses.filter(c => 
-                (c.majorScope === "BOTH" || c.majorScope === student.major) && 
-                c.recommendedSemester === student.currentSemester
-            );
-            
-            const termToUse = student.currentSemester % 2 === 1 ? winterTerm : springTerm;
-            
-            // Create offerings for all eligible courses
-            const entries = [];
-            for (let i = 0; i < eligibleCourses.length; i++) {
-                const offering = await createOffering(eligibleCourses[i], termToUse);
-                entries.push(...getEntriesForOffering(offering));
-            }
-            
-            // Electives for semester 8
-            if (student.currentSemester === 8) {
-                const ele = electiveCourses[0]; // first elective
-                const eleOffering = await createOffering(ele, termToUse);
-                entries.push(...getEntriesForOffering(eleOffering));
-            }
-
-            const group = await ScheduleGroup.create({
-                academicTerm: termToUse._id,
-                groupNumber: 1,
-                major: student.major,
-                semester: student.currentSemester,
-                status: "published",
-                entries: entries
-            });
-            groupMap.set(key, { group, termToUse });
-        }
-
-        const { group, termToUse } = groupMap.get(key);
-        
-        await StudentSchedule.create({
-            student: student._id,
-            academicTerm: termToUse._id,
-            scheduleType: "standard",
-            scheduleGroup: group._id,
-            status: "processed",
-            entries: group.entries
-        });
-        console.log(`Created schedule for ${student.studentType} student ${student.email} (${student.major} Sem ${student.currentSemester})`);
-    }
-
-    console.log("Course and Schedule Seed Complete!");
+    // Intentionally NOT seeding offerings, schedule groups or student schedules.
+    // The Coordinator builds the general group schedules (Req 28/29) and each
+    // student imports their group's schedule (Req 30). This seed only provides
+    // the courses (catalog) taken each semester.
+    console.log(`Seeded ${coreCourses.length} core courses and ${electiveCourses.length} electives.`);
+    console.log("Course Seed Complete! Create offerings + schedule groups through the Coordinator dashboard.");
 }
 
 seedCourses()
