@@ -15,13 +15,20 @@ import SchedulingPreferencesPage from "./pages/SchedulingPreferencesPage.jsx";
 import WalletPage from "./pages/WalletPage.jsx";
 import AcademicTermsPage from "./pages/AcademicTermsPage.jsx";
 import CourseCatalogPage from "./pages/CourseCatalogPage.jsx";
+import CourseCsvImportPage from "./pages/CourseCsvImportPage.jsx";
 import CourseOfferingsPage from "./pages/CourseOfferingsPage.jsx";
 import NotificationsPage from "./pages/NotificationsPage.jsx";
 import StaffPreferencesPage from "./pages/StaffPreferencesPage.jsx";
 import StaffStudentSchedulePage from "./pages/StaffStudentSchedulePage.jsx";
+import AcademicHistoryPage from "./pages/AcademicHistoryPage.jsx";
+import StaffAcademicHistoryPage from "./pages/StaffAcademicHistoryPage.jsx";
 import ManageAdvisorsPage from "./pages/ManageAdvisorsPage.jsx";
 import AssignAdvisorsPage from "./pages/AssignAdvisorsPage.jsx";
 import MyAdvisorPage from "./pages/MyAdvisorPage.jsx";
+import StudentDirectoryPage from "./pages/StudentDirectoryPage.jsx";
+import StudentDetailsPage from "./pages/StudentDetailsPage.jsx";
+import AdvisingStudentsPage from "./pages/AdvisingStudentsPage.jsx";
+import AdvisingStudentDetailPage from "./pages/AdvisingStudentDetailPage.jsx";
 
 function HomeRedirect() {
     const { user } = useAuth();
@@ -49,14 +56,16 @@ export default function App() {
                             <Route path="/student/preferences" element={<SchedulingPreferencesPage />} />
                             <Route path="/student/wallet" element={<WalletPage />} />
                             <Route path="/student/advisor" element={<MyAdvisorPage />} />
+                            <Route path="/student/history" element={<AcademicHistoryPage />} />
                         </Route>
                         <Route path="/student/courses" element={<div className="state">Course offerings are being prepared.</div>} />
                         <Route path="/student/overrides" element={<div className="state">Override requests are available from your schedule.</div>} />
-                        <Route path="/student/history" element={<div className="state">Academic history is being prepared.</div>} />
                     </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={["advisor"]} />}>
                         <Route path="/advisor" element={<AdvisorDashboard />} />
+                        <Route path="/advisor/students" element={<AdvisingStudentsPage />} />
+                        <Route path="/advisor/students/:id" element={<AdvisingStudentDetailPage />} />
                     </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={["coordinator"]} />}>
@@ -66,9 +75,15 @@ export default function App() {
                         <Route path="/coordinator/schedule-groups" element={<ScheduleGroupsPage />} />
                     </Route>
 
+                    <Route element={<ProtectedRoute allowedRoles={["coordinator", "administrator"]} />}>
+                        <Route path="/staff/students" element={<StudentDirectoryPage />} />
+                        <Route path="/staff/students/:studentId" element={<StudentDetailsPage />} />
+                    </Route>
+
                     <Route element={<ProtectedRoute allowedRoles={["administrator"]} />}>
                         <Route path="/admin/terms" element={<AcademicTermsPage />} />
                         <Route path="/admin/courses" element={<CourseCatalogPage />} />
+                        <Route path="/admin/courses/import" element={<CourseCsvImportPage />} />
                         <Route path="/admin/offerings" element={<CourseOfferingsPage />} />
                     </Route>
 
@@ -77,6 +92,8 @@ export default function App() {
                         <Route path="/staff/student-preferences/:studentId" element={<StaffPreferencesPage />} />
                         <Route path="/staff/student-schedules" element={<StaffStudentSchedulePage />} />
                         <Route path="/staff/student-schedules/:studentId" element={<StaffStudentSchedulePage />} />
+                        <Route path="/staff/academic-history" element={<StaffAcademicHistoryPage />} />
+                        <Route path="/staff/academic-history/:studentId" element={<StaffAcademicHistoryPage />} />
                     </Route>
                 </Route>
             </Route>

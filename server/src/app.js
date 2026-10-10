@@ -17,6 +17,7 @@ import notificationsRoutes from "./routes/notifications.routes.js";
 import schedulingPreferencesRoutes from "./routes/schedulingPreferences.routes.js";
 import walletRoutes from "./routes/wallet.routes.js";
 import advisorsRoutes from "./routes/advisors.routes.js";
+import academicHistoryRoutes from "./routes/academicHistory.routes.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 
 const app = express();
@@ -32,8 +33,7 @@ app.use(express.json());
 app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
 
 // --- routes ---
-// New feature routers (auth, users, terms, courses, offerings, schedules, ...)
-// get mounted here, each under its own /api/<resource> prefix, as they're built.
+// New feature routers get mounted here, each under its own /api/<resource> prefix.
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/terms", termsRoutes);
@@ -49,6 +49,7 @@ app.use("/api/advisors", advisorsRoutes);
 app.use("/api/notifications", notificationsRoutes);
 app.use("/api/preferences", schedulingPreferencesRoutes);
 app.use("/api/wallet", walletRoutes);
+app.use("/api/academic-history", academicHistoryRoutes);
 
 // --- error handling (must be last) ---
 app.use(notFound);

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Bell, BookOpen, Calendar, CalendarDays, ClipboardList, Layers, LayoutDashboard, LogOut, UserCheck, UserCog, UserRound, WalletCards, X } from "lucide-react";
+import { Bell, BookOpen, Calendar, CalendarDays, ClipboardList, FileUp, GraduationCap, Layers, LayoutDashboard, LogOut, UserCheck, UserCog, UserRound, Users, WalletCards, X } from "lucide-react";
 import { useAuth } from "../auth/AuthContext.jsx";
 
 export default function Sidebar({ open, onClose }) {
@@ -16,13 +16,16 @@ export default function Sidebar({ open, onClose }) {
             navItems.push({ path: "/student/preferences", label: "Scheduling preferences", icon: ClipboardList });
             navItems.push({ path: "/student/wallet", label: "My wallet", icon: WalletCards });
             navItems.push({ path: "/student/advisor", label: "My advisor", icon: UserCheck });
+            navItems.push({ path: "/student/history", label: "Academic history", icon: GraduationCap });
         }
     }
     if (user.permissionRole === "advisor") {
         navItems.push(
             { path: "/advisor", label: "Advisor dashboard", icon: BookOpen },
+            { path: "/advisor/students", label: "Advising students", icon: Users },
             { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList },
-            { path: "/staff/student-schedules", label: "Student schedules", icon: Calendar }
+            { path: "/staff/student-schedules", label: "Student schedules", icon: Calendar },
+            { path: "/staff/academic-history", label: "Academic history", icon: GraduationCap }
         );
     }
     if (user.permissionRole === "coordinator") {
@@ -30,18 +33,22 @@ export default function Sidebar({ open, onClose }) {
             { path: "/coordinator", label: "Coordinator dashboard", icon: LayoutDashboard },
             { path: "/coordinator/advisors", label: "Manage advisors", icon: UserCog },
             { path: "/coordinator/advisor-assignments", label: "Assign advisors", icon: UserCheck },
-            { path: "/coordinator/schedule-groups", label: "Schedule templates", icon: CalendarDays },
+            { path: "/staff/students", label: "Student directory", icon: Users },
             { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList },
-            { path: "/staff/student-schedules", label: "Student schedules", icon: Calendar }
+            { path: "/staff/student-schedules", label: "Student schedules", icon: Calendar },
+            { path: "/staff/academic-history", label: "Academic history", icon: GraduationCap }
         );
     }
     if (user.permissionRole === "administrator") {
         navItems.push(
             { path: "/admin/courses", label: "Course catalogue", icon: BookOpen },
+            { path: "/admin/courses/import", label: "Import courses", icon: FileUp },
             { path: "/admin/terms", label: "Academic terms", icon: CalendarDays },
             { path: "/admin/offerings", label: "Course offerings", icon: Layers },
+            { path: "/staff/students", label: "Student directory", icon: Users },
             { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList },
-            { path: "/staff/student-schedules", label: "Student schedules", icon: Calendar }
+            { path: "/staff/student-schedules", label: "Student schedules", icon: Calendar },
+            { path: "/staff/academic-history", label: "Academic history", icon: GraduationCap }
         );
     }
     navItems.push({ path: "/profile", label: "My profile", icon: UserRound });
@@ -69,7 +76,7 @@ export default function Sidebar({ open, onClose }) {
                         <NavLink 
                             key={item.path} 
                             to={item.path} 
-                            end={item.path === '/student' || item.path === '/coordinator'}
+                            end={item.path === '/student' || item.path === '/coordinator' || item.path === "/advisor" || item.path === "/admin/courses"}
                             className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
                         >
                             <Icon size={18} />

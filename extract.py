@@ -1,36 +1,8 @@
-import pandas as pd
-df = pd.read_excel('docs/project-requirements.xlsx', sheet_name='MET and DMET Curriculum')
-current_sem = 1
-courses = []
-for i, row in df.iterrows():
-    val = str(row.iloc[0]).strip()
-    if val.endswith('Semester'):
-        current_sem = int(val[0])
-    elif pd.notna(row.iloc[0]) and pd.notna(row.iloc[1]) and val != 'Course Code':
-        prefix = val
-        num = str(row.iloc[1]).strip()
-        if num.endswith('.0'): num = num[:-2]
-        title = str(row.iloc[2]).strip()
-        lec = row.iloc[3] if pd.notna(row.iloc[3]) else 0
-        tut = row.iloc[4] if pd.notna(row.iloc[4]) else 0
-        lab = row.iloc[5] if pd.notna(row.iloc[5]) else 0
-        
-        try:
-            lec = int(float(lec))
-        except:
-            lec = 0
-            
-        try:
-            tut = int(float(tut))
-        except:
-            tut = 0
-            
-        try:
-            lab = int(float(lab))
-        except:
-            lab = 0
-            
-        if not title.lower().startswith('elective'):
-            courses.append(f'        ["{prefix}", "{num}", "{title}", {current_sem}, {lec}, {tut}, {lab}],')
-            
-print('\n'.join(courses))
+import openpyxl
+
+wb = openpyxl.load_workbook(r'c:\Users\Zeyad Elsawi\Desktop\mark-mowahed-el-katren\docs\project-requirements.xlsx')
+sheet = wb['MET and DMET Curriculum']
+for row in sheet.iter_rows(min_row=3, max_col=7):
+    vals = [cell.value for cell in row]
+    if vals[0] and isinstance(vals[1], float):
+        print(f'{vals[0]} {int(vals[1])}: {vals[2]} (L:{vals[3]} T:{vals[4]} Lab:{vals[5]})')

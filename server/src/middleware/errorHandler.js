@@ -6,7 +6,12 @@
 export function errorHandler(err, req, res, next) {
     console.error(err.stack);
 
-    const statusCode = err.statusCode && err.statusCode >= 400 ? err.statusCode : 500;
+    const candidateStatusCode = err.statusCode ?? err.status;
+    const statusCode = Number.isInteger(candidateStatusCode)
+        && candidateStatusCode >= 400
+        && candidateStatusCode < 600
+        ? candidateStatusCode
+        : 500;
 
     res.status(statusCode).json({
         status: "error",

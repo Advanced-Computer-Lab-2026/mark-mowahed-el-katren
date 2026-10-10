@@ -9,7 +9,9 @@
         "dev": "nodemon src/server.js",
         "start": "node src/server.js",
         "seed": "node src/seed/seed.js",
-        "seed:courses": "node src/seed/seed-courses.js"
+        "seed:courses": "node src/seed/seed-courses.js",
+        "seed:transcripts": "node src/seed/seed-transcripts.js",
+        "seed:evaluation": "npm run seed && npm run seed:courses && npm run seed:transcripts"
     },
     "dependencies": {
         "bcryptjs": "^2.4.3",
@@ -19,7 +21,8 @@
         "jsonwebtoken": "^9.0.2",
         "mongoose": "^8.5.0",
         "morgan": "^1.10.0",
-        "nodemailer": "^6.9.14"
+        "nodemailer": "^6.9.14",
+        "pdfkit": "^0.20.2"
     },
     "devDependencies": {
         "nodemon": "^3.1.4"

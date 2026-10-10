@@ -43,4 +43,6 @@ The health endpoint is `GET /api/health`.
 
 ## Development accounts
 
-To create development accounts, run `npm run seed` from `server`. The seed clears the `users` collection before inserting test accounts. All seeded accounts use the development-only password `Password123!`; do not use it outside local testing.
+To create development accounts and a clean test environment, run `npm run seed:evaluation` from the `server` directory. This command chains three seed scripts together (`seed`, `seed:courses`, and `seed:transcripts`) to populate the database with exactly 10 advising students (with proper majors, GPA, and derived academic standing), 5 advisors, 1 coordinator, 1 administrator, and the complete MET curriculum of 75 courses (core and electives, with proper offering seasons and prerequisites).
+
+The seed clears the collections before inserting test data. All seeded accounts use the development-only password `Password123!`; do not use it outside local testing.
