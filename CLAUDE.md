@@ -96,12 +96,15 @@ university-scheduling-system/
 │       │   ├── AcademicTerm.js           [seen]  validated academic-term model
 │       │   ├── Course.js                 [seen]  curriculum-grounded course model (hours, per-major semester overrides, validated prerequisites); exports shared constants + `normalizeCourseCode`
 │       │   ├── CourseOffering.js         [seen]  course offering with embedded lecture/tutorial/lab slots, virtual `remainingCapacity`; reqs 22, 23, 25, 26, 27
+│       │   ├── ScheduleGroup.js          [seen]  standard schedule template/group schema (reqs 28-30; shared with Dev 3B assignment)
+│       │   ├── StudentSchedule.js        [seen]  per-student schedule and group assignment reference (Dev 3B)
 │       │   └── Notification.js           [seen]  per-recipient in-app notifications
 │       ├── controllers/
 │       │   ├── health.controller.js      [not reviewed]  (needs `import mongoose from "mongoose"`)
 │       │   ├── auth.controller.js        [seen]  login, logout, forgot/reset password, enriched getMe
 │       │   ├── courses.controller.js     [seen]  admin CRUD and CSV import for the course catalogue (reqs 18-21, 128)
 │       │   ├── offerings.controller.js   [seen]  create/list/get/update/delete/publish/unpublish for course offerings (reqs 22, 23, 25, 26, 27)
+│       │   ├── scheduleGroups.controller.js [new] coordinator list/detail/create/update for standard templates (reqs 28-29)
 │       │   ├── advisingStudents.controller.js [seen]  `listAdvisingStudents` (reqs 50-52: list, `?q=` search, combinable filters) and `getAdvisingStudent` (req 53: details); Dev 4A
 │       │   ├── students.controller.js         [seen]  Req 6-9 coordinator/admin directory; reqs 14-15 assignment and own-advisor endpoints
 │       │   ├── advisors.controller.js         [seen]  Req 11-12 coordinator advisor lookup/add/remove
@@ -109,6 +112,7 @@ university-scheduling-system/
 │       │   └── users.controller.js            [new]   Req 10 administrator account activation/deactivation
 │       ├── utils/
 │       │   ├── workflowStatus.js         [seen]  `deriveWorkflowStatus({ schedule, pendingOverrides })` and `deriveScheduleStatus(schedule)`; derived, never stored (Dev 4A)
+│       │   ├── scheduleConflicts.js      [new] shared overlapping-session check for standard templates
 │       │   └── notifyUser.js              [seen]  in-app notification + email attempt helper
 │       ├── services/
 │       │   ├── courseLookup.js           [seen]  single-seam wrapper (`findCourseById`) around `Course.findById`; includes an `isValidObjectId` guard so a malformed id returns null (404) instead of throwing a CastError (500)
@@ -122,6 +126,7 @@ university-scheduling-system/
 │       │   ├── auth.routes.js            [seen]  /api/auth/*
 │       │   ├── courses.routes.js         [seen]  /api/courses/* including CSV import (administrator guard; mounted in app.js)
 │       │   ├── offerings.routes.js       [seen]  /api/offerings/* (administrator guard; mounted in app.js)
+│       │   ├── scheduleGroups.routes.js  [new] /api/schedule-groups/* (coordinator guard; Req 28-29)
 │       │   ├── advisingStudents.routes.js [seen] /api/advising-students/* (advisor guard + `requireAdvisorInSystem`; mounted in app.js)
 │       │   ├── students.routes.js         [seen]  /api/students* directory, advisor assignment, and own-advisor routes
 │       │   ├── advisors.routes.js         [seen]  /api/advisors* (coordinator guard)
@@ -135,6 +140,8 @@ university-scheduling-system/
         ├── pages/                        login, reset, profile, health, role dashboards, academic terms, course catalogue, course CSV import, student directory and details
         │   ├── AcademicTermsPage.jsx     [new] administrator create/update term UI (reqs 16-17)
         │   ├── CourseCatalogPage.jsx     [new] administrator catalogue/search/details/CRUD UI (reqs 18-21)
+        │   ├── ScheduleGroupsPage.jsx    [new] coordinator standard-template list/create/update UI (reqs 28-29)
+        │   ├── ScheduleGroupsPage.css    [new] responsive schedule-template styles
         │   ├── CourseCsvImportPage.jsx   [new] administrator CSV upload, row-level errors, and import result UI (req 128)
         │   └── AdminPages.css            [new] shared administrator resource-page styles
         └── components/                   responsive application shell and sidebar
@@ -657,7 +664,7 @@ Only `save()`/`create()` and `findOneAndUpdate`/`findByIdAndUpdate` keep standin
 | `SMTP_USER` / `SMTP_PASS` | SMTP credentials | auth is attached only when `SMTP_USER` is present; keep both secret |
 | `MAIL_FROM` | sender identity | defaults to `GUC Scheduling <no-reply@guc.edu.eg>` |
 
-Client variable: `VITE_API_URL` overrides the shared Axios base URL; it defaults to `http://localhost:5001/api`. Only variables prefixed with `VITE_` are exposed to the browser, so never put mail, JWT, or database secrets there.
+Client variable: `VITE_API_URL` overrides the shared Axios base URL; it defaults to `http://localhost:5000/api`. Only variables prefixed with `VITE_` are exposed to the browser, so never put mail, JWT, or database secrets there.
 
 **Atlas on some Windows networks (known issue, seen on a phone hotspot):** a `mongodb+srv://` URI needs both an SRV and a TXT DNS lookup. Node's default resolver can fail SRV with `querySrv ECONNREFUSED`; `dns.setServers` in `server.js` and `seed/seed.js` fixes SRV, but TXT lookups may still be blocked or time out. If that happens, use the standard `mongodb://host1,host2,host3/university_scheduling?...` connection string from Atlas, which avoids DNS lookups. Also add your current IP under Atlas Network Access (it may change between networks).
 
@@ -707,8 +714,8 @@ Legend: DONE = implemented and tested; PART = partially; blank = not started.
 | 25 | 23 | Admin | Update offering or a slot | 2 | DONE (admin-only; re-runs the season check, majorScope check, and clash detection as relevant fields change; blocks shrinking a slot's capacity below its `assignedCount`; blocks dropping an assigned slot via update â€” see 3c) |
 | 26 | 23 | Admin | Delete offering or a slot | 2 | DONE (admin-only; delete whole offering or one slot; blocked while the affected slot(s) have `assignedCount > 0`; blocks deleting an offering's last remaining slot â€” see 3c) |
 | 27 | 16,26 | Admin | Publish/unpublish offerings for a term | 2 | DONE (admin-only; sets/clears `isPublished`, `publishedAt`, `publishedBy`. **Known gap:** unpublish does not yet block on active/processed schedules â€” see 3c.3) |
-| 28 | 26 | Coord | Create standard schedule template (normal students) by major, semester, study group | 2 | |
-| 29 | 27 | Coord | Update standard template | 2 | |
+| 28 | 26 | Coord | Create standard schedule template (normal students) by major, semester, study group | 2 | PART (coordinator-only backend and `/coordinator/schedule-groups` UI; validates published offerings, term, eligibility, slot references and clashes; Postman/browser verification pending) |
+| 29 | 27 | Coord | Update standard template | 2 | PART (coordinator-only partial update API and UI; blocks edits while students are assigned; Postman/browser verification pending) |
 | 30 | 27 | Coord | Assign/reassign normal students to a standard group | 2 | |
 | 31 | 1 | all | View weekly schedule (course code/name, lecture/tutorial/lab times + locations) | 5 | |
 | 32 | 30 | Students | View registered courses, credit hours, total | 2 | |
@@ -779,7 +786,7 @@ Sheet "MET and DMET Curriculum". Per semester blocks (1st to 6th+, then majors).
 ---
 
 ## 9. Frontend notes
-- Vite + React Router SPA with a shared Axios client. `api/axiosClient.js` defaults to `http://localhost:5001/api`, honors `VITE_API_URL`, and attaches the token from `localStorage.auth_token`.
+- Vite + React Router SPA with a shared Axios client. `api/axiosClient.js` defaults to `http://localhost:5000/api`, honors `VITE_API_URL`, and attaches the token from `localStorage.auth_token`.
 - Implemented public pages: login, forgot/reset password, and health. Implemented protected pages: profile, student/advisor/coordinator dashboards, advising-student scheduling preferences and wallet, authenticated notification inbox, and advisor/coordinator/administrator lookup and detail pages for advising-student preferences; administrators also have course and academic-term pages.
 - `AuthContext` owns session restoration, login, logout, and profile refresh. Route guards and the sidebar key off `user.permissionRole`, never raw user input or a pasted token.
 - The responsive application shell provides reversible in-app navigation, mobile sidebar handling, loading states, and inline success/error feedback. New pages must preserve those patterns and must not rely on the browser back button.
@@ -841,7 +848,7 @@ The frontend uses a strict, lightweight **Notion-style** design system. To maint
 | 5C | Advising student wallet balance and transaction history | 89 | Backend and student page implemented; Postman checked successfully per user report; transactions are read-only until payment requirements |
 | 6 | Student directory and account controls: list, search, filters, details, student activate/deactivate | 6-10 | **Backend and frontend implemented** at `/staff/students`; browser/API verification pending (sections 3e, 3f, 9.4). |
 | 7 | Advisor management: add/remove advisor by email, assign/reassign (writes `advisorHistory`), email on add/remove, student sees advisor | 11-15 | **Backend implemented; partial Postman verification recorded in 3g.** Coordinator advisor-management UI remains; verify add/remove email previews and real SMTP delivery, and req 14 preservation with existing schedule/requests/plans before marking remaining requirements complete. Req 15 is confirmed. |
-| 8+ (tentative) | Standard schedule templates and assignment (28-30 — **can now build directly on the offerings from Step 2B**); schedule viewing (31-34, 49); advisor lists, transcripts, preferences, mandatory candidates, wallet (50-58, 61, 89); then Sprint 2 | | |
+| 8+ (tentative) | Standard schedule templates and assignment (28-30 — **can now build directly on the offerings from Step 2B**); schedule viewing (31-34, 49); advisor lists, transcripts, preferences, mandatory candidates, wallet (50-58, 61, 89); then Sprint 2 | | Req 28-29 backend and coordinator UI implemented; Postman and browser verification pending. |
 
 Per-step checklist pattern: schema/model change, controller, route, mount in `app.js`, seed additions, manual Postman test, update this file.
 

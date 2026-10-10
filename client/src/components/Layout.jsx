@@ -51,6 +51,7 @@ export default function Layout() {
         "/coordinator": "Coordinator dashboard",
         "/coordinator/advisors": "Manage advisors",
         "/coordinator/advisor-assignments": "Assign advisors",
+        "/coordinator/schedule-groups": "Standard schedule templates",
         "/staff/student-preferences": "Student preferences",
         "/staff/students": "Student directory",
         "/staff/student-schedules": "Student schedules",
