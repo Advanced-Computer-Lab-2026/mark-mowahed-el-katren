@@ -1,0 +1,352 @@
+.student-directory-page,
+.student-detail-page {
+    display: grid;
+    gap: var(--space-4);
+}
+
+.student-directory-page .page-title-row {
+    align-items: center;
+}
+
+.student-directory-total,
+.student-detail-heading-badges {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.student-directory-total {
+    color: var(--text-secondary);
+    font-size: var(--text-sm);
+}
+
+.student-filter-panel {
+    padding-bottom: var(--space-4);
+}
+
+.student-filter-panel .admin-panel-heading h2,
+.student-detail-section .admin-panel-heading h2 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.student-filter-form {
+    display: grid;
+    gap: var(--space-4);
+}
+
+.student-search-field,
+.student-filter-field {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+    color: var(--text-primary);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.student-search-control {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 42px;
+    padding: 0 var(--space-3);
+    color: var(--text-muted);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    background: var(--bg-elevated);
+}
+
+.student-search-control:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.student-search-control input {
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+    padding: 0;
+    color: var(--text-primary);
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font: inherit;
+    font-weight: 400;
+}
+
+.student-search-control input:focus-visible {
+    outline: 0;
+}
+
+.student-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-3);
+}
+
+.student-filter-field select {
+    width: 100%;
+    min-height: 42px;
+    padding: var(--space-2) var(--space-3);
+    color: var(--text-primary);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    background: var(--bg-elevated);
+    font: inherit;
+    font-weight: 400;
+}
+
+.student-filter-field select:focus-visible {
+    border-color: var(--accent);
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
+}
+
+.student-filter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.student-results-panel {
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+}
+
+.student-directory-table {
+    min-width: 1240px;
+}
+
+.student-directory-table th {
+    white-space: nowrap;
+}
+
+.student-directory-table td {
+    vertical-align: middle;
+}
+
+.student-directory-link {
+    display: grid;
+    gap: var(--space-1);
+    width: fit-content;
+    color: var(--text-primary);
+}
+
+.student-directory-link:hover strong {
+    color: var(--accent);
+}
+
+.student-directory-link span,
+.student-cell-secondary {
+    display: block;
+    color: var(--text-secondary);
+    font-size: var(--text-xs);
+}
+
+.student-blocking-step {
+    max-width: 260px;
+    color: var(--text-secondary);
+    font-size: var(--text-sm);
+}
+
+.student-directory-alert {
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    color: var(--danger);
+    background: var(--danger-soft);
+}
+
+.student-directory-alert.success {
+    color: var(--success);
+    background: var(--success-soft);
+}
+
+.student-back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: fit-content;
+    color: var(--text-secondary);
+}
+
+.student-back-link:hover {
+    color: var(--accent);
+}
+
+.student-detail-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-4);
+}
+
+.student-detail-heading > div:first-child {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.student-detail-heading h1 {
+    font-size: var(--text-2xl);
+    overflow-wrap: anywhere;
+}
+
+.student-detail-heading p {
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.student-detail-grid-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    align-items: start;
+    gap: var(--space-4);
+}
+
+.student-detail-section {
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.student-detail-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3) var(--space-4);
+    margin: 0;
+}
+
+.student-detail-fields-single {
+    grid-template-columns: 1fr;
+}
+
+.student-detail-field {
+    min-width: 0;
+}
+
+.student-detail-field dt {
+    margin-bottom: var(--space-1);
+    color: var(--text-secondary);
+    font-size: var(--text-xs);
+}
+
+.student-detail-field dd {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.student-detail-field dd a,
+.student-advisor-card a {
+    color: var(--accent);
+    overflow-wrap: anywhere;
+}
+
+.student-detail-subsection {
+    display: grid;
+    gap: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border-subtle);
+}
+
+.student-detail-subsection h3 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.student-request-list {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.student-request-list li {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-1);
+    padding: var(--space-3);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--bg-elevated);
+}
+
+.student-request-list li > span:not(.badge),
+.student-request-list small {
+    color: var(--text-secondary);
+    font-size: var(--text-xs);
+}
+
+.student-account-status-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+}
+
+.student-account-status-row > div {
+    display: grid;
+    gap: var(--space-1);
+}
+
+.student-account-status-row small,
+.student-account-note {
+    color: var(--text-secondary);
+    font-size: var(--text-xs);
+}
+
+.student-account-note {
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border-subtle);
+}
+
+.student-advisor-card {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-1);
+}
+
+@media (max-width: 1060px) {
+    .student-filter-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .student-detail-grid-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 680px) {
+    .student-directory-page .page-title-row,
+    .student-detail-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .student-filter-grid,
+    .student-detail-fields {
+        grid-template-columns: 1fr;
+    }
+
+    .student-filter-actions {
+        display: grid;
+        grid-template-columns: 1fr;
+    }
+
+    .student-filter-actions .btn {
+        justify-content: center;
+    }
+
+    .student-detail-heading-badges {
+        align-items: flex-start;
+    }
+}
