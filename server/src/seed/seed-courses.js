@@ -153,6 +153,8 @@ async function seedCourses() {
         });
     }));
 
+    const seededGroupEligibility = { major: "CS", semester: 5 };
+
     // Keep references to specific courses for the dummy schedule group
     const cs301 = coreCourses.find(c => c.codePrefix === "CSEN" && c.codeNumber === "301");
     const math202 = coreCourses.find(c => c.codePrefix === "MATH" && c.codeNumber === "301"); // using Math 301 instead
@@ -208,6 +210,7 @@ async function seedCourses() {
         return await CourseOffering.create({
             course: course._id,
             academicTerm: term._id,
+            eligibleGroups: [seededGroupEligibility],
             isPublished: true,
             slots: slots
         });
@@ -241,8 +244,7 @@ async function seedCourses() {
     const group1 = await ScheduleGroup.create({
         academicTerm: term._id,
         groupNumber: 1,
-        major: "CS",
-        semester: 5,
+        ...seededGroupEligibility,
         status: "published",
         entries: [
             ...getEntriesForOffering(offeringCS301),
@@ -253,8 +255,7 @@ async function seedCourses() {
     const group2 = await ScheduleGroup.create({
         academicTerm: term._id,
         groupNumber: 2,
-        major: "CS",
-        semester: 5,
+        ...seededGroupEligibility,
         status: "published",
         entries: [
             ...getEntriesForOffering(offeringCS301),

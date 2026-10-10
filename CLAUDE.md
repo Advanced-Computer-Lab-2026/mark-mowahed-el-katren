@@ -646,7 +646,7 @@ Only `save()`/`create()` and `findOneAndUpdate`/`findByIdAndUpdate` keep standin
 | `SMTP_USER` / `SMTP_PASS` | SMTP credentials | auth is attached only when `SMTP_USER` is present; keep both secret |
 | `MAIL_FROM` | sender identity | defaults to `GUC Scheduling <no-reply@guc.edu.eg>` |
 
-Client variable: `VITE_API_URL` overrides the shared Axios base URL; it defaults to `http://localhost:5001/api`. Only variables prefixed with `VITE_` are exposed to the browser, so never put mail, JWT, or database secrets there.
+Client variable: `VITE_API_URL` overrides the shared Axios base URL; it defaults to `http://localhost:5000/api`. Only variables prefixed with `VITE_` are exposed to the browser, so never put mail, JWT, or database secrets there.
 
 **Atlas on some Windows networks (known issue, seen on a phone hotspot):** a `mongodb+srv://` URI needs both an SRV and a TXT DNS lookup. Node's default resolver can fail SRV with `querySrv ECONNREFUSED`; `dns.setServers` in `server.js` fixes SRV, but TXT lookups may still be blocked or time out. If that happens, use the standard `mongodb://host1,host2,host3/university_scheduling?...` connection string from Atlas, which avoids DNS lookups. Also add your current IP under Atlas Network Access (it may change between networks).
 
@@ -768,7 +768,7 @@ Sheet "MET and DMET Curriculum". Per semester blocks (1st to 6th+, then majors).
 ---
 
 ## 9. Frontend notes
-- Vite + React Router SPA with a shared Axios client. `api/axiosClient.js` defaults to `http://localhost:5001/api`, honors `VITE_API_URL`, and attaches the token from `localStorage.auth_token`.
+- Vite + React Router SPA with a shared Axios client. `api/axiosClient.js` defaults to `http://localhost:5000/api`, honors `VITE_API_URL`, and attaches the token from `localStorage.auth_token`.
 - Implemented public pages: login, forgot/reset password, and health. Implemented protected pages: profile, student/advisor/coordinator dashboards, advising-student scheduling preferences and wallet, authenticated notification inbox, and advisor/coordinator/administrator lookup and detail pages for advising-student preferences; administrators also have course and academic-term pages.
 - `AuthContext` owns session restoration, login, logout, and profile refresh. Route guards and the sidebar key off `user.permissionRole`, never raw user input or a pasted token.
 - The responsive application shell provides reversible in-app navigation, mobile sidebar handling, loading states, and inline success/error feedback. New pages must preserve those patterns and must not rely on the browser back button.
@@ -809,6 +809,7 @@ The frontend uses a strict, lightweight **Notion-style** design system. To maint
 - `/coordinator/schedule-groups` is coordinator-only and keeps Dev 3B's `/coordinator` Req 30 assignment dashboard intact.
 - The page lists templates by selected term, shows each template's selected sessions, and supports creating drafts/published groups and editing existing templates.
 - The editor loads terms and published offerings from `GET /api/schedule-groups/options`; eligible offerings are filtered by major and semester, and their embedded slots populate lecture/tutorial/lab selectors.
+- Seeded published offerings declare the same CS/semester-5 eligibility as their sample groups; offerings without a matching `eligibleGroups` entry are correctly excluded.
 - Template mutations use `POST /api/schedule-groups` and `PUT /api/schedule-groups/:id`. Backend validation is authoritative; updates to groups with assigned students are rejected with 409.
 - API and UI are implemented. Production build passes; Postman endpoint and browser/database verification remain pending.
 

@@ -461,7 +461,9 @@ export default function ScheduleGroupsPage() {
                             </button>
                             {loadingOfferings && <small className="field-hint">Loading published offerings…</small>}
                             {form.academicTermId && !loadingOfferings && selectableOfferings.length === 0 && (
-                                <small className="field-hint">No published offerings match this term, major, and semester.</small>
+                                <small className="field-hint">
+                                    No published offerings are eligible for this term, major, and semester. Add a matching eligible group and publish the offering in course offering management.
+                                </small>
                             )}
                         </fieldset>
 

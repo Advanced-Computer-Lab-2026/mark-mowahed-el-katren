@@ -16,7 +16,7 @@ npm install
 npm run dev
 ```
 
-The client runs at `http://localhost:5173` and expects the API at `http://localhost:5001/api` by default. Set `VITE_API_URL` to override the API URL.
+The client runs at `http://localhost:5173` and expects the API at `http://localhost:5000/api` by default. Set `VITE_API_URL` to override the API URL.
 
 ## Authentication and profile
 
