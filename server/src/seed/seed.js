@@ -40,8 +40,7 @@ async function seed() {
         ["Mariam Advisor", "mariam.advisor@guc.edu.eg", true],
         ["Omar Advisor", "omar.advisor@guc.edu.eg", true],
         ["Salma Advisor", "salma.advisor@guc.edu.eg", true],
-        ["Youssef Advisor", "youssef.advisor@guc.edu.eg", true],
-        ["Laila Advisor", "laila.advisor@guc.edu.eg", false],
+        ["Youssef Advisor", "youssef.advisor@guc.edu.eg", true]
     ];
 
     const advisors = await Advisor.create(
@@ -56,9 +55,9 @@ async function seed() {
     );
 
     const advisingStudentData = [
-        ["Nora Nabil", "nora.nabil@student.guc.edu.eg", "64-12345", 3, null, 3.42, true, 0],
-        ["Karim Samir", "karim.samir@student.guc.edu.eg", "64-12346", 3, null, 3.71, true, 1],
-        ["Farah Tarek", "farah.tarek@student.guc.edu.eg", "65-22341", 4, null, 2.85, true, 2],
+        ["Nora Nabil", "nora.nabil@student.guc.edu.eg", "64-12345", 3, "CS", 3.42, true, 0],
+        ["Karim Samir", "karim.samir@student.guc.edu.eg", "64-12346", 3, "CS", 3.71, true, 1],
+        ["Farah Tarek", "farah.tarek@student.guc.edu.eg", "65-22341", 4, "DMET", 2.85, true, 2],
         ["Yassin Adel", "yassin.adel@student.guc.edu.eg", "65-22342", 5, "CS", 3.69, true, 3],
         ["Maya Hany", "maya.hany@student.guc.edu.eg", "66-32341", 5, "DMET", 3.7, true, 4],
         ["Adam Fady", "adam.fady@student.guc.edu.eg", "66-32342", 6, "CS", 3.15, true, 0],
@@ -94,7 +93,7 @@ async function seed() {
     );
 
     const normalStudentData = [
-        ["Nora Normal", "nora.normal@student.guc.edu.eg", "69-62341", 3, null, 2.95],
+        ["Nora Normal", "nora.normal@student.guc.edu.eg", "69-62341", 3, "CS", 2.95],
         ["Hassan Normal", "hassan.normal@student.guc.edu.eg", "69-62342", 6, "CS", 3.55],
     ];
 
@@ -114,7 +113,7 @@ async function seed() {
     await Student.create([...advisingStudents, ...normalStudents]);
 
     console.log("Seed complete.");
-    console.log("Created 10 advising students, 2 normal students, 6 advisors, 1 coordinator, and 1 administrator.");
+    console.log("Created 10 advising students, 2 normal students, 5 advisors, 1 coordinator, and 1 administrator.");
     console.log(`Shared development password: ${TEST_PASSWORD}`);
     console.log("The users collection was cleared before seeding; other collections were untouched.");
 }

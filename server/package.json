@@ -10,7 +10,8 @@
         "start": "node src/server.js",
         "seed": "node src/seed/seed.js",
         "seed:courses": "node src/seed/seed-courses.js",
-        "seed:transcripts": "node src/seed/seed-transcripts.js"
+        "seed:transcripts": "node src/seed/seed-transcripts.js",
+        "seed:evaluation": "npm run seed && npm run seed:courses && npm run seed:transcripts"
     },
     "dependencies": {
         "bcryptjs": "^2.4.3",
