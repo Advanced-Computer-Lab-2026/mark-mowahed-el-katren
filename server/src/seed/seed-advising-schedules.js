@@ -25,11 +25,13 @@ async function run() {
 
     await connectDB();
 
-    const term = await AcademicTerm.findOne().sort({ createdAt: -1 });
-    if (!term) throw new Error("No academic term found. Run seed-courses.js first.");
+    const publishedOffering = await CourseOffering.findOne({ isPublished: true });
+    if (!publishedOffering) throw new Error("No published offerings found. Run seed-courses.js first.");
+
+    const term = await AcademicTerm.findById(publishedOffering.academicTerm);
+    if (!term) throw new Error("No academic term found for published offerings.");
 
     const offerings = await CourseOffering.find({ academicTerm: term._id, isPublished: true }).limit(3);
-    if (!offerings.length) throw new Error("No published offerings found. Run seed-courses.js first.");
 
     const entries = offerings.map((offering) => ({
         offering: offering._id,
