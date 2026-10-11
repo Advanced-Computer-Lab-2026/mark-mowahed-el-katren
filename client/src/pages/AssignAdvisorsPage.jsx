@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { History, RotateCcw, Search, UserCheck, Users } from "lucide-react";
+import { ExternalLink, History, RotateCcw, Search, UserCheck, Users } from "lucide-react";
 import axiosClient from "../api/axiosClient.js";
 import "./AdminPages.css";
 import "./AdvisorPages.css";
@@ -94,6 +94,8 @@ export default function AssignAdvisorsPage() {
             setResult({
                 type: data.emailSent === false || data.studentEmailSent === false ? "warning" : "success",
                 message: data.message,
+                advisorPreviewUrl: data.emailPreviewUrl || null,
+                studentPreviewUrl: data.studentEmailPreviewUrl || null,
             });
         } catch (error) {
             setResult({ type: "error", message: requestError(error, "We could not assign this advisor.") });
@@ -236,7 +238,34 @@ export default function AssignAdvisorsPage() {
 
                                     {result && (
                                         <div className={`alert alert-${result.type}`} role={result.type === "error" ? "alert" : "status"}>
-                                            {result.message}
+                                            <div>{result.message}</div>
+                                            {(result.advisorPreviewUrl || result.studentPreviewUrl) && (
+                                                <div style={{ marginTop: "10px", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px" }}>
+                                                    {result.advisorPreviewUrl && (
+                                                        <a
+                                                            href={result.advisorPreviewUrl}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="btn btn-sm btn-outline-primary"
+                                                            style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "6px" }}
+                                                        >
+                                                            <ExternalLink size={14} /> View Advisor Email ↗
+                                                        </a>
+                                                    )}
+                                                    {result.studentPreviewUrl && (
+                                                        <a
+                                                            href={result.studentPreviewUrl}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="btn btn-sm btn-outline-primary"
+                                                            style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "6px" }}
+                                                        >
+                                                            <ExternalLink size={14} /> View Student Email ↗
+                                                        </a>
+                                                    )}
+                                                    <span className="muted" style={{ fontSize: "12px" }}>Captured in test inbox</span>
+                                                </div>
+                                            )}
                                         </div>
                                     )}
 

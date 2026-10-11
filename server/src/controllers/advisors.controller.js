@@ -100,6 +100,7 @@ export async function addAdvisor(req, res, next) {
             message:
                 `${req.user.fullName} (Coordinator) added you to the GUC MET advising system on ${formatDate(addedAt)}.\n` +
                 "You can now be assigned advising students and work on their schedules.",
+            sender: req.user,
         });
 
         return res.json({
@@ -146,6 +147,7 @@ export async function removeAdvisor(req, res, next) {
             message:
                 `${req.user.fullName} (Coordinator) removed you from the GUC MET advising system on ${formatDate(removedAt)}.\n` +
                 "Your account is still active, and your previous actions remain in the schedule activity history.",
+            sender: req.user,
         });
 
         return res.json({

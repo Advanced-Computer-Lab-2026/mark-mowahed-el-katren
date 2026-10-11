@@ -424,6 +424,7 @@ export async function assignAdvisor(req, res, next) {
                     `as an advising student on ${formatDate(now)}.\n` +
                     (previousAdvisor ? `Their previous advisor was ${previousAdvisor.fullName}.\n` : "") +
                     `You can contact them at ${student.email}.`,
+                sender: req.user,
             }),
             notifyUser(student, {
                 type: "advisor_changed",
@@ -434,6 +435,7 @@ export async function assignAdvisor(req, res, next) {
                     (previousAdvisor
                         ? `Your previous advisor was ${previousAdvisor.fullName}. Your schedule, requests and plans are unchanged.`
                         : "You can contact your advisor at the email above."),
+                sender: req.user,
             }),
         ]);
 
