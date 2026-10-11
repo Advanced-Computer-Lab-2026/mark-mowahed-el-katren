@@ -11,6 +11,7 @@ import {
     sameCourseSet,
     slotKeys,
 } from "../utils/schedule.js";
+import { streamSchedulePdf } from "../services/schedulePdf.js";
 
 function httpError(statusCode, message) {
     const error = new Error(message);
@@ -102,6 +103,22 @@ export async function getMySchedule(req, res, next) {
     try {
         const schedule = await loadOwnSchedule(req);
         return res.json({ schedule: serializeSchedule(schedule) });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+// Req 49: download the viewer's own *processed* schedule as a PDF.
+export async function downloadMySchedulePdf(req, res, next) {
+    try {
+        const schedule = await loadOwnSchedule(req);
+        if (schedule.status !== "processed") {
+            throw forbiddenError("Only a processed schedule can be downloaded or printed.");
+        }
+        return streamSchedulePdf(res, {
+            student: req.user,
+            schedule: serializeSchedule(schedule),
+        });
     } catch (error) {
         return next(error);
     }
