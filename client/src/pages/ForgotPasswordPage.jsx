@@ -19,6 +19,7 @@ export default function ForgotPasswordPage() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
+    const [previewUrl, setPreviewUrl] = useState(null);
     const [resendSeconds, setResendSeconds] = useState(0);
 
     useEffect(() => {
@@ -31,6 +32,7 @@ export default function ForgotPasswordPage() {
         event?.preventDefault();
         setError("");
         setNotice("");
+        setPreviewUrl(null);
 
         if (!GUC_EMAIL_PATTERN.test(email.trim())) {
             setError("Enter your valid GUC email address.");
@@ -41,6 +43,7 @@ export default function ForgotPasswordPage() {
         try {
             const { data } = await axiosClient.post("/auth/forgot-password", { email });
             setNotice(data.message);
+            setPreviewUrl(data.previewUrl || null);
             setStep("reset");
             setResendSeconds(60);
         } catch (requestError) {
@@ -58,6 +61,7 @@ export default function ForgotPasswordPage() {
         setShowPassword(false);
         setError("");
         setNotice("");
+        setPreviewUrl(null);
         setResendSeconds(0);
     }
 
@@ -154,6 +158,22 @@ export default function ForgotPasswordPage() {
                                 <p>Enter the code sent for <strong>{email}</strong>.</p>
                             </div>
                             {notice && <div className="alert alert-info">{notice}</div>}
+                            {previewUrl && (
+                                <div className="alert alert-info" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", background: "rgba(37, 99, 235, 0.08)", borderColor: "var(--accent)" }}>
+                                    <span style={{ fontSize: "13px" }}>
+                                        📬 <strong>Dev Mode:</strong> Email captured in Ethereal test inbox.
+                                    </span>
+                                    <a
+                                        href={previewUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="btn btn-primary"
+                                        style={{ fontSize: "12px", padding: "6px 14px", textDecoration: "none", whiteSpace: "nowrap" }}
+                                    >
+                                        View Email ↗
+                                    </a>
+                                </div>
+                            )}
                             {error && <div className="alert alert-error" role="alert">{error}</div>}
                             <form className="auth-form" onSubmit={resetPassword}>
                                 <div className="form-field">

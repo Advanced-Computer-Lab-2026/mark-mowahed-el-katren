@@ -161,14 +161,19 @@ export async function forgotPassword(req, res, next) {
             attemptsRemaining: RESET_ATTEMPTS,
         });
 
+        let previewUrl = null;
         try {
-            await sendPasswordResetCode({ to: user.email, fullName: user.fullName, code });
+            const result = await sendPasswordResetCode({ to: user.email, fullName: user.fullName, code });
+            previewUrl = result?.previewUrl ?? null;
         } catch (error) {
             await PasswordResetOTP.deleteOne({ _id: resetCode._id });
             console.error(`[mail] Could not deliver password reset email for ${user.email}:`, error.message);
         }
 
-        return res.json({ message: RESET_REQUEST_MESSAGE });
+        return res.json({
+            message: RESET_REQUEST_MESSAGE,
+            ...(previewUrl && { previewUrl }),
+        });
     } catch (error) {
         return next(error);
     }
