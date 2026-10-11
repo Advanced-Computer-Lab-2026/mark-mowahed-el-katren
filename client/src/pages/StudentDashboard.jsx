@@ -1,16 +1,19 @@
 import { useState, useEffect } from "react";
-import { AlertCircle, Clock, Calendar as CalendarIcon, X } from "lucide-react";
+import { AlertCircle, Clock, Calendar as CalendarIcon, Download, Printer, X } from "lucide-react";
 import { API_BASE_URL } from "../api/axiosClient.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import "./StudentDashboard.css";
 import GucCalendar from "../components/GucCalendar.jsx";
+import { downloadScheduleCsv, printSchedule } from "../utils/scheduleExport.js";
 
 const days = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
 const timeSlots = ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00"];
 
 export default function StudentDashboard() {
-    const { token } = useAuth();
+    const { token, user } = useAuth();
     const [schedule, setSchedule] = useState([]);
+    const [scheduleStatus, setScheduleStatus] = useState(null);
+    const [scheduleTerm, setScheduleTerm] = useState(null);
     const [myOverrides, setMyOverrides] = useState([]);
     const [totalCredits, setTotalCredits] = useState(0);
     const [myCourses, setMyCourses] = useState([]);
@@ -31,6 +34,8 @@ export default function StudentDashboard() {
             const schedRes = await fetch(`${API_BASE_URL}/schedules/me`, { headers: { Authorization: `Bearer ${authToken}` } });
             if (schedRes.ok) {
                 const schedData = await schedRes.json();
+                setScheduleStatus(schedData.schedule.status);
+                setScheduleTerm(schedData.schedule.academicTerm);
                 setSchedule(schedData.schedule.sessions.map((session, index) => ({
                     id: index,
                     offeringId: session.offeringId,
@@ -41,11 +46,11 @@ export default function StudentDashboard() {
                     start: session.startTime,
                     end: session.endTime,
                     location: session.room,
-                    conflict: session.conflict || false 
+                    conflict: session.conflict || false
                 })));
-                if(schedData.schedule.academicTerm) {
+                if (schedData.schedule.academicTerm) {
                     const termId = typeof schedData.schedule.academicTerm === 'object' ? schedData.schedule.academicTerm._id : schedData.schedule.academicTerm;
-                    setOverrideForm(prev => ({...prev, academicTermId: termId}));
+                    setOverrideForm(prev => ({ ...prev, academicTermId: termId }));
                 }
             }
 
@@ -56,7 +61,7 @@ export default function StudentDashboard() {
                 setTotalCredits(coursesData.totalCreditHours || 0);
                 setMyCourses(coursesData.courses || []);
                 if (coursesData.courses && coursesData.courses.length > 0) {
-                    setOverrideForm(prev => ({...prev, courseId: coursesData.courses[0].courseId}));
+                    setOverrideForm(prev => ({ ...prev, courseId: coursesData.courses[0].courseId }));
                 }
             }
 
@@ -78,10 +83,10 @@ export default function StudentDashboard() {
     }, [token]);
 
     const handleCourseClick = async (offeringId) => {
-        if(!offeringId) return;
+        if (!offeringId) return;
         try {
             const res = await fetch(`${API_BASE_URL}/schedules/me/courses/${offeringId}`, { headers: { Authorization: `Bearer ${token}` } });
-            if(res.ok) {
+            if (res.ok) {
                 const data = await res.json();
                 setSelectedCourseDetails(data);
             }
@@ -93,7 +98,7 @@ export default function StudentDashboard() {
     const fetchSwapOptions = async () => {
         try {
             const res = await fetch(`${API_BASE_URL}/schedules/me/swap-options`, { headers: { Authorization: `Bearer ${token}` } });
-            if(res.ok) {
+            if (res.ok) {
                 const data = await res.json();
                 setSwapOptions(data.options || []);
                 setShowSwapModal(true);
@@ -124,6 +129,26 @@ export default function StudentDashboard() {
         }
     };
 
+    const downloadPdf = async () => {
+        try {
+            const res = await fetch(`${API_BASE_URL}/schedules/me/pdf`, { headers: { Authorization: `Bearer ${token}` } });
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                throw new Error(data.message || "Failed to download schedule");
+            }
+            const url = URL.createObjectURL(await res.blob());
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "my-schedule.pdf";
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            URL.revokeObjectURL(url);
+        } catch (err) {
+            alert(err.message);
+        }
+    };
+
     const conflicts = schedule.filter(c => c.conflict);
 
     return (
@@ -131,17 +156,30 @@ export default function StudentDashboard() {
             <div className="calendar-section card">
                 <div className="section-header">
                     <h3>Weekly Schedule</h3>
-                    <div className="calendar-actions" style={{display: 'flex', gap: '10px'}}>
+                    <div className="calendar-actions" style={{ display: 'flex', gap: '10px' }}>
+                        {scheduleStatus === "processed" && schedule.length > 0 && (
+                            <>
+                                <button className="btn btn-outline-primary" onClick={() => printSchedule({ sessions: schedule, student: user, term: scheduleTerm })}>
+                                    <Printer size={16} /> Print
+                                </button>
+                                <button className="btn btn-outline-primary" onClick={downloadPdf}>
+                                    <Download size={16} /> Download PDF
+                                </button>
+                                <button className="btn btn-outline-primary" onClick={() => downloadScheduleCsv({ sessions: schedule, term: scheduleTerm })}>
+                                    <Download size={16} /> Download CSV
+                                </button>
+                            </>
+                        )}
                         <button className="btn btn-primary" onClick={() => fetchData(token)}>
                             <CalendarIcon size={16} /> Refresh schedule
                         </button>
                     </div>
                 </div>
-                
-                {error && <div style={{color: 'red', margin: '10px 0'}}>{error}</div>}
-                {loading && <div style={{margin: '10px 0'}}>Loading data...</div>}
 
-                <GucCalendar 
+                {error && <div style={{ color: 'red', margin: '10px 0' }}>{error}</div>}
+                {loading && <div style={{ margin: '10px 0' }}>Loading data...</div>}
+
+                <GucCalendar
                     sessions={schedule}
                     onSessionClick={handleCourseClick}
                 />
@@ -153,15 +191,15 @@ export default function StudentDashboard() {
                         <h4>Registration Status</h4>
                     </div>
                     <div className="panel-content">
-                        <div className="stat-row" style={{display: 'flex', justifyContent: 'space-between', marginBottom: '10px'}}>
+                        <div className="stat-row" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
                             <span className="muted">Total Credits</span>
                             <span className="font-medium">{totalCredits}</span>
                         </div>
-                        <div className="registered-courses-list" style={{marginBottom: '15px', borderTop: '1px solid #eee', paddingTop: '10px'}}>
-                            <h5 style={{fontSize: '12px', color: '#666', textTransform: 'uppercase', marginBottom: '8px'}}>Registered Courses</h5>
+                        <div className="registered-courses-list" style={{ marginBottom: '15px', borderTop: '1px solid #eee', paddingTop: '10px' }}>
+                            <h5 style={{ fontSize: '12px', color: '#666', textTransform: 'uppercase', marginBottom: '8px' }}>Registered Courses</h5>
                             {myCourses.length === 0 ? <p className="muted text-sm">No courses registered yet.</p> : null}
                             {myCourses.map(c => (
-                                <div key={c.courseId} style={{display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '4px'}}>
+                                <div key={c.courseId} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '4px' }}>
                                     <span>{c.courseCode}</span>
                                     <span className="muted">{c.creditHours} cr</span>
                                 </div>
@@ -185,7 +223,7 @@ export default function StudentDashboard() {
                                 {conflicts.map(c => (
                                     <div key={c.id} className="conflict-item">
                                         <div className="course-name">{c.course} ({c.type})</div>
-                                        <div className="course-time">{c.day.substring(0,3)} {c.start}-{c.end}</div>
+                                        <div className="course-time">{c.day.substring(0, 3)} {c.start}-{c.end}</div>
                                     </div>
                                 ))}
                             </div>
@@ -201,9 +239,9 @@ export default function StudentDashboard() {
                     <div className="panel-content">
                         {myOverrides.length === 0 ? <p className="muted text-sm">No pending overrides.</p> : null}
                         {myOverrides.map(ovr => (
-                            <div key={ovr._id} className="override-item" style={{marginBottom: '10px', paddingBottom: '10px', borderBottom: '1px solid #eee'}}>
-                                <div className="override-title" style={{fontWeight: 500}}>{ovr.course?.canonicalCode}</div>
-                                <div style={{fontSize: '12px', color: '#666'}}>{ovr.type} override</div>
+                            <div key={ovr._id} className="override-item" style={{ marginBottom: '10px', paddingBottom: '10px', borderBottom: '1px solid #eee' }}>
+                                <div className="override-title" style={{ fontWeight: 500 }}>{ovr.course?.canonicalCode}</div>
+                                <div style={{ fontSize: '12px', color: '#666' }}>{ovr.type} override</div>
                                 <span className={`badge ${ovr.status === 'approved' ? 'badge-success' : ovr.status === 'rejected' ? 'badge-danger' : 'badge-warning'}`}>
                                     {ovr.status}
                                 </span>
@@ -215,27 +253,27 @@ export default function StudentDashboard() {
 
             {/* Course Details Modal (Req 33) */}
             {selectedCourseDetails && (
-                <div style={{position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000}}>
-                    <div className="card" style={{width: '450px', backgroundColor: 'white', padding: '20px'}}>
-                        <div className="card-header" style={{display: 'flex', justifyContent: 'space-between', marginBottom: '15px'}}>
+                <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+                    <div className="card" style={{ width: '450px', backgroundColor: 'white', padding: '20px' }}>
+                        <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '15px' }}>
                             <h3>{selectedCourseDetails.course?.courseCode} - {selectedCourseDetails.course?.courseName}</h3>
-                            <button onClick={() => setSelectedCourseDetails(null)} style={{background: 'none', border: 'none', cursor: 'pointer'}}><X size={20}/></button>
+                            <button onClick={() => setSelectedCourseDetails(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={20} /></button>
                         </div>
                         <p><strong>Credits:</strong> {selectedCourseDetails.course?.creditHours}</p>
-                        
-                        <div style={{marginTop: '15px'}}>
+
+                        <div style={{ marginTop: '15px' }}>
                             {selectedCourseDetails.lectures?.map((lecture, i) => (
-                                <div key={`lec-${i}`} style={{marginBottom: '10px'}}>
+                                <div key={`lec-${i}`} style={{ marginBottom: '10px' }}>
                                     <strong>Lecture:</strong> {lecture.day} {lecture.startTime}-{lecture.endTime} in {lecture.room} {lecture.isBiweekly ? '(Bi-weekly)' : ''}
                                 </div>
                             ))}
                             {selectedCourseDetails.tutorials?.map((tutorial, i) => (
-                                <div key={`tut-${i}`} style={{marginBottom: '10px'}}>
+                                <div key={`tut-${i}`} style={{ marginBottom: '10px' }}>
                                     <strong>Tutorial:</strong> {tutorial.day} {tutorial.startTime}-{tutorial.endTime} in {tutorial.room} {tutorial.isBiweekly ? '(Bi-weekly)' : ''}
                                 </div>
                             ))}
                             {selectedCourseDetails.labs?.map((lab, i) => (
-                                <div key={`lab-${i}`} style={{marginBottom: '10px'}}>
+                                <div key={`lab-${i}`} style={{ marginBottom: '10px' }}>
                                     <strong>Lab:</strong> {lab.day} {lab.startTime}-{lab.endTime} in {lab.room} {lab.isBiweekly ? '(Bi-weekly)' : ''}
                                 </div>
                             ))}
@@ -246,16 +284,16 @@ export default function StudentDashboard() {
 
             {/* Override Request Modal */}
             {showOverrideModal && (
-                <div style={{position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000}}>
-                    <div className="card" style={{width: '400px', backgroundColor: 'white'}}>
-                        <div className="card-header" style={{display: 'flex', justifyContent: 'space-between'}}>
+                <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+                    <div className="card" style={{ width: '400px', backgroundColor: 'white' }}>
+                        <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between' }}>
                             <h3>Request Override</h3>
-                            <button onClick={() => setShowOverrideModal(false)} style={{background: 'none', border: 'none', cursor: 'pointer'}}><X size={20}/></button>
+                            <button onClick={() => setShowOverrideModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={20} /></button>
                         </div>
-                        <form onSubmit={submitOverride} style={{padding: '20px', display: 'flex', flexDirection: 'column', gap: '15px'}}>
+                        <form onSubmit={submitOverride} style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '15px' }}>
                             <div>
-                                <label style={{display: 'block', marginBottom: '5px'}}>Course</label>
-                                <select className="form-control" value={overrideForm.courseId} onChange={e => setOverrideForm({...overrideForm, courseId: e.target.value})} style={{width: '100%', padding: '8px', border: '1px solid #ddd', borderRadius: '4px'}}>
+                                <label style={{ display: 'block', marginBottom: '5px' }}>Course</label>
+                                <select className="form-control" value={overrideForm.courseId} onChange={e => setOverrideForm({ ...overrideForm, courseId: e.target.value })} style={{ width: '100%', padding: '8px', border: '1px solid #ddd', borderRadius: '4px' }}>
                                     {myCourses.map(course => (
                                         <option key={course.courseId} value={course.courseId}>
                                             {course.courseCode} - {course.courseName}
@@ -265,16 +303,16 @@ export default function StudentDashboard() {
                             </div>
                             {/* Academic Term ID is securely managed in the background, no need to show it here. */}
                             <div>
-                                <label style={{display: 'block', marginBottom: '5px'}}>Override Type</label>
-                                <select className="form-control" value={overrideForm.type} onChange={e => setOverrideForm({...overrideForm, type: e.target.value})} style={{width: '100%', padding: '8px', border: '1px solid #ddd', borderRadius: '4px'}}>
+                                <label style={{ display: 'block', marginBottom: '5px' }}>Override Type</label>
+                                <select className="form-control" value={overrideForm.type} onChange={e => setOverrideForm({ ...overrideForm, type: e.target.value })} style={{ width: '100%', padding: '8px', border: '1px solid #ddd', borderRadius: '4px' }}>
                                     <option value="capacity">Capacity</option>
                                     <option value="prerequisite">Prerequisite</option>
                                     <option value="time_conflict">Time Conflict</option>
                                 </select>
                             </div>
                             <div>
-                                <label style={{display: 'block', marginBottom: '5px'}}>Reason / Justification</label>
-                                <textarea required className="form-control" rows={3} value={overrideForm.reason} onChange={e => setOverrideForm({...overrideForm, reason: e.target.value})} placeholder="Why do you need this?" style={{width: '100%', padding: '8px', border: '1px solid #ddd', borderRadius: '4px'}}/>
+                                <label style={{ display: 'block', marginBottom: '5px' }}>Reason / Justification</label>
+                                <textarea required className="form-control" rows={3} value={overrideForm.reason} onChange={e => setOverrideForm({ ...overrideForm, reason: e.target.value })} placeholder="Why do you need this?" style={{ width: '100%', padding: '8px', border: '1px solid #ddd', borderRadius: '4px' }} />
                             </div>
                             <button type="submit" className="btn btn-primary w-full">Submit Request</button>
                         </form>
@@ -284,23 +322,23 @@ export default function StudentDashboard() {
 
             {/* Swap Options Modal (Req 34) */}
             {showSwapModal && (
-                <div style={{position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000}}>
-                    <div className="card" style={{width: '600px', maxHeight: '80vh', overflowY: 'auto', backgroundColor: 'white'}}>
-                        <div className="card-header" style={{display: 'flex', justifyContent: 'space-between', padding: '20px', borderBottom: '1px solid #eee'}}>
+                <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+                    <div className="card" style={{ width: '600px', maxHeight: '80vh', overflowY: 'auto', backgroundColor: 'white' }}>
+                        <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', padding: '20px', borderBottom: '1px solid #eee' }}>
                             <h3>Eligible Swap Groups</h3>
-                            <button onClick={() => setShowSwapModal(false)} style={{background: 'none', border: 'none', cursor: 'pointer'}}><X size={20}/></button>
+                            <button onClick={() => setShowSwapModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={20} /></button>
                         </div>
-                        <div style={{padding: '20px'}}>
+                        <div style={{ padding: '20px' }}>
                             {swapOptions.length === 0 ? (
                                 <p>No eligible groups available for swap.</p>
                             ) : (
                                 swapOptions.map(option => (
-                                    <div key={option.scheduleGroupId} style={{border: '1px solid #ddd', borderRadius: '8px', padding: '15px', marginBottom: '15px'}}>
+                                    <div key={option.scheduleGroupId} style={{ border: '1px solid #ddd', borderRadius: '8px', padding: '15px', marginBottom: '15px' }}>
                                         <h4>Group {option.groupNumber} ({option.major} - Sem {option.semester})</h4>
                                         <p className="text-sm muted">ID: {option.scheduleGroupId}</p>
-                                        <div style={{marginTop: '10px'}}>
+                                        <div style={{ marginTop: '10px' }}>
                                             {option.sessions.map((sess, idx) => (
-                                                <div key={idx} style={{fontSize: '12px', padding: '5px 0', borderBottom: '1px solid #f5f5f5'}}>
+                                                <div key={idx} style={{ fontSize: '12px', padding: '5px 0', borderBottom: '1px solid #f5f5f5' }}>
                                                     <strong>{sess.courseCode}</strong> ({sess.type}): {sess.day} {sess.startTime}-{sess.endTime}
                                                 </div>
                                             ))}

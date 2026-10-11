@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
     assignStudentToGroup,
+    downloadMySchedulePdf,
     getMyCourseDetails,
     getMyCourses,
     getMySchedule,
@@ -18,6 +19,8 @@ const students = requireRole("normal_student", "advising_student");
 
 // Req 31 / 32 / 33 / 34 (own data). Declared before "/students/:studentId" routes.
 router.get("/me", students, getMySchedule);
+// Req 49: download processed schedule as PDF.
+router.get("/me/pdf", students, downloadMySchedulePdf);
 router.get("/me/courses", students, getMyCourses);
 router.get("/me/courses/:offeringId", students, getMyCourseDetails);
 router.get("/me/swap-options", requireRole("normal_student"), getMySwapOptions);
