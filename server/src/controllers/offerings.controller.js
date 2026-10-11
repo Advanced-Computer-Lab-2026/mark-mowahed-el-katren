@@ -89,10 +89,9 @@ function parseSlots(rawSlots, { allowId = false } = {}) {
 
 // Flags two slots as clashing only when they share a type+groupNumber (the same
 // physical class meeting more than once) or the same room, on the same day, with
-// overlapping times. Cross-offering clashes (e.g. against other courses already
-// scheduled in the room) are not checked here — no shared lookup across offerings
-// exists yet (see docs/codebase-audit.md); this only catches conflicts within the
-// slots being submitted in this one request.
+// overlapping times. Only catches conflicts within the slots being submitted in
+// this one request — see assertNoCrossOfferingClashes below for conflicts against
+// slots already saved on other offerings.
 function assertNoInternalClashes(slots) {
     for (let i = 0; i < slots.length; i += 1) {
         for (let j = i + 1; j < slots.length; j += 1) {
@@ -117,6 +116,64 @@ function assertNoInternalClashes(slots) {
             }
         }
     }
+}
+
+// Catches clashes against slots already saved on OTHER offerings in the same term —
+// the gap assertNoInternalClashes above explicitly doesn't cover (it only looks within
+// the slots of a single create/update request). A conflict is same day + overlapping
+// time + (same room OR a shared instructor between the two offerings). Deviates from a
+// pure (slots, academicTermId, excludeOfferingId) signature by also taking instructorIds:
+// the "shared instructor" half of the rule is offering-vs-offering, not slot-level, so the
+// calling offering's instructor set has to come from somewhere, and nothing else in scope
+// already had it at the call site — see the walkthrough for why this was necessary.
+// excludeOfferingId is omitted on create (nothing to exclude yet); updateCourseOffering
+// passes the offering's own _id so an update is never flagged as clashing with itself.
+async function assertNoCrossOfferingClashes(slots, academicTermId, instructorIds, excludeOfferingId) {
+    const filter = { academicTerm: academicTermId };
+    if (excludeOfferingId) {
+        filter._id = { $ne: excludeOfferingId };
+    }
+
+    const otherOfferings = await CourseOffering.find(filter)
+        .select("course instructors slots")
+        .populate("course", "canonicalCode");
+
+    const instructorIdSet = new Set((instructorIds || []).map((id) => id.toString()));
+    const conflicts = [];
+
+    for (const otherOffering of otherOfferings) {
+        const sharesInstructor = otherOffering.instructors.some((otherId) => instructorIdSet.has(otherId.toString()));
+        const courseLabel = otherOffering.course?.canonicalCode ?? "another course";
+
+        for (const slot of slots) {
+            for (const otherSlot of otherOffering.slots) {
+                if (slot.day !== otherSlot.day) {
+                    continue;
+                }
+
+                const sameRoom = slot.room === otherSlot.room;
+                if (!sameRoom && !sharesInstructor) {
+                    continue;
+                }
+
+                const overlaps = slot.startTime < otherSlot.endTime && otherSlot.startTime < slot.endTime;
+                if (!overlaps) {
+                    continue;
+                }
+
+                const reason = sameRoom ? `Room ${otherSlot.room}` : "A shared instructor";
+                conflicts.push(
+                    `${reason} is already booked on ${otherSlot.day} ${otherSlot.startTime}–${otherSlot.endTime} by ${courseLabel}`
+                );
+            }
+        }
+    }
+
+    if (conflicts.length === 0) {
+        return;
+    }
+
+    throw validationError(`Timetable conflict: ${conflicts.join("; ")}.`);
 }
 
 function parseEligibleGroups(rawEligibleGroups) {
@@ -276,9 +333,11 @@ export async function createCourseOffering(req, res, next) {
             }
         }
 
-        // 8. Slots: shape-validate each one, then check for internal clashes.
+        // 8. Slots: shape-validate each one, then check for internal clashes, then check
+        // for clashes against slots already saved on other offerings in this term.
         const slots = parseSlots(rawBody.slots);
         assertNoInternalClashes(slots);
+        await assertNoCrossOfferingClashes(slots, academicTerm._id, instructorIds);
 
         // 9. Create. The {course, academicTerm} unique index catches duplicate offerings.
         const offering = await CourseOffering.create({
@@ -450,17 +509,18 @@ export async function updateCourseOffering(req, res, next) {
             }
         }
 
-        // 4. Slots: shape-validate, check for clashes among the NEW set, then make sure no
-        // slot's maxCapacity drops below its current assignedCount, and that no slot with
-        // assigned students is silently dropped from the array.
-        //
-        // KNOWN GAP (same as Req 22): this only checks slots within this one offering.
-        // Conflicts against other offerings' slots (same room/instructor double-booked
-        // in the same term) are not checked — no shared cross-offering lookup exists yet.
+        // 4. Slots: shape-validate, check for clashes among the NEW set (both within this
+        // offering and against slots already saved on other offerings in this term), then
+        // make sure no slot's maxCapacity drops below its current assignedCount, and that
+        // no slot with assigned students is silently dropped from the array.
         let finalSlots = null;
         if (isUpdatingSlots) {
             const newSlots = parseSlots(rawBody.slots, { allowId: true });
             assertNoInternalClashes(newSlots);
+
+            const targetAcademicTermId = isUpdatingTerm ? newAcademicTerm._id : offering.academicTerm;
+            const targetInstructorIds = isUpdatingInstructors ? newInstructorIds : offering.instructors;
+            await assertNoCrossOfferingClashes(newSlots, targetAcademicTermId, targetInstructorIds, offering._id);
 
             const existingSlotsById = new Map(offering.slots.map((slot) => [slot._id.toString(), slot]));
             const matchedExistingIds = new Set();
