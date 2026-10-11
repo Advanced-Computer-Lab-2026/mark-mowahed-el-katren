@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Mail, RotateCcw, UserMinus, UserPlus, Users } from "lucide-react";
+import { ExternalLink, Mail, RotateCcw, UserMinus, UserPlus, Users } from "lucide-react";
 import axiosClient from "../api/axiosClient.js";
 import "./AdminPages.css";
 import "./AdvisorPages.css";
@@ -91,7 +91,11 @@ export default function ManageAdvisorsPage() {
         try {
             const { data } = await axiosClient.post(path, { email: trimmedEmail });
             setLookup({ status: "found", advisor: data.advisor, message: "" });
-            setResult({ type: data.emailSent === false ? "warning" : "success", message: data.message });
+            setResult({
+                type: data.emailSent === false ? "warning" : "success",
+                message: data.message,
+                previewUrl: data.emailPreviewUrl || null,
+            });
             loadAdvisors();
         } catch (error) {
             setResult({ type: "error", message: requestError(error, fallbackMessage) });
@@ -179,7 +183,21 @@ export default function ManageAdvisorsPage() {
 
                         {result && (
                             <div className={`alert alert-${result.type}`} role={result.type === "error" ? "alert" : "status"}>
-                                {result.message}
+                                <div>{result.message}</div>
+                                {result.previewUrl && (
+                                    <div style={{ marginTop: "10px", display: "flex", alignItems: "center", gap: "8px" }}>
+                                        <a
+                                            href={result.previewUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="btn btn-sm btn-outline-primary"
+                                            style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "6px" }}
+                                        >
+                                            <ExternalLink size={14} /> View Email ↗
+                                        </a>
+                                        <span className="muted" style={{ fontSize: "12px" }}>Captured in test inbox</span>
+                                    </div>
+                                )}
                             </div>
                         )}
 

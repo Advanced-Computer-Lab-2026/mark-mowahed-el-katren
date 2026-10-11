@@ -55,10 +55,10 @@ function getTransporter() {
  * link to view the message (null when real SMTP is used). Rejects on failure,
  * so callers decide whether a failed email should fail their request.
  */
-export async function sendMail({ to, subject, text, html }) {
+export async function sendMail({ from, to, subject, text, html }) {
     const transporter = await getTransporter();
     const info = await transporter.sendMail({
-        from: process.env.MAIL_FROM || DEFAULT_FROM,
+        from: from || process.env.MAIL_FROM || DEFAULT_FROM,
         to,
         subject,
         text,

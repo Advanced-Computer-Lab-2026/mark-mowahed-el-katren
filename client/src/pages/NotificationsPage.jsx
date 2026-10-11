@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Bell, CheckCheck, Check } from "lucide-react";
+import { Bell, CheckCheck, Check, ExternalLink } from "lucide-react";
 import axiosClient from "../api/axiosClient.js";
 import "./NotificationsPage.css";
 
@@ -114,9 +114,28 @@ export default function NotificationsPage() {
                                 <div className="notification-meta">
                                     <span className="badge">{formatNotificationType(notification.type)}</span>
                                     <time dateTime={notification.createdAt}>{formatDate(notification.createdAt)}</time>
+                                    {notification.senderName && (
+                                        <span className="badge badge-accent" title={notification.senderEmail}>
+                                            From: {notification.senderName} ({notification.senderEmail})
+                                        </span>
+                                    )}
                                 </div>
                                 <h2>{notification.title}</h2>
                                 <p>{notification.message}</p>
+                                {notification.emailPreviewUrl && (
+                                    <div className="notification-email-preview">
+                                        <a
+                                            href={notification.emailPreviewUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="btn btn-sm btn-outline-primary"
+                                            style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "6px" }}
+                                        >
+                                            <ExternalLink size={14} /> View Email ↗
+                                        </a>
+                                        <span className="muted" style={{ fontSize: "12px" }}>Captured in test inbox</span>
+                                    </div>
+                                )}
                             </div>
                             {!notification.isRead && (
                                 <button className="btn btn-outline-primary notification-read-action" type="button" onClick={() => markRead(notification._id)} disabled={savingId === notification._id}>

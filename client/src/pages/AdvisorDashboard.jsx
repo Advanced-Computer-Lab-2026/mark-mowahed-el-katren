@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { CheckCircle2, XCircle, Clock, AlertCircle } from "lucide-react";
+import { Link } from "react-router-dom";
+import { CheckCircle2, XCircle, Clock, AlertCircle, Bell, ExternalLink } from "lucide-react";
 import { API_BASE_URL } from "../api/axiosClient.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import "./AdvisorDashboard.css";
@@ -9,6 +10,8 @@ export default function AdvisorDashboard() {
     const [overrides, setOverrides] = useState([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
+    const [notifications, setNotifications] = useState([]);
+    const [notificationsLoading, setNotificationsLoading] = useState(false);
 
     const fetchOverrides = async (authToken) => {
         setLoading(true); setError(null);
@@ -26,8 +29,28 @@ export default function AdvisorDashboard() {
         }
     };
 
+    const fetchNotifications = async (authToken) => {
+        setNotificationsLoading(true);
+        try {
+            const res = await fetch(`${API_BASE_URL}/notifications?limit=5`, {
+                headers: { Authorization: `Bearer ${authToken}` }
+            });
+            if (res.ok) {
+                const data = await res.json();
+                setNotifications(data.notifications || []);
+            }
+        } catch {
+            // Notifications optional on dashboard
+        } finally {
+            setNotificationsLoading(false);
+        }
+    };
+
     useEffect(() => {
-        if (token) fetchOverrides(token);
+        if (token) {
+            fetchOverrides(token);
+            fetchNotifications(token);
+        }
     }, [token]);
 
     const handleAction = async (id, action) => {
@@ -75,6 +98,57 @@ export default function AdvisorDashboard() {
             {loading && <div style={{margin: '10px 0'}}>Loading overrides...</div>}
 
             <div className="dashboard-content">
+                {notifications.length > 0 && (
+                    <div className="card" style={{ marginBottom: "var(--space-6)" }}>
+                        <div className="card-header border-bottom" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                                <Bell size={18} className="text-warning" />
+                                <h3 style={{ margin: 0 }}>Advising Notifications</h3>
+                            </div>
+                            <Link to="/notifications" className="btn btn-sm btn-outline-primary" style={{ textDecoration: "none" }}>
+                                View all notifications →
+                            </Link>
+                        </div>
+                        <div className="override-list">
+                            {notifications.map((item) => (
+                                <div key={item._id} className="override-card" style={{ display: "grid", gap: "8px" }}>
+                                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                                        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                                            <span className="badge badge-accent">
+                                                {item.type ? item.type.replaceAll("_", " ").toUpperCase() : "UPDATE"}
+                                            </span>
+                                            {item.senderName && (
+                                                <span className="badge" title={item.senderEmail}>
+                                                    From: {item.senderName} ({item.senderEmail})
+                                                </span>
+                                            )}
+                                        </div>
+                                        <span className="request-date">
+                                            <Clock size={14} /> {new Date(item.createdAt).toLocaleString()}
+                                        </span>
+                                    </div>
+                                    <h4 style={{ margin: "4px 0 0 0", fontSize: "var(--text-base)" }}>{item.title}</h4>
+                                    <p style={{ margin: 0, color: "var(--text-secondary)", whiteSpace: "pre-line" }}>{item.message}</p>
+                                    {item.emailPreviewUrl && (
+                                        <div style={{ marginTop: "6px", display: "flex", alignItems: "center", gap: "10px" }}>
+                                            <a
+                                                href={item.emailPreviewUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="btn btn-sm btn-outline-primary"
+                                                style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "6px" }}
+                                            >
+                                                <ExternalLink size={14} /> View Email ↗
+                                            </a>
+                                            <span className="muted" style={{ fontSize: "12px" }}>Captured in test inbox</span>
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                )}
+
                 <div className="card">
                     <div className="card-header border-bottom">
                         <h3>Pending Requests</h3>
