@@ -345,6 +345,8 @@
     .layout-header-title div > span,
     .user-profile-copy { display: none; }
     .layout-header-title h2 { font-size: var(--text-base); }
+    .layout-header .theme-toggle span { display: none; }
+    .layout-header .theme-toggle { padding: var(--space-2); }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -142,3 +142,6 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
 
+# Local tests stay untracked until the user explicitly changes this preference.
+/server/test/
+

@@ -36,13 +36,13 @@ export default function HealthCheck() {
     return (
         <main style={{ maxWidth: 480, margin: "80px auto", padding: "0 24px" }}>
             <h1 style={{ fontSize: 20, fontWeight: 500 }}>University Scheduling System</h1>
-            <p style={{ color: "#555" }}>Sprint 1 scaffold — connectivity check</p>
+            <p style={{ color: "var(--text-secondary)" }}>Sprint 1 scaffold — connectivity check</p>
 
             <div
                 style={{
                     marginTop: 24,
                     padding: 16,
-                    border: "1px solid #ddd",
+                    border: "1px solid var(--border-strong)",
                     borderRadius: 8,
                 }}
             >
@@ -70,7 +70,7 @@ export default function HealthCheck() {
                             />
                             Database status: <strong>{state.data.database}</strong>
                         </p>
-                        <p style={{ color: "#777", fontSize: 13 }}>
+                        <p style={{ color: "var(--text-secondary)", fontSize: 13 }}>
                             Checked at {new Date(state.data.timestamp).toLocaleTimeString()}
                         </p>
                     </>

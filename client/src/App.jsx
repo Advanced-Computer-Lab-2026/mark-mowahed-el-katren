@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { ThemeToggle } from "./theme/ThemeContext.jsx";
 import Layout from "./components/Layout";
 import { useAuth } from "./auth/AuthContext.jsx";
 import { getRoleHome } from "./auth/roleHome.js";
@@ -29,6 +30,7 @@ import StudentDirectoryPage from "./pages/StudentDirectoryPage.jsx";
 import StudentDetailsPage from "./pages/StudentDetailsPage.jsx";
 import AdvisingStudentsPage from "./pages/AdvisingStudentsPage.jsx";
 import AdvisingStudentDetailPage from "./pages/AdvisingStudentDetailPage.jsx";
+import ExtraHoursRequestsPage from "./pages/ExtraHoursRequestsPage.jsx";
 
 function HomeRedirect() {
     const { user } = useAuth();
@@ -36,7 +38,10 @@ function HomeRedirect() {
 }
 
 export default function App() {
+    const location = useLocation();
     return (
+        <>
+        {["/login", "/forgot-password", "/health"].includes(location.pathname) && <div className="public-theme-control"><ThemeToggle /></div>}
         <Routes>
             <Route element={<PublicOnlyRoute />}>
                 <Route path="/login" element={<LoginPage />} />
@@ -66,6 +71,9 @@ export default function App() {
                         <Route path="/advisor" element={<AdvisorDashboard />} />
                         <Route path="/advisor/students" element={<AdvisingStudentsPage />} />
                         <Route path="/advisor/students/:id" element={<AdvisingStudentDetailPage />} />
+                        <Route path="/advisor/extra-hours" element={<ExtraHoursRequestsPage />} />
+                        <Route path="/advisor/extra-hours/new" element={<ExtraHoursRequestsPage createMode />} />
+                        <Route path="/advisor/extra-hours/:requestId" element={<ExtraHoursRequestsPage />} />
                     </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={["coordinator"]} />}>
@@ -73,6 +81,8 @@ export default function App() {
                         <Route path="/coordinator/advisors" element={<ManageAdvisorsPage />} />
                         <Route path="/coordinator/advisor-assignments" element={<AssignAdvisorsPage />} />
                         <Route path="/coordinator/schedule-groups" element={<ScheduleGroupsPage />} />
+                        <Route path="/coordinator/extra-hours" element={<ExtraHoursRequestsPage />} />
+                        <Route path="/coordinator/extra-hours/:requestId" element={<ExtraHoursRequestsPage />} />
                     </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={["coordinator", "administrator"]} />}>
@@ -100,5 +110,6 @@ export default function App() {
 
             <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </>
     );
 }

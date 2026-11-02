@@ -60,8 +60,8 @@ export default function CoordinatorDashboard() {
 
                 <h3 style={{ marginBottom: "15px" }}>Assign Normal Student to Schedule Group (Req 30)</h3>
 
-                {message && <div style={{ padding: "10px", backgroundColor: "#e6fffa", color: "#047481", borderRadius: "4px", marginBottom: "15px" }}>{message}</div>}
-                {error && <div style={{ padding: "10px", backgroundColor: "#fff5f5", color: "#c53030", borderRadius: "4px", marginBottom: "15px" }}>{error}</div>}
+                {message && <div style={{ padding: "10px", backgroundColor: "var(--success-soft)", color: "var(--success)", borderRadius: "4px", marginBottom: "15px" }}>{message}</div>}
+                {error && <div style={{ padding: "10px", backgroundColor: "var(--danger-soft)", color: "var(--danger)", borderRadius: "4px", marginBottom: "15px" }}>{error}</div>}
 
                 <form onSubmit={handleAssign} style={{ display: "flex", flexDirection: "column", gap: "15px" }}>
                     <div>
@@ -71,7 +71,7 @@ export default function CoordinatorDashboard() {
                             className="form-control"
                             value={studentId}
                             onChange={(e) => setStudentId(e.target.value)}
-                            style={{ width: "100%", padding: "10px", borderRadius: "4px", border: "1px solid #ddd" }}
+                            style={{ width: "100%", padding: "10px", borderRadius: "4px", border: "1px solid var(--border-strong)" }}
                         >
                             <option value="">Select a student...</option>
                             {students.map((s) => (
@@ -88,7 +88,7 @@ export default function CoordinatorDashboard() {
                             className="form-control"
                             value={scheduleGroupId}
                             onChange={(e) => setScheduleGroupId(e.target.value)}
-                            style={{ width: "100%", padding: "10px", borderRadius: "4px", border: "1px solid #ddd" }}
+                            style={{ width: "100%", padding: "10px", borderRadius: "4px", border: "1px solid var(--border-strong)" }}
                         >
                             <option value="">Select a group...</option>
                             {groups.map((g) => (

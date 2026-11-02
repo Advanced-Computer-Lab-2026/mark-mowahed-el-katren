@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { ArrowLeft, Calendar, ClipboardList, GraduationCap } from "lucide-react";
 import axiosClient from "../api/axiosClient.js";
+import { useAuth } from "../auth/AuthContext.jsx";
 import {
     REQUEST_TYPE_LABELS,
     SCHEDULE_STATUS_LABELS,
@@ -28,6 +29,7 @@ function Facts({ items }) {
 
 export default function AdvisingStudentDetailPage() {
     const { id } = useParams();
+    const { user } = useAuth();
     const location = useLocation();
     const backTo = `/advisor/students${location.state?.from ?? ""}`;
     const [student, setStudent] = useState(null);
@@ -227,6 +229,7 @@ export default function AdvisingStudentDetailPage() {
             </div>
 
             <div className="advising-links">
+                {student.isActive && user.inAdvisingSystem && String(student.advisor?._id) === String(user._id) && <Link className="btn btn-outline-primary" to={`/advisor/extra-hours/new?studentId=${student._id}`}><ClipboardList size={16} /> Request extra hours</Link>}
                 <Link className="btn btn-outline-primary" to={`/staff/academic-history/${student._id}`}><GraduationCap size={16} /> Academic history</Link>
                 <Link className="btn btn-outline-primary" to={`/staff/student-preferences/${student._id}`}><ClipboardList size={16} /> Scheduling preferences</Link>
                 <Link className="btn btn-outline-primary" to={`/staff/student-schedules/${student._id}`}><Calendar size={16} /> Weekly schedule</Link>

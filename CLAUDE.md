@@ -1,10 +1,13 @@
 # CLAUDE.md: University Scheduling System (GUC / MET)
 
 > Purpose: give any AI agent or new chat the full project context so it does NOT need to re-read the whole repo.
-> Status snapshot: A hard Sprint 1 API test pass using isolated temporary records was completed on 2026-10-11; the exact coverage, limitations and gaps are in section 18. No application code was changed during that pass, neither destructive seed was run, and every temporary database fixture was cleaned and checked. The evaluator-counted seed data is close to the workbook contract: 10 advising students with CS/DMET majors, exactly 5 advisors, 1 coordinator, 1 administrator, 65 unique valid curriculum courses and 10 electives. The course seed's offering seasons are assumptions (odd recommended semesters = Winter, even = Spring; electives = Spring), not values stated in the curriculum sheet; it creates terms but no offerings/groups/schedules. Important confirmed gaps: Req 25 accepts cross-offering timetable conflicts; Req 49 has no schedule print/download action; Req 54 omits required history fields; Req 58 has no schedule-drafting workflow; Req 128 valid import is blocked on the connected standalone MongoDB because transactions are unavailable. Advisor email testing used development Ethereal delivery and does not establish delivery to real GUC inboxes.
-> Auth still has no sign-up; reset OTPs are hashed, single-use, expire after 10 minutes, allow five attempts and have a 60-second resend cooldown. `/api/auth/me` returns the advising student's populated advisor and each student's latest schedule status. See section 18 before treating any Sprint 1 requirement as fully verified.
+> Current Sprint: **SPRINT 2 (Kickoff 2026-11-02)**. Active work is on branch `Feature/Extra-requests-and-financial-management`.
+> **Role & Responsibility:** Current developer is **Member 6: Extra-Hours Requests & Financial Management**, responsible for requirements: **72, 83, 85, 87, 90, 96, 97, 100, 102** (9 requirements, 24 marks).
+> See **Section 19** for the official Sprint 2 team distribution (10 members, 82 requirements, 220 marks) and **Section 20** for Member 6's complete architecture, data models, business rules, API specifications, frontend blueprints, and cross-member contracts.
+> Sprint 1 Status snapshot: A hard Sprint 1 API test pass using isolated temporary records was completed on 2026-10-11 (Section 18). All Sprint 1 baseline models (User, Course, AcademicTerm, CourseOffering, ScheduleGroup, StudentSchedule, Notification, SchedulingPreference, Transcript, WalletTransaction, OverrideRequest) are established in `server/src/models/`.
 > Keep this file updated at the end of every step (see "How to maintain this file" at the bottom).
-> Keep this file updated at the end of every step (see "How to maintain this file" at the bottom).
+> **User preference — local tests:** Keep the entire `server/test/` folder in `.gitignore` and keep new test folders local/untracked by default until the user explicitly says otherwise. Tests may still be created and run locally. Do not force-add them to Git or remove their ignore rules without that direction. Existing package test commands refer to local files that will not accompany a fresh clone.
+> **UI/UX direction (2026-11-02):** Section 24 is the shared Sprint 2 UI/UX rulebook. The TA requested light/dark mode across the application and contextual dialogs instead of permanent forms/panels. Section 24 supersedes older light-only styling guidance. Preserve existing functionality and authorization while improving the UI.
 
 ---
 
@@ -1011,3 +1014,490 @@ This was a mutation-backed API test pass against the connected development datab
 - **Build/runtime:** existing client production build and backend syntax checks had passed before this mutation pass; live API and database were responsive. This session did not rerun the client build because application code was unchanged.
 
 Treat older "pending verification" statements in sections 3, 8.3 and 10 as superseded only where this snapshot explicitly records API test evidence. The confirmed gaps and partials above remain open; do not report Sprint 1 as fully passed.
+
+---
+
+## 19. Sprint 2 — Final Member Assignments & Overview
+
+Sprint 2 transitions the university scheduling platform into active advising operations, extra-credit workflows, financial settlements, graduation planning, and swap management. It covers **82 functional requirements** worth **220 marks**, distributed across **10 members**:
+
+| Member (Main Responsibility) | Assigned Requirements | Count | Marks |
+|---|---|---|---|
+| **1 — Advising & Schedule Validation** | 24, 38, 39, 62, 70, 74, 75, 79 | 8 | 22 |
+| **2 — Mandatory Courses & Removal Requests** | 59, 60, 63, 64, 65, 66, 67, 68 | 8 | 19 |
+| **3 — Slot Assignment & Schedule Review** | 76, 77, 78, 80, 82 | 5 | 20 |
+| **4 — Schedule Swaps & Coordinator Dashboard** | 35, 37, 118, 119, 122, 124, 125, 126 | 8 | 22 |
+| **5 — Notifications & Request History** | 36, 84, 95, 117, 120, 121, 123 | 7 | 19 |
+| **6 — Extra-Hours Requests & Financial Management (USER)** | **72, 83, 85, 87, 90, 96, 97, 100, 102** | **9** | **24** |
+| **7 — Advisor Slot Changes & Comparisons** | 41, 42, 43, 44, 45, 46, 47, 48 | 8 | 24 |
+| **8 — Electives, Schedule Processing & Exit Exams** | 40, 69, 71, 73, 81, 92, 103, 108, 115 | 9 | 22 |
+| **9 — Payments, Receipts & Financial Reports** | 86, 88, 91, 93, 94, 98, 99, 101, 127 | 9 | 24 |
+| **10 — Graduation Plans & Calendar Integration** | 104, 105, 106, 107, 109, 110, 111, 112, 113, 114, 116 | 11 | 24 |
+| **Total** | | **82** | **220** |
+
+---
+
+## 20. Member 6 — Extra-Hours Requests & Financial Management (Comprehensive Specification)
+
+> **UI/UX revision (2026-11-02):** Phases 0–3 have been revisited under the TA's theme/dialog direction. Member 6 request screens now use a compact queue with route-addressable dialogs, and draft removal uses shared confirmation. Global light/dark mode covers the shell, public auth screens and semantic-token consumers. Section 24 supersedes older permanent-form and light-only UI descriptions; API/domain behavior and the pending graduation integration are unchanged.
+>
+> **Phase 3 update (2026-11-02):** Advisor submission/withdrawal and coordinator student-ID search/decisions are implemented with API, UI, audit and post-save notifications. See section 23 and [contract section 13](docs/extra-hours-contract.md#13-phase-3--request-workflows-ui-and-verified-behavior). Phase 1–3 regression tests, production client build and headless browser workflow verification passed. Approval still grants no active hours/courses. Settlement/history, financial reversal and real graduation assessment remain pending. Earlier phase snapshots below are historical where superseded.
+>
+> **Phase 2 update (2026-11-02):** ExtraHoursRequest and the read-only eligibility/pricing service are implemented and tested (section 22 and [contract section 12](docs/extra-hours-contract.md#12-phase-2--request-model-and-eligibilitypricing)). Chargeable extra hours are separate from full course hours; one unresolved request per student/term is indexed. Real graduation-within-one-year assessment is still unavailable: requests above the normal cumulative +3 require verified academic-service evidence. No request HTTP/UI workflow or payment feature exists yet. This update supersedes the earlier snapshots and schema sketches below.
+>
+> **Phase 1 update (2026-11-02):** Requirement 72 API and UI are implemented. The user directed Member 6 to implement first, without waiting for teammates. See [contract section 11](docs/extra-hours-contract.md#11-phase-1-implementation-decisions-and-verification) for established mandatory/capacity policy, endpoint/DTO, verification and integration limits. The Phase 0 snapshot below is historical; application work has now started. Request/pricing/payment features remain unimplemented.
+>
+> **Phase 0 update (2026-11-02):** Read [the extra-hours integration contract](docs/extra-hours-contract.md) before implementing this section. It supersedes conflicting design proposals below. The contract was prepared from the requirements spreadsheet and current source; teammate agreement and runtime implementation are still pending. User approval covered preparing Phase 0, not acceptance on behalf of other members.
+>
+> Key corrections: Req 90 records the student's choice; Member 8's Req 92 confirms deferral, links the next installment and activates hours/courses. Req 91 payment/activation belongs to Member 9. Proposed shared services must coordinate activation/reversal atomically and retain request-level provenance. Do not infer graduation within one year from semester alone or implement full-course pricing before the chargeable-hours rule is agreed. The contract lists D1–D10 open decisions, service/record interfaces, access rules, query semantics and ownership. Existing section 20 schemas/endpoints remain sketches, not implemented features. Phase 0 changed documentation only; no new collections, endpoints or seed data exist.
+
+* **Git Branch:** `Feature/Extra-requests-and-financial-management`
+* **Assigned Requirements:** 72, 83, 85, 87, 90, 96, 97, 100, 102 (9 requirements, 24 marks)
+* **Core Domains:**
+  1. Advising Draft Schedule Course Removal (Non-Mandatory Courses)
+  2. Extra-Hours Request Lifecycle (Advisor Request -> Coordinator Search & Approval/Rejection -> Advisor Withdrawal)
+  3. Student Settlement & Payment Choice (Pay Now vs Next University Installment)
+  4. Extra-Hours Financial Ledger, Filtering, Cancellation & Wallet Refunds
+
+---
+
+### 20.1 Granular Requirement Specifications
+
+| Req | Stakeholder | Action / Requirement | Depends On | Marks | Critical Advising & Business Rules |
+|---|---|---|---|---|---|
+| **72** | Advisor / Coordinator | Remove a non-mandatory course from an advising student's draft schedule | 61 | 4 | Allows removing elective or eligible non-mandatory courses from a draft schedule (`StudentSchedule`). **MUST NOT** remove mandatory courses (failed/unattended courses from Req 61); attempting to remove a mandatory course via this action must be rejected with 400 (mandatory courses require formal Coordinator-approved removal requests per Req 64-69). |
+| **83** | Advisor | Request extra credit hours for an advising student and specify the courses and requested hours | 72 | 2 | **Eligibility Rules:**<br>1. **Probation students CANNOT receive extra hours** (GPA >= 3.70 on GUC scale, `academicStanding === "Probation"`).<br>2. **Other students may not exceed 34 total hours** (`currentAllowance + requestedHours <= 34`).<br>3. **Student not graduating within 1 year:** may add **at most three (3) hours** above standard allowance.<br>4. **Student graduating within 1 year:** may add hours **up to the 34-hour maximum**.<br>**Pricing Rules:**<br>- **Repeated-course hours:** **EGP 1,000 / hour**.<br>- **New-course hours:** **EGP 800 / hour**.<br>Must store itemized courses, hours, rate per hour, and total calculated cost. |
+| **85** | Coordinator | Search extra-hours requests using a student ID | 83 | 2 | Allows searching extra-hours requests by `studentId` (e.g. `"64-12345"`, case-insensitive substring/prefix match). |
+| **87** | Coordinator | Approve or reject an extra-hours request and provide a response note | 83 | 2 | Coordinator reviews the request, verifies eligibility and itemized cost, and submits decision with required `responseNote`.<br>**CRITICAL ADVISING RULE:** *"Approval alone does NOT activate the extra hours or add the courses to the usable schedule."* Status transitions to `awaiting_payment_choice`. |
+| **90** | Advising Student | Choose to pay an approved extra-hours request now or add its amount to my next university installment | 87 | 2 | The request remains `awaiting_payment_choice` until student selects settlement option.<br>- Option A: `pay_now` (proceeds to payment settlement via wallet or gateway).<br>- Option B: `deferred_installment` (adds outstanding charge to next installment ledger and immediately activates extra hours into schedule). |
+| **96** | Advisor | Withdraw an extra-hours request before Coordinator approval | 90 | 2 | Only requests with status `pending` can be withdrawn.<br>**Rule:** An approved, rejected, paid or deferred request **cannot** be withdrawn. (Approved requests use the cancellation or refund flow, Req 102). |
+| **97** | Advising Student | View my extra-hours payment and deferred-charge history including each record's settlement option and status | 90 | 2 | Student views personalized extra-hours financial ledger: amount, settlement option (`pay_now` or `deferred_installment`), transaction or deferred reference code, timestamp, and status (`paid`, `deferred`, `cancelled`, `refunded`). |
+| **100** | Coordinator / Administrator | Filter extra-hours financial records by date, settlement option and status | 97 | 4 | Central financial reporting view with combinable filters: date range (`startDate`, `endDate`), `settlementOption` (`pay_now`, `deferred_installment`), and `status` (`paid`, `deferred`, `cancelled`, `refunded`), with pagination and sorting. |
+| **102** | Coordinator / Administrator | Refund a paid extra-hours charge or cancel an unpaid deferred charge for an eligible cancelled request | 100 | 4 | **Reversal Rules:**<br>1. **Paid charge:** Refunded to student's wallet (`student.walletBalance += amount`). Creates `WalletTransaction` with type `refund_credit`. **Cannot be refunded twice!**<br>2. **Unpaid deferred charge:** Removed from the next installment without crediting the wallet.<br>3. **Universal revocation:** In both cases, revoke the related extra hours and unapplied schedule additions and retain complete reversal audit history (`reversedAt`, `reversedBy`, `reversalReason`). |
+
+---
+
+### 20.2 Strict Business Logic & Calculation Formulas
+
+#### 1. Standard Credit-Hour Allowance (Req 59 Foundation)
+* Semesters 3–4: **34 credit hours**
+* Semesters 5–6: **30 credit hours**
+* Semester 7: **28 credit hours**
+* Semester 8+: **24 credit hours**
+* **Probation (GPA >= 3.70):** Standard allowance is reduced by 25% (rounded up): `allowance = Math.ceil(baseAllowance * 0.75)`. Probation students **CANNOT** receive extra hours under any circumstances.
+
+#### 2. Extra-Hours Eligibility Cap (Req 83)
+* If student is on Probation: **Strict 400 rejection** ("Probation students cannot receive extra credit hours.").
+* If student is **not graduating within one year** (more than 2 semesters remaining to complete degree requirements):
+  $$\text{extraHours} \le 3$$
+* If student is **graduating within one year** (in semester 9-10 or 2 or fewer semesters remaining):
+  $$\text{standardAllowance} + \text{extraHours} \le 34$$
+* Total hours across all cases can never exceed 34.
+
+#### 3. Itemized Course Pricing (Req 83)
+For each requested extra-hours course:
+* Check student's `Transcript` records:
+  - If course code has a prior attempt with outcome `"failed"` or `"unattended"`:
+    $$\text{ratePerHour} = \text{EGP } 1,000 \quad (\text{Repeated Course})$$
+  - If course has no prior attempt in transcripts:
+    $$\text{ratePerHour} = \text{EGP } 800 \quad (\text{New Course})$$
+* Subtotal per course:
+  $$\text{subtotal}_i = \text{course.creditHours} \times \text{ratePerHour}_i$$
+* Total request cost:
+  $$\text{totalCost} = \sum_{i} \text{subtotal}_i$$
+
+#### 4. Approval & Schedule Isolation Rule (Req 87)
+Coordinator approval does **NOT** touch `StudentSchedule.entries` or increment student usable credit hours. It purely marks the request as `awaiting_payment_choice` with the validated cost breakdown.
+
+#### 5. Settlement Option Effects (Req 90)
+* If student selects **"Pay Now"** (`pay_now`):
+  - Request status remains `awaiting_payment` until settled through wallet or gateway (Req 91, Member 9).
+* If student selects **"Add to Next Installment"** (`deferred_installment`):
+  - Request status transitions to `deferred`.
+  - Creates `ExtraHoursFinancialRecord` with `settlementOption: "deferred_installment"`, `status: "deferred"`.
+  - Immediately activates approved extra hours on the draft schedule (Req 92).
+
+#### 6. Refund & Cancellation Reversals (Req 102)
+* If financial record is `paid`:
+  - Check `isRefunded === false`.
+  - Increment student `walletBalance += amount`.
+  - Insert `WalletTransaction` (`student`, `type: "refund_credit"`, `amount`, `relatedEntityType: "request"`, `balanceAfter`).
+  - Mark financial record as `status: "refunded"`, `isRefunded: true`, `refundedAt: new Date()`, `refundedBy: req.user._id`.
+* If financial record is `deferred`:
+  - Check `status === "deferred"`.
+  - Mark financial record as `status: "cancelled"`, `isCancelled: true`, `cancelledAt: new Date()`, `cancelledBy: req.user._id`.
+  - (Does not credit student wallet balance).
+* In **both** cases:
+  - Find student's `StudentSchedule` for that term.
+  - Revoke the approved extra credit hours from the schedule.
+  - If any schedule courses/slots were added under this extra-hours approval that remain unapplied/unprocessed, remove them from the schedule entries.
+  - Update `ExtraHoursRequest` status to `refunded` or `cancelled`.
+
+---
+
+### 20.3 Data Models & Mongoose Schemas
+
+#### 1. `ExtraHoursRequest` (`server/src/models/ExtraHoursRequest.js`)
+
+```javascript
+import mongoose from "mongoose";
+
+export const EXTRA_HOURS_STATUSES = [
+    "pending",                 // Submitted by Advisor, awaiting Coordinator decision
+    "approved",                // Coordinator approved (intermediate)
+    "rejected",                // Coordinator rejected
+    "awaiting_payment_choice", // Approved; student must pick Pay Now vs Deferred
+    "awaiting_payment",        // Student chose Pay Now; awaiting wallet/gateway settlement
+    "paid",                    // Settled via wallet or payment gateway
+    "deferred",                // Student chose next installment deferral
+    "withdrawn",               // Withdrawn by Advisor before approval
+    "cancelled",               // Cancelled unpaid deferred charge
+    "refunded",                // Refunded paid charge back to wallet
+];
+
+export const SETTLEMENT_OPTIONS = ["pay_now", "deferred_installment"];
+
+const requestedCourseItemSchema = new mongoose.Schema(
+    {
+        course: { type: mongoose.Schema.Types.ObjectId, ref: "Course", required: true },
+        canonicalCode: { type: String, required: true },
+        title: { type: String, required: true },
+        creditHours: { type: Number, required: true, min: 1 },
+        isRepeated: { type: Boolean, required: true },
+        ratePerHour: { type: Number, required: true, enum: [800, 1000] },
+        costSubtotal: { type: Number, required: true, min: 0 },
+    },
+    { _id: false }
+);
+
+const extraHoursRequestSchema = new mongoose.Schema(
+    {
+        student: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
+        advisor: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
+        academicTerm: { type: mongoose.Schema.Types.ObjectId, ref: "AcademicTerm", required: true, index: true },
+        requestedCourses: { type: [requestedCourseItemSchema], required: true },
+        totalCreditHours: { type: Number, required: true, min: 1 },
+        totalCost: { type: Number, required: true, min: 0 },
+        reason: { type: String, required: true, trim: true, maxlength: 1000 },
+        status: { type: String, enum: EXTRA_HOURS_STATUSES, default: "pending", index: true },
+        coordinatorDecision: {
+            decidedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+            decision: { type: String, enum: ["approved", "rejected"], default: null },
+            responseNote: { type: String, trim: true, maxlength: 1000, default: null },
+            decidedAt: { type: Date, default: null },
+        },
+        settlementOption: { type: String, enum: [...SETTLEMENT_OPTIONS, null], default: null },
+        settlementSelectedAt: { type: Date, default: null },
+        withdrawnAt: { type: Date, default: null },
+        withdrawnBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    },
+    { timestamps: true }
+);
+
+extraHoursRequestSchema.index({ student: 1, academicTerm: 1, status: 1 });
+export default mongoose.model("ExtraHoursRequest", extraHoursRequestSchema);
+```
+
+#### 2. `ExtraHoursFinancialRecord` (`server/src/models/ExtraHoursFinancialRecord.js`)
+
+```javascript
+import mongoose from "mongoose";
+
+export const FINANCIAL_RECORD_STATUSES = ["paid", "deferred", "cancelled", "refunded"];
+
+const extraHoursFinancialRecordSchema = new mongoose.Schema(
+    {
+        student: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
+        request: { type: mongoose.Schema.Types.ObjectId, ref: "ExtraHoursRequest", required: true, index: true },
+        academicTerm: { type: mongoose.Schema.Types.ObjectId, ref: "AcademicTerm", required: true, index: true },
+        amount: { type: Number, required: true, min: 0.01 },
+        settlementOption: { type: String, enum: ["pay_now", "deferred_installment"], required: true },
+        paymentMethod: { type: String, enum: ["wallet", "gateway", "installment_ledger", null], default: null },
+        transactionReference: { type: String, required: true, unique: true, trim: true },
+        status: { type: String, enum: FINANCIAL_RECORD_STATUSES, required: true, index: true },
+        paidAt: { type: Date, default: null },
+        deferredAt: { type: Date, default: null },
+        // Reversal / Refund tracking (Req 102)
+        isRefunded: { type: Boolean, default: false },
+        refundedAt: { type: Date, default: null },
+        refundedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+        refundWalletTransaction: { type: mongoose.Schema.Types.ObjectId, ref: "WalletTransaction", default: null },
+        isCancelled: { type: Boolean, default: false },
+        cancelledAt: { type: Date, default: null },
+        cancelledBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+        reversalReason: { type: String, trim: true, maxlength: 500, default: null },
+    },
+    { timestamps: true }
+);
+
+extraHoursFinancialRecordSchema.index({ createdAt: -1, settlementOption: 1, status: 1 });
+export default mongoose.model("ExtraHoursFinancialRecord", extraHoursFinancialRecordSchema);
+```
+
+---
+
+### 20.4 State Transitions & Workflow Status Integration
+
+```
+                 [ Advisor Submits Request (Req 83) ]
+                                 │
+                                 ▼
+                             (pending)
+                             /            [Advisor Withdraws (Req 96)]     \ [Coordinator Decides (Req 87)]
+                     │                 │
+                     ▼                 ├───> (rejected) [with responseNote]
+                (withdrawn)            │
+                                       ▼
+                          (awaiting_payment_choice)
+                                       │
+                 [ Student Chooses Settlement (Req 90) ]
+                                 /                    (pay_now)      /     \    (deferred_installment)
+                               ▼       ▼
+                       (awaiting_payment)   (deferred) ──> [Activated in Schedule]
+                               │                             │
+                     [Member 9 Settles (Req 91)]             │
+                               │                             │
+                               ▼                             │ [Coordinator/Admin
+                             (paid)                          │  Reversal (Req 102)]
+                               │                             │
+                     [Coordinator/Admin                      ▼
+                      Refund (Req 102)]                 (cancelled)
+                               │
+                               ▼
+                           (refunded)
+```
+
+#### Updating `server/src/utils/workflowStatus.js`
+When calculating `deriveWorkflowStatus`:
+1. If student has an extra-hours request in `pending`:
+   - `workflowStatus`: `"Pending Approval"`
+   - `blockingStep`: `"Coordinator decision on extra credit hours request"`
+2. If student has an extra-hours request in `awaiting_payment_choice`:
+   - `workflowStatus`: `"Awaiting Payment Choice"`
+   - `blockingStep`: `"Student must choose Pay Now or Next Installment settlement"`
+3. If student has an extra-hours request in `deferred`:
+   - `workflowStatus`: `"Deferred to Next Installment"`
+   - `blockingStep`: `"None"`
+
+---
+
+### 20.5 API Endpoints Specification
+
+| Method | Route | RBAC Guard | Req | Description & Body |
+|---|---|---|---|---|
+| `DELETE` | `/api/schedules/advising/:studentId/courses/:offeringId` | Advisor, Coordinator | **72** | Remove non-mandatory course from draft schedule. Rejects if course is mandatory (400). |
+| `POST` | `/api/extra-hours/requests` | Advisor | **83** | Request extra hours for an advising student.<br>Body: `{ studentId, academicTermId, courseIds: [...], reason }`. Verifies probation, 34-hr limit, 1-yr graduation status, and calculates itemized rates. |
+| `GET` | `/api/extra-hours/requests` | Coordinator, Administrator, Advisor | **84, 85** | List extra-hours requests. Query params: `?studentId=` (Req 85 search), `?status=`, `?term=`. |
+| `GET` | `/api/extra-hours/requests/:id` | Advisor, Coordinator, Administrator, Advising Student | **84** | Get single extra-hours request details with itemized courses and cost calculation. |
+| `PUT` | `/api/extra-hours/requests/:id/decision` | Coordinator | **87** | Approve or reject request.<br>Body: `{ action: "approve" | "reject", responseNote: "..." }`. Approval sets `awaiting_payment_choice`. |
+| `POST` | `/api/extra-hours/requests/:id/settlement-choice` | Advising Student | **90** | Choose settlement option.<br>Body: `{ choice: "pay_now" | "deferred_installment" }`. Must be `awaiting_payment_choice`. |
+| `POST` | `/api/extra-hours/requests/:id/withdraw` | Advisor | **96** | Withdraw request before Coordinator approval. Allowed only when `status === "pending"`. |
+| `GET` | `/api/extra-hours/financial-records/me` | Advising Student | **97** | View student's own payment and deferred-charge history. |
+| `GET` | `/api/extra-hours/financial-records` | Coordinator, Administrator | **100** | Filter financial records.<br>Query params: `?startDate=&endDate=&settlementOption=&status=&page=&limit=`. |
+| `POST` | `/api/extra-hours/financial-records/:id/reverse` | Coordinator, Administrator | **102** | Reverse financial charge.<br>Body: `{ reason: "..." }`. Refunds paid charge to wallet once, or cancels unpaid deferred charge. Revokes extra hours and unapplied schedule additions. |
+
+---
+
+### 20.6 Frontend UI Specifications
+
+1. **Draft Schedule Course Removal (Req 72):**
+   - On draft schedule editor (`/staff/student-schedules/:studentId` or advisor drafting view), courses display tags: `[Mandatory]` or `[Elective / Non-Mandatory]`.
+   - Non-mandatory courses render a red "Remove from Draft" button (`DELETE /api/schedules/advising/:studentId/courses/:offeringId`).
+   - Mandatory courses disable the direct remove button and provide a link to "Request Mandatory Course Removal".
+
+2. **Extra-Hours Request Modal (Req 83, 96):**
+   - Advisor opens "Request Extra Hours" on advising student profile.
+   - Shows live validation: checks student GPA (alerts if on probation), displays standard allowance vs current hours.
+   - Course multi-select: displays itemized table calculating whether each course is `Repeated (EGP 1,000/hr)` or `New (EGP 800/hr)` with live subtotal and total cost.
+   - Pending requests show a "Withdraw Request" button for the Advisor (Req 96).
+
+3. **Coordinator Extra-Hours Review Dashboard (Req 85, 87):**
+   - Located at `/coordinator/extra-hours` (sidebar link for Coordinator).
+   - Search bar by `Student ID` (Req 85) with instant filter.
+   - Request review card/modal: shows student details, requested courses, itemized rates, total cost, reason.
+   - Response note input + Approve / Reject buttons (Req 87).
+
+4. **Advising Student Settlement Choice & History (Req 90, 97):**
+   - When an approved request exists, student dashboard displays prominent banner: *"Extra-Hours Approved — Action Required: Choose Payment Option"*.
+   - Settlement Choice Modal (Req 90):
+     - Card A: **Pay Now** (Wallet / Card Gateway).
+     - Card B: **Add to Next University Installment** (Deferred Charge).
+   - Extra-Hours Financial History view on `/student/wallet` or `/student/extra-hours-history` (Req 97).
+
+5. **Coordinator / Administrator Financial Management (Req 100, 102):**
+   - Located at `/staff/extra-hours-financials` (Coordinator & Admin).
+   - Filter bar: Date range picker (`Start Date` to `End Date`), Settlement Option dropdown, Status dropdown (`paid`, `deferred`, `cancelled`, `refunded`).
+   - Action buttons on rows:
+     - For `paid`: "Issue Wallet Refund" -> modal confirmation -> credits wallet and revokes extra hours.
+     - For `deferred`: "Cancel Deferred Charge" -> modal confirmation -> cancels charge and revokes extra hours.
+     - Once reversed, button is disabled with tag `Refunded` or `Cancelled`.
+
+---
+
+### 20.7 Cross-Member Interface Contracts
+
+* **Member 1 & 3 (Schedules & Slots):** Member 6 modifies `StudentSchedule` draft entries for Req 72, and adjusts credit hour allowances upon deferred confirmation (Req 90) or reversal (Req 102).
+* **Member 2 (Mandatory Courses):** Member 6 relies on transcript failed/unattended outcomes to ensure Req 72 never removes mandatory courses.
+* **Member 5 (Notifications & History):** Member 6 calls `notifyUser` when requests are submitted (notifying Coordinator), decided (notifying Student & Advisor), withdrawn, or reversed.
+* **Member 8 (Schedule Processing):** Hours approved and settled via Member 6 enable Member 8 to process the schedule without exceeding allowance errors.
+* **Member 9 (Payments & Receipts):** Member 6 handles student settlement choice (Req 90) and financial record filtering/reversals (Req 100, 102). When student selects "Pay Now", Member 9 handles actual payment execution (Req 91) and receipt generation (Req 94).
+
+---
+
+### 20.8 Implementation Roadmap (Vertical Slices)
+
+**Current progress:** Phases 1–3 implemented and tested (sections 21–23), including browser verification of Phase 3. Next is Phase 4 student settlement choice/history and global workflow integration; actual graduation assessment remains pending. Build remaining features with their UI in each slice. Teammate confirmation is not a prerequisite under the user's latest direction.
+
+* **Step 1: Core Models & Calculations**
+  - Create `server/src/models/ExtraHoursRequest.js` and `server/src/models/ExtraHoursFinancialRecord.js`.
+  - Implement calculation helper `calculateExtraHoursEligibilityAndPricing({ student, courses, academicTerm })` validating probation, 34-hr limit, graduation timeframe, and repeated vs new course rates.
+* **Step 2: Advisor & Coordinator Request Workflows (Reqs 72, 83, 85, 87, 96)**
+  - Implement `removeNonMandatoryCourse` in schedule controller (Req 72).
+  - Implement `createExtraHoursRequest` (Req 83).
+  - Implement `listAndSearchExtraHoursRequests` (Req 85).
+  - Implement `decideExtraHoursRequest` (Req 87).
+  - Implement `withdrawExtraHoursRequest` (Req 96).
+* **Step 3: Student Settlement Choice & History (Reqs 90, 97)**
+  - Implement `chooseSettlementOption` (Req 90).
+  - Implement `getMyExtraHoursFinancialRecords` (Req 97).
+  - Update `deriveWorkflowStatus` in `server/src/utils/workflowStatus.js`.
+* **Step 4: Financial Management, Filtering, Refunds & Cancellations (Reqs 100, 102)**
+  - Implement `listFinancialRecords` with date, settlement option, and status filters (Req 100).
+  - Implement `reverseFinancialRecord` with wallet refund or deferred charge cancellation and hours revocation (Req 102).
+* **Step 5: Frontend UI & Verification**
+  - Build UI views for Advisor, Coordinator, Student, and Financial Management.
+  - Test complete lifecycle end-to-end against database records.
+
+## 21. Member 6 — Phase 1 / Requirement 72 implementation (2026-11-02)
+
+- **Backend:** `DELETE /api/schedules/advising/:studentId/courses/:offeringId?academicTermId=...&version=...` in existing schedules route/controller. Assigned in-system advisor or coordinator only, active advising student, selected-term advising draft only. Mandatory removal returns 400; stale/non-draft returns 409. The term is required; optional version is always supplied by the UI.
+- **Consistency:** conditional single-document removal matches __v and exact entries, then increments __v. No draft seats are reserved by the current advising seed, so removal does not change capacity. Later slot writers must preserve/document this policy or introduce explicit reservation provenance.
+- **Services/layout additions:** `services/academicOutcomes.js` extracts shared outcome ordering from `academicHistory.js`; `services/mandatoryCourses.js` owns transcript-based mandatory decisions as of the selected term. Existing academic-history consumers reuse the ordering helper. Approved mandatory-removal decisions have no model yet and must integrate with this helper later.
+- **Staff response/UI:** staff schedule GET and removal response include `courses`, `totalCreditHours`, `canEditDraft`, and `version`. `StaffStudentSchedulePage.jsx`/CSS display course tags/hours, Remove with confirmation/Cancel, disabled save state, success/error feedback and refreshed calendar. Optional academicTermId page query is supported. Administrators remain read-only. Existing student-own schedule and PDF behavior is unchanged.
+- **Models/seed:** no application schema, collection, field or seed changes. ExtraHoursRequest/FinancialRecord are still only proposed.
+- **Verification:** backend syntax checks passed. `npm.cmd run test:req72` in server passed 11 scenario subtests (12 tests counting parent) through real HTTP/JWT/Mongoose using isolated temporary fixture records in a unique test database. Includes simultaneous writes, stale versions, mandatory outcomes, permissions, selected-term isolation, capacity preservation, empty drafts and legacy versions. Client `npm.cmd run build` passed. Browser interaction remains unverified.
+- **Test location:** `server/test/draftCourseRemoval.test.js`; server package script `test:req72`. Requires the configured MongoDB server; overrides the database name to `req72_test_*`, cleans fixture documents, and never seeds/wipes the configured application database. Empty test collections may remain.
+- **Remaining integration limits:** approved mandatory removals and processing/reservation workflows belong to later work; simultaneous changes in other collections (transcript/advisor assignment) are not transactionally locked by this standalone-compatible action. See contract section 11 before integrating those writers.
+- **Next phase:** request model plus eligibility/pricing helper, then submission/search/decision/withdrawal. No teammate confirmation gate.
+
+## 22. Member 6 — Phase 2 request model and calculations (2026-11-02)
+
+- **New model/layout:** `server/src/models/ExtraHoursRequest.js`; states include pending, awaiting_payment_choice, awaiting_payment, awaiting_deferred_confirmation, rejected, paid, deferred, withdrawn, cancelled and refunded. Approval is stored in coordinatorDecision, not a separate transient approved status. Decision/settlement/withdrawal/history fields are ready for Phase 3+ services.
+- **Item snapshots:** Course and term-specific offering IDs, code/title, full `courseCreditHours`, chargeable `requestedExtraHours`, repeated flag, hourly rate, subtotal. Request totals are `totalCourseCreditHours`, `totalExtraHours`, `totalCost` and EGP currency. This replaces the older section 20 sketch; do not copy its full-course pricing formula or ambiguous totalCreditHours field into controllers.
+- **Services:** `advisingAllowance.js` exports shared pure standard/probation allowance calculation; `extraHoursEligibility.js` loads trusted records and validates draft/offerings/major/progression/prerequisites/transcript outcomes, cumulative extra-hour limits and server pricing. Selected courses must be outside the draft. Explicit extra hours must exactly match the additional overflow after existing usable allowance. Example: draft 28 + new course 4 with standard 30 => extra 2 costing EGP 1,600.
+- **Graduation integration limit:** `graduationEligibility.js` currently returns unverified evidence; semester 9/10 never proves graduation. Normal +3 requests can proceed. Larger requests require real evidence through a trusted server resolver; tests cover that branch with an injected fixture resolver. Real curriculum/plan-based graduation assessment remains unimplemented and must be connected later.
+- **Consistency:** one unresolved request per student/term uses a partial unique index (MongoDB 6.0+; verified locally). Paid/deferred request extra hours count cumulatively; reversed and other-term records do not. Model validation protects totals/evidence and document snapshot changes; optimisticConcurrency protects saves. Later controllers must recalculate and guard draft/entitlement changes, map duplicate keys to 409, and avoid query updates to snapshots. Calculator performs reads only.
+- **Snapshot facts:** schedule ID/version, GPA/semester, base/standard allowance, selected/active-extra/projected hours, maximum cumulative extras, scoped graduation evidence, checkedAt and extra-hours-v1 rulesVersion. No new User or StudentSchedule fields.
+- **Verification:** `npm.cmd run test:extra-hours` passed 22 reported tests (20 DB scenarios, allowance test and parent) in an isolated `extra_hours_test_*` database. Tests include partial/mixed pricing, eligibility, GPA boundary, graduation evidence validation, 34-hour cap, cumulative extras, real-index duplicate insertion, snapshot integrity and concurrent saves. Changed backend syntax checks and diff whitespace checks passed. Application/evaluation seed records were not changed; test fixtures are cleaned. No Phase 2 frontend changes; prior successful frontend build retained.
+- **Scope:** no request endpoints or UI yet; no financial-record/activation model, payment execution, installment handling, or live application data migration. Phase 3 will wire submission/search/decision/withdrawal with authorization and UI. See contract section 12 for exact input/output and integration duties.
+
+## 23. Member 6 — Phase 3 request workflows (2026-11-02)
+
+- **Requirements:** 83 submission, 85 student-ID search, 87 coordinator approval/rejection with required note, 96 pending-only advisor withdrawal. Req 72 remains implemented from Phase 1. Shared list/details provide the base for Members 5/9; do not duplicate this request model/controller family.
+- **Backend/layout additions:** `services/extraHoursWorkflow.js`, `services/extraHoursOptions.js`, `services/extraHoursCourseEligibility.js`, `controllers/extraHours.controller.js`, `routes/extraHours.routes.js`; app mounts `/api/extra-hours`. Existing Phase 2 calculator reuses the extracted course eligibility check.
+- **Endpoints:** advisor GET `/options`, POST `/requests/preview`, POST `/requests`; staff GET `/requests` and scoped GET `/requests/:id`; coordinator PUT `/requests/:id/decision`; advisor POST `/requests/:id/withdraw`. Own approved student detail reads are allowed; student list access is denied. Full guards/input/output are in contract section 13.
+- **Access:** submission/preview require the assigned active in-system advisor and active advising student. Advisor list/detail scope follows current assignment. Withdrawal additionally requires the original requesting advisor. Coordinator alone decides; administrators read only. New advisors may read historical requests but cannot withdraw a previous advisor's request. Human studentId substring search is escaped and distinct from database student filters.
+- **Submission:** explicit server preview returns quote and SHA-256 facts fingerprint; submission requires reason plus that fingerprint and recalculates. Status/advisor/prices from client are ignored. Unique unresolved index conflicts become 409. Submitted event records actor/time/reason.
+- **Decision/withdrawal:** pending-only, optional client version (always provided by UI), version-checked document saves. Approval recalculates and compares stable price/eligibility/draft-version facts, retains the original snapshot, stores coordinator note/actor/time and new `coordinatorDecision.eligibilityValidatedAt`, and moves to awaiting_payment_choice. Rejection can close a stale/ineligible request. Competing or repeated actions return 409, with a single winning audit event. These operations do not mutate schedules, wallet, capacity or financial records.
+- **Notifications:** after save, submission/withdrawal notify active coordinators and decisions notify student/requesting advisor through notifyUser. Delivery failure returns notificationWarning; it cannot undo the saved action. No durable outbox/retry is implemented.
+- **Frontend/layout additions:** `pages/ExtraHoursRequestForm.jsx`, `ExtraHoursRequestsPage.jsx`, `extraHoursShared.jsx`, `ExtraHours.css`; routes `/advisor/extra-hours`, `/advisor/extra-hours/new`, `/advisor/extra-hours/:requestId`, `/coordinator/extra-hours`, `/coordinator/extra-hours/:requestId`. Advisor/coordinator sidebar links and profile/draft entry links added. Form offers assigned student/term, eligible courses and extra-hour allocation, server price preview then submit. Lists offer ID search/status/pagination; details show immutable pricing/eligibility, notes/history, guarded actions and reversible navigation. Existing design tokens reused.
+- **Verification:** 49 reported Phase 1–3 regression tests passed. Workflow suite has 15 reported tests covering real HTTP/JWT/Mongoose, ownership, search, stale preview/approval, audit and races. Client build passed. Optional browser suite passed 16 reported tests, including real headless UI preview/submit/search/approve/withdraw, mobile 390px overflow check, and no runtime exceptions. Tests use isolated databases and mocked email, never application/evaluation seeds or real recipients.
+- **Repeat:** from server, `npm.cmd run test:extra-hours-workflow`; browser pass: build client then `npm.cmd run test:extra-hours-browser` (installed Chrome, optional TEST_CHROME_PATH; required execution outside this sandbox). `test/helpers/extraHoursBrowser.js` uses CDP and redirects all API calls to the test server; no new packages/downloads. Unique temporary browser profiles/empty test collections may remain.
+- **Remaining:** Phase 4 settlement choice/history and workflow-status caller integration; Member 8 deferral/activation and Member 9 payment/receipts; real graduation assessment; later financial filtering/reversal. Revalidation reads across collections are not a transaction: future activation must establish its own atomic consistency boundary and recheck current facts before granting hours.
+
+## 24. Shared UI/UX rulebook — Sprint 2 (TA direction, 2026-11-02)
+
+The user's complete supplied guidance is preserved in [docs/ui-ux-rulebook-source.md](docs/ui-ux-rulebook-source.md). The operational rules below apply to all members' future frontend work. The provided rubric notes allocate UX 60, UI 20 and app flow/regression 20 marks; these figures are user-provided context, not independently reverified against an official rubric here. Styling recommendations are engineering choices, not additional grading criteria.
+
+### 24.1 TA priorities and design authority
+
+1. **Provide light/dark mode throughout the app**, including login/reset, every role's shell/pages, forms, tables, status messages, calendars and dialogs. Use semantic tokens and test both themes. Never add hardcoded white panels or light-only text colors.
+2. **Use contextual dialogs for temporary tasks** such as request creation, details/review, decision notes, history, withdrawals and course-removal confirmations. Do not reserve a large blank permanent form panel for a task the user has not opened. Keep the core collection/search/table visible as the main page. Keep multi-step work coherent; do not scatter unrelated popups or interrupt users unnecessarily.
+3. Reuse the application's sidebar/header and shared components. New members should follow the established implementation, not create independent themes, status vocabularies, dialog/focus behavior or navigation systems. The user directed Member 6 to implement first; teammate confirmation is not a gate.
+4. Preserve authentication, authorization, financial rules, pricing, request states and existing Sprint 1 behavior. Hiding a button never replaces backend permission checks.
+5. Use the existing React/Vite/CSS/Lucide stack. Design resources in `design/` may inform choices; the user/TA rules and actual application needs take precedence over generic generated landing-page suggestions. UI/UX Pro Max guidance was used for contrast, forms, keyboard focus and responsive checks. No new runtime packages were added.
+
+### 24.2 Information architecture — provided weight 20
+
+- Give each page a clear title and understandable purpose. Keep the primary action near the page heading or associated form footer.
+- Use the shared sidebar, header and content shell; navigation remains role-aware and concise.
+- Group related facts, keep related actions together, use tables for request/schedule/transaction/record collections, and avoid random buttons or duplicated panels.
+- Use purposeful whitespace and responsive constraints. Filters should be a compact row on desktop and a small grid on mobile; never use fixed flex bases as vertical field heights. Avoid large empty areas inside forms.
+- Keep the main queue scannable with student identity, term, hours, charge, status and explicit row actions. Detail/review/history is contextual rather than permanently filling the list page.
+
+### 24.3 Feedback and responsiveness — provided weight 5
+
+- Show loading/progress and success or recoverable error for every meaningful mutation. Disable duplicate submissions while saving.
+- Explain unavailable actions near their context; do not leave users guessing why a button is disabled. Show useful empty states and recovery/Retry controls.
+- Preserve entered data on request failure. Refresh affected rows, totals and statuses after successful actions; avoid unexplained full-page reloads and unstable layout shifts.
+- Errors must use friendly, actionable text. Do not expose raw database details or stack traces in the UI.
+
+### 24.4 Reversible navigation — provided weight 5
+
+- Every page/dialog needs Back, Close, Cancel or appropriate breadcrumbs. Never require browser Back to escape a flow.
+- Preserve queue filters/pagination when opening/closing details. Keep route-addressable request IDs and explicit term context.
+- Warn before discarding unsaved form/note values. The current shared guard covers modal close/Cancel, app navigation links and browser reload/close. Browser Back/Forward is not globally intercepted by this legacy BrowserRouter implementation; do not claim otherwise or add history hacks. Consider a deliberate router migration if comprehensive navigation blocking becomes necessary.
+- Dialogs must trap focus, make background controls inert, close with Escape when safe, and return focus to the trigger. Escape must close only the active layer; block closing while a save is in progress.
+
+### 24.5 Learnability and visibility — provided weights 5 + 5
+
+- Use university vocabulary and descriptive action labels, not vague Process/Execute buttons. Explain unusual inputs, especially full course hours versus chargeable extra hours.
+- Icons come from Lucide and need visible labels or accessible names/tooltips.
+- Reuse status labels and shared text-plus-color badges. Never communicate a status only through color.
+- Clearly communicate current location, request state, amount, and next action. Approval must explicitly say hours/courses remain inactive until settlement.
+
+### 24.6 Efficiency — provided weight 5
+
+- Keep common tasks close to their related records. Support request search by student ID, useful filters, and pagination; keep filter state in the URL.
+- Prefer one coherent contextual workflow over several unnecessary navigation steps. Reveal detailed eligibility/history on demand instead of overloading the queue.
+- Preserve previews and entered selections when reasonable; recalculate through the server when eligibility or price may have changed.
+
+### 24.7 Design for errors — provided weight 10
+
+- All forms need labelled required fields, frontend validation and server validation. Display input-specific guidance/errors adjacent to the relevant control and focus invalid inputs.
+- Guard duplicate requests, unavailable courses/slots, eligibility violations, timetable conflicts and failed settlements with specific recovery guidance.
+- Confirm course removal, withdrawal, rejection and other destructive/irreversible actions. A coordinator's note-and-confirm dialog serves as the decision confirmation; never reject immediately on a row click.
+- Preserve values when saving fails. Do not silently accept changed quotes or ignore 409 conflicts; reload the relevant record and explain what changed.
+
+### 24.8 Satisfaction and professional UI — provided weights 5 + 20
+
+- Keep the appearance calm, readable and consistent. Use a restrained navy/blue palette, semantic success/warning/danger, consistent system sans-serif, 14–16px body text, 24–30px page titles where appropriate, 4/8px-based spacing and shared 8–12px radii.
+- The supplied example colors (#15324F, #2878B5, #F5F7FA, #21805C, #C04747) are suggestions, not hard requirements. Actual colors belong in tokens.css and must have readable equivalents in both themes.
+- Use consistent button heights/variants, labelled inputs, table headers/row spacing, focus styles, hover feedback and status components.
+- Respect reduced motion. Avoid animations that clip table rows, interfere with dialogs or create layout shifts. Keep horizontal scrolling inside wide table/calendar containers, not on the whole page.
+- Test at normal zoom and desktop/tablet/mobile widths (375, 768, 1024 and 1440px are the current browser checks). Text, controls and borders must remain legible in both themes.
+
+### 24.9 Smooth app flow and regression — provided weight 20
+
+- Retest meaningful Sprint 1 flows after shared-shell/style changes: public auth, role routing, profile, schedules, student wallet and staff views. Verify permission boundaries on both frontend and backend.
+- Check an advisor request through coordinator review, the resulting updated state, and later settlement integration when implemented. Do not label yet-unimplemented payment/graduation behavior as complete.
+- Reuse the isolated test databases and mocked email transport. Never run the general destructive user seed to verify a visual change.
+
+### 24.10 Shared implementation and phase review
+
+- **Theme:** `theme/ThemeContext.jsx` wraps the app. `guc-theme` persists light/dark choice and syncs across tabs; initial preference uses the OS when no choice exists. index.html applies the preference before rendering. Header controls cover authenticated pages; public login/reset/health have the same option. tokens.css provides light/dark semantic colors and compatibility aliases for older schedule styles. Older calendar/student/coordinator/health hardcoded light colors were replaced with tokens.
+- **Dialogs:** `components/Dialog.jsx`/CSS use native dialog semantics, controlled close, focus restoration, inert background, body scroll locking, explicit close buttons, Escape handling and mobile sizing. `ConfirmDialog` is shared by course removal, withdrawal and discard warnings. `useUnsavedChanges.jsx` preserves active editing on Cancel and warns before covered navigation actions. Dialog header/footer remain visible while the body scrolls.
+- **Phase 0:** shared UI rules and contracts are now recorded here; future phases and teammates inherit them without a new approval gate.
+- **Phase 1:** course removal confirms in a dialog instead of a permanent inline confirmation block; directory search survives list/detail navigation. Schedule/calendar uses theme tokens.
+- **Phase 2:** price/allowance snapshots are presented as clear full/extra-hour columns, compact hour summaries and optional eligibility details. Allocation/required-reason guidance explains disabled preview states. Domain calculations remain unchanged.
+- **Phase 3:** compact queue and filters replace the oversized panel; request creation, detail/review, coordinator note/confirmation and history use dialogs. Row actions keep URL-addressable request IDs and filters. Form editing and failed saves retain selections/reason/notes. Shared RequestStatus badges display text plus color.
+- **New shared UI/layout files:** ThemeContext.jsx, Dialog.jsx/CSS, useUnsavedChanges.jsx. Existing ExtraHours* UI and shared base/tokens/shell were updated; no backend schema, endpoint, seed or business-rule change belongs to this visual revision.
+
+### 24.11 Frontend review checklist
+
+- [ ] Shared shell, tokens, typography and spacing.
+- [ ] Clear page title, hierarchy and primary action.
+- [ ] Responsive layout without page overflow or stretched blank filters.
+- [ ] Back/Close/Cancel and preserved list context.
+- [ ] Visible loading, save outcome and recovery.
+- [ ] Useful empty/unavailable states.
+- [ ] Frontend and backend validation; preserved values after failure.
+- [ ] Confirmation before destructive/rejection actions.
+- [ ] Shared buttons, tables, statuses and dialogs.
+- [ ] Role-aware controls and backend authorization.
+- [ ] Working UI/API/database integration.
+- [ ] Sprint 1 regression checks.
+- [ ] Light and dark themes, including dialogs/calendar/auth.
+- [ ] Keyboard focus, Escape, unsaved-change handling and reduced motion.
+
+Verification for this revision: client production build and all 49 Phase 1–3 API/calculation regression tests passed; the expanded isolated Chrome workflow passed modal creation/preview/submission, search and compact toolbar heights, theme persistence, keyboard focus/active-layer Escape, history, mobile sizing, withdrawal and Phase 1 removal. Additional dark-mode smoke checks passed for student wallet, administrator profile and public login, including returning to light mode. Light/dark queue and mobile-dialog screenshots were visually inspected in `client/.temp/ui-review/` (ignored local artifacts). No production/application fixture data or real recipients were used.

@@ -176,7 +176,7 @@ export default function StudentDashboard() {
                     </div>
                 </div>
 
-                {error && <div style={{ color: 'red', margin: '10px 0' }}>{error}</div>}
+                {error && <div style={{ color: 'var(--danger)', margin: '10px 0' }}>{error}</div>}
                 {loading && <div style={{ margin: '10px 0' }}>Loading data...</div>}
 
                 <GucCalendar
@@ -195,8 +195,8 @@ export default function StudentDashboard() {
                             <span className="muted">Total Credits</span>
                             <span className="font-medium">{totalCredits}</span>
                         </div>
-                        <div className="registered-courses-list" style={{ marginBottom: '15px', borderTop: '1px solid #eee', paddingTop: '10px' }}>
-                            <h5 style={{ fontSize: '12px', color: '#666', textTransform: 'uppercase', marginBottom: '8px' }}>Registered Courses</h5>
+                        <div className="registered-courses-list" style={{ marginBottom: '15px', borderTop: '1px solid var(--border-subtle)', paddingTop: '10px' }}>
+                            <h5 style={{ fontSize: '12px', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '8px' }}>Registered Courses</h5>
                             {myCourses.length === 0 ? <p className="muted text-sm">No courses registered yet.</p> : null}
                             {myCourses.map(c => (
                                 <div key={c.courseId} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '4px' }}>
@@ -239,9 +239,9 @@ export default function StudentDashboard() {
                     <div className="panel-content">
                         {myOverrides.length === 0 ? <p className="muted text-sm">No pending overrides.</p> : null}
                         {myOverrides.map(ovr => (
-                            <div key={ovr._id} className="override-item" style={{ marginBottom: '10px', paddingBottom: '10px', borderBottom: '1px solid #eee' }}>
+                            <div key={ovr._id} className="override-item" style={{ marginBottom: '10px', paddingBottom: '10px', borderBottom: '1px solid var(--border-subtle)' }}>
                                 <div className="override-title" style={{ fontWeight: 500 }}>{ovr.course?.canonicalCode}</div>
-                                <div style={{ fontSize: '12px', color: '#666' }}>{ovr.type} override</div>
+                                <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{ovr.type} override</div>
                                 <span className={`badge ${ovr.status === 'approved' ? 'badge-success' : ovr.status === 'rejected' ? 'badge-danger' : 'badge-warning'}`}>
                                     {ovr.status}
                                 </span>
@@ -253,8 +253,8 @@ export default function StudentDashboard() {
 
             {/* Course Details Modal (Req 33) */}
             {selectedCourseDetails && (
-                <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-                    <div className="card" style={{ width: '450px', backgroundColor: 'white', padding: '20px' }}>
+                <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'var(--overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+                    <div className="card" style={{ width: '450px', backgroundColor: 'var(--bg-surface)', padding: '20px' }}>
                         <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '15px' }}>
                             <h3>{selectedCourseDetails.course?.courseCode} - {selectedCourseDetails.course?.courseName}</h3>
                             <button onClick={() => setSelectedCourseDetails(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={20} /></button>
@@ -284,8 +284,8 @@ export default function StudentDashboard() {
 
             {/* Override Request Modal */}
             {showOverrideModal && (
-                <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-                    <div className="card" style={{ width: '400px', backgroundColor: 'white' }}>
+                <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'var(--overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+                    <div className="card" style={{ width: '400px', backgroundColor: 'var(--bg-surface)' }}>
                         <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between' }}>
                             <h3>Request Override</h3>
                             <button onClick={() => setShowOverrideModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={20} /></button>
@@ -293,7 +293,7 @@ export default function StudentDashboard() {
                         <form onSubmit={submitOverride} style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '15px' }}>
                             <div>
                                 <label style={{ display: 'block', marginBottom: '5px' }}>Course</label>
-                                <select className="form-control" value={overrideForm.courseId} onChange={e => setOverrideForm({ ...overrideForm, courseId: e.target.value })} style={{ width: '100%', padding: '8px', border: '1px solid #ddd', borderRadius: '4px' }}>
+                                <select className="form-control" value={overrideForm.courseId} onChange={e => setOverrideForm({ ...overrideForm, courseId: e.target.value })} style={{ width: '100%', padding: '8px', border: '1px solid var(--border-strong)', borderRadius: '4px' }}>
                                     {myCourses.map(course => (
                                         <option key={course.courseId} value={course.courseId}>
                                             {course.courseCode} - {course.courseName}
@@ -304,7 +304,7 @@ export default function StudentDashboard() {
                             {/* Academic Term ID is securely managed in the background, no need to show it here. */}
                             <div>
                                 <label style={{ display: 'block', marginBottom: '5px' }}>Override Type</label>
-                                <select className="form-control" value={overrideForm.type} onChange={e => setOverrideForm({ ...overrideForm, type: e.target.value })} style={{ width: '100%', padding: '8px', border: '1px solid #ddd', borderRadius: '4px' }}>
+                                <select className="form-control" value={overrideForm.type} onChange={e => setOverrideForm({ ...overrideForm, type: e.target.value })} style={{ width: '100%', padding: '8px', border: '1px solid var(--border-strong)', borderRadius: '4px' }}>
                                     <option value="capacity">Capacity</option>
                                     <option value="prerequisite">Prerequisite</option>
                                     <option value="time_conflict">Time Conflict</option>
@@ -312,7 +312,7 @@ export default function StudentDashboard() {
                             </div>
                             <div>
                                 <label style={{ display: 'block', marginBottom: '5px' }}>Reason / Justification</label>
-                                <textarea required className="form-control" rows={3} value={overrideForm.reason} onChange={e => setOverrideForm({ ...overrideForm, reason: e.target.value })} placeholder="Why do you need this?" style={{ width: '100%', padding: '8px', border: '1px solid #ddd', borderRadius: '4px' }} />
+                                <textarea required className="form-control" rows={3} value={overrideForm.reason} onChange={e => setOverrideForm({ ...overrideForm, reason: e.target.value })} placeholder="Why do you need this?" style={{ width: '100%', padding: '8px', border: '1px solid var(--border-strong)', borderRadius: '4px' }} />
                             </div>
                             <button type="submit" className="btn btn-primary w-full">Submit Request</button>
                         </form>
@@ -322,9 +322,9 @@ export default function StudentDashboard() {
 
             {/* Swap Options Modal (Req 34) */}
             {showSwapModal && (
-                <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-                    <div className="card" style={{ width: '600px', maxHeight: '80vh', overflowY: 'auto', backgroundColor: 'white' }}>
-                        <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', padding: '20px', borderBottom: '1px solid #eee' }}>
+                <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'var(--overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+                    <div className="card" style={{ width: '600px', maxHeight: '80vh', overflowY: 'auto', backgroundColor: 'var(--bg-surface)' }}>
+                        <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', padding: '20px', borderBottom: '1px solid var(--border-subtle)' }}>
                             <h3>Eligible Swap Groups</h3>
                             <button onClick={() => setShowSwapModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={20} /></button>
                         </div>
@@ -333,12 +333,12 @@ export default function StudentDashboard() {
                                 <p>No eligible groups available for swap.</p>
                             ) : (
                                 swapOptions.map(option => (
-                                    <div key={option.scheduleGroupId} style={{ border: '1px solid #ddd', borderRadius: '8px', padding: '15px', marginBottom: '15px' }}>
+                                    <div key={option.scheduleGroupId} style={{ border: '1px solid var(--border-strong)', borderRadius: '8px', padding: '15px', marginBottom: '15px' }}>
                                         <h4>Group {option.groupNumber} ({option.major} - Sem {option.semester})</h4>
                                         <p className="text-sm muted">ID: {option.scheduleGroupId}</p>
                                         <div style={{ marginTop: '10px' }}>
                                             {option.sessions.map((sess, idx) => (
-                                                <div key={idx} style={{ fontSize: '12px', padding: '5px 0', borderBottom: '1px solid #f5f5f5' }}>
+                                                <div key={idx} style={{ fontSize: '12px', padding: '5px 0', borderBottom: '1px solid var(--border-subtle)' }}>
                                                     <strong>{sess.courseCode}</strong> ({sess.type}): {sess.day} {sess.startTime}-{sess.endTime}
                                                 </div>
                                             ))}

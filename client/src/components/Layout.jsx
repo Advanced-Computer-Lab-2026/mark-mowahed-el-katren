@@ -3,6 +3,7 @@ import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
 import Sidebar from "./Sidebar";
+import { ThemeToggle } from "../theme/ThemeContext.jsx";
 import "./Layout.css";
 
 // Must match the drawer breakpoint in Layout.css.
@@ -48,6 +49,8 @@ export default function Layout() {
         "/notifications": "Notifications",
         "/advisor": "Advisor dashboard",
         "/advisor/students": "Advising students",
+        "/advisor/extra-hours": "Extra-hours requests",
+        "/coordinator/extra-hours": "Extra-hours requests",
         "/coordinator": "Coordinator dashboard",
         "/coordinator/advisors": "Manage advisors",
         "/coordinator/advisor-assignments": "Assign advisors",
@@ -63,6 +66,8 @@ export default function Layout() {
         "/admin/offerings": "Course offerings",
         "/profile": "My profile",
     };
+    const extraHoursTitle = location.pathname.includes("/extra-hours/")
+        ? (location.pathname.endsWith("/new") ? "New extra-hours request" : "Extra-hours request") : null;
 
     useEffect(() => setSidebarOpen(false), [location.pathname]);
 
@@ -102,9 +107,10 @@ export default function Layout() {
                         >
                             <ToggleIcon size={18} />
                         </button>
-                        <div><span>University portal</span><h2>{pageTitles[location.pathname] || (location.pathname.startsWith("/advisor/students/") ? "Advising student" : location.pathname.startsWith("/staff/students/") ? "Student details" : location.pathname.startsWith("/staff/academic-history/") ? "Academic history" : location.pathname.startsWith("/staff/student-preferences/") ? "Student preferences" : location.pathname.startsWith("/staff/student-schedules/") ? "Student schedules" : "GUC Scheduling")}</h2></div>
+                        <div><span>University portal</span><h2>{pageTitles[location.pathname] || extraHoursTitle || (location.pathname.startsWith("/advisor/students/") ? "Advising student" : location.pathname.startsWith("/staff/students/") ? "Student details" : location.pathname.startsWith("/staff/academic-history/") ? "Academic history" : location.pathname.startsWith("/staff/student-preferences/") ? "Student preferences" : location.pathname.startsWith("/staff/student-schedules/") ? "Student schedules" : "GUC Scheduling")}</h2></div>
                     </div>
                     <div className="user-profile">
+                        <ThemeToggle />
                         <div className="user-profile-copy"><strong>{user.fullName}</strong><span>{roleLabel}</span></div>
                         <div className="avatar" aria-hidden="true">{initials}</div>
                     </div>

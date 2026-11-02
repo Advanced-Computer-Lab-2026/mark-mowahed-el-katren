@@ -94,7 +94,7 @@ export default function AdvisorDashboard() {
                 </div>
             </div>
 
-            {error && <div style={{color: 'red', margin: '10px 0'}}>{error}</div>}
+            {error && <div style={{color: 'var(--danger)', margin: '10px 0'}}>{error}</div>}
             {loading && <div style={{margin: '10px 0'}}>Loading overrides...</div>}
 
             <div className="dashboard-content">

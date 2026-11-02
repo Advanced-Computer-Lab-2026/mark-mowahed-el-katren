@@ -23,6 +23,7 @@ export default function Sidebar({ open, onClose }) {
         navItems.push(
             { path: "/advisor", label: "Advisor dashboard", icon: BookOpen },
             { path: "/advisor/students", label: "Advising students", icon: Users },
+            { path: "/advisor/extra-hours", label: "Extra-hours requests", icon: ClipboardList },
             { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList },
             { path: "/staff/student-schedules", label: "Student schedules", icon: Calendar },
             { path: "/staff/academic-history", label: "Academic history", icon: GraduationCap }
@@ -33,6 +34,7 @@ export default function Sidebar({ open, onClose }) {
             { path: "/coordinator", label: "Coordinator dashboard", icon: LayoutDashboard },
             { path: "/coordinator/advisors", label: "Manage advisors", icon: UserCog },
             { path: "/coordinator/advisor-assignments", label: "Assign advisors", icon: UserCheck },
+            { path: "/coordinator/extra-hours", label: "Extra-hours requests", icon: ClipboardList },
             { path: "/coordinator/schedule-groups", label: "Schedule groups", icon: LayoutGrid },
             { path: "/staff/students", label: "Student directory", icon: Users },
             { path: "/staff/student-preferences", label: "Student preferences", icon: ClipboardList },
