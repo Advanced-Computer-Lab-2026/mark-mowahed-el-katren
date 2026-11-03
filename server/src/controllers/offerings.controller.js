@@ -381,7 +381,7 @@ export async function listCourseOfferings(req, res, next) {
             throw notFoundError("Academic term not found.");
         }
 
-        // Course is live now (see courseLookup.js / docs/schema-agreement.md), so it can be
+        // Course is live now (see courseLookup.js / docs/architecture.md), so it can be
         // populate()'d directly like instructors always could — no more manual per-offering lookup.
         const offerings = await CourseOffering.find({ academicTerm: academicTerm._id })
             .populate("course")
