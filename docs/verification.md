@@ -4,6 +4,28 @@
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Student workspace browser checks (2026-11-03)
+
+Same method and database as the checks below. All at 1440x900 unless stated.
+
+- **Workspace and search: 80 of 80 passed** in the final run, after the fixes below.
+  - Search: one request per typing pause, input focus kept, Enter without a duplicate request, immediate filters, a filter during the pause sending one combined request, Clear all, quick filter changes, an artificially slow older response not replacing newer results, rows kept while updating, zero matches, failed refresh with retry, first-load failure with retry.
+  - Navigation: four sections for advising students and two for normal, refresh staying on a section, Back to students and browser Back restoring filters, all ten old-address redirect cases checked, and a separate run of every old address for coordinator, advisor and administrator.
+  - Roles: advisor filters kept and all 10 advising students listed; no account or group card for advisors; students blocked from staff addresses; advisor blocked from the coordinator's address; coordinators see account status but can't change it.
+  - Real actions: moved Nora Normal from group 1 to group 2 and back; deactivated and reactivated Hassan Normal; downloaded a transcript and confirmed a real PDF.
+  - Dashboard: three counts compared with the API and with the filtered list each row opens. The draft-group row was seen showing 0; its count was not separately compared.
+  - Sizes: nothing cut off at 1280, 1440 and 1920, with very long names and emails simulated; all list columns fit at each size.
+- **Simulated:** slow and failed responses and long names used intercepted network responses.
+- **Data added:** published schedule group 2 for CS semester 3, using the same offerings as group 1. There is no API to delete a group, so it stays. Nora Normal is back in group 1, and Hassan Normal is active again.
+- **Removed pages:** StudentDirectoryPage, StudentDetailsPage, AdvisingStudentsPage, AdvisingStudentDetailPage, StaffPreferencesPage, StaffStudentSchedulePage and StaffAcademicHistoryPage, with their stylesheets. Their source is in Git history.
+- **Test tooling note:** Playwright reported a "target closed" error when a context closed after a download. A follow-up confirmed the browser keeps working and the PDF is valid, so this is treated as a tooling issue and excluded from the results.
+- **Real data checks: 19 of 19 passed** for advisor and coordinator: ranked preferences, a pending request, the transcript section, and the dashboard row for students waiting on a decision.
+- **Defect found and fixed during these checks:** the advising API omits `studentType`, so advisors saw only two sections and every student was labelled "Normal student". The earlier 80 checks had not caught this. `StudentWorkspace` now sets the type for advisors.
+- **Full page sweep: 79 of 79 passed** across all five roles at 1280, 1440 and 1920. That run started before the advisor fix; the 80 workspace checks were rerun after it and passed.
+- **More data added:** Nora Nabil has submitted preferences for Winter 2026/27 and has one pending prerequisite override for CSEN 301, reviewed by Ahmed Advisor. Her workflow now reads "Change Request Pending".
+- **Orphaned data found, not changed:** two `schedulingpreferences` records belong to users that no longer exist, left from before the last seed. They are invisible in the application.
+- **Not verified:** browser zoom; keyboard-only completion of the group move; a student with a real advisor and a real schedule through the whole flow, since no seeded advising student has a schedule.
+
 ## Redesign browser checks (2026-11-03)
 
 Run in Microsoft Edge through Playwright, from scripts outside the repository, against the development Atlas database used by the developer running them. No seed was run. There is no automated client test suite; Vitest was considered and deferred by the team, so these checks must be repeated by hand or by an agent when the behavior changes.

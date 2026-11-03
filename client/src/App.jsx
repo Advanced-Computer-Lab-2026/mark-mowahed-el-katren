@@ -19,17 +19,26 @@ import CourseCatalogPage from "./pages/CourseCatalogPage.jsx";
 import CourseCsvImportPage from "./pages/CourseCsvImportPage.jsx";
 import CourseOfferingsPage from "./pages/CourseOfferingsPage.jsx";
 import NotificationsPage from "./pages/NotificationsPage.jsx";
-import StaffPreferencesPage from "./pages/StaffPreferencesPage.jsx";
-import StaffStudentSchedulePage from "./pages/StaffStudentSchedulePage.jsx";
 import AcademicHistoryPage from "./pages/AcademicHistoryPage.jsx";
-import StaffAcademicHistoryPage from "./pages/StaffAcademicHistoryPage.jsx";
 import ManageAdvisorsPage from "./pages/ManageAdvisorsPage.jsx";
 import AssignAdvisorsPage from "./pages/AssignAdvisorsPage.jsx";
 import MyAdvisorPage from "./pages/MyAdvisorPage.jsx";
-import StudentDirectoryPage from "./pages/StudentDirectoryPage.jsx";
-import StudentDetailsPage from "./pages/StudentDetailsPage.jsx";
-import AdvisingStudentsPage from "./pages/AdvisingStudentsPage.jsx";
-import AdvisingStudentDetailPage from "./pages/AdvisingStudentDetailPage.jsx";
+import StudentListPage from "./pages/students/StudentListPage.jsx";
+import StudentWorkspace from "./pages/students/StudentWorkspace.jsx";
+import StudentOverviewSection from "./pages/students/StudentOverviewSection.jsx";
+import StudentScheduleSection from "./pages/students/StudentScheduleSection.jsx";
+import StudentHistorySection from "./pages/students/StudentHistorySection.jsx";
+import StudentPreferencesSection from "./pages/students/StudentPreferencesSection.jsx";
+import StudentRecordRedirect from "./pages/students/StudentRecordRedirect.jsx";
+
+const studentSections = (
+    <>
+        <Route index element={<StudentOverviewSection />} />
+        <Route path="schedule" element={<StudentScheduleSection />} />
+        <Route path="history" element={<StudentHistorySection />} />
+        <Route path="preferences" element={<StudentPreferencesSection />} />
+    </>
+);
 
 function HomeRedirect() {
     const { user } = useAuth();
@@ -65,8 +74,8 @@ export default function App() {
 
                     <Route element={<ProtectedRoute allowedRoles={["advisor"]} />}>
                         <Route path="/advisor" element={<AdvisorDashboard />} />
-                        <Route path="/advisor/students" element={<AdvisingStudentsPage />} />
-                        <Route path="/advisor/students/:id" element={<AdvisingStudentDetailPage />} />
+                        <Route path="/advisor/students" element={<StudentListPage />} />
+                        <Route path="/advisor/students/:studentId" element={<StudentWorkspace />}>{studentSections}</Route>
                     </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={["coordinator"]} />}>
@@ -77,8 +86,8 @@ export default function App() {
                     </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={["coordinator", "administrator"]} />}>
-                        <Route path="/staff/students" element={<StudentDirectoryPage />} />
-                        <Route path="/staff/students/:studentId" element={<StudentDetailsPage />} />
+                        <Route path="/staff/students" element={<StudentListPage />} />
+                        <Route path="/staff/students/:studentId" element={<StudentWorkspace />}>{studentSections}</Route>
                     </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={["administrator"]} />}>
@@ -89,12 +98,12 @@ export default function App() {
                     </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={["advisor", "coordinator", "administrator"]} />}>
-                        <Route path="/staff/student-preferences" element={<StaffPreferencesPage />} />
-                        <Route path="/staff/student-preferences/:studentId" element={<StaffPreferencesPage />} />
-                        <Route path="/staff/student-schedules" element={<StaffStudentSchedulePage />} />
-                        <Route path="/staff/student-schedules/:studentId" element={<StaffStudentSchedulePage />} />
-                        <Route path="/staff/academic-history" element={<StaffAcademicHistoryPage />} />
-                        <Route path="/staff/academic-history/:studentId" element={<StaffAcademicHistoryPage />} />
+                        <Route path="/staff/student-preferences" element={<StudentRecordRedirect />} />
+                        <Route path="/staff/student-preferences/:studentId" element={<StudentRecordRedirect section="preferences" />} />
+                        <Route path="/staff/student-schedules" element={<StudentRecordRedirect />} />
+                        <Route path="/staff/student-schedules/:studentId" element={<StudentRecordRedirect section="schedule" />} />
+                        <Route path="/staff/academic-history" element={<StudentRecordRedirect />} />
+                        <Route path="/staff/academic-history/:studentId" element={<StudentRecordRedirect section="history" />} />
                     </Route>
 
                     <Route path="*" element={<NotFoundPage />} />

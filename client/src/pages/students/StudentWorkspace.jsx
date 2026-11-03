@@ -1,0 +1,82 @@
+import { useCallback, useEffect, useState } from "react";
+import { Outlet, useLocation, useParams } from "react-router-dom";
+import axiosClient from "../../api/axiosClient.js";
+import { useAuth } from "../../auth/AuthContext.jsx";
+import SectionTabs from "../../components/patterns/SectionTabs.jsx";
+import { ErrorState, LoadingState, PageHeader } from "../../components/ui";
+import { getStudentArea, workflowBadgeClass } from "./studentsShared.js";
+import "./Students.css";
+
+// One page per student: Overview, Schedule, and for advising students their history and preferences.
+export default function StudentWorkspace() {
+    const { studentId } = useParams();
+    const { search } = useLocation();
+    const { user } = useAuth();
+    const { basePath, endpoint } = getStudentArea(user.permissionRole);
+    const [student, setStudent] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null);
+    const [reloadKey, setReloadKey] = useState(0);
+    const reload = useCallback(() => setReloadKey((key) => key + 1), []);
+    const back = { to: `${basePath}${search}`, label: "Back to students" };
+
+    useEffect(() => {
+        const controller = new AbortController();
+
+        async function load() {
+            setLoading(true);
+            setError(null);
+            try {
+                const { data } = await axiosClient.get(`${endpoint}/${studentId}`, { signal: controller.signal });
+                // The advising API only returns advising students, so it doesn't send the type.
+                setStudent(user.permissionRole === "advisor" ? { ...data.student, studentType: "advising" } : data.student);
+            } catch (requestError) {
+                if (controller.signal.aborted) return;
+                setStudent(null);
+                setError(requestError.response
+                    ? { message: requestError.response.data?.message || "We could not load this student.", canRetry: requestError.response.status !== 404 }
+                    : { message: "We could not reach the server.", canRetry: true });
+            } finally {
+                if (!controller.signal.aborted) setLoading(false);
+            }
+        }
+
+        load();
+        return () => controller.abort();
+    }, [endpoint, reloadKey, studentId, user.permissionRole]);
+
+    if (!student) {
+        return (
+            <div>
+                <PageHeader title="Student" back={back} />
+                {loading ? <LoadingState label="Loading student..." /> : <ErrorState message={error?.message} onRetry={error?.canRetry ? reload : undefined} />}
+            </div>
+        );
+    }
+
+    const root = `${basePath}/${student._id}`;
+    const tabs = [
+        { to: `${root}${search}`, label: "Overview", end: true },
+        { to: `${root}/schedule${search}`, label: "Schedule" },
+        ...(student.studentType === "advising" ? [
+            { to: `${root}/history${search}`, label: "Academic history" },
+            { to: `${root}/preferences${search}`, label: "Preferences" },
+        ] : []),
+    ];
+
+    return (
+        <div>
+            <PageHeader
+                title={student.fullName}
+                description={[student.studentId, student.email, student.major || "Major undeclared", `Semester ${student.currentSemester}`, student.studentType === "advising" ? "Advising student" : "Normal student"].filter(Boolean).join(" · ")}
+                back={back}
+                actions={<>
+                    {!student.isActive && <span className="badge badge-danger">Inactive account</span>}
+                    <span className={workflowBadgeClass(student.workflowStatus)}>{student.workflowStatus}</span>
+                </>}
+            />
+            <SectionTabs label={`${student.fullName}'s record`} items={tabs} />
+            <Outlet context={{ student, reload, root, search }} />
+        </div>
+    );
+}

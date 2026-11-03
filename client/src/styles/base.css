@@ -161,8 +161,9 @@ a {
     border-radius: 999px;
     font-size: var(--text-xs);
     font-weight: 500;
-    background: var(--bg-elevated);
-    color: var(--text-secondary);
+    white-space: nowrap;
+    background: var(--bg-hover);
+    color: var(--text-primary);
 }
 
 .badge-success {

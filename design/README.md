@@ -9,6 +9,7 @@ Start here before building or changing a screen. Rules live in one place each, s
 | [ui-ux-agreement.md](ui-ux-agreement.md) | The rules: tokens, page widths, navigation, forms, feedback, status, editing surfaces, CSS ownership and the feature checklist |
 | [components.md](components.md) | How to use each shared component, with props and examples |
 | [workflow-audit.md](workflow-audit.md) | What was wrong per role, what changed, and what is still open |
+| [patterns/lists-and-details.md](patterns/lists-and-details.md) | How to build a searchable list and a record page, with files to copy |
 
 ## Where shared code lives
 
@@ -18,7 +19,8 @@ Start here before building or changing a screen. Rules live in one place each, s
 | `client/src/styles/base.css` | Global classes (`.btn`, `.card`, `.badge`, `.alert`, `.form-field`, `.table`) |
 | `client/src/styles/motion.css` | Color and focus transitions only |
 | `client/src/components/ui/` | Generic controls with no API calls or business rules |
-| `client/src/components/patterns/` | Reusable page patterns (for example `SectionTabs`) |
+| `client/src/components/patterns/` | Reusable page patterns (`SectionTabs`, `ListToolbar`) |
+| `client/src/hooks/useListQuery.js` | Search, filter and loading behavior for lists |
 | `client/src/components/navigation.js` | Sidebar destinations per role, active-item rules and browser tab titles |
 | `client/src/components/Layout.jsx` | App frame: sidebar, top bar and confirmation provider |
 
@@ -31,14 +33,23 @@ Start here before building or changing a screen. Rules live in one place each, s
 5. Check it in a browser using the checklist in the agreement. There is no automated client test suite; see [verification.md](../docs/verification.md).
 6. Update the documents listed under "Keeping documents current" in [CLAUDE.md](../CLAUDE.md).
 
+## Reference screens
+
+| Building | Copy |
+|---|---|
+| Searchable list or record page | [Lists and details](patterns/lists-and-details.md) |
+| Short form inside a record | `GroupAssignmentCard` in `pages/students/StudentOverviewSection.jsx` |
+| Form in a dialog | Override request in `pages/StudentDashboard.jsx` |
+| Complex form | Not chosen yet; comes with the editing review |
+
 ## Reviewing shared changes
 
 A change to `tokens.css`, `base.css`, `components/ui/`, `components/patterns/` or `navigation.js` affects every screen, so check at least one affected page for each role that uses it and update [components.md](components.md) in the same commit. A named reviewer for shared UI still needs team agreement.
 
 ## Status
 
-Implemented: the app frame, tokens, page-width policy, shared components, and the replacement of browser popups.
+Implemented: the app frame, tokens, page-width policy, shared components, replacement of browser popups, the student list and workspace, the shared search behavior, and the coordinator dashboard.
 
-Not yet implemented: the student workspace, the shared search behavior, editing-surface migration, schedule-group redesign and pattern documents. The planned rules are marked in the agreement. Add pattern documents only once a working reference screen exists.
+Not yet implemented: editing-surface migration, the schedule-group redesign, moving the remaining pages to shared components, and the other pattern documents. The planned rules are marked in the agreement. Add a pattern document only once a working reference screen exists.
 
 The external design skill collection removed on 2026-11-03 was never an application dependency. Do not restore it.

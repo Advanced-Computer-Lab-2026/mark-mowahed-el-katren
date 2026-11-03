@@ -9,6 +9,7 @@ Reviewed against selected current source on 2026-11-03. Source models/controller
 - MongoDB connection uses `MONGO_URI`; never hard-code a developer database into utilities.
 - Frontend foundations: `styles/tokens.css`, `base.css`, `motion.css`, `components/Layout.jsx`, `Sidebar.jsx`, `navigation.js`, `GucCalendar.jsx`, and the shared controls in `components/ui/`. Rules and usage are in [design/README.md](../design/README.md).
 - Client routing contract: `ProtectedRoute` renders a no-access page in place for a wrong role, and the catch-all route renders a not-found page, so the address is kept. Signed-out visitors go to `/login`. These are conveniences; authorization remains on the backend. Consolidated routes must redirect their old addresses.
+- Student records: `/staff/students` (coordinator, administrator) and `/advisor/students` (advisor) share `pages/students/`. Each has `/:studentId` plus `/schedule`, `/history` and `/preferences` sections. `getStudentArea` in `studentsShared.js` picks `/api/students` or `/api/advising-students`. The old `/staff/student-preferences`, `/staff/student-schedules` and `/staff/academic-history` addresses redirect there by role.
 
 ## Identity and academic decisions
 

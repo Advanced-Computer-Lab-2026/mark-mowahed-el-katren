@@ -10,9 +10,6 @@ const ROLE_LABELS = {
     administrator: "Administrator",
 };
 
-// Per-student staff pages. They belong under "Students" until the student workspace replaces them.
-const STUDENT_RECORD_PATHS = ["/staff/student-preferences", "/staff/student-schedules", "/staff/academic-history"];
-
 const MY_SCHEDULE = { path: "/student", label: "My schedule", icon: Calendar, end: true };
 
 // One sidebar per role. Add a destination only once its feature exists, and name tasks rather than requirements.
@@ -27,16 +24,16 @@ const NAV_BY_ROLE = {
     ],
     advisor: [
         { path: "/advisor", label: "Dashboard", icon: LayoutDashboard, end: true },
-        { path: "/advisor/students", label: "Students", icon: Users, match: STUDENT_RECORD_PATHS },
+        { path: "/advisor/students", label: "Students", icon: Users },
     ],
     coordinator: [
         { path: "/coordinator", label: "Dashboard", icon: LayoutDashboard, end: true },
-        { path: "/staff/students", label: "Students", icon: Users, match: STUDENT_RECORD_PATHS },
+        { path: "/staff/students", label: "Students", icon: Users },
         { path: "/coordinator/advisors", label: "Advisors", icon: UserCog, match: ["/coordinator/advisor-assignments"] },
         { path: "/coordinator/schedule-groups", label: "Schedule groups", icon: LayoutGrid },
     ],
     administrator: [
-        { path: "/staff/students", label: "Students", icon: Users, match: STUDENT_RECORD_PATHS },
+        { path: "/staff/students", label: "Students", icon: Users },
         { path: "/admin/courses", label: "Course catalogue", icon: BookOpen },
         { path: "/admin/terms", label: "Academic terms", icon: CalendarDays },
         { path: "/admin/offerings", label: "Course offerings", icon: Layers },
@@ -57,9 +54,6 @@ const PAGE_TITLES = [
     ["/coordinator/schedule-groups", "Schedule groups"],
     ["/coordinator", "Dashboard"],
     ["/staff/students", "Students"],
-    ["/staff/student-preferences", "Student preferences"],
-    ["/staff/student-schedules", "Student schedule"],
-    ["/staff/academic-history", "Academic history"],
     ["/admin/courses/import", "Import courses"],
     ["/admin/courses", "Course catalogue"],
     ["/admin/terms", "Academic terms"],

@@ -1,96 +1,84 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { ChevronRight, LayoutGrid, UserCheck, UserRoundX, Users } from "lucide-react";
 import axiosClient from "../api/axiosClient.js";
-import { Alert, Button, FormField, PageHeader } from "../components/ui";
+import { ErrorState, LoadingState, PageHeader } from "../components/ui";
 import "./CoordinatorDashboard.css";
 
-export default function CoordinatorDashboard() {
-    const [students, setStudents] = useState([]);
-    const [groups, setGroups] = useState([]);
-    const [studentId, setStudentId] = useState("");
-    const [scheduleGroupId, setScheduleGroupId] = useState("");
-    const [assignments, setAssignments] = useState({});
-    const [saving, setSaving] = useState(false);
-    const [message, setMessage] = useState(null);
-    const [error, setError] = useState(null);
+// Each row opens the filtered list that shows exactly the records it counts.
+function buildWork(students, draftGroups) {
+    const normal = students.filter((student) => student.studentType === "normal");
+    const advising = students.filter((student) => student.studentType === "advising");
+    return [
+        {
+            icon: UserRoundX,
+            count: advising.filter((student) => !student.advisor).length,
+            label: "Advising students without an advisor",
+            to: "/staff/students?studentType=advising&advisor=none",
+        },
+        {
+            icon: Users,
+            count: normal.filter((student) => student.workflowStatus === "Not Started").length,
+            label: "Normal students without a schedule group",
+            to: `/staff/students?studentType=normal&workflowStatus=${encodeURIComponent("Not Started")}`,
+        },
+        {
+            icon: UserCheck,
+            count: advising.filter((student) => student.workflowStatus === "Change Request Pending").length,
+            label: "Advising students waiting on an advisor's decision",
+            to: `/staff/students?studentType=advising&workflowStatus=${encodeURIComponent("Change Request Pending")}`,
+        },
+        {
+            icon: LayoutGrid,
+            count: draftGroups.length,
+            label: "Schedule groups still in draft",
+            to: "/coordinator/schedule-groups",
+        },
+    ];
+}
 
-    async function load() {
+export default function CoordinatorDashboard() {
+    const [work, setWork] = useState(null);
+    const [error, setError] = useState("");
+
+    const load = useCallback(async () => {
+        setError("");
         try {
             const [studentsRes, groupsRes] = await Promise.all([
                 axiosClient.get("/students"),
-                axiosClient.get("/schedules/groups"),
+                axiosClient.get("/schedule-groups", { params: { status: "draft" } }),
             ]);
-            // Req 30 applies to normal students only.
-            setStudents(studentsRes.data.students.filter((s) => s.studentType !== "advising"));
-            setGroups(groupsRes.data.groups);
-            setAssignments(groupsRes.data.assignments || {});
+            setWork(buildWork(studentsRes.data.students, groupsRes.data.groups ?? []));
         } catch (err) {
-            setError(err.response?.data?.message || "Could not load students and groups.");
+            setError(err.response?.data?.message || "We could not load your dashboard.");
         }
-    }
+    }, []);
 
     useEffect(() => {
         load();
-    }, []);
-
-    function groupLabel(studentDbId) {
-        const group = groups.find((g) => g._id === assignments[studentDbId]);
-        return group ? `Group ${group.groupNumber}` : "No group";
-    }
-
-    const handleAssign = async (e) => {
-        e.preventDefault();
-        setSaving(true);
-        setMessage(null);
-        setError(null);
-        try {
-            const { data } = await axiosClient.put(`/schedules/students/${studentId}/standard-group`, { scheduleGroupId });
-            setMessage(data.message);
-            setStudentId("");
-            setScheduleGroupId("");
-            await load();
-        } catch (err) {
-            setError(err.response?.data?.message || "We could not assign this student.");
-        } finally {
-            setSaving(false);
-        }
-    };
+    }, [load]);
 
     return (
         <div>
             <PageHeader title="Dashboard" />
 
-            <section className="card coordinator-assign" aria-labelledby="assign-group-heading">
-                <h2 id="assign-group-heading">Assign a normal student to a schedule group</h2>
-
-                {message && <Alert tone="success">{message}</Alert>}
-                {error && <Alert tone="error">{error}</Alert>}
-
-                <form className="coordinator-assign-form" onSubmit={handleAssign}>
-                    <FormField label="Student" required>
-                        <select value={studentId} onChange={(e) => setStudentId(e.target.value)}>
-                            <option value="">Select a student...</option>
-                            {students.map((s) => (
-                                <option key={s._id} value={s._id}>
-                                    {s.fullName} ({s.studentId}) - Sem {s.currentSemester}{s.major ? ` - ${s.major}` : ""} - {groupLabel(s._id)}
-                                </option>
-                            ))}
-                        </select>
-                    </FormField>
-                    <FormField label="Schedule group" required>
-                        <select value={scheduleGroupId} onChange={(e) => setScheduleGroupId(e.target.value)}>
-                            <option value="">Select a group...</option>
-                            {groups.map((g) => (
-                                <option key={g._id} value={g._id}>
-                                    Group {g.groupNumber} - {g.major} - Semester {g.semester}
-                                </option>
-                            ))}
-                        </select>
-                    </FormField>
-                    <div>
-                        <Button variant="primary" type="submit" loading={saving}>Assign student</Button>
-                    </div>
-                </form>
-            </section>
+            {error ? <ErrorState message={error} onRetry={load} /> : !work ? <LoadingState label="Loading your work..." /> : (
+                <section className="card coordinator-work" aria-labelledby="coordinator-work-heading">
+                    <h2 id="coordinator-work-heading">Your work</h2>
+                    <ul>
+                        {work.map(({ icon: Icon, count, label, to }) => (
+                            <li key={label}>
+                                <Link className="coordinator-work-row" to={to}>
+                                    <Icon size={18} aria-hidden="true" />
+                                    <span className="coordinator-work-label">{label}</span>
+                                    <strong className={count > 0 ? "has-work" : ""}>{count}</strong>
+                                    <ChevronRight size={16} aria-hidden="true" />
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
         </div>
     );
 }

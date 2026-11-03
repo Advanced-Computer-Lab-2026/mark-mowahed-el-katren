@@ -34,7 +34,8 @@ Constrained pages stay left-aligned, so headings line up from page to page. Neve
 - Every sub-page has a visible way back. Do not rely on the browser Back button.
 - A wrong-role address shows "You don't have access" and an unknown address shows "Page not found". Both keep the address visible and offer a way home. This is a courtesy; authorization stays on the backend.
 - When a route moves, redirect the old address rather than letting it break.
-- **Planned:** returning from details restores filters, and the student workspace replaces the separate schedule, history and preference pages.
+- List filters live in the URL and are carried through detail links, so returning restores them.
+- One record has one page, with a route per section, rather than a separate search page per feature. See [lists and details](patterns/lists-and-details.md).
 
 ## Forms and validation (Implemented in components, migration in progress)
 
@@ -61,11 +62,11 @@ Never use `window.alert` or `window.confirm`.
 
 Use `useConfirm()` for consequential or irreversible actions: deleting, deactivating, removing, reassigning, or discarding work. Do not confirm routine reversible actions. The title names the action and record, the message states the consequence, and the button repeats the verb ("Delete course", not "OK"). Cancel receives focus first on destructive confirmations.
 
-## Status labels (Planned)
+## Status labels (Partly implemented)
 
-Keep distinct workflow states distinct, and do not merge them into generic labels. Today, status text and badge choices are duplicated in several pages. Centralize them only where meanings are genuinely the same.
+Keep distinct workflow states distinct, and do not merge them into generic labels. Workflow labels and badge colors for students are centralized in `pages/students/studentsShared.js`. Neutral states such as "Not Started" use a plain `.badge`. Other pages still choose their own badges. Centralize them only where meanings are genuinely the same.
 
-## Search and filters (Planned, applies to all ordinary lists)
+## Search and filters (Implemented in `useListQuery` for the student lists; other lists not yet migrated)
 
 - Text search applies automatically about 300ms after typing stops.
 - Selects and checkboxes apply immediately.
@@ -74,7 +75,7 @@ Keep distinct workflow states distinct, and do not merge them into generic label
 - Provide one clear reset and keep filters in the URL.
 - Keep showing current results while refreshing, and ignore out-of-date responses.
 
-The advisor student list already follows most of this. A reusable hook will come with the student workspace.
+Use `useListQuery` and `ListToolbar` for server-backed lists. Lists that filter data already in the browser must still follow the same rules. The course catalogue, assign advisors, schedule groups and course offerings have not been reviewed yet.
 
 ## Editing surfaces (Planned)
 

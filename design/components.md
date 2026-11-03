@@ -130,6 +130,10 @@ From `components/patterns/SectionTabs.jsx`. Links between sibling routes of one 
 <SectionTabs label="Advisors" items={[{ to: "/coordinator/advisors", label: "Manage advisors" }, { to: "/coordinator/advisor-assignments", label: "Assign to students" }]} />
 ```
 
+## ListToolbar and useListQuery
+
+The search box, filters, result count and Clear all, with the agreed behavior built in. Usage and return values are in [lists and details](patterns/lists-and-details.md).
+
 ## Where screens use them
 
-Copy these until the reference screens land: `CoordinatorDashboard.jsx` for a short form with `PageHeader`, `FormField`, `Button` and `Alert`; `StudentDashboard.jsx` for `Dialog` with a form; `CourseCatalogPage.jsx` for `useConfirm`.
+`GroupAssignmentCard` in `pages/students/StudentOverviewSection.jsx` for `FormField`, `Button`, `Alert` and `useConfirm` together; `StudentDashboard.jsx` for `Dialog` with a form; `pages/students/StudentListPage.jsx` for list states; `CoordinatorDashboard.jsx` for `ErrorState` and `LoadingState`.
