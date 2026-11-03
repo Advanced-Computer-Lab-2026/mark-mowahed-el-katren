@@ -1,4 +1,4 @@
-.profile-page { max-width: 1040px; margin: 0 auto; }
+.profile-page { max-width: var(--page-width-reading); }
 .page-title-row { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-5); }
 .page-title-row h1 { font-size: var(--text-2xl); }
 .page-title-row p { margin-top: var(--space-2); color: var(--text-secondary); }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
-import { ArrowLeft, CalendarDays, CheckCircle2, Clock3, UserRound } from "lucide-react";
+import { ArrowLeft, Calendar, CalendarDays, CheckCircle2, ClipboardList, Clock3, GraduationCap, UserRound } from "lucide-react";
 import { useAuth } from "../auth/AuthContext.jsx";
 import axiosClient from "../api/axiosClient.js";
 import "./AdminPages.css";
@@ -94,7 +94,7 @@ export default function StudentDetailsPage() {
     if (error || !student) {
         return (
             <div className="admin-page student-detail-page">
-                <Link className="student-back-link" to={backToDirectory}><ArrowLeft size={16} /> Back to student directory</Link>
+                <Link className="student-back-link" to={backToDirectory}><ArrowLeft size={16} /> Back to students</Link>
                 <div className="student-directory-alert" role="alert">{error || "Student not found."}</div>
             </div>
         );
@@ -102,7 +102,7 @@ export default function StudentDetailsPage() {
 
     return (
         <div className="admin-page student-detail-page">
-            <Link className="student-back-link" to={backToDirectory}><ArrowLeft size={16} /> Back to student directory</Link>
+            <Link className="student-back-link" to={backToDirectory}><ArrowLeft size={16} /> Back to students</Link>
 
             <header className="student-detail-heading">
                 <div>
@@ -123,6 +123,14 @@ export default function StudentDetailsPage() {
                     {accountMessage.text}
                 </div>
             )}
+
+            <div className="page-title-actions student-record-links">
+                <Link className="btn btn-outline-primary" to={`/staff/student-schedules/${student._id}`}><Calendar size={16} /> Weekly schedule</Link>
+                {student.studentType === "advising" && <>
+                    <Link className="btn btn-outline-primary" to={`/staff/academic-history/${student._id}`}><GraduationCap size={16} /> Academic history</Link>
+                    <Link className="btn btn-outline-primary" to={`/staff/student-preferences/${student._id}`}><ClipboardList size={16} /> Scheduling preferences</Link>
+                </>}
+            </div>
 
             <div className="student-detail-grid-layout">
                 <section className="card admin-panel student-detail-section">

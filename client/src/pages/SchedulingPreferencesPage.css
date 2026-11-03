@@ -1,4 +1,4 @@
-.preferences-page { display: grid; gap: var(--space-5); max-width: 960px; }
+.preferences-page { display: grid; gap: var(--space-5); max-width: var(--page-width-reading); }
 .preferences-heading, .preferences-section-heading, .preferences-footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
 .preferences-heading > div { display: grid; gap: var(--space-2); }
 .preferences-heading p, .preferences-section-heading p { color: var(--text-secondary); }

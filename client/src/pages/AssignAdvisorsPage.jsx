@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, History, RotateCcw, Search, UserCheck, Users } from "lucide-react";
 import axiosClient from "../api/axiosClient.js";
+import SectionTabs from "../components/patterns/SectionTabs.jsx";
 import "./AdminPages.css";
 import "./AdvisorPages.css";
+
+const ADVISOR_TABS = [
+    { to: "/coordinator/advisors", label: "Manage advisors" },
+    { to: "/coordinator/advisor-assignments", label: "Assign to students" },
+];
 
 function requestError(error, fallback) {
     if (!error.response) return "We could not reach the server. Please try again.";
@@ -106,6 +112,7 @@ export default function AssignAdvisorsPage() {
 
     return (
         <div className="admin-page">
+            <SectionTabs label="Advisors" items={ADVISOR_TABS} />
             <div className="page-title-row">
                 <div>
                     <span className="eyebrow">Advising system</span>

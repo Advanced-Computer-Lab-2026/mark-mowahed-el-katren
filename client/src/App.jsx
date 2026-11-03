@@ -8,6 +8,7 @@ import AdvisorDashboard from "./pages/AdvisorDashboard";
 import CoordinatorDashboard from "./pages/CoordinatorDashboard";
 import ScheduleGroupsPage from "./pages/ScheduleGroupsPage.jsx";
 import HealthCheck from "./pages/HealthCheck";
+import { NotFoundPage } from "./pages/RouteStatusPages.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage.jsx";
 import ProfilePage from "./pages/ProfilePage.jsx";
@@ -58,8 +59,8 @@ export default function App() {
                             <Route path="/student/advisor" element={<MyAdvisorPage />} />
                             <Route path="/student/history" element={<AcademicHistoryPage />} />
                         </Route>
-                        <Route path="/student/courses" element={<div className="state">Course offerings are being prepared.</div>} />
-                        <Route path="/student/overrides" element={<div className="state">Override requests are available from your schedule.</div>} />
+                        <Route path="/student/courses" element={<Navigate to="/student" replace />} />
+                        <Route path="/student/overrides" element={<Navigate to="/student" replace />} />
                     </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={["advisor"]} />}>
@@ -95,10 +96,10 @@ export default function App() {
                         <Route path="/staff/academic-history" element={<StaffAcademicHistoryPage />} />
                         <Route path="/staff/academic-history/:studentId" element={<StaffAcademicHistoryPage />} />
                     </Route>
+
+                    <Route path="*" element={<NotFoundPage />} />
                 </Route>
             </Route>
-
-            <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
     );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import axiosClient from "../api/axiosClient.js";
-import "./StudentDashboard.css"; // Reuse styling
+import "./CoordinatorDashboard.css";
 
 export default function CoordinatorDashboard() {
     const [students, setStudents] = useState([]);
@@ -51,28 +51,19 @@ export default function CoordinatorDashboard() {
     };
 
     return (
-        <div className="dashboard-grid" style={{ maxWidth: "800px", margin: "40px auto" }}>
-            <div className="card" style={{ padding: "30px", width: "100%" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
-                    <h2 style={{ margin: 0 }}>Coordinator Dashboard (Dev)</h2>
-                    <a href="/staff/student-schedules" className="btn btn-outline-primary">View Student Schedules</a>
-                </div>
+        <div className="coordinator-home">
+            <h1>Dashboard</h1>
 
-                <h3 style={{ marginBottom: "15px" }}>Assign Normal Student to Schedule Group (Req 30)</h3>
+            <section className="card coordinator-assign" aria-labelledby="assign-group-heading">
+                <h2 id="assign-group-heading">Assign a normal student to a schedule group</h2>
 
-                {message && <div style={{ padding: "10px", backgroundColor: "#e6fffa", color: "#047481", borderRadius: "4px", marginBottom: "15px" }}>{message}</div>}
-                {error && <div style={{ padding: "10px", backgroundColor: "#fff5f5", color: "#c53030", borderRadius: "4px", marginBottom: "15px" }}>{error}</div>}
+                {message && <div className="alert alert-success" role="status">{message}</div>}
+                {error && <div className="alert alert-error" role="alert">{error}</div>}
 
-                <form onSubmit={handleAssign} style={{ display: "flex", flexDirection: "column", gap: "15px" }}>
-                    <div>
-                        <label style={{ display: "block", marginBottom: "5px" }}>Student</label>
-                        <select
-                            required
-                            className="form-control"
-                            value={studentId}
-                            onChange={(e) => setStudentId(e.target.value)}
-                            style={{ width: "100%", padding: "10px", borderRadius: "4px", border: "1px solid #ddd" }}
-                        >
+                <form className="coordinator-assign-form" onSubmit={handleAssign}>
+                    <div className="form-field">
+                        <label htmlFor="assign-student">Student</label>
+                        <select id="assign-student" required value={studentId} onChange={(e) => setStudentId(e.target.value)}>
                             <option value="">Select a student...</option>
                             {students.map((s) => (
                                 <option key={s._id} value={s._id}>
@@ -81,15 +72,9 @@ export default function CoordinatorDashboard() {
                             ))}
                         </select>
                     </div>
-                    <div>
-                        <label style={{ display: "block", marginBottom: "5px" }}>Schedule Group</label>
-                        <select
-                            required
-                            className="form-control"
-                            value={scheduleGroupId}
-                            onChange={(e) => setScheduleGroupId(e.target.value)}
-                            style={{ width: "100%", padding: "10px", borderRadius: "4px", border: "1px solid #ddd" }}
-                        >
+                    <div className="form-field">
+                        <label htmlFor="assign-group">Schedule group</label>
+                        <select id="assign-group" required value={scheduleGroupId} onChange={(e) => setScheduleGroupId(e.target.value)}>
                             <option value="">Select a group...</option>
                             {groups.map((g) => (
                                 <option key={g._id} value={g._id}>
@@ -98,11 +83,11 @@ export default function CoordinatorDashboard() {
                             ))}
                         </select>
                     </div>
-                    <button type="submit" className="btn btn-primary" style={{ marginTop: "10px", padding: "10px" }}>
-                        Assign / Reassign Student
-                    </button>
+                    <div>
+                        <button type="submit" className="btn btn-primary">Assign student</button>
+                    </div>
                 </form>
-            </div>
+            </section>
         </div>
     );
 }

@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "./AuthContext.jsx";
 import { getRoleHome } from "./roleHome.js";
+import { NoAccessPage } from "../pages/RouteStatusPages.jsx";
 
 function LoadingScreen() {
     return (
@@ -21,7 +22,7 @@ export function ProtectedRoute({ allowedRoles }) {
     if (loading) return <LoadingScreen />;
     if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
     if (allowedRoles && !allowedRoles.includes(user.permissionRole)) {
-        return <Navigate to="/profile" replace />;
+        return <NoAccessPage />;
     }
 
     return <Outlet />;

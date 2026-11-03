@@ -153,6 +153,7 @@ export default function StudentDashboard() {
 
     return (
         <div className="dashboard-grid">
+            <h1 className="student-page-title">My schedule</h1>
             <div className="calendar-section card">
                 <div className="section-header">
                     <h3>Weekly Schedule</h3>

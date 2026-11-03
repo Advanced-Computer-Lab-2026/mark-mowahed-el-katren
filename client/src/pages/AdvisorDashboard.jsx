@@ -76,11 +76,11 @@ export default function AdvisorDashboard() {
         <div className="advisor-dashboard">
             <div className="page-header">
                 <div>
-                    <h2>Advisor Dashboard</h2>
+                    <h1>Dashboard</h1>
                     <p className="muted">Review and manage student override requests</p>
                 </div>
                 <div className="header-stats" style={{display: 'flex', gap: '15px', alignItems: 'center'}}>
-                    <a href="/staff/student-schedules" className="btn btn-outline-primary">View Student Schedules</a>
+                    <Link to="/advisor/students" className="btn btn-outline-primary">View students</Link>
                     <button className="btn btn-primary" onClick={() => fetchOverrides(token)}>Refresh requests</button>
                     
                     <div className="stat-card" style={{marginLeft: '20px'}}>

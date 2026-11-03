@@ -1,6 +1,6 @@
 /* Advising students (reqs 50-53). Tokens only; see styles/tokens.css. */
 
-.advising-page { display: grid; gap: var(--space-4); max-width: 1200px; }
+.advising-page { display: grid; gap: var(--space-4); }
 
 .advising-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
 .advising-heading > div { display: grid; gap: var(--space-2); min-width: 0; }

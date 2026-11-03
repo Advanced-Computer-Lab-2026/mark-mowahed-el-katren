@@ -1,0 +1,19 @@
+.coordinator-home {
+    display: grid;
+    gap: var(--space-4);
+}
+
+.coordinator-assign {
+    display: grid;
+    gap: var(--space-4);
+    max-width: var(--page-width-form);
+    padding: var(--space-5);
+}
+
+.coordinator-assign h2 { font-size: var(--text-base); }
+.coordinator-assign .alert { margin-bottom: 0; }
+
+.coordinator-assign-form {
+    display: grid;
+    gap: var(--space-4);
+}

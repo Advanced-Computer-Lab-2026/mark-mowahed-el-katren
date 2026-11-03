@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, Mail, RotateCcw, UserMinus, UserPlus, Users } from "lucide-react";
 import axiosClient from "../api/axiosClient.js";
+import SectionTabs from "../components/patterns/SectionTabs.jsx";
 import "./AdminPages.css";
 import "./AdvisorPages.css";
+
+const ADVISOR_TABS = [
+    { to: "/coordinator/advisors", label: "Manage advisors" },
+    { to: "/coordinator/advisor-assignments", label: "Assign to students" },
+];
 
 // Same rule as the server: an exact @guc.edu.eg staff address.
 const STAFF_EMAIL_PATTERN = /^[^\s@]+@guc\.edu\.eg$/i;
@@ -122,6 +128,7 @@ export default function ManageAdvisorsPage() {
 
     return (
         <div className="admin-page">
+            <SectionTabs label="Advisors" items={ADVISOR_TABS} />
             <div className="page-title-row">
                 <div>
                     <span className="eyebrow">Advising system</span>

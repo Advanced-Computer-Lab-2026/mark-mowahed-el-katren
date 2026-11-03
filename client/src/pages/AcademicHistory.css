@@ -1,4 +1,4 @@
-.academic-history-page { display: grid; gap: var(--space-4); max-width: 1100px; }
+.academic-history-page { display: grid; gap: var(--space-4); }
 .academic-history-heading, .academic-history-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
 .academic-history-heading > div, .academic-history-card-heading > div { display: grid; gap: var(--space-2); }
 .academic-history-heading p { color: var(--text-secondary); }

@@ -1,8 +1,8 @@
 .dashboard-grid {
     display: grid;
-    grid-template-columns: 1fr 320px;
-    gap: var(--space-6);
-    height: 100%;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    align-content: start;
+    gap: var(--space-4) var(--space-5);
 }
 
 .section-header {
@@ -215,3 +215,5 @@
 .mt-3 { margin-top: var(--space-3); }
 .mt-4 { margin-top: var(--space-4); }
 .pt-4 { padding-top: var(--space-4); }
+
+.student-page-title { grid-column: 1 / -1; }

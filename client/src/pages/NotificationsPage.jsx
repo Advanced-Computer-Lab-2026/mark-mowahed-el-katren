@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Bell, CheckCheck, Check, ExternalLink } from "lucide-react";
 import axiosClient from "../api/axiosClient.js";
+import { NOTIFICATIONS_CHANGED_EVENT } from "../components/NotificationBell.jsx";
 import "./NotificationsPage.css";
 
 function formatNotificationType(type) {
@@ -52,6 +53,7 @@ export default function NotificationsPage() {
                 .map((notification) => notification._id === id ? data.notification : notification)
                 .filter((notification) => !unreadOnly || !notification.isRead));
             setUnreadCount((current) => Math.max(0, current - 1));
+            window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT));
         } catch (requestError) {
             setError(requestError.response?.data?.message || "Could not mark this notification as read.");
         } finally {
@@ -65,6 +67,7 @@ export default function NotificationsPage() {
         try {
             await axiosClient.patch("/notifications/read-all");
             await loadNotifications();
+            window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT));
         } catch (requestError) {
             setError(requestError.response?.data?.message || "Could not mark notifications as read.");
         } finally {
