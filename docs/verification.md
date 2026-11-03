@@ -1,0 +1,68 @@
+# Verification and unresolved questions
+
+## Status of this document
+
+The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03.
+
+## Source review during cleanup (2026-11-03)
+
+- Cross-offering room/instructor conflict checks now exist in `server/src/controllers/offerings.controller.js`; the historical Req 25 failure needs a new regression test before being considered verified fixed.
+- Schedule export code now exists in `client/src/utils/scheduleExport.js` and `server/src/services/schedulePdf.js`; the historical Req 49 gap is not a current absence-of-code claim.
+- Advisor list/detail pages now exist in `client/src/pages/AdvisingStudentsPage.jsx` and `AdvisingStudentDetailPage.jsx`; browser verification remains separate from file existence.
+- Valid course CSV imports depend on MongoDB transaction support. Check the actual deployment; the historical standalone-database limitation does not establish the current environment.
+- Recheck Req 54 history fields and Req 58 integration into drafting against current requirements before declaring them complete.
+- Real GUC email delivery is not established by JSON/Ethereal development transports.
+- UI/UX grading is assigned to Sprint 3 in the workbook, while the team reports it matters in the upcoming evaluation. Follow the instructor's current direction without rewriting the source requirements.
+
+## Historical test report: 2026-10-11
+
+The following report is preserved from the previous CLAUDE.md. Its references to numbered sections refer to that historical document, available in Git history.
+
+This was a mutation-backed API test pass against the connected development database. Temporary, uniquely named records were created only for tests; neither `npm run seed` nor `npm run seed:courses` was run. All test users, courses, terms, offerings, groups, schedules, transcript/preference/wallet/override/OTP records and test notifications were removed afterward. Targeted cleanup checks found no test-prefixed users/courses/terms or test offerings/groups/schedules; two older notifications for Adam Fady and Mariam Advisor remain and were inspected as pre-existing records, not removed. Post-cleanup totals are 12 students (10 advising, 2 normal), 5 advisors (all in-system), 1 coordinator, 1 administrator, 75 courses (55 core, 10 huma, 10 elective), 4 terms, 2 offerings, 2 groups, 3 schedules and those 2 notifications. Normal API login side effects may have updated `lastLoginAt` for baseline accounts. No application code was changed by this test pass.
+
+- **Reqs 1-4:** exercised all five role logins, profile access, role data and student schedule status; tested invalid-domain/credentials behavior, reset OTP attempts/success/single-use, and logout/reset token revocation. Reset used a known synthetic OTP record; real mailbox delivery was not verified.
+- **Req 5:** created temporary notifications and tested list/unread behavior, individual and bulk read mutations, and recipient isolation through the API. Browser testing of a populated inbox remains outstanding.
+- **Reqs 6-9:** tested coordinator/admin student list and details, both student types, search by student ID/name/email and combined filters. API evidence is good; complete browser interaction and exhaustive filter permutations remain unverified.
+- **Req 10:** deactivated/reactivated a temporary account, confirmed a stale token stayed invalid and its schedule remained. The temporary account was deleted during cleanup.
+- **Reqs 11-15:** tested advisor lookup/add/remove, assignment/reassignment, populated history, and the 409 guard when removal was attempted with assigned students. Schedule, pending request, preference and assignment history remained through reassignment/removal. No graduation-plan model exists to verify plan preservation. Development mail reported Ethereal/test delivery; actual GUC inbox delivery is unverified.
+- **Reqs 16-23, 26-28:** tested term and course create/read/update/delete, derived course credits, prerequisite integrity, offering create/list/detail/update/publish/unpublish, slot/capacity/deletion guards, group creation/publication and rejection of unpublished offerings. Unpublishing an offering referenced by an active/processed temporary schedule returned 400 as required.
+- **Req 25 — FAIL:** internal slot-clash and capacity checks passed, but an overlapping slot in a different offering using an already-booked room/instructor was accepted. Cross-offering timetable-conflict validation is missing.
+- **Req 29:** created a temporary draft group, updated its group number through the coordinator API (201 then 200), and removed the group during cleanup; browser flow remains untested.
+- **Reqs 30-34:** tested normal-student group assignment/reassignment, capacity and group-mismatch validation, schedule visibility, registered-course/credit totals, course-slot details, and swap options constrained to exact matching course-code sets. The weekly calendar's full browser presentation was not exhaustively retested.
+- **Req 49 — GAP:** no schedule print/download route or client action exists. Transcript PDF support does not satisfy schedule export.
+- **Reqs 50-53:** advisor API list/search/combined filters/details were exercised, including cross-advisor visibility. A dedicated advisor list/details UI remains absent.
+- **Req 54 — PARTIAL:** completed/current/remaining derivation was exercised with temporary transcript/schedule records. Required advisor, GPA and completed-hours summary fields are missing; remaining-course entries omit prerequisites and offering season.
+- **Reqs 55-56 and 61:** academic-year filtering and invalid-year rejection were tested; transcript PDF returned `application/pdf` with a `%PDF` signature; latest failed/unattended mandatory candidates were checked.
+- **Req 57:** exercised all six preference types, ranking/note persistence, invalid-field rejection and advising-deadline lock. Temporary preference data was removed.
+- **Req 58 — PARTIAL:** staff detail APIs expose saved preferences and a no-preference state, but no schedule-drafting API/editor exists to use preferences while creating/updating drafts.
+- **Req 89:** checked wallet balance/transaction response with temporary test data; temporary transaction and user were removed.
+- **Req 128 — BLOCKED:** invalid CSV returned row-level 422 errors and wrote no rows. Valid import returned 503 because the connected MongoDB is a standalone server without transaction support; successful create/update/idempotency behavior could not be tested here.
+- **Build/runtime:** existing client production build and backend syntax checks had passed before this mutation pass; live API and database were responsive. This session did not rerun the client build because application code was unchanged.
+
+Treat older "pending verification" statements in sections 3, 8.3 and 10 as superseded only where this snapshot explicitly records API test evidence. The confirmed gaps and partials above remain open; do not report Sprint 1 as fully passed.
+
+## Historical assumptions requiring review
+
+These are previous team questions, not newly confirmed defects. In particular, older seed descriptions can be superseded by current seed code.
+
+1. Student ID format: `^\d{2}-\d{4,5}$` assumed (sheet says "XX-XXXX" but example `64-12345`).
+2. GPA scale 0.7 to 5.0: min/max range is an assumption (the 3.70 probation threshold IS in the spec).
+3. Probation rounding (req 59): "25% less hours ... rounded up": is the allowance rounded or the reduction?
+4. Req 118 "consecutive semesters": do Summer terms count?
+5. "Study group" in the Evaluation DB assumed = `currentSemester` (supported by the spec wording, unconfirmed).
+6. Advisor removal blocked while advisor has assigned students (team default).
+7. "Enrollment status" assumed = `isActive` (single flag).
+8. Whether Evaluation-DB advising students must all have a `major` (seed has some null at semesters 3 and 4).
+9. Is `creditHours` = the curriculum's Total Hours (lecture + tutorial + lab)? Assumed yes; it is the only per-course hours figure on the sheet.
+10. English/German courses give one figure and no semester: stored as `lectureHours`; which `recommendedSemester` should each get?
+11. `DMET 502` is semester 5 for DMET and 7 for CS. Is a default semester plus `majorSemesterOverrides` acceptable to the evaluator, or is a single `recommendedSemester` per course expected?
+12. Should `CHEMp`/`CHEMt` and `PHYSp`/`PHYSt` stay as four separate catalogue courses (current sheet reading) or be merged into `CHEM 102` and `PHYS 301` now that hours are modelled?
+13. **Resolved 2026-10-11.** Req 25's "must not create a timetable conflict" is enforced across every offering in a term, not just within one offering's own slots — see 3c.3. A conflict is same day + overlapping time + (same room OR a shared instructor between the two offerings).
+
+14. Reqs 50-53: should inactive advising students appear in the advisor's list? Currently yes (returned with `isActive: false`), because the spec says "all advising students".
+15. Req 52 advising reasons "more than two failed courses in a season" and "unattended courses" are derived from `transcripts` (`reason=failed_season` and `reason=unattended`). They only match students who have those transcript outcomes.
+16. Req 6/50 workflow statuses beyond Not Started, Draft, Ready for Student Review, Change Request Pending and Processed (Pending Approval, Awaiting Payment Choice, Deferred to Next Installment, Ready to Process, Reopened) depend on Sprint 2 models; `deriveWorkflowStatus` must be extended then.
+
+Other spec quirks: req 13's "Depends on" cell is a corrupted date; reqs 35-37 (swaps) are Sprint 2, only the read-only view (req 34) is Sprint 1.
+
+---

@@ -142,3 +142,15 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
 
+# Local requirements workbook and exports
+/requirements.xlsx
+/functional-requirements.csv
+/non-functional-requirements.csv
+/curriculum.csv
+/evaluation-db.csv
+
+
+# Generated Python artifacts and Excel owner files
+__pycache__/
+*.py[cod]
+~$*.xlsx
