@@ -15,6 +15,7 @@ export default function Sidebar({ open, onClose }) {
         if (user.permissionRole === "advising_student") {
             navItems.push({ path: "/student/preferences", label: "Scheduling preferences", icon: ClipboardList });
             navItems.push({ path: "/student/wallet", label: "My wallet", icon: WalletCards });
+            navItems.push({ path: "/student/extra-hours", label: "Extra hours", icon: ClipboardList });
             navItems.push({ path: "/student/advisor", label: "My advisor", icon: UserCheck });
             navItems.push({ path: "/student/history", label: "Academic history", icon: GraduationCap });
         }
@@ -54,6 +55,7 @@ export default function Sidebar({ open, onClose }) {
             { path: "/staff/academic-history", label: "Academic history", icon: GraduationCap }
         );
     }
+    if (["coordinator", "administrator"].includes(user.permissionRole)) navItems.push({ path: "/staff/extra-hours-financials", label: "Extra-hours financials", icon: WalletCards });
     navItems.push({ path: "/profile", label: "My profile", icon: UserRound });
 
     async function handleLogout() {

@@ -1,6 +1,9 @@
-import ExtraHoursRequest from "../models/ExtraHoursRequest.js";
+import ExtraHoursRequest, { EXTRA_HOURS_STATUSES } from "../models/ExtraHoursRequest.js";
+import ExtraHoursFinancialRecord from "../models/ExtraHoursFinancialRecord.js";
 import { Student } from "../models/User.js";
+import { listFinancialRecords, reverseFinancialRecord, serializeStaffFinancialRecord } from "../services/extraHoursFinancials.js";
 import { getExtraHoursOptions } from "../services/extraHoursOptions.js";
+import { chooseExtraHoursSettlement, readStudentPagination, serializeExtraHoursFinancialRecord } from "../services/extraHoursSettlement.js";
 import {
     extraHoursError, previewExtraHoursRequest, submitExtraHoursRequest, findVisibleExtraHoursRequest,
     decideExtraHoursRequest, withdrawExtraHoursRequest, serializeExtraHoursRequest,
@@ -67,4 +70,55 @@ export const withdrawExtraHours = respond(async (req, res) => {
     const request = await withdrawExtraHoursRequest(req.user, req.params.id, req.body);
     const notificationWarning = await notifyExtraHoursChange(request, req.user, "withdrawn");
     res.json({ message: "Request withdrawn.", notificationWarning, request: await serializeExtraHoursRequest(request, req.user) });
+});
+
+export const listMyExtraHours = respond(async (req, res) => {
+    const { page, limit } = readStudentPagination(req.query);
+    const filter = { student: req.user._id, "coordinatorDecision.decision": "approved" };
+    if (req.query.status !== undefined) {
+        if (typeof req.query.status !== "string" || !EXTRA_HOURS_STATUSES.includes(req.query.status)) {
+            throw extraHoursError(400, "Unknown extra-hours request status.");
+        }
+        filter.status = req.query.status;
+    }
+    const [records, total] = await Promise.all([
+        ExtraHoursRequest.find(filter).sort({ updatedAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit),
+        ExtraHoursRequest.countDocuments(filter),
+    ]);
+    res.json({ records: await Promise.all(records.map((request) => serializeExtraHoursRequest(request, req.user))),
+        pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
+});
+
+export const chooseMyExtraHoursSettlement = respond(async (req, res) => {
+    const { request, replayed } = await chooseExtraHoursSettlement(req.user, req.params.id, req.body);
+    const notificationWarning = !replayed && await notifyExtraHoursChange(request, req.user, "settlement_choice");
+    res.json({ request: await serializeExtraHoursRequest(request, req.user), replayed, notificationWarning,
+        message: replayed ? "Your settlement option was already confirmed. The current request status is shown below."
+            : request.settlementOption === "pay_now" ? "Pay Now selected. Payment is still required before hours can be activated."
+            : "Next Installment selected. Confirmation is still required before a charge or hours can be applied." });
+});
+
+export const listMyExtraHoursFinancialRecords = respond(async (req, res) => {
+    const { page, limit } = readStudentPagination(req.query);
+    const filter = { student: req.user._id };
+    const [records, total] = await Promise.all([
+        ExtraHoursFinancialRecord.find(filter).populate("academicTerm", "academicYear season")
+            .sort({ recordedAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit),
+        ExtraHoursFinancialRecord.countDocuments(filter),
+    ]);
+    res.json({ records: records.map(serializeExtraHoursFinancialRecord), pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
+});
+
+export const listStaffExtraHoursFinancials = respond(async (req, res) => res.json(await listFinancialRecords(req.user, req.query)));
+
+export const reverseExtraHoursFinancial = respond(async (req, res) => {
+    const result = await reverseFinancialRecord(req.user, req.params.id, req.body);
+    const request = await ExtraHoursRequest.findById(result.requestId);
+    const record = await ExtraHoursFinancialRecord.findById(result.recordId)
+        .populate("student", "fullName studentId").populate("academicTerm", "academicYear season");
+    const notificationWarning = !result.replayed && await notifyExtraHoursChange(request, req.user, record.status);
+    res.json({ ...result, record: serializeStaffFinancialRecord(record), notificationWarning,
+        message: result.replayed ? "This charge was already reversed. No additional financial change was made."
+            : record.status === "refunded" ? "Charge refunded to the student's wallet and related extra hours revoked."
+            : "Unpaid installment charge cancelled and related extra hours revoked. No wallet credit was made." });
 });

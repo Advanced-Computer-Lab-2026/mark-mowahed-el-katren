@@ -145,3 +145,6 @@ vite.config.ts.timestamp-*
 # Local tests stay untracked until the user explicitly changes this preference.
 /server/test/
 
+# Local design resources.
+/design/
+

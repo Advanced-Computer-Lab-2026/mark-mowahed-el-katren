@@ -45,6 +45,8 @@ export default function Layout() {
         "/student": "My schedule",
         "/student/preferences": "Scheduling preferences",
         "/student/wallet": "My wallet",
+        "/student/extra-hours": "My extra hours",
+        "/staff/extra-hours-financials": "Extra-hours financials",
         "/student/advisor": "My advisor",
         "/notifications": "Notifications",
         "/advisor": "Advisor dashboard",

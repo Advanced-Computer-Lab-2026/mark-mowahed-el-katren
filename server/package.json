@@ -10,6 +10,8 @@
         "test:extra-hours": "node --test test/extraHoursEligibility.test.js",
         "test:extra-hours-workflow": "node --test test/extraHoursWorkflow.test.js",
         "test:extra-hours-browser": "node --test test/runExtraHoursBrowser.js",
+        "test:extra-hours-financials": "node --test test/extraHoursFinancials.test.js",
+        "test:extra-hours-financials-replica": "node test/runFinancialReplica.js",
         "dev": "nodemon src/server.js",
         "start": "node src/server.js",
         "seed": "node src/seed/seed.js",

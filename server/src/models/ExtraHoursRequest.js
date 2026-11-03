@@ -85,6 +85,12 @@ const extraHoursRequestSchema = new mongoose.Schema({
 }, { timestamps: true, optimisticConcurrency: true });
 
 extraHoursRequestSchema.pre("validate", function () {
+    if (this.status === "awaiting_payment" && this.settlementOption !== "pay_now"
+        || this.status === "awaiting_deferred_confirmation" && this.settlementOption !== "deferred_installment") {
+        this.invalidate("settlementOption", "Settlement option must match the request's next step.");
+    }
+    if (this.settlementOption && !this.settlementSelectedAt) this.invalidate("settlementSelectedAt", "A confirmed settlement choice requires its selection date.");
+    if (this.status === "awaiting_payment_choice" && this.settlementOption !== null) this.invalidate("settlementOption", "Awaiting-choice requests cannot already have a confirmed option.");
     if (!this.isNew) {
         for (const path of ["student", "advisor", "academicTerm", "requestedCourses", "totalCourseCreditHours", "totalExtraHours", "totalCost", "currency", "eligibility"]) {
             if (this.isModified(path)) this.invalidate(path, "Submitted eligibility and pricing snapshots cannot be edited; submit a new request.");

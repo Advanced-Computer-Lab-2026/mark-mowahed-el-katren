@@ -5,6 +5,7 @@ import { useAuth } from "../auth/AuthContext.jsx";
 import "./StudentDashboard.css";
 import GucCalendar from "../components/GucCalendar.jsx";
 import { downloadScheduleCsv, printSchedule } from "../utils/scheduleExport.js";
+import ExtraHoursActionNotice from "../components/ExtraHoursActionNotice.jsx";
 
 const days = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
 const timeSlots = ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00"];
@@ -152,6 +153,8 @@ export default function StudentDashboard() {
     const conflicts = schedule.filter(c => c.conflict);
 
     return (
+        <>
+        {user.permissionRole === "advising_student" && <ExtraHoursActionNotice />}
         <div className="dashboard-grid">
             <div className="calendar-section card">
                 <div className="section-header">
@@ -352,5 +355,6 @@ export default function StudentDashboard() {
             )}
 
         </div>
+        </>
     );
 }

@@ -3,7 +3,8 @@ import OverrideRequest from "../models/OverrideRequest.js";
 import StudentSchedule from "../models/StudentSchedule.js";
 import { getStudentSchedulingPreferenceSummary } from "../services/schedulingPreferenceLookup.js";
 import { Advisor, Student } from "../models/User.js";
-import { deriveWorkflowStatus } from "../utils/workflowStatus.js";
+import { deriveWorkflowStatus, extraHoursForSchedule } from "../utils/workflowStatus.js";
+import { getExtraHoursByStudent } from "../services/extraHoursWorkflowLookup.js";
 import { formatDate, notifyUser } from "../utils/notifyUser.js";
 
 const MAX_SEARCH_LENGTH = 100;
@@ -23,6 +24,8 @@ const WORKFLOW_STATUSES = [
     "Change Request Pending",
     "Pending Approval",
     "Awaiting Payment Choice",
+    "Awaiting Payment",
+    "Awaiting Installment Confirmation",
     "Deferred to Next Installment",
     "Ready to Process",
     "Processed",
@@ -136,19 +139,21 @@ function idKey(id) {
     return id.toString();
 }
 
-function latestWorkflowUpdate(schedule, pendingOverrides) {
-    const dates = [schedule?.updatedAt, ...pendingOverrides.map((request) => request.updatedAt)]
+function latestWorkflowUpdate(schedule, pendingOverrides, extraHoursRequests = []) {
+    const dates = [schedule?.updatedAt, ...pendingOverrides.map((request) => request.updatedAt),
+        ...extraHoursForSchedule(schedule, extraHoursRequests).map((request) => request.updatedAt)]
         .filter(Boolean)
         .map((date) => new Date(date));
 
     return dates.length ? new Date(Math.max(...dates.map((date) => date.getTime()))) : null;
 }
 
-function toStudentRow(student, schedule, pendingOverrides) {
+function toStudentRow(student, schedule, pendingOverrides, extraHoursRequests = []) {
     const { workflowStatus, blockingStep } = deriveWorkflowStatus({
         schedule,
         pendingOverrides,
         studentType: student.studentType,
+        extraHoursRequests,
     });
 
     return {
@@ -168,7 +173,7 @@ function toStudentRow(student, schedule, pendingOverrides) {
             : null,
         workflowStatus,
         blockingStep,
-        lastUpdatedAt: latestWorkflowUpdate(schedule, pendingOverrides),
+        lastUpdatedAt: latestWorkflowUpdate(schedule, pendingOverrides, extraHoursRequests),
         academicStanding: student.academicStanding,
         isActive: student.isActive,
     };
@@ -188,15 +193,16 @@ export async function listStudents(req, res, next) {
             .sort({ studentId: 1, fullName: 1 });
         const studentIds = students.map((student) => student._id);
 
-        const [schedules, pendingRequests] = studentIds.length
+        const [schedules, pendingRequests, extraHours] = studentIds.length
             ? await Promise.all([
                 StudentSchedule.find({ student: { $in: studentIds } }).sort({ updatedAt: -1 }),
                 OverrideRequest.find({
                     student: { $in: studentIds },
                     status: "pending",
                 }).sort({ updatedAt: -1 }),
+                getExtraHoursByStudent(studentIds),
             ])
-            : [[], []];
+            : [[], [], new Map()];
 
         const latestScheduleByStudent = new Map();
         for (const schedule of schedules) {
@@ -220,7 +226,8 @@ export async function listStudents(req, res, next) {
             return toStudentRow(
                 student,
                 latestScheduleByStudent.get(key) ?? null,
-                pendingByStudent.get(key) ?? []
+                pendingByStudent.get(key) ?? [],
+                extraHours.get(key) ?? []
             );
         }).filter((row) => workflowStatus === null || row.workflowStatus === workflowStatus)
             .filter((row) => blockingStep === null || row.blockingStep === blockingStep);
@@ -252,7 +259,7 @@ export async function getStudent(req, res, next) {
             scheduleFilter.academicTerm = req.query.academicTermId;
         }
 
-        const [schedule, pendingRequests] = await Promise.all([
+        const [schedule, pendingRequests, extraHours] = await Promise.all([
             StudentSchedule.findOne(scheduleFilter)
                 .sort({ updatedAt: -1 })
                 .populate("academicTerm", "academicYear season")
@@ -261,12 +268,13 @@ export async function getStudent(req, res, next) {
                 .sort({ updatedAt: -1 })
                 .populate("course", "canonicalCode title")
                 .populate("academicTerm", "academicYear season"),
+            getExtraHoursByStudent([student._id]),
         ]);
         const schedulingPreferences = student.studentType === "advising"
             ? await getStudentSchedulingPreferenceSummary(student._id, req.query.academicTermId, schedule?.academicTerm)
             : null;
 
-        const directoryRow = toStudentRow(student, schedule, pendingRequests);
+        const directoryRow = toStudentRow(student, schedule, pendingRequests, extraHours.get(idKey(student._id)) ?? []);
         return res.status(200).json({
             student: {
                 ...directoryRow,

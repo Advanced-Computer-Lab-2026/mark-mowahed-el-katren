@@ -65,7 +65,7 @@
 .eh-empty p { max-width: 440px; }
 .eh-dialog-content { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .eh-dialog-content label { display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--text-sm); font-weight: 500; }
-.eh-dialog-content input:not([type="checkbox"]), .eh-dialog-content select, .eh-dialog-content textarea { width: 100%; }
+.eh-dialog-content input:not([type="checkbox"]):not([type="radio"]), .eh-dialog-content select, .eh-dialog-content textarea { width: 100%; }
 .eh-dialog-content input[type="number"] { width: 88px; }
 .eh-dialog-content .extra-hours-course-check { flex-direction: row; align-items: start; gap: var(--space-3); min-width: 220px; }
 .eh-dialog-content .table { font-size: var(--text-sm); }
@@ -88,6 +88,25 @@
 .eh-hour-strip strong { margin-left: var(--space-1); color: var(--text-primary); }
 .eh-steps { display: flex; gap: var(--space-5); list-style: none; margin: 0; padding: 0 0 var(--space-4); border-bottom: 1px solid var(--border-subtle); font-size: var(--text-sm); color: var(--text-muted); }
 .eh-steps .is-current { color: var(--accent); font-weight: 600; }
+.eh-tabs { display: flex; gap: var(--space-2); border-bottom: 1px solid var(--border-subtle); }
+.eh-financial-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-3); padding: var(--space-4); }
+.eh-financial-filters label { display: grid; gap: var(--space-2); min-width: 0; }
+.eh-financial-filters .extra-hours-actions { align-items: end; }
+.eh-tabs button { padding: var(--space-3) var(--space-4); font: inherit; font-size: var(--text-sm); background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--text-secondary); }
+.eh-tabs button.is-current { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.eh-settlement-options { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.eh-settlement-option { display: flex; align-items: start; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border-strong); border-radius: var(--radius-md); cursor: pointer; }
+.eh-settlement-option.is-selected { border-color: var(--accent); background: var(--accent-soft); }
+.eh-dialog-content .eh-settlement-option { flex-direction: row; }
+.eh-settlement-option input { margin-top: var(--space-1); flex-shrink: 0; }
+.eh-settlement-option svg { color: var(--accent); flex-shrink: 0; }
+.eh-settlement-option span { display: grid; gap: var(--space-2); }
+.eh-settlement-option small { color: var(--text-secondary); font-size: var(--text-sm); font-weight: 400; }
+.eh-reference { overflow-wrap: anywhere; word-break: break-word; max-width: 260px; }
+.eh-student-notice { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); margin-bottom: var(--space-5); border-color: var(--accent); background: var(--accent-soft); }
+.eh-student-notice > div { flex: 1; min-width: 180px; }
+.eh-student-notice p { margin-top: var(--space-1); color: var(--text-secondary); }
+@media (max-width: 650px) { .eh-settlement-options { grid-template-columns: 1fr; } }
 @media (max-width: 760px) {
     .eh-toolbar { grid-template-columns: 1fr 1fr; padding: var(--space-4); }
     .eh-search { grid-column: 1 / -1; }

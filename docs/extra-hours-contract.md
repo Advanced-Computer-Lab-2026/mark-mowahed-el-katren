@@ -310,7 +310,7 @@ Decision version, if supplied, must be an integer matching the current version; 
 - Browser tests use the built `client/dist`, installed Chrome (override with TEST_CHROME_PATH), a fresh temporary profile, and built-in CDP without downloaded dependencies. API traffic is redirected only to the isolated test server; other network requests are blocked. Mail transport is mocked for all workflow tests, so no real emails are sent. Browser startup required running outside the execution sandbox here.
 - Fixtures use unique `extra_hours_workflow_test_*` databases and are removed by test-owned IDs. Application/evaluation data and seeds are untouched. Empty test collections and uniquely named temporary browser profiles may remain.
 
-Next: Phase 4 student settlement choice and history, preserving Member 8's installment-confirmation and Member 9's payment/receipt boundaries.
+Phase 4 is implemented in section 15, preserving Member 8's installment-confirmation and Member 9's payment/receipt boundaries.
 
 ## 14. UI/UX revisit of phases 0–3 (2026-11-02)
 
@@ -323,5 +323,105 @@ The user supplied a shared UI/UX rulebook and TA direction to support dark mode 
 - **Global theme:** light/dark control on all authenticated shells and public auth/reset/health. Persisted guc-theme, initial OS preference and cross-tab sync. Semantic inputs, tables, cards, status messages and older inline light colors were updated; role/business actions are unchanged.
 - **Accessibility:** native modal focus containment and inert background, explicit close/cancel, focus restoration, safe Escape for only the active layer, labelled inputs, text-plus-color statuses, keyboard testing, reduced-motion support, and internal scrolling for long tables/content. Shared unsaved guard covers modal closes, app links and reload/close; browser history blocking is not claimed.
 - **Root fixes:** the original screenshot's large filter panel came from vertical flex labels with a 200px basis. The new toolbar uses a bounded responsive grid. A separate absolutely positioned hidden table label caused mobile page overflow; the header is now explicitly labelled and scroll containers contain their content. Table-row entrance animation is disabled in the Member 6 views to prevent clipping.
-- **Scope:** frontend, documentation and browser tests only. No additional functional requirement or financial/academic behavior is claimed complete. Graduation assessment and settlement/history remain pending as before.
+- **Scope at the UI revisit:** frontend, documentation and browser tests only. Graduation assessment remained pending; settlement/history were subsequently implemented in section 15.
 - **Verification:** production build and isolated expanded Chrome flow pass, including themes, focus/Escape, discard warning preservation, queue heights and 375/768/1024/1440px layouts, request lifecycle, withdrawal and course removal. Dark-mode smoke checks also pass on student wallet, administrator profile and public login; the public control returns to light mode. Screenshots in client/.temp/ui-review are local ignored review artifacts, not application content. Email remains mocked; test data is cleaned from isolated databases.
+
+
+## 15. Phase 4: student settlement choice and own financial history (2026-11-04)
+
+### API and state transitions
+
+All endpoints require an active advising_student session. Ownership always comes from the authenticated user.
+
+| Endpoint | Input | Result |
+| --- | --- | --- |
+| GET /api/extra-hours/requests/me | optional status, page default 1, limit default 25 | Own coordinator-approved requests and pagination |
+| POST /api/extra-hours/requests/:id/settlement-choice | choice: pay_now or deferred_installment; optional integer version | Serialized request, replayed, notificationWarning, message |
+| GET /api/extra-hours/financial-records/me | page/limit | Own financial records, newest original confirmation first |
+
+Pagination accepts scalar positive integers; maximum page 100000 and limit 100. Client cannot override ownership, prices or status.
+
+Only approved awaiting_payment_choice with no option can change:
+- pay_now -> awaiting_payment.
+- deferred_installment -> awaiting_deferred_confirmation.
+
+Save settlementOption, settlementSelectedAt, one audit event and request version. Same confirmed choice can be retried safely, including its old version and after subsequent settlement; return current state without additional events or notifications. Switching choices is 409. Optimistic concurrency makes simultaneous different choices single-winner. Wrong owner returns 404, wrong role 403, malformed input 400.
+
+After the first save, best-effort notifications go to student/requesting advisor. Failure cannot undo the choice. No wallet, installment, schedule, capacity or financial-record write occurs.
+
+### Financial handoff to Members 8/9
+
+ExtraHoursFinancialRecord stores immutable student/request/term, EGP amount, option and original recordedAt; status paid/deferred/cancelled/refunded; payment method; unique successful transaction and/or deferred-charge references; paid/deferred dates; real installment ID/reference/due date; reversal audit and refund-wallet-transaction reference. One record per request. Original recordedAt remains stable when a deferred charge is later paid.
+
+buildExtraHoursFinancialRecord in services/extraHoursSettlement.js is a server-only UNSAVED-document factory. It reads the approved request's trusted amount/ownership and requires its matching confirmed choice/awaiting state. It neither proves settlement success nor writes anything.
+
+Future settlement writers must:
+1. Revalidate academic/request/draft facts and verify actual wallet/gateway payment or real installment posting.
+2. In one transaction apply the real ledger change, save its request-unique financial record, move request to paid/deferred and activate entitlement consistently.
+3. Persist real references and protect duplicate callbacks/retries.
+4. Notify after durable settlement. Never produce a paid receipt from an unpaid deferred record.
+
+No installment collection or production settlement writer exists in this phase. Do not fabricate installment IDs or create records from the student choice endpoint. MongoDB must support transactions before enabling multi-document settlement. Current request DTO returns settlementNextStep with available:false and an honest pending message.
+
+History returns option/status/amount/currency, method, references, original confirmation and payment/deferred dates, installment summary and reversal metadata. Students see only their own records. No genuine settlement records means an empty state. Deferred records are explicitly outstanding charges, not paid receipts.
+
+### UI, workflow and verification
+
+Student routes: /student/extra-hours and /student/extra-hours/:requestId; financial tab uses ?tab=history. Sidebar, dashboard reminder and wallet link provide entry points. Selection/details use shared dialogs; a second confirmation explains that choosing alone applies no money or hours. Cancel preserves selection. Lists support pagination, empty/loading/error/retry states and tab/page context. Themes and keyboard behavior follow the shared rulebook.
+
+Workflow derivation receives batched requests in auth/me, staff directory/detail and advisor list/detail. Only the displayed schedule's term contributes. Priority is existing pending override, pending extra-hours approval, settlement choice, payment, installment confirmation, confirmed deferral, then underlying schedule status. Processed schedules remain processed; normal-student behavior is unchanged. Paid requests alone do not imply a draft is ready or processed.
+
+Production build and 59 reported Phase 1-4 backend tests pass. Expanded Chrome run passes 26 reported tests, including mobile selection/cancel/confirmation, no financial record from choice, empty history and isolated seeded settled-record detail, both themes and earlier workflows. Email is mocked; fixtures use unique test databases and are cleaned. Tests and browser artifacts stay ignored.
+
+Next: staff financial filtering (100), then refunds/cancellation and entitlement reversal (102), respecting the genuine settlement boundary above.
+
+## 16. FR 100 and FR 102 implementation and final handoff (2026-11-04)
+
+This section supersedes proposed filtering/cancellation handling in sections 4 and 8. No teammate confirmation gate is required. UI remains basic while the scrum master formulates the shared agreement.
+
+### FR 100: staff financial filtering
+
+GET /api/extra-hours/financial-records requires coordinator or administrator. Optional query fields:
+- startDate, endDate: real YYYY-MM-DD calendar dates, inclusive in Africa/Cairo; converted to recordedAt >= start and < next local calendar day.
+- settlementOption: pay_now or deferred_installment.
+- status: paid, deferred, cancelled or refunded.
+- studentId: escaped literal substring of the human student ID.
+- page and limit: existing positive scalar pagination, defaults 1/25, max 100000/100.
+
+Filters combine with AND. Original recordedAt controls both filtering and descending date/ID sorting, unchanged by reversal or subsequent installment payment. Invalid dates/enums/reversed ranges/arrays are 400. Timezone conversion uses Intl/IANA Cairo rules, including midnight DST gaps and 23/25-hour days.
+
+Response: records/pagination/dateTimeZone. Staff records extend the existing financial DTO with student identity, version and reversalAction (refund, cancel_deferred or null). No separate financial-detail API or receipt implementation is added for Member 9.
+
+### FR 102: cancellation authorization and atomic effects
+
+POST /api/extra-hours/financial-records/:id/reverse requires coordinator or administrator and body reason (trimmed, 1-500 characters) plus current integer version. This staff command is the cancellation authorization; its actor/reason/date are durably recorded, rather than trusting a student cancellation flag or client-supplied amount.
+
+Policy: request must be approved and exactly match the financial record's student, term, amount, currency, option and settled status. Its term must have an advising draft. Ready-for-review or processed schedules are rejected; the endpoint never resets them silently. Broader academic reversal after processing remains a separate future policy.
+
+One transaction:
+1. Read/validate financial record and request. An already matching reversed pair is an idempotent replay.
+2. Validate and remove only this request's owned draft additions; ensure remaining hours fit standard allowance plus other paid/deferred requests. Write/increment the draft version to conflict with concurrent processing/editing/settlement.
+3. For an unpaid deferred charge, validate/cancel its linked outstanding ExtraHoursInstallmentCharge. Do not credit wallet.
+4. For a paid charge (wallet, gateway or later-paid installment), credit the full trusted amount to the student's wallet and insert refund_credit WalletTransaction with relatedEntityType=request, relatedEntityId=request ID and balanceAfter. Perform arithmetic in integer cents. Never refund to a client-selected destination.
+5. Save record status refunded/cancelled, reversal actor/reason/date and wallet reference if applicable. Save matching request status and append one audit event referencing the financial record.
+6. Commit, then send best-effort notifications. Retrying cannot create a second wallet credit, history event or notification.
+
+All mutations share the same MongoDB session and snapshot/majority transaction. Validation or ledger failure after draft/wallet writes rolls back every write. A standalone database returns 503, never a partially completed fallback. Stale state, missing ownership, over-limit remainder, missing/mismatched installment charge and processed schedules are 409.
+
+### New shared contracts for settlement owners
+
+ExtraHoursInstallmentCharge is the authoritative extra-hours installment LINE ledger; unique financialRecord, request and reference, linked student/term/real installmentId, immutable amount/currency and status outstanding/paid/cancelled. Cancellation preserves the historical line and excludes it from outstanding totals. There is no independent installment-parent model or mirrored installment balance here.
+
+Member 8 must use buildExtraHoursInstallmentCharge(record), validate/save it with the real deferred financial record, request and activation in ONE transaction. Installment totals must consume outstanding lines; payment must change line and financial-record status atomically. If another installment parent/balance is introduced later, its writer must join the same transaction; these writes cannot be left independent. A missing line is an integration error, not permission to invent or cancel an external installment.
+
+StudentSchedule entries gain optional extraHoursRequest ownership without changing shared ScheduleGroup templates or filling legacy entries with null. Activation writers must mark only entries they truly add; subsequent editors must preserve ownership. Reversal never guesses ownership from course/offering identity. No separate mutable allowance is stored: changing request paid/deferred to refunded/cancelled removes its contribution from the existing allowance calculation. Drafts currently reserve no seats; do not release capacity. If future writers reserve draft seats, add real reservation provenance and transactional release before enabling reversal for those records.
+
+All future activation/processing operations for this student/term must write the same schedule document/version inside their transaction to prevent aggregate allowance races. Existing Req 72 exact-entry compare retains the ownership marker.
+
+### Trial and verification
+
+Coordinator/admin route /staff/extra-hours-financials supplies basic filtering/pagination and a reason/confirmation dialog; already reversed rows disable actions. No live financial fixtures were created; genuine records arrive from Members 8/9.
+
+Checks passed: production client build, 65 reported standalone backend regression tests, 16 isolated replica-set financial tests and 26 browser-suite tests. Replica tests exercise actual commits, competing refunds and rollback after wallet/draft or installment changes. Standalone tests verify 503 with no changed records. Browser verifies financial filtering and confirmation/cancel on mobile. Tests use unique temporary databases, mocked email and a separately started/stopped mongod; application database/service is untouched. Tests, profiles and screenshots remain ignored.
+
+Configured application MongoDB is currently standalone: filtering works, live reversal remains unavailable until deployed with transaction support. Member 6's FR 100/102 code is implemented; full production settlement/reversal still needs Members 8/9 to write genuine records/lines and preserve schedule ownership.

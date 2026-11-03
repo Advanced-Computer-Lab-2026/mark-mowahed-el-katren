@@ -31,6 +31,8 @@ import StudentDetailsPage from "./pages/StudentDetailsPage.jsx";
 import AdvisingStudentsPage from "./pages/AdvisingStudentsPage.jsx";
 import AdvisingStudentDetailPage from "./pages/AdvisingStudentDetailPage.jsx";
 import ExtraHoursRequestsPage from "./pages/ExtraHoursRequestsPage.jsx";
+import StudentExtraHoursPage from "./pages/StudentExtraHoursPage.jsx";
+import ExtraHoursFinancialsPage from "./pages/ExtraHoursFinancialsPage.jsx";
 
 function HomeRedirect() {
     const { user } = useAuth();
@@ -62,6 +64,8 @@ export default function App() {
                             <Route path="/student/wallet" element={<WalletPage />} />
                             <Route path="/student/advisor" element={<MyAdvisorPage />} />
                             <Route path="/student/history" element={<AcademicHistoryPage />} />
+                            <Route path="/student/extra-hours" element={<StudentExtraHoursPage />} />
+                            <Route path="/student/extra-hours/:requestId" element={<StudentExtraHoursPage />} />
                         </Route>
                         <Route path="/student/courses" element={<div className="state">Course offerings are being prepared.</div>} />
                         <Route path="/student/overrides" element={<div className="state">Override requests are available from your schedule.</div>} />
@@ -86,6 +90,7 @@ export default function App() {
                     </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={["coordinator", "administrator"]} />}>
+                        <Route path="/staff/extra-hours-financials" element={<ExtraHoursFinancialsPage />} />
                         <Route path="/staff/students" element={<StudentDirectoryPage />} />
                         <Route path="/staff/students/:studentId" element={<StudentDetailsPage />} />
                     </Route>

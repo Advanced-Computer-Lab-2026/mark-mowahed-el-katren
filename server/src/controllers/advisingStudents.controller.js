@@ -4,7 +4,8 @@ import StudentSchedule, { STUDENT_SCHEDULE_STATUSES } from "../models/StudentSch
 import { studentIdsForTranscriptReason, transcriptFlagsForStudents } from "../services/academicHistory.js";
 import { getStudentSchedulingPreferenceSummary } from "../services/schedulingPreferenceLookup.js";
 import { Student } from "../models/User.js";
-import { deriveScheduleStatus, deriveWorkflowStatus } from "../utils/workflowStatus.js";
+import { deriveScheduleStatus, deriveWorkflowStatus, extraHoursForSchedule } from "../utils/workflowStatus.js";
+import { getExtraHoursByStudent } from "../services/extraHoursWorkflowLookup.js";
 
 const MAX_SEARCH_LENGTH = 100;
 
@@ -143,10 +144,11 @@ function deriveAdvisingReasons(student, flags) {
  * Builds one list row for an advising student from the student document, their
  * latest schedule and their pending override requests.
  */
-function toListRow(student, schedule, pendingOverrides, flags) {
-    const { workflowStatus, blockingStep } = deriveWorkflowStatus({ schedule, pendingOverrides });
+function toListRow(student, schedule, pendingOverrides, flags, extraHoursRequests = []) {
+    const { workflowStatus, blockingStep } = deriveWorkflowStatus({ schedule, pendingOverrides, extraHoursRequests });
 
-    const updates = [student.updatedAt, schedule?.updatedAt, ...pendingOverrides.map((o) => o.updatedAt)]
+    const updates = [student.updatedAt, schedule?.updatedAt, ...pendingOverrides.map((o) => o.updatedAt),
+        ...extraHoursForSchedule(schedule, extraHoursRequests).map((request) => request.updatedAt)]
         .filter(Boolean)
         .map((date) => new Date(date).getTime());
 
@@ -197,11 +199,12 @@ export async function getAdvisingStudent(req, res, next) {
             scheduleFilter.academicTerm = req.query.academicTermId;
         }
 
-        const [schedule, pendingOverrides] = await Promise.all([
+        const [schedule, pendingOverrides, extraHours] = await Promise.all([
             StudentSchedule.findOne(scheduleFilter).sort({ updatedAt: -1 }).populate("academicTerm", "academicYear season"),
             OverrideRequest.find({ student: student._id, status: "pending" })
                 .populate("course", "canonicalCode title")
                 .sort({ createdAt: -1 }),
+            getExtraHoursByStudent([student._id]),
         ]);
         const [schedulingPreferences, transcriptFlags] = await Promise.all([
             getStudentSchedulingPreferenceSummary(
@@ -212,7 +215,7 @@ export async function getAdvisingStudent(req, res, next) {
             transcriptFlagsForStudents([student._id]),
         ]);
 
-        const row = toListRow(student, schedule, pendingOverrides, transcriptFlags.get(idKey(student._id)));
+        const row = toListRow(student, schedule, pendingOverrides, transcriptFlags.get(idKey(student._id)), extraHours.get(idKey(student._id)) ?? []);
 
         return res.status(200).json({
             student: {
@@ -276,10 +279,11 @@ export async function listAdvisingStudents(req, res, next) {
 
         const studentIds = students.map((student) => student._id);
 
-        const [schedules, overrides, transcriptFlags] = await Promise.all([
+        const [schedules, overrides, transcriptFlags, extraHours] = await Promise.all([
             StudentSchedule.find({ student: { $in: studentIds } }).sort({ updatedAt: -1 }),
             OverrideRequest.find({ student: { $in: studentIds }, status: "pending" }),
             transcriptFlagsForStudents(studentIds),
+            getExtraHoursByStudent(studentIds),
         ]);
 
         // Schedules are sorted newest first, so the first one seen per student is the latest.
@@ -308,7 +312,8 @@ export async function listAdvisingStudents(req, res, next) {
                     student,
                     latestScheduleByStudent.get(idKey(student._id)) ?? null,
                     pendingByStudent.get(idKey(student._id)) ?? [],
-                    transcriptFlags.get(idKey(student._id))
+                    transcriptFlags.get(idKey(student._id)),
+                    extraHours.get(idKey(student._id)) ?? []
                 )
             )
             .filter((row) => scheduleStatus === null || row.scheduleStatus === scheduleStatus)

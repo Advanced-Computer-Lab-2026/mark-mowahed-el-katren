@@ -18,6 +18,11 @@ const WORKFLOW_BADGE_CLASSES = {
     Draft: "badge-warning",
     "Ready for Student Review": "badge-accent",
     "Change Request Pending": "badge-warning",
+    "Pending Approval": "badge-warning",
+    "Awaiting Payment Choice": "badge-accent",
+    "Awaiting Payment": "badge-warning",
+    "Awaiting Installment Confirmation": "badge-warning",
+    "Deferred to Next Installment": "badge-success",
     Processed: "badge-success",
 };
 

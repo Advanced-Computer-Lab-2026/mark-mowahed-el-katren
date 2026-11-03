@@ -254,6 +254,7 @@ export async function removeNonMandatoryCourse(req, res, next) {
                     lectureSlot: item.lectureSlot,
                     tutorialSlot: item.tutorialSlot,
                     labSlot: item.labSlot,
+                    ...(item.extraHoursRequest !== undefined && { extraHoursRequest: item.extraHoursRequest }),
                 })),
             },
             { $pull: { entries: { offering: offeringId } }, $inc: { __v: 1 } },

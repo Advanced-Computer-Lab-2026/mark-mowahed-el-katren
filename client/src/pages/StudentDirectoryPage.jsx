@@ -30,6 +30,8 @@ const WORKFLOW_STATUSES = [
     "Change Request Pending",
     "Pending Approval",
     "Awaiting Payment Choice",
+    "Awaiting Payment",
+    "Awaiting Installment Confirmation",
     "Deferred to Next Installment",
     "Ready to Process",
     "Processed",

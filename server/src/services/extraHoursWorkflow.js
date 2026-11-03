@@ -176,6 +176,15 @@ export async function serializeExtraHoursRequest(request, viewer) {
             decidedAt: request.coordinatorDecision.decidedAt, decidedBy: person(request.coordinatorDecision.decidedBy),
             eligibilityValidatedAt: request.coordinatorDecision.eligibilityValidatedAt },
         settlementOption: request.settlementOption, settlementSelectedAt: request.settlementSelectedAt,
+        canChooseSettlement: viewer.permissionRole === "advising_student" && Boolean(request.student?._id.equals(viewer._id))
+            && request.status === "awaiting_payment_choice" && request.coordinatorDecision.decision === "approved",
+        settlementNextStep: request.status === "awaiting_payment" ? {
+            kind: "payment", available: false,
+            message: "Payment is not available yet. Your Pay Now choice is saved; no money has been taken and hours remain inactive.",
+        } : request.status === "awaiting_deferred_confirmation" ? {
+            kind: "installment_confirmation", available: false,
+            message: "Installment confirmation is not available yet. Your choice is saved; no charge has been added and hours remain inactive.",
+        } : null,
         withdrawnAt: request.withdrawnAt, createdAt: request.createdAt, updatedAt: request.updatedAt,
         history: request.history.map((event) => ({ id: event._id, action: event.action, actor: person(event.actor),
             fromStatus: event.fromStatus, toStatus: event.toStatus, at: event.at, note: event.note })),
@@ -192,8 +201,10 @@ export async function notifyExtraHoursChange(request, actor, action) {
         const recipients = ["submitted", "withdrawn"].includes(action)
             ? await User.find({ role: "coordinator", isActive: true })
             : await User.find({ _id: { $in: [request.student, request.advisor] }, isActive: true });
-        const title = `Extra-hours request ${action}`;
-        const message = `Extra-hours request ${request._id} was ${action}. ${action === "approved" ? "The student must choose a settlement option before hours can be activated." : "Open extra-hours requests to view the details."}`;
+        const title = action === "settlement_choice" ? "Extra-hours settlement option confirmed" : `Extra-hours request ${action}`;
+        const message = action === "settlement_choice"
+            ? `The student selected ${request.settlementOption === "pay_now" ? "Pay Now" : "Next University Installment"} for request ${request._id}. Settlement is still pending; hours have not been activated.`
+            : `Extra-hours request ${request._id} was ${action}. ${action === "approved" ? "The student must choose a settlement option before hours can be activated." : "Open extra-hours requests to view the details."}`;
         const results = await Promise.allSettled(recipients.map((recipient) => notifyUser(recipient, {
             type: `extra_hours_${action}`, title, message, sender: actor,
         })));

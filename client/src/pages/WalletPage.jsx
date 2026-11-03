@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, WalletCards } from "lucide-react";
 import axiosClient from "../api/axiosClient.js";
+import { Link } from "react-router-dom";
 import "./WalletPage.css";
 
 const money = new Intl.NumberFormat("en-EG", { style: "currency", currency: "EGP" });
@@ -39,6 +40,7 @@ export default function WalletPage() {
         <section className="wallet-page">
             <header className="wallet-heading">
                 <div><span className="wallet-eyebrow">Advising</span><h1>My wallet</h1><p>Review your current balance and wallet activity.</p></div>
+                <Link className="btn" to="/student/extra-hours?tab=history">Extra-hours financial history</Link>
             </header>
 
             {error && <div className="wallet-message wallet-error" role="alert">{error}</div>}
