@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, Check, Pencil, Plus, RotateCcw, Save, X } from "lucide-react";
 import axiosClient from "../api/axiosClient.js";
+import { useConfirm } from "../components/ui";
 import "./AdminPages.css";
 import "./ScheduleGroupsPage.css";
 
@@ -65,6 +66,7 @@ function formForGroup(group) {
 }
 
 export default function ScheduleGroupsPage() {
+    const confirm = useConfirm();
     const [terms, setTerms] = useState([]);
     const [offerings, setOfferings] = useState([]);
     const [groups, setGroups] = useState([]);
@@ -178,14 +180,16 @@ export default function ScheduleGroupsPage() {
         setNotice("");
     }
 
-    function updateField(event) {
+    async function updateField(event) {
         const { name, value } = event.target;
-        if (
-            ["academicTermId", "major", "semester"].includes(name) &&
-            form.entries.length > 0 &&
-            !window.confirm("Changing this value will remove the course offerings currently selected. Continue?")
-        ) {
-            return;
+        if (["academicTermId", "major", "semester"].includes(name) && form.entries.length > 0) {
+            const confirmed = await confirm({
+                title: "Remove the selected course offerings?",
+                message: "Changing this value removes the course offerings currently selected for this group.",
+                confirmLabel: "Change and remove",
+                danger: true,
+            });
+            if (!confirmed) return;
         }
         setForm((current) => {
             if (name === "academicTermId") {

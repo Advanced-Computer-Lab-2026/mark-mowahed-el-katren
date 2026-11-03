@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { CheckCircle2, XCircle, Clock, AlertCircle, Bell, ExternalLink } from "lucide-react";
 import { API_BASE_URL } from "../api/axiosClient.js";
 import { useAuth } from "../auth/AuthContext.jsx";
+import { Alert, Button, LoadingState } from "../components/ui";
 import "./AdvisorDashboard.css";
 
 export default function AdvisorDashboard() {
@@ -10,6 +11,8 @@ export default function AdvisorDashboard() {
     const [overrides, setOverrides] = useState([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
+    const [actionError, setActionError] = useState(null);
+    const [savingId, setSavingId] = useState(null);
     const [notifications, setNotifications] = useState([]);
     const [notificationsLoading, setNotificationsLoading] = useState(false);
 
@@ -19,7 +22,7 @@ export default function AdvisorDashboard() {
             const res = await fetch(`${API_BASE_URL}/overrides/advisor`, {
                 headers: { Authorization: `Bearer ${authToken}` }
             });
-            if (!res.ok) throw new Error("Failed to fetch overrides. Check token.");
+            if (!res.ok) throw new Error("We could not load override requests.");
             const data = await res.json();
             setOverrides(data.overrides || []);
         } catch (err) {
@@ -54,18 +57,26 @@ export default function AdvisorDashboard() {
     }, [token]);
 
     const handleAction = async (id, action) => {
+        setSavingId(id);
+        setActionError(null);
         try {
             const res = await fetch(`${API_BASE_URL}/overrides/${id}/resolve`, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
                 body: JSON.stringify({ action: action === "approved" ? "approve" : "reject" })
             });
-            if (!res.ok) throw new Error("Failed to update override.");
-            
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                throw new Error(data.message || "We could not update this override request.");
+            }
+
+
             // Optimistic update
             setOverrides(prev => prev.map(o => o._id === id ? { ...o, status: action } : o));
         } catch (err) {
-            alert(err.message);
+            setActionError(err.message);
+        } finally {
+            setSavingId(null);
         }
     };
 
@@ -94,8 +105,9 @@ export default function AdvisorDashboard() {
                 </div>
             </div>
 
-            {error && <div style={{color: 'red', margin: '10px 0'}}>{error}</div>}
-            {loading && <div style={{margin: '10px 0'}}>Loading overrides...</div>}
+            {error && <Alert tone="error">{error}</Alert>}
+            {actionError && <Alert tone="error" onDismiss={() => setActionError(null)}>{actionError}</Alert>}
+            {loading && overrides.length === 0 && <LoadingState label="Loading override requests..." />}
 
             <div className="dashboard-content">
                 {notifications.length > 0 && (
@@ -154,7 +166,7 @@ export default function AdvisorDashboard() {
                         <h3>Pending Requests</h3>
                     </div>
                     
-                    {pendingOverrides.length === 0 ? (
+                    {loading && overrides.length === 0 ? null : pendingOverrides.length === 0 ? (
                         <div className="state">
                             <CheckCircle2 size={32} className="text-success mb-3" />
                             <p>All caught up! No pending requests.</p>
@@ -165,7 +177,7 @@ export default function AdvisorDashboard() {
                                 <div key={req._id} className="override-card">
                                     <div className="override-header">
                                         <div className="student-info">
-                                            <span className="student-name">{req.student?.name || "Unknown Student"}</span>
+                                            <span className="student-name">{req.student?.fullName || "Unknown student"}</span>
                                             <span className="badge">{req.student?.email || ""}</span>
                                         </div>
                                         <span className="request-date">
@@ -183,18 +195,12 @@ export default function AdvisorDashboard() {
                                     </div>
                                     
                                     <div className="override-actions">
-                                        <button 
-                                            className="btn btn-outline-danger"
-                                            onClick={() => handleAction(req._id, "rejected")}
-                                        >
-                                            <XCircle size={16} /> Reject
-                                        </button>
-                                        <button 
-                                            className="btn btn-primary"
-                                            onClick={() => handleAction(req._id, "approved")}
-                                        >
-                                            <CheckCircle2 size={16} /> Approve
-                                        </button>
+                                        <Button className="btn-outline-danger" icon={XCircle} disabled={savingId === req._id} onClick={() => handleAction(req._id, "rejected")}>
+                                            Reject
+                                        </Button>
+                                        <Button variant="primary" icon={CheckCircle2} loading={savingId === req._id} onClick={() => handleAction(req._id, "approved")}>
+                                            Approve
+                                        </Button>
                                     </div>
                                 </div>
                             ))}
@@ -220,7 +226,7 @@ export default function AdvisorDashboard() {
                                 {resolvedOverrides.map(req => (
                                     <tr key={req._id}>
                                         <td>
-                                            <div className="font-medium">{req.student?.name}</div>
+                                            <div className="font-medium">{req.student?.fullName}</div>
                                         </td>
                                         <td>{req.course?.canonicalCode}</td>
                                         <td>{req.type}</td>

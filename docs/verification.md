@@ -2,7 +2,19 @@
 
 ## Status of this document
 
-The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03.
+The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
+
+## Redesign browser checks (2026-11-03)
+
+Run in Microsoft Edge through Playwright, from scripts outside the repository, against the development Atlas database used by the developer running them. No seed was run. There is no automated client test suite; Vitest was considered and deferred by the team, so these checks must be repeated by hand or by an agent when the behavior changes.
+
+- **App frame and page sweep: 82 of 82 passed** for all five roles at 1280x720, 1440x900 and 1920x1080. It covered login and home routing, agreed sidebars, one active item and one `<h1>` per page, nothing cut off at the window edge, no page errors, no-access and not-found pages, old-route redirects, moved capabilities, bell label against the API, keyboard order, focus outlines, sidebar collapse, and equal widths across six staff pages at 1440.
+- **Shared components: 43 of 43 passed.** Confirmation dialog focus, Tab containment, Escape, Cancel, Close and backdrop behavior; real slot and offering deletion on a temporary record that was then removed; cancelled account deactivation, advisor reassignment and group change; session details by keyboard with focus returned; a failed override keeping typed text and showing the backend's reason; one request sent on double submit; Escape blocked while saving; advisor approval, both failed and successful; coordinator form errors; sign-in field sizes.
+- **Simulated in those tests:** the slow, successful override submission and the failed course-details and approval responses used intercepted network responses. The real override and real approval were made through the API and the advisor page respectively.
+- **Data left in the database for further testing:** 4 published Winter 2026/27 offerings (CPS 402, CSEN 301, DE 303, ELCT 301) for CS semester 3 under room names such as H16, schedule group 1, Nora Normal assigned to it, and one approved override from Nora Nabil to Ahmed Advisor.
+- **Fixed defect:** override cards read `student.name`, but the API returns `fullName`, so every card said "Unknown Student".
+- **Not verified:** confirming the "Remove advisor" dialog (the button is disabled because every seeded advisor has students); confirming reassignment or deactivation for real; a bell with unread notifications; browser zoom; printing and PDF or CSV downloads after these changes; submitting an override through the student page against the real API with success (the only seeded students with an advisor have no schedule to choose a course from).
+- **Limits:** representative desktop checks only, not a requirement-by-requirement Sprint 1 pass. Contrast values were calculated from token colors, not measured on rendered pages.
 
 ## Source review during cleanup (2026-11-03)
 

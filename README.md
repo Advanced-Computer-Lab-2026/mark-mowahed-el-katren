@@ -54,7 +54,7 @@ The seed clears the collections before inserting test data. All seeded accounts 
 - [Architecture and contracts](docs/architecture.md): shared model/API integration rules.
 - [Team ownership](docs/team-ownership.md): active Sprint 2 assignments and dependency caveats.
 - [Verification](docs/verification.md): historical results and outstanding checks.
-- [Design foundation](design/README.md): project-specific redesign starting point and planned deliverables.
+- [Design foundation](design/README.md): UI/UX agreement, shared components and redesign status.
 - [Requirements workbook](docs/project-requirements.xlsx): shared specification. Root workbook and CSV exports are local, ignored convenience copies. Their cell values matched the tracked workbook during cleanup on 2026-11-03; numeric serialization differed.
 
 ## Development utilities

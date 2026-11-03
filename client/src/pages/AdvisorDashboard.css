@@ -115,20 +115,4 @@
     gap: var(--space-3);
 }
 
-.btn-outline-danger {
-    background: transparent;
-    border-color: var(--border-strong);
-    color: var(--danger);
-}
-
-.btn-outline-danger:hover {
-    background: var(--danger-soft);
-    border-color: var(--danger);
-}
-
-.badge-danger {
-    background: var(--danger-soft);
-    color: var(--danger);
-}
-
 .mt-6 { margin-top: var(--space-6); }

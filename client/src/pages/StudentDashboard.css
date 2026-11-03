@@ -217,3 +217,16 @@
 .pt-4 { padding-top: var(--space-4); }
 
 .student-page-title { grid-column: 1 / -1; }
+
+.student-page-title .ui-page-header { margin-bottom: 0; }
+.student-page-title .alert { margin: var(--space-3) 0 0; }
+
+.override-form { display: grid; gap: var(--space-4); }
+.override-form .alert { margin-bottom: 0; }
+
+.swap-option { padding: var(--space-3) 0; border-bottom: 1px solid var(--border-subtle); font-size: var(--text-sm); }
+.swap-option:first-child { padding-top: 0; }
+.swap-option:last-child { border-bottom: 0; }
+.swap-option h3 { margin-bottom: var(--space-1); }
+
+.calendar-actions { flex-wrap: wrap; justify-content: flex-end; }

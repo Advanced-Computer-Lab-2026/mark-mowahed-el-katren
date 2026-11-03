@@ -1,23 +1,44 @@
-# Project design foundation
+# Design foundation
 
-This folder is reserved for the application's shared UI/UX agreement and workflow patterns. The redesign has not yet been implemented; this README is the starting point, not a completed design system.
+Start here before building or changing a screen. Rules live in one place each, so follow the links rather than copying them.
 
-## Repository cleanup
+## Documents
 
-The external skill packages, datasets, scripts and their lockfile were removed on 2026-11-03. They were not application dependencies or an approved team design system. Their previous versions remain in Git history. Do not restore them as a prerequisite for the redesign.
+| Document | Use it for |
+|---|---|
+| [ui-ux-agreement.md](ui-ux-agreement.md) | The rules: tokens, page widths, navigation, forms, feedback, status, editing surfaces, CSS ownership and the feature checklist |
+| [components.md](components.md) | How to use each shared component, with props and examples |
+| [workflow-audit.md](workflow-audit.md) | What was wrong per role, what changed, and what is still open |
 
-## Next implementation step
+## Where shared code lives
 
-Create these documents alongside actual shared components and reference screens:
+| Location | Contents |
+|---|---|
+| `client/src/styles/tokens.css` | Colors, type sizes, spacing, control height and page-width values |
+| `client/src/styles/base.css` | Global classes (`.btn`, `.card`, `.badge`, `.alert`, `.form-field`, `.table`) |
+| `client/src/styles/motion.css` | Color and focus transitions only |
+| `client/src/components/ui/` | Generic controls with no API calls or business rules |
+| `client/src/components/patterns/` | Reusable page patterns (for example `SectionTabs`) |
+| `client/src/components/navigation.js` | Sidebar destinations per role, active-item rules and browser tab titles |
+| `client/src/components/Layout.jsx` | App frame: sidebar, top bar and confirmation provider |
 
-- `ui-ux-agreement.md`: tokens, layout, navigation, forms, feedback, accessibility, responsive behavior and review rules.
-- `patterns/lists-and-details.md`: search, filters, selection, contextual actions and return navigation.
-- `patterns/forms-and-feedback.md`: validation, loading, empty/error/success states and confirmations.
-- `patterns/requests-and-decisions.md`: request review, decisions, blockers and history.
-- `patterns/schedule-workspace.md`: related student information, courses, slots, credit totals and validation.
+## Building a feature
 
-These files are planned deliverables, not existing documentation. Add them as the corresponding decisions and reference implementations are established. Shared React controls belong in `client/src/components/ui/`; reusable page patterns belong in `client/src/components/patterns/`.
+1. Read the [agreement](ui-ux-agreement.md) and the [components guide](components.md).
+2. Add the page inside `client/src/pages/` and its route in `client/src/App.jsx` inside the correct `ProtectedRoute`.
+3. If it is a new top-level destination, add it to `NAV_BY_ROLE` and `PAGE_TITLES` in `navigation.js`. Name it after the task, never after a requirement or team member.
+4. Keep API calls, eligibility and status meanings in the page or domain code, and keep the backend authoritative.
+5. Check it in a browser using the checklist in the agreement. There is no automated client test suite; see [verification.md](../docs/verification.md).
+6. Update the documents listed under "Keeping documents current" in [CLAUDE.md](../CLAUDE.md).
 
-Retain React/Vite, CSS tokens and Lucide. Audit each role's workflows, consolidate redundant journeys, and preserve requirements and role permissions. Shared screens may serve several Sprint 2 members; do not organize navigation by developer assignment.
+## Reviewing shared changes
 
-Start with the [project guide](../CLAUDE.md), [architecture](../docs/architecture.md), [active team ownership](../docs/team-ownership.md), and requirements. Implement a searchable directory and an editing form as initial reference screens. Future developers should reuse the approved components and patterns rather than generate independent aesthetics.
+A change to `tokens.css`, `base.css`, `components/ui/`, `components/patterns/` or `navigation.js` affects every screen, so check at least one affected page for each role that uses it and update [components.md](components.md) in the same commit. A named reviewer for shared UI still needs team agreement.
+
+## Status
+
+Implemented: the app frame, tokens, page-width policy, shared components, and the replacement of browser popups.
+
+Not yet implemented: the student workspace, the shared search behavior, editing-surface migration, schedule-group redesign and pattern documents. The planned rules are marked in the agreement. Add pattern documents only once a working reference screen exists.
+
+The external design skill collection removed on 2026-11-03 was never an application dependency. Do not restore it.

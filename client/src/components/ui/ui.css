@@ -1,0 +1,163 @@
+/* Styles for components/ui. Global by design; pages must not override these class names. */
+
+@keyframes ui-spin {
+    to { transform: rotate(360deg); }
+}
+
+.btn-spinner { animation: ui-spin 800ms linear infinite; }
+
+/* ---------- Icon button ---------- */
+.ui-icon-button {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: var(--control-height);
+    height: var(--control-height);
+    padding: 0;
+    color: var(--text-secondary);
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    background: transparent;
+    cursor: pointer;
+}
+
+.ui-icon-button:hover {
+    color: var(--text-primary);
+    background: var(--bg-hover);
+}
+
+.ui-icon-button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ---------- Form field ---------- */
+.form-field-required { margin-left: 2px; color: var(--danger); }
+
+.field-error {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-1);
+    color: var(--danger);
+    font-size: var(--text-xs);
+    line-height: 1.45;
+}
+
+.field-error svg { flex: 0 0 auto; margin-top: 1px; }
+
+.form-field [aria-invalid="true"] { border-color: var(--danger); }
+
+/* ---------- Alert ---------- */
+.ui-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+}
+
+.ui-alert > svg { flex: 0 0 auto; margin-top: 2px; }
+.ui-alert-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ui-alert-action { flex: 0 0 auto; margin-top: -3px; }
+
+.ui-alert .ui-icon-button {
+    width: 24px;
+    height: 24px;
+    color: inherit;
+}
+
+/* ---------- Loading, empty and failed states ---------- */
+.ui-state {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-2);
+    padding: var(--space-6);
+    color: var(--text-secondary);
+    text-align: center;
+}
+
+.ui-state strong { color: var(--text-primary); font-weight: 600; }
+.ui-state-icon { color: var(--text-muted); }
+.ui-state-action { margin-top: var(--space-2); }
+
+.ui-state-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* ---------- Page header ---------- */
+.ui-page-header { margin-bottom: var(--space-4); }
+
+.ui-page-back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-bottom: var(--space-2);
+    color: var(--text-secondary);
+    font-size: var(--text-sm);
+    font-weight: 500;
+}
+
+.ui-page-back:hover { color: var(--text-primary); }
+
+.ui-page-header-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-4);
+}
+
+.ui-page-header-copy { min-width: 0; }
+.ui-page-header-copy h1 { font-size: var(--text-2xl); line-height: 1.25; overflow-wrap: anywhere; }
+.ui-page-header-copy p { margin-top: var(--space-1); color: var(--text-secondary); font-size: var(--text-sm); }
+
+.ui-page-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+/* ---------- Dialog ---------- */
+.ui-dialog {
+    width: min(92vw, 480px);
+    max-height: 85vh;
+    padding: 0;
+    color: var(--text-primary);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+    box-shadow: 0 12px 40px rgba(15, 15, 15, 0.18);
+}
+
+.ui-dialog[open] { display: flex; flex-direction: column; }
+.ui-dialog::backdrop { background: var(--overlay); }
+.ui-dialog-sm { width: min(92vw, 400px); }
+.ui-dialog-lg { width: min(92vw, 720px); }
+
+.ui-dialog-header {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-4) var(--space-3);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.ui-dialog-header h2 { font-size: var(--text-lg); line-height: 1.35; overflow-wrap: anywhere; }
+
+.ui-dialog-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: var(--space-4);
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+}
+
+.ui-dialog-footer {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-top: 1px solid var(--border-subtle);
+}

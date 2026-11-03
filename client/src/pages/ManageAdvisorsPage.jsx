@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, Mail, RotateCcw, UserMinus, UserPlus, Users } from "lucide-react";
 import axiosClient from "../api/axiosClient.js";
+import { useConfirm } from "../components/ui";
 import SectionTabs from "../components/patterns/SectionTabs.jsx";
 import "./AdminPages.css";
 import "./AdvisorPages.css";
@@ -30,6 +31,7 @@ function initials(name) {
  * The server emails the advisor after either change.
  */
 export default function ManageAdvisorsPage() {
+    const confirm = useConfirm();
     const [email, setEmail] = useState("");
     // lookup.status: idle | loading | found | error
     const [lookup, setLookup] = useState({ status: "idle", advisor: null, message: "" });
@@ -114,10 +116,13 @@ export default function ManageAdvisorsPage() {
         runAction("/advisors", "We could not add this advisor.");
     }
 
-    function handleRemove() {
-        const confirmed = window.confirm(
-            `Remove ${advisor.fullName} from the advising system? Their past actions stay in the history.`
-        );
+    async function handleRemove() {
+        const confirmed = await confirm({
+            title: `Remove ${advisor.fullName}?`,
+            message: "They leave the advising system. Their past actions stay in the history.",
+            confirmLabel: "Remove advisor",
+            danger: true,
+        });
         if (confirmed) runAction("/advisors/remove", "We could not remove this advisor.");
     }
 
@@ -221,8 +226,8 @@ export default function ManageAdvisorsPage() {
                                 {hasStudents && (
                                     <span className="field-hint">
                                         {advisor.fullName} still has {advisor.assignedStudentCount} assigned
-                                        {advisor.assignedStudentCount === 1 ? " student" : " students"}. Reassign them from
-                                        Assign advisors before removing {advisor.fullName}.
+                                        {advisor.assignedStudentCount === 1 ? " student" : " students"}. Reassign them under
+                                        Assign to students before removing {advisor.fullName}.
                                     </span>
                                 )}
                                 <div className="admin-form-actions">

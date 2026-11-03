@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { ArrowLeft, Calendar, CalendarDays, CheckCircle2, ClipboardList, Clock3, GraduationCap, UserRound } from "lucide-react";
 import { useAuth } from "../auth/AuthContext.jsx";
 import axiosClient from "../api/axiosClient.js";
+import { useConfirm } from "../components/ui";
 import "./AdminPages.css";
 import "./AdvisorPages.css";
 import "./StudentDirectory.css";
@@ -34,6 +35,7 @@ function DetailField({ label, children }) {
 }
 
 export default function StudentDetailsPage() {
+    const confirm = useConfirm();
     const { studentId } = useParams();
     const location = useLocation();
     const { user } = useAuth();
@@ -72,7 +74,13 @@ export default function StudentDetailsPage() {
         const consequence = nextStatus
             ? "The student will be able to sign in again."
             : "The student will not be able to sign in. Their academic and scheduling history will be kept.";
-        if (!window.confirm(`${action[0].toUpperCase()}${action.slice(1)} ${student.fullName}'s account? ${consequence}`)) return;
+        const confirmed = await confirm({
+            title: `${action[0].toUpperCase()}${action.slice(1)} ${student.fullName}'s account?`,
+            message: consequence,
+            confirmLabel: `${action[0].toUpperCase()}${action.slice(1)} account`,
+            danger: !nextStatus,
+        });
+        if (!confirmed) return;
 
         setSavingAccountStatus(true);
         setAccountMessage(null);

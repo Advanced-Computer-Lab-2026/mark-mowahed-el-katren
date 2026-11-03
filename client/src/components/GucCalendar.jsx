@@ -72,6 +72,15 @@ export default function GucCalendar({ sessions, onSessionClick }) {
                                                                 key={sIndex} 
                                                                 className={`guc-session-block ${isConflict ? 'has-conflict' : ''}`}
                                                                 onClick={() => onSessionClick && onSessionClick(session.offeringId)}
+                                                                onKeyDown={onSessionClick ? (event) => {
+                                                                    if (event.key === "Enter" || event.key === " ") {
+                                                                        event.preventDefault();
+                                                                        onSessionClick(session.offeringId);
+                                                                    }
+                                                                } : undefined}
+                                                                role={onSessionClick ? "button" : undefined}
+                                                                tabIndex={onSessionClick ? 0 : undefined}
+                                                                aria-label={onSessionClick ? `${code} ${type}, ${day}, room ${room}. Open course details` : undefined}
                                                                 style={{ cursor: onSessionClick ? 'pointer' : 'default' }}
                                                             >
                                                                 <div className="guc-session-group">{group}</div>

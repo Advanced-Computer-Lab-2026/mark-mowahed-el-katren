@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, History, RotateCcw, Search, UserCheck, Users } from "lucide-react";
 import axiosClient from "../api/axiosClient.js";
+import { useConfirm } from "../components/ui";
 import SectionTabs from "../components/patterns/SectionTabs.jsx";
 import "./AdminPages.css";
 import "./AdvisorPages.css";
@@ -35,6 +36,7 @@ function matchesSearch(student, search) {
  * schedule, requests, plans and advisor history; the history is shown here.
  */
 export default function AssignAdvisorsPage() {
+    const confirm = useConfirm();
     const [students, setStudents] = useState([]);
     const [advisors, setAdvisors] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -84,10 +86,11 @@ export default function AssignAdvisorsPage() {
         const advisor = advisors.find((item) => item._id === advisorId);
 
         if (selected.advisor) {
-            const confirmed = window.confirm(
-                `Reassign ${selected.fullName} from ${selected.advisor.fullName} to ${advisor.fullName}? ` +
-                    "Their schedule, requests, plans and advisor history are kept."
-            );
+            const confirmed = await confirm({
+                title: `Reassign ${selected.fullName}?`,
+                message: `${selected.fullName} moves from ${selected.advisor.fullName} to ${advisor.fullName}. Their schedule, requests, plans and advisor history are kept.`,
+                confirmLabel: "Reassign student",
+            });
             if (!confirmed) return;
         }
 

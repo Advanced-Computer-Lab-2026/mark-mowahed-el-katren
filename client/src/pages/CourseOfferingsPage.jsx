@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronRight, Eye, EyeOff, Layers, Pencil, Plus, RotateCcw, Save, Trash2, X } from "lucide-react";
 import axiosClient from "../api/axiosClient.js";
+import { useConfirm } from "../components/ui";
 import "./AdminPages.css";
 
 const SLOT_TYPES = [
@@ -71,6 +72,7 @@ function remainingCapacity(slot) {
 }
 
 export default function CourseOfferingsPage() {
+    const confirm = useConfirm();
     const [terms, setTerms] = useState([]);
     const [courses, setCourses] = useState([]);
     const [offerings, setOfferings] = useState([]);
@@ -246,9 +248,12 @@ export default function CourseOfferingsPage() {
     }
 
     async function deleteOffering(offering) {
-        const confirmed = window.confirm(
-            `Delete the offering for ${courseLabel(offering.course)}? This cannot be undone.`
-        );
+        const confirmed = await confirm({
+            title: `Delete the offering for ${courseLabel(offering.course)}?`,
+            message: "This cannot be undone.",
+            confirmLabel: "Delete offering",
+            danger: true,
+        });
         if (!confirmed) return;
 
         setError("");
@@ -265,9 +270,12 @@ export default function CourseOfferingsPage() {
     }
 
     async function deleteSlot(offering, slot) {
-        const confirmed = window.confirm(
-            `Delete the ${slot.type} slot for group ${slot.groupNumber} (${slot.day} ${slot.startTime})?`
-        );
+        const confirmed = await confirm({
+            title: `Delete this ${slot.type} slot?`,
+            message: `Group ${slot.groupNumber}, ${slot.day} at ${slot.startTime} will be removed from this offering.`,
+            confirmLabel: "Delete slot",
+            danger: true,
+        });
         if (!confirmed) return;
 
         setError("");

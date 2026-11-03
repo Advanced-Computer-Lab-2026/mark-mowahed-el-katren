@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import axiosClient from "../api/axiosClient.js";
+import { Alert, Button, FormField, PageHeader } from "../components/ui";
 import "./CoordinatorDashboard.css";
 
 export default function CoordinatorDashboard() {
@@ -8,6 +9,7 @@ export default function CoordinatorDashboard() {
     const [studentId, setStudentId] = useState("");
     const [scheduleGroupId, setScheduleGroupId] = useState("");
     const [assignments, setAssignments] = useState({});
+    const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState(null);
     const [error, setError] = useState(null);
 
@@ -37,6 +39,7 @@ export default function CoordinatorDashboard() {
 
     const handleAssign = async (e) => {
         e.preventDefault();
+        setSaving(true);
         setMessage(null);
         setError(null);
         try {
@@ -44,26 +47,27 @@ export default function CoordinatorDashboard() {
             setMessage(data.message);
             setStudentId("");
             setScheduleGroupId("");
-            load();
+            await load();
         } catch (err) {
-            setError(err.response?.data?.message || "Failed to assign student");
+            setError(err.response?.data?.message || "We could not assign this student.");
+        } finally {
+            setSaving(false);
         }
     };
 
     return (
-        <div className="coordinator-home">
-            <h1>Dashboard</h1>
+        <div>
+            <PageHeader title="Dashboard" />
 
             <section className="card coordinator-assign" aria-labelledby="assign-group-heading">
                 <h2 id="assign-group-heading">Assign a normal student to a schedule group</h2>
 
-                {message && <div className="alert alert-success" role="status">{message}</div>}
-                {error && <div className="alert alert-error" role="alert">{error}</div>}
+                {message && <Alert tone="success">{message}</Alert>}
+                {error && <Alert tone="error">{error}</Alert>}
 
                 <form className="coordinator-assign-form" onSubmit={handleAssign}>
-                    <div className="form-field">
-                        <label htmlFor="assign-student">Student</label>
-                        <select id="assign-student" required value={studentId} onChange={(e) => setStudentId(e.target.value)}>
+                    <FormField label="Student" required>
+                        <select value={studentId} onChange={(e) => setStudentId(e.target.value)}>
                             <option value="">Select a student...</option>
                             {students.map((s) => (
                                 <option key={s._id} value={s._id}>
@@ -71,10 +75,9 @@ export default function CoordinatorDashboard() {
                                 </option>
                             ))}
                         </select>
-                    </div>
-                    <div className="form-field">
-                        <label htmlFor="assign-group">Schedule group</label>
-                        <select id="assign-group" required value={scheduleGroupId} onChange={(e) => setScheduleGroupId(e.target.value)}>
+                    </FormField>
+                    <FormField label="Schedule group" required>
+                        <select value={scheduleGroupId} onChange={(e) => setScheduleGroupId(e.target.value)}>
                             <option value="">Select a group...</option>
                             {groups.map((g) => (
                                 <option key={g._id} value={g._id}>
@@ -82,9 +85,9 @@ export default function CoordinatorDashboard() {
                                 </option>
                             ))}
                         </select>
-                    </div>
+                    </FormField>
                     <div>
-                        <button type="submit" className="btn btn-primary">Assign student</button>
+                        <Button variant="primary" type="submit" loading={saving}>Assign student</Button>
                     </div>
                 </form>
             </section>

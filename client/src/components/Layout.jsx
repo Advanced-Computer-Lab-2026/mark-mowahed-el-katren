@@ -3,6 +3,7 @@ import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Outlet, useLocation } from "react-router-dom";
 import NotificationBell from "./NotificationBell.jsx";
 import Sidebar from "./Sidebar";
+import { ConfirmProvider } from "./ui";
 import { getDocumentTitle } from "./navigation.js";
 import "./Layout.css";
 
@@ -83,7 +84,9 @@ export default function Layout() {
                     <NotificationBell />
                 </header>
                 <main className="layout-content">
-                    <Outlet />
+                    <ConfirmProvider>
+                        <Outlet />
+                    </ConfirmProvider>
                 </main>
             </div>
         </div>

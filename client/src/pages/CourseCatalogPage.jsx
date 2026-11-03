@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { BookOpen, Check, FileUp, Pencil, Plus, RotateCcw, Save, Search, Trash2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import axiosClient from "../api/axiosClient.js";
+import { useConfirm } from "../components/ui";
 import "./AdminPages.css";
 
 const EMPTY_FORM = {
@@ -50,6 +51,7 @@ function displaySemester(course, major) {
 }
 
 export default function CourseCatalogPage() {
+    const confirm = useConfirm();
     const [courses, setCourses] = useState([]);
     const [selectedCourse, setSelectedCourse] = useState(null);
     const [form, setForm] = useState(EMPTY_FORM);
@@ -175,7 +177,12 @@ export default function CourseCatalogPage() {
 
     async function deleteCourse() {
         if (!selectedCourse) return;
-        const confirmed = window.confirm(`Delete ${selectedCourse.canonicalCode} — ${selectedCourse.title}? This cannot be undone.`);
+        const confirmed = await confirm({
+            title: `Delete ${selectedCourse.canonicalCode}?`,
+            message: `${selectedCourse.title} will be permanently removed from the catalogue. This cannot be undone.`,
+            confirmLabel: "Delete course",
+            danger: true,
+        });
         if (!confirmed) return;
 
         setError("");
