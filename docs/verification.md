@@ -4,6 +4,18 @@
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Sign-in redirect fix (2026-11-04)
+
+**Found by hand in the browser:** signing out as an administrator on `/admin/courses`, then signing in as a student, opened `/admin/courses`. The page refused access and showed no administrator data, so nothing was exposed. It affected any role.
+
+**Cause:** signing out cleared the session while navigation to `/login` was still deferred, so the route guard saw "signed out on a protected page" and saved that address for whoever signed in next.
+
+**Fix:** signing out on purpose saves no address. After signing in, a saved address is used only if that person may open it, and otherwise they go to their home page.
+
+**Result:** the same browser test failed 8 checks before the fix, reproducing the report, and passes 43 of 43 after it. It covers all 25 pairs of the five account types, links opened while signed out, an expired session, Back and refresh after signing out, and a typed wrong-role address.
+
+**Limits:** an expired session followed by a different person with the same role still returns to the saved address. The API still limits what that person can see. Access checks on the routes and API weren't changed.
+
 ## Full audit (2026-11-04)
 
 Automated browser checks in Edge, plus axe-core, installed outside the repository. The matrix is in [workflow-audit.md](../design/workflow-audit.md).

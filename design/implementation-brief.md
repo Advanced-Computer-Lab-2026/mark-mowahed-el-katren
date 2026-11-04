@@ -169,6 +169,7 @@ Starting points by main responsibility, from [team-ownership.md](../docs/team-ow
 - **A new area:** a folder such as `pages/graduationPlans/`, with its own stylesheet scoped by a class prefix. `pages/scheduleGroups/` is a good model.
 - **A new section of a student's record:** add a route under `studentSections` in `App.jsx`, and a tab in `StudentWorkspace.jsx`. Don't build another student search.
 - **A new item in the sidebar:** add it to `NAV_BY_ROLE` and `PAGE_TITLES` in `navigation.js`, named after the task, never the requirement or a team member.
+- **A new top-level address area:** also add it to `ROLE_AREAS` in `auth/roleHome.js`, or signing in will go to the home page instead of returning to it.
 - **A new request type:** decide it where people already decide requests, rather than adding a new page per type, unless the role's work calls for one.
 
 ## Mistakes this project has already made
@@ -186,6 +187,7 @@ Each of these really happened during the redesign.
 | A count or status was only right after a refresh | Update from the save response, or reload what changed |
 | A test passed only because a test account already had the right data | Also try the feature on a fresh `seed:evaluation` database |
 | Effects ran twice in development and broke a "first load" check | Don't depend on an effect running once |
+| Signing out saved the current page for whoever signed in next, even with another role | Test journeys across accounts in one browser, not only one account at a time |
 
 ## Working safely
 

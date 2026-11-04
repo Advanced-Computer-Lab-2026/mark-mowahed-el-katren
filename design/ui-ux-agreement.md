@@ -32,6 +32,7 @@ Constrained pages stay left-aligned, so headings line up from page to page. Neve
 - Notifications are a bell in the top bar. Profile is the account link at the bottom of the sidebar.
 - Sibling pages of one area use `SectionTabs`, with each tab as a real route.
 - Every sub-page has a visible way back. Do not rely on the browser Back button.
+- Signing in returns to a saved address only if that person may open it, using `getPathAfterLogin`. Otherwise it goes to their home page. Signing out on purpose saves no address. A new role area also needs adding to `ROLE_AREAS` in `auth/roleHome.js`.
 - A wrong-role address shows "You don't have access" and an unknown address shows "Page not found". Both keep the address visible and offer a way home. This is a courtesy; authorization stays on the backend.
 - When a route moves, redirect the old address rather than letting it break.
 - List filters live in the URL and are carried through detail links, so returning restores them.

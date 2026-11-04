@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, BookOpen, CalendarDays, Eye, EyeOff, LockKeyhole, ShieldCheck } from "lucide-react";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { Alert, Button } from "../components/ui";
-import { getRoleHome } from "../auth/roleHome.js";
+import { getPathAfterLogin } from "../auth/roleHome.js";
 import "./Auth.css";
 
 const GUC_EMAIL_PATTERN = /^[^\s@]+@(student\.)?guc\.edu\.eg$/i;
@@ -37,8 +37,7 @@ export default function LoginPage() {
 
         try {
             const user = await login(email, password);
-            const requestedPath = location.state?.from;
-            navigate(requestedPath || getRoleHome(user.permissionRole), { replace: true });
+            navigate(getPathAfterLogin(user.permissionRole, location.state?.from), { replace: true });
         } catch (requestError) {
             setError(requestError.response?.data?.message || (requestError.response ? "We could not sign you in." : "We could not reach the server."));
         } finally {

@@ -1,10 +1,16 @@
+import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { getRoleHome } from "../auth/roleHome.js";
-import { getRoleLabel } from "../components/navigation.js";
+import { formatDocumentTitle, getRoleLabel } from "../components/navigation.js";
 
 function RouteStatus({ title, message }) {
     const { user } = useAuth();
+
+    // Otherwise the tab keeps the name of the page this address would have been.
+    useEffect(() => {
+        document.title = formatDocumentTitle(title);
+    }, [title]);
 
     return (
         <section className="route-status">
