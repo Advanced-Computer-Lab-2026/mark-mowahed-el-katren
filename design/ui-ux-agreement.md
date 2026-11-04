@@ -60,7 +60,7 @@ Never use `window.alert` or `window.confirm`.
 
 ## Confirmation (Implemented)
 
-Use `useConfirm()` for consequential or irreversible actions: deleting, deactivating, removing, reassigning, or discarding work. Do not confirm routine reversible actions. The title names the action and record, the message states the consequence, and the button repeats the verb ("Delete course", not "OK"). Cancel receives focus first on destructive confirmations.
+Use `useConfirm()` for consequential or irreversible actions: deleting, deactivating, removing, reassigning, or discarding work. Do not confirm routine reversible actions, or the routine choice in a decision: rejecting a request asks first, approving does not. The title names the action and record, the message states the consequence, and the button repeats the verb ("Delete course", not "OK"). Cancel receives focus first on destructive confirmations.
 
 ## Status labels (Partly implemented)
 

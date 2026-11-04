@@ -4,6 +4,27 @@
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Requests and dashboards browser checks (2026-11-04)
+
+Automated browser checks in Edge against the local development database.
+
+**Result: 54 of 54 passed.** Covered:
+- Normal student: week, course details by click and keyboard, other groups, PDF and CSV downloads, failed action, failed load and retry.
+- No schedule: normal student, advising student with no advisor, and with an advisor. No empty week, and no actions that can't work.
+- Requests: empty reason, failed send keeping text, two real requests saved, listed and sent to the advisor.
+- Advisor: waiting requests first, cancelling and confirming a rejection, one-click approval, double-click sending once, decisions surviving refresh, a decided request refused with 409, another advisor refused with 403.
+- Wrong-role access, and 1280, 1440 and 1920 wide.
+
+**Defects found and fixed:** a decided request could be reversed through the API; "+ Request" could never succeed for a normal student; a student with no schedule saw a "Free" week and a swap button that failed.
+
+**Limits:**
+- No advising student has a schedule until the Sprint 2 builder exists, so that student's schedule was simulated in the browser while the requests themselves were real.
+- Conflicts, the stale-decision message and the advisor's empty states were simulated.
+- Print was only confirmed to be offered; its window wasn't opened.
+- Not tested: browser zoom, or a full keyboard-only pass.
+
+**Data added:** two override requests from Nora Nabil for CPS 402, "UI test: to be rejected" and "UI test: to be approved", now decided. The earlier pending CSEN 301 request wasn't touched. Overrides have no delete.
+
 ## Advisor screens browser checks (2026-11-04)
 
 Automated browser checks in Edge against the local development database, as coordinator, plus access checks for the other roles.

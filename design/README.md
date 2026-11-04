@@ -12,6 +12,7 @@ Start here before building or changing a screen. Rules live in one place each, s
 | [patterns/lists-and-details.md](patterns/lists-and-details.md) | How to build a searchable list and a record page, with files to copy |
 | [patterns/forms-and-feedback.md](patterns/forms-and-feedback.md) | How to build a form: validation, saving, leaving and deleting |
 | [patterns/schedule-workspace.md](patterns/schedule-workspace.md) | How to build a complex editor with a live week preview |
+| [patterns/requests-and-decisions.md](patterns/requests-and-decisions.md) | How to build a request and the screen that decides it |
 
 ## Where shared code lives
 
@@ -56,6 +57,6 @@ A change to `tokens.css`, `base.css`, `components/ui/`, `components/patterns/` o
 
 Implemented: the app frame, tokens, page-width policy, shared components, replacement of browser popups, the student list and workspace, the shared search behavior, the coordinator dashboard, schedule groups, and the administrator's terms, catalogue, import and offerings.
 
-Also implemented: advisor management and assignment. Not yet implemented: moving the remaining pages to shared components, and the other pattern documents. The planned rules are marked in the agreement. Add a pattern document only once a working reference screen exists.
+Also implemented: advisor management and assignment, and the student and advisor dashboards. Not yet implemented: moving the remaining pages to shared components, and the other pattern documents. The planned rules are marked in the agreement. Add a pattern document only once a working reference screen exists.
 
 The external design skill collection removed on 2026-11-03 was never an application dependency. Do not restore it.

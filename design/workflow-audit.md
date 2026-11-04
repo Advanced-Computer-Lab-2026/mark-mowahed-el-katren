@@ -7,7 +7,7 @@ A concise record of friction found per role, what changed, and what is still ope
 | Role | Main tasks | Friction found | Status |
 |---|---|---|---|
 | All | Move around, recover from wrong addresses | Three product names; duplicate titles; silent redirects to profile or home | Fixed |
-| Normal student | See schedule, request override | Side panel cut off; cyan "Free" week looks like a real timetable; popups for errors; dead pages `/student/courses` and `/student/overrides` | Cut-off, popups and dead pages fixed. Empty-week state open |
+| Normal student | See schedule, request override | Side panel cut off; cyan "Free" week looks like a real timetable; popups for errors; dead pages `/student/courses` and `/student/overrides` | Fixed |
 | Advising student | Schedule, preferences, history, wallet, advisor | Same schedule page issues | As above |
 | Advisor | Review overrides, review students | Search repeated across 4 pages; back links lose the student; override cards showed "Unknown Student"; generic error text | Fixed |
 | Coordinator | Advisors, groups, students | Search repeated across 4 pages; home page labelled "(Dev)" and "(Req 30)" and held only one form; two sidebar items for one area | Fixed |
@@ -68,19 +68,26 @@ No address was removed. Old ones redirect.
 
 **Backend:** a course can no longer be deleted while an offering uses it.
 
+## Requests and dashboards (Req 31-34, overrides)
+
+**Before:** a student with no schedule saw a full week of "Free" and a swap button that could only fail. "+ Request" was always offered, and failed only after typing for anyone without an advisor, which is every normal student. The advisor's page opened with notifications above the requests, and stat cards and Refresh buttons repeated what the page already showed. Approve and reject were one click with no way back, and the API let a decided request be flipped.
+
+**After:** students see their week, courses and requests, or an explanation of who acts next. Requests are only offered when they can succeed. The advisor sees waiting requests first, with everything needed to decide. Rejecting asks first, approving does not, and decisions are final. Other groups now show their whole week.
+
 ## Planned journey changes
 
-The remaining pages move to shared components: student and advisor dashboards, preferences, history, wallet, my advisor, notifications, profile and login.
+The remaining pages move to shared components: preferences, history, wallet, my advisor, notifications, profile and login.
 
 ## Open problems
 
 - Academic terms have no delete in the API, so a mistaken term stays in the list.
 - Prerequisites are typed as course codes. A picker would prevent typos, which the API already rejects.
 - The back link on a student's page goes to the student list, even when they were opened from a schedule group.
-- A student with no schedule sees a full week of "Free" and a "View Swap Options" button.
-- The student dashboard still uses `fetch`, and some shared styles are still in page files.
-- "+ Request" stays available to students with no advisor or no courses, and only explains the problem after they submit.
-- Rejecting an override has no confirmation step, and neither does approving one. Decide whether these need one when requests are reviewed.
+- Some shared styles are still in page files (`AdminPages.css`, `AdvisorPages.css`), used only by My advisor.
+- Overrides aren't in the requirements workbook, and they can't store a response note, so a rejected student isn't told why. The team should decide whether to keep them, and add a note if so.
+- A new override only logs on the server, so the advisor isn't notified until they open the dashboard.
+- The API accepts identical repeat requests, and doesn't validate the course or type before saving.
+- A pending override stays with the advisor who was assigned when it was sent, so after a reassignment the new advisor doesn't see it, and the old one still decides it.
 - The API accepted a tutorial slot for a course with 0 tutorial hours (CPS 402). Whether that should be allowed needs a team decision; nothing was changed.
 - The group list on a student's Overview shows group numbers only, so groups from different terms with the same number would look alike. The API returns only the term's ID there.
 - The student list always loads every student. Fine at today's size; large lists would need server pagination.

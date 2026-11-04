@@ -99,6 +99,11 @@ export async function resolveOverrideRequest(req, res, next) {
             throw httpError(403, "You do not have permission to resolve this override.");
         }
 
+        // A decision is final, so a second tab or a stale page can't reverse it.
+        if (override.status !== "pending") {
+            throw httpError(409, `This request was already ${override.status}.`);
+        }
+
         override.status = action === "approve" ? "approved" : "rejected";
         await override.save();
 

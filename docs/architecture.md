@@ -37,6 +37,7 @@ Reviewed against selected current source on 2026-11-03. Source models/controller
 - Validate IDs before querying to avoid malformed IDs becoming server errors. Use existing error/status conventions.
 - Catalogue CSV import validates rows and prerequisites and uses transactions for all-or-nothing writes. Deployment must support MongoDB transactions.
 - `GET /api/advisors` returns `assignedStudentCount` for each advisor.
+- `PUT /api/overrides/:id/resolve` returns 409 once a request has been decided: decisions are final.
 - A course cannot be deleted while a course offering uses it (409), as well as while it is a prerequisite of another course.
 
 ## Scheduling contract (consolidated team agreement)
