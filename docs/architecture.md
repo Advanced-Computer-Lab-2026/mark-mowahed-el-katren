@@ -7,7 +7,9 @@ Reviewed against selected current source on 2026-11-03. Source models/controller
 - React/Vite SPA in `client/`; routes in `client/src/App.jsx`, authentication in `client/src/auth/`, shared API client in `client/src/api/axiosClient.js`.
 - Express ESM API in `server/src/`; `app.js` mounts routes, controllers implement operations, models define persistence, services/utilities contain shared behavior.
 - MongoDB connection uses `MONGO_URI`; never hard-code a developer database into utilities.
-- Frontend foundations: `styles/tokens.css`, `base.css`, `motion.css`, `components/Layout.jsx`, `Sidebar.jsx`, and `GucCalendar.jsx`. A new shared UI library and design agreement are planned, not delivered by this cleanup.
+- Frontend foundations: `styles/tokens.css`, `base.css`, `motion.css`, `components/Layout.jsx`, `Sidebar.jsx`, `navigation.js`, `GucCalendar.jsx`, and the shared controls in `components/ui/`. Rules and usage are in [design/README.md](../design/README.md).
+- Client routing contract: `ProtectedRoute` renders a no-access page in place for a wrong role, and the catch-all route renders a not-found page, so the address is kept. Signed-out visitors go to `/login`. These are conveniences; authorization remains on the backend. Consolidated routes must redirect their old addresses.
+- Student records: `/staff/students` (coordinator, administrator) and `/advisor/students` (advisor) share `pages/students/`. Each has `/:studentId` plus `/schedule`, `/history` and `/preferences` sections. `getStudentArea` in `studentsShared.js` picks `/api/students` or `/api/advising-students`. The old `/staff/student-preferences`, `/staff/student-schedules` and `/staff/academic-history` addresses redirect there by role.
 
 ## Identity and academic decisions
 
@@ -34,6 +36,9 @@ Reviewed against selected current source on 2026-11-03. Source models/controller
 - Cross-offering clash checks now exist for overlapping times on the same day and term with the same room or shared instructors. Test coverage must be refreshed; older failure reports are historical.
 - Validate IDs before querying to avoid malformed IDs becoming server errors. Use existing error/status conventions.
 - Catalogue CSV import validates rows and prerequisites and uses transactions for all-or-nothing writes. Deployment must support MongoDB transactions.
+- `GET /api/advisors` returns `assignedStudentCount` for each advisor.
+- `PUT /api/overrides/:id/resolve` returns 409 once a request has been decided: decisions are final.
+- A course cannot be deleted while a course offering uses it (409), as well as while it is a prerequisite of another course.
 
 ## Scheduling contract (consolidated team agreement)
 
@@ -96,10 +101,11 @@ the Req 30 assignment route and `GET /api/schedules/groups` contract unchanged.
 | Method + path | Purpose |
 |---|---|
 | `GET /options` | Return academic terms and, when `academicTermId` is provided, the published offerings in that term |
-| `GET /` | List templates; optional `academicTermId`, `status`, `major` (`CS`, `DMET`, `none`), and `semester` filters |
-| `GET /:id` | Read one template |
+| `GET /` | List templates, each with `assignedCount`; optional `academicTermId`, `status`, `major` (`CS`, `DMET`, `none`), and `semester` filters |
+| `GET /:id` | Read one template, with `assignedCount` and `assignedStudents` (`_id`, `fullName`, `studentId`, `isActive`) |
 | `POST /` | Create a draft/published template from `{ academicTermId, major, semester, groupNumber, entries, status? }` |
 | `PUT /:id` | Partially update template fields |
+| `DELETE /:id` | Delete a draft with no assigned students; otherwise 409 |
 
 `entries` use `{ offering, lectureSlot, tutorialSlot, labSlot }`; slot references are
 embedded slot IDs. The API checks published offerings, term membership, exact

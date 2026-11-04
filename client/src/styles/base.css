@@ -50,14 +50,25 @@ a {
     text-decoration: none;
 }
 
+/* A link inside a sentence needs more than color to stand out. */
+p a,
+.alert a { text-decoration: underline; }
+
+/* Keeps a hidden column heading inside its table, so it scrolls with it rather than widening the page. */
+th { position: relative; }
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
 :focus-visible {
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
-}
-
-.mono {
-    font-family: var(--font-mono);
-    font-size: 0.92em;
 }
 
 .muted {
@@ -68,16 +79,28 @@ a {
 .btn {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: var(--space-2);
-    padding: 6px 12px;
+    min-height: var(--control-height);
+    padding: 4px 12px;
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-md);
     background: var(--bg-surface);
     color: var(--text-primary);
     font: inherit;
+    font-size: var(--text-sm);
     font-weight: 500;
+    white-space: nowrap;
     cursor: pointer;
     transition: background var(--transition), border-color var(--transition);
+}
+
+.btn svg { flex: 0 0 auto; }
+
+.btn-sm {
+    min-height: 28px;
+    padding: 2px 8px;
+    font-size: var(--text-xs);
 }
 
 .btn:hover {
@@ -107,6 +130,28 @@ a {
     border-color: var(--accent-hover);
 }
 
+.btn-danger {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: var(--text-on-accent);
+}
+
+.btn-danger:hover {
+    background: color-mix(in srgb, var(--danger) 85%, black);
+    border-color: color-mix(in srgb, var(--danger) 85%, black);
+}
+
+.btn-outline-danger {
+    background: transparent;
+    border-color: var(--border-strong);
+    color: var(--danger);
+}
+
+.btn-outline-danger:hover {
+    background: var(--danger-soft);
+    border-color: var(--danger);
+}
+
 .btn:disabled {
     opacity: 0.5;
     cursor: not-allowed;
@@ -117,7 +162,7 @@ a {
     background: var(--bg-surface);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-md);
-    box-shadow: 0 1px 2px rgba(15, 15, 15, 0.05);
+    box-shadow: var(--shadow-card);
 }
 
 .badge {
@@ -127,8 +172,9 @@ a {
     border-radius: 999px;
     font-size: var(--text-xs);
     font-weight: 500;
-    background: var(--bg-elevated);
-    color: var(--text-secondary);
+    white-space: nowrap;
+    background: var(--bg-hover);
+    color: var(--text-primary);
 }
 
 .badge-success {
@@ -146,31 +192,64 @@ a {
     color: var(--accent);
 }
 
-.state {
-    padding: var(--space-6);
-    text-align: center;
-    color: var(--text-secondary);
-}
-
-.state-error {
+.badge-danger {
+    background: var(--danger-soft);
     color: var(--danger);
 }
 
-.status-dot {
-    display: inline-block;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    margin-right: 8px;
+/* ---------- Messages ---------- */
+.alert {
+    margin-bottom: var(--space-4);
+    padding: 8px 12px;
+    border: 1px solid;
+    border-radius: var(--radius-md);
+    font-size: var(--text-sm);
 }
 
-.status-dot.ok {
-    background: var(--success);
+.alert-error { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 25%, transparent); background: var(--danger-soft); }
+.alert-success { color: var(--success); border-color: color-mix(in srgb, var(--success) 25%, transparent); background: var(--success-soft); }
+.alert-warning { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 28%, transparent); background: var(--warning-soft); }
+.alert-info { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 22%, transparent); background: var(--accent-soft); }
+
+/* ---------- Form fields ---------- */
+/* align-content: a taller neighbor in the same row must not stretch this field's input. */
+.form-field { display: grid; align-content: start; gap: var(--space-1); }
+
+.form-field label {
+    color: var(--text-primary);
+    font-size: var(--text-sm);
+    font-weight: 600;
 }
 
-.status-dot.down {
-    background: var(--danger);
+.form-field input,
+.form-field select,
+.form-field textarea,
+.form-control {
+    width: 100%;
+    min-height: var(--control-height);
+    padding: 6px 10px;
+    color: var(--text-primary);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    background: var(--bg-elevated);
+    font: inherit;
+    font-size: var(--text-sm);
 }
+
+.form-field input::placeholder { color: var(--text-muted); }
+
+.form-field input:focus,
+.form-field select:focus,
+.form-field textarea:focus,
+.form-control:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.field-hint { color: var(--text-muted); font-size: var(--text-xs); line-height: 1.45; }
+.field-hint-success { color: var(--success); }
+.field-hint-error { color: var(--danger); }
 
 .session-loading {
     min-height: 100vh;

@@ -34,10 +34,7 @@ export function printSchedule({ sessions, student, term }) {
     }).join("");
 
     const win = window.open("", "_blank", "width=900,height=700");
-    if (!win) {
-        alert("Please allow pop-ups to print your schedule.");
-        return;
-    }
+    if (!win) return false;
     win.document.write(`<!doctype html><html><head><meta charset="utf-8"/><title>My Schedule</title>
         <style>
             body { font-family: Arial, sans-serif; margin: 32px; color: #111; }
@@ -58,6 +55,7 @@ export function printSchedule({ sessions, student, term }) {
         <script>window.onload = function () { window.focus(); window.print(); };<\/script>
         </body></html>`);
     win.document.close();
+    return true;
 }
 
 /** Downloads the schedule as a CSV file. */

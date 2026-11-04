@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, BookOpen, CalendarDays, Eye, EyeOff, LockKeyhole, ShieldCheck } from "lucide-react";
 import { useAuth } from "../auth/AuthContext.jsx";
-import { getRoleHome } from "../auth/roleHome.js";
+import { Alert, Button } from "../components/ui";
+import { getPathAfterLogin } from "../auth/roleHome.js";
 import "./Auth.css";
 
 const GUC_EMAIL_PATTERN = /^[^\s@]+@(student\.)?guc\.edu\.eg$/i;
@@ -36,10 +37,9 @@ export default function LoginPage() {
 
         try {
             const user = await login(email, password);
-            const requestedPath = location.state?.from;
-            navigate(requestedPath || getRoleHome(user.permissionRole), { replace: true });
+            navigate(getPathAfterLogin(user.permissionRole, location.state?.from), { replace: true });
         } catch (requestError) {
-            setError(requestError.response?.data?.message || "We could not sign you in. Please try again.");
+            setError(requestError.response?.data?.message || (requestError.response ? "We could not sign you in." : "We could not reach the server."));
         } finally {
             setLoading(false);
         }
@@ -54,7 +54,6 @@ export default function LoginPage() {
                 </div>
 
                 <div className="auth-story-content">
-                    <span className="eyebrow">Academic planning, connected</span>
                     <h1>Your schedule.<br />One clear view.</h1>
                     <p>Plan courses, review your timetable, and stay aligned with your academic advisor from one secure workspace.</p>
 
@@ -86,8 +85,8 @@ export default function LoginPage() {
                         <p>Sign in with the GUC account issued to you.</p>
                     </div>
 
-                    {notice && <div className="alert alert-success" role="status">{notice}</div>}
-                    {error && <div className="alert alert-error" role="alert">{error}</div>}
+                    {notice && <Alert tone="success">{notice}</Alert>}
+                    {error && <Alert tone="error">{error}</Alert>}
 
                     <form className="auth-form" onSubmit={handleSubmit}>
                         <div className="form-field">
@@ -127,10 +126,10 @@ export default function LoginPage() {
                             </div>
                         </div>
 
-                        <button className="btn btn-primary auth-submit" type="submit" disabled={loading}>
-                            {loading ? "Signing in…" : "Sign in"}
-                            {!loading && <ArrowRight size={18} />}
-                        </button>
+                        <Button className="auth-submit" variant="primary" type="submit" loading={loading}>
+                            {loading ? "Signing in..." : "Sign in"}
+                            {!loading && <ArrowRight size={18} aria-hidden="true" />}
+                        </Button>
                     </form>
 
                     <div className="auth-security-note">

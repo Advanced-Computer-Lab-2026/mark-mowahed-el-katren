@@ -1,8 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Outlet, useLocation } from "react-router-dom";
-import { useAuth } from "../auth/AuthContext.jsx";
+import useNavigationFocus from "../hooks/useNavigationFocus.js";
+import NotificationBell from "./NotificationBell.jsx";
 import Sidebar from "./Sidebar";
+import { ConfirmProvider } from "./ui";
+import { getDocumentTitle } from "./navigation.js";
 import "./Layout.css";
 
 // Must match the drawer breakpoint in Layout.css.
@@ -31,40 +34,22 @@ function useIsMobile() {
 }
 
 export default function Layout() {
-    const { user } = useAuth();
     const location = useLocation();
+    const mainRef = useRef(null);
     const isMobile = useIsMobile();
     // Mobile: the slide-in drawer. Desktop: the remembered collapsed state.
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [collapsed, setCollapsed] = useState(readCollapsed);
     const sidebarVisible = isMobile ? sidebarOpen : !collapsed;
-    const initials = user.fullName.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase();
-    const roleLabel = user.permissionRole.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
-    const pageTitles = {
-        "/student": "My schedule",
-        "/student/preferences": "Scheduling preferences",
-        "/student/wallet": "My wallet",
-        "/student/advisor": "My advisor",
-        "/notifications": "Notifications",
-        "/advisor": "Advisor dashboard",
-        "/advisor/students": "Advising students",
-        "/coordinator": "Coordinator dashboard",
-        "/coordinator/advisors": "Manage advisors",
-        "/coordinator/advisor-assignments": "Assign advisors",
-        "/coordinator/schedule-groups": "Standard schedule templates",
-        "/staff/student-preferences": "Student preferences",
-        "/staff/students": "Student directory",
-        "/staff/student-schedules": "Student schedules",
-        "/student/history": "Academic history",
-        "/staff/academic-history": "Academic history",
-        "/admin/courses": "Course catalogue",
-        "/admin/courses/import": "Import courses",
-        "/admin/terms": "Academic terms",
-        "/admin/offerings": "Course offerings",
-        "/profile": "My profile",
-    };
 
     useEffect(() => setSidebarOpen(false), [location.pathname]);
+
+    // A layout effect, so a page's own title (set by PageHeader in a normal effect) always wins.
+    useLayoutEffect(() => {
+        document.title = getDocumentTitle(location.pathname);
+    }, [location.pathname]);
+
+    useNavigationFocus(mainRef);
 
     function toggleSidebar() {
         if (isMobile) {
@@ -87,32 +72,29 @@ export default function Layout() {
 
     return (
         <div className={`layout-root ${collapsed ? "sidebar-collapsed" : ""}`}>
+            <button className="skip-link" type="button" onClick={() => mainRef.current?.focus()}>Skip to content</button>
             <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
             {isMobile && sidebarOpen && <button className="sidebar-overlay" type="button" aria-label="Close navigation" onClick={() => setSidebarOpen(false)} />}
-            <main className="layout-main">
+            <div className="layout-main">
                 <header className="layout-header">
-                    <div className="layout-header-title">
-                        <button
-                            className="sidebar-toggle"
-                            type="button"
-                            aria-label={toggleLabel}
-                            aria-expanded={sidebarVisible}
-                            title={toggleLabel}
-                            onClick={toggleSidebar}
-                        >
-                            <ToggleIcon size={18} />
-                        </button>
-                        <div><span>University portal</span><h2>{pageTitles[location.pathname] || (location.pathname.startsWith("/advisor/students/") ? "Advising student" : location.pathname.startsWith("/staff/students/") ? "Student details" : location.pathname.startsWith("/staff/academic-history/") ? "Academic history" : location.pathname.startsWith("/staff/student-preferences/") ? "Student preferences" : location.pathname.startsWith("/staff/student-schedules/") ? "Student schedules" : "GUC Scheduling")}</h2></div>
-                    </div>
-                    <div className="user-profile">
-                        <div className="user-profile-copy"><strong>{user.fullName}</strong><span>{roleLabel}</span></div>
-                        <div className="avatar" aria-hidden="true">{initials}</div>
-                    </div>
+                    <button
+                        className="sidebar-toggle"
+                        type="button"
+                        aria-label={toggleLabel}
+                        aria-expanded={sidebarVisible}
+                        title={toggleLabel}
+                        onClick={toggleSidebar}
+                    >
+                        <ToggleIcon size={18} />
+                    </button>
+                    <NotificationBell />
                 </header>
-                <div className="layout-content">
-                    <Outlet />
-                </div>
-            </main>
+                <main className="layout-content" ref={mainRef} tabIndex={-1}>
+                    <ConfirmProvider>
+                        <Outlet />
+                    </ConfirmProvider>
+                </main>
+            </div>
         </div>
     );
 }

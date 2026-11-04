@@ -6,8 +6,9 @@
 - [docs/architecture.md](docs/architecture.md): architecture, shared contracts and rationale.
 - [docs/team-ownership.md](docs/team-ownership.md): active Sprint 2 assignments for members 1-10, dependency caveats and historical Sprint 1 context.
 - [docs/verification.md](docs/verification.md): dated evidence, current source-review notes and unresolved questions.
-- [design/README.md](design/README.md): starting point and planned deliverables for the project-specific design foundation.
-- [docs/project-requirements.xlsx](docs/project-requirements.xlsx): tracked requirements. Local root workbook/CSV exports are intentionally ignored.
+- [design/README.md](design/README.md): starting point for any screen; links the [UI/UX agreement](design/ui-ux-agreement.md), [component guide](design/components.md), pattern guides and [workflow audit](design/workflow-audit.md).
+- [design/implementation-brief.md](design/implementation-brief.md): how to build a Sprint 2 feature, with a reusable prompt and the starting pattern for each member.
+- [docs/sprint-2-requirements.md](docs/sprint-2-requirements.md): Sprint 2 requirements by member, generated for reading. [docs/project-requirements.xlsx](docs/project-requirements.xlsx) is the source and wins if they differ. Local root workbook/CSV exports are intentionally ignored.
 
 ## Project facts
 
@@ -33,12 +34,26 @@ Current source takes precedence over historical implementation notes. Verify whe
 
 ## Frontend and redesign direction
 
-Retain React/Vite, existing CSS-token foundations and Lucide. Improve workflow and information architecture alongside visual consistency. Preserve required capabilities and backend authorization. Navigation must be reversible without relying solely on browser Back.
+Retain React/Vite, CSS tokens and Lucide. Follow design/ui-ux-agreement.md and reuse `client/src/components/ui/` rather than creating new controls or styles. Sidebar destinations and tab titles live in `client/src/components/navigation.js`. Never use `window.alert` or `window.confirm`. Desktop browsers are the target. Preserve required capabilities and backend authorization. Navigation must be reversible without relying solely on browser Back.
 
-The design agreement, shared UI components and reference screens are upcoming work. The external design skill collection has been removed; do not reinstall it as a prerequisite. Build project-specific patterns from the requirements and existing application. Do not introduce framework migrations or conflicting aesthetic rules by default.
+The redesign is complete; [design/final-report.md](design/final-report.md) summarizes it. Copy the reference screens listed in design/README.md for new work. The external design skill collection has been removed; do not reinstall it. Do not introduce framework migrations or conflicting aesthetic rules by default.
 
 ## Verification and maintenance
 
-Run relevant available checks for changed behavior. State what was actually verified and distinguish historical tests from current evidence. Do not claim the entire sprint passes based on old notes.
+There is no automated client test suite: the team chose browser checks for now (Vitest was deferred on 2026-11-03). Run `npm run build` in `client/` and check changed behavior in a browser, using the checklist in design/ui-ux-agreement.md. State what was actually verified and distinguish historical tests from current evidence. Do not claim the entire sprint passes based on old notes.
 
-Keep this guide concise. Put contract changes in architecture.md, ownership changes in team-ownership.md, and dated test evidence in verification.md. Update links when moving documents. Historical layouts and superseded implementation diaries remain available through Git history.
+Keep this guide concise. Historical layouts and superseded implementation diaries remain available through Git history.
+
+### Keeping documents current
+
+Every important change updates its document in the same commit. Update links when moving documents.
+
+| Change | Document |
+|---|---|
+| Model, API, route or integration contract | docs/architecture.md |
+| UI rule, token, layout or interaction decision | design/ui-ux-agreement.md |
+| Shared component added or its props changed | design/components.md |
+| Journey or navigation changed, or a workflow problem found | design/workflow-audit.md |
+| Setup, commands or environment | README.md |
+| Dated test evidence, defects found, or limits of testing | docs/verification.md |
+| Team assignments | docs/team-ownership.md |

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, KeyRound, MailCheck, RotateCcw, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ExternalLink, Eye, EyeOff, KeyRound, MailCheck, RotateCcw, ShieldCheck } from "lucide-react";
 import axiosClient from "../api/axiosClient.js";
 import { useAuth } from "../auth/AuthContext.jsx";
+import { Alert, Button } from "../components/ui";
 import "./Auth.css";
 
 const initialPasswords = { password: "", confirmPassword: "" };
@@ -47,14 +48,13 @@ export default function ForgotPasswordPage() {
             setStep("reset");
             setResendSeconds(60);
         } catch (requestError) {
-            setError(requestError.response?.data?.message || "We could not request a reset code.");
+            setError(requestError.response?.data?.message || (requestError.response ? "We could not send a reset code." : "We could not reach the server."));
         } finally {
             setLoading(false);
         }
     }
 
-    function changeEmail(event) {
-        event.preventDefault();
+    function changeEmail() {
         setStep("request");
         setCode("");
         setPasswords(initialPasswords);
@@ -84,7 +84,7 @@ export default function ForgotPasswordPage() {
             setNotice(data.message);
             clearSession();
         } catch (requestError) {
-            setError(requestError.response?.data?.message || "We could not reset your password.");
+            setError(requestError.response?.data?.message || (requestError.response ? "We could not reset your password." : "We could not reach the server."));
         } finally {
             setLoading(false);
         }
@@ -109,7 +109,6 @@ export default function ForgotPasswordPage() {
                     <span>Account recovery</span>
                 </div>
                 <div className="auth-story-content">
-                    <span className="eyebrow">Secure by design</span>
                     <h1>Get back to your schedule.</h1>
                     <p>We will send a six-digit, single-use code to your registered GUC email. The code expires after 10 minutes.</p>
                     <div className="recovery-assurances">
@@ -123,11 +122,8 @@ export default function ForgotPasswordPage() {
 
             <section className="auth-panel">
                 <div className="auth-form-wrap">
-                    {step !== "success" && (
-                        <Link className="auth-back" to={step === "request" ? "/login" : "#"} onClick={step === "reset" ? changeEmail : undefined}>
-                            <ArrowLeft size={17} /> {step === "request" ? "Back to sign in" : "Change email"}
-                        </Link>
-                    )}
+                    {step === "request" && <Link className="auth-back" to="/login"><ArrowLeft size={17} aria-hidden="true" /> Back to sign in</Link>}
+                    {step === "reset" && <button className="auth-back" type="button" onClick={changeEmail}><ArrowLeft size={17} aria-hidden="true" /> Change email</button>}
 
                     {step === "request" && (
                         <>
@@ -136,16 +132,16 @@ export default function ForgotPasswordPage() {
                                 <h2>Reset your password</h2>
                                 <p>Enter the email associated with your GUC account.</p>
                             </div>
-                            {error && <div className="alert alert-error" role="alert">{error}</div>}
+                            {error && <Alert tone="error">{error}</Alert>}
                             <form className="auth-form" onSubmit={requestCode}>
                                 <div className="form-field">
                                     <label htmlFor="reset-email">GUC email</label>
                                     <input id="reset-email" type="email" autoComplete="email" placeholder="name@guc.edu.eg" value={email} onChange={(event) => setEmail(event.target.value)} aria-describedby="reset-email-hint" required autoFocus />
                                     <small className="field-hint" id="reset-email-hint">Use your @guc.edu.eg or @student.guc.edu.eg account.</small>
                                 </div>
-                                <button className="btn btn-primary auth-submit" type="submit" disabled={loading}>
-                                    {loading ? "Sending code…" : "Send reset code"}<ArrowRight size={18} />
-                                </button>
+                                <Button className="auth-submit" variant="primary" type="submit" loading={loading}>
+                                    {loading ? "Sending code..." : "Send reset code"}
+                                </Button>
                             </form>
                         </>
                     )}
@@ -157,24 +153,13 @@ export default function ForgotPasswordPage() {
                                 <h2>Check your GUC email</h2>
                                 <p>Enter the code sent for <strong>{email}</strong>.</p>
                             </div>
-                            {notice && <div className="alert alert-info">{notice}</div>}
+                            {notice && <Alert tone="info">{notice}</Alert>}
                             {previewUrl && (
-                                <div className="alert alert-info" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", background: "rgba(37, 99, 235, 0.08)", borderColor: "var(--accent)" }}>
-                                    <span style={{ fontSize: "13px" }}>
-                                        📬 <strong>Dev Mode:</strong> Email captured in Ethereal test inbox.
-                                    </span>
-                                    <a
-                                        href={previewUrl}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="btn btn-primary"
-                                        style={{ fontSize: "12px", padding: "6px 14px", textDecoration: "none", whiteSpace: "nowrap" }}
-                                    >
-                                        View Email ↗
-                                    </a>
-                                </div>
+                                <Alert tone="info">
+                                    This email went to a test inbox. <a href={previewUrl} target="_blank" rel="noopener noreferrer">View the email <ExternalLink size={13} aria-hidden="true" /></a>
+                                </Alert>
                             )}
-                            {error && <div className="alert alert-error" role="alert">{error}</div>}
+                            {error && <Alert tone="error">{error}</Alert>}
                             <form className="auth-form" onSubmit={resetPassword}>
                                 <div className="form-field">
                                     <label htmlFor="reset-code">Six-digit code</label>
@@ -198,9 +183,9 @@ export default function ForgotPasswordPage() {
                                     <input id="confirm-password" type={showPassword ? "text" : "password"} autoComplete="new-password" maxLength={128} aria-invalid={passwords.confirmPassword.length > 0 && !passwordsMatch} aria-describedby="password-match-hint" placeholder="Repeat your new password" value={passwords.confirmPassword} onChange={(event) => setPasswords((value) => ({ ...value, confirmPassword: event.target.value }))} required />
                                     {passwords.confirmPassword.length > 0 && <small className={`field-hint ${passwordsMatch ? "field-hint-success" : "field-hint-error"}`} id="password-match-hint">{passwordsMatch ? "Passwords match." : "Passwords do not match."}</small>}
                                 </div>
-                                <button className="btn btn-primary auth-submit" type="submit" disabled={loading || code.length !== 6 || !passwordIsValid || !passwordsMatch}>
-                                    {loading ? "Updating password…" : "Reset password"}<ArrowRight size={18} />
-                                </button>
+                                <Button className="auth-submit" variant="primary" type="submit" loading={loading} disabled={code.length !== 6 || !passwordIsValid || !passwordsMatch}>
+                                    {loading ? "Updating password..." : "Reset password"}
+                                </Button>
                             </form>
                             <button className="resend-button" type="button" onClick={requestCode} disabled={loading || resendSeconds > 0}>
                                 {resendSeconds > 0 ? `Send another code in ${resendSeconds}s` : "Send another code"}

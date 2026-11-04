@@ -11,6 +11,8 @@ export function AuthProvider({ children }) {
     const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY) || "");
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
+    // Signing out on purpose isn't "tried to open a page while signed out", so there's nothing to return to.
+    const [signedOutOnPurpose, setSignedOutOnPurpose] = useState(false);
 
     useEffect(() => {
         let cancelled = false;
@@ -49,6 +51,7 @@ export function AuthProvider({ children }) {
         localStorage.setItem(TOKEN_KEY, data.token);
         setToken(data.token);
         setUser(data.user);
+        setSignedOutOnPurpose(false);
         setLoading(false);
         return data.user;
     }
@@ -65,6 +68,7 @@ export function AuthProvider({ children }) {
             if (token) await axiosClient.post("/auth/logout");
         } finally {
             sessionStorage.setItem(NOTICE_KEY, "You have been signed out securely.");
+            setSignedOutOnPurpose(true);
             navigate("/login", { replace: true, state: { message: "You have been signed out securely." } });
             clearSession();
         }
@@ -82,8 +86,8 @@ export function AuthProvider({ children }) {
     }
 
     const value = useMemo(
-        () => ({ token, user, loading, login, logout, clearSession, refreshProfile }),
-        [token, user, loading]
+        () => ({ token, user, loading, signedOutOnPurpose, login, logout, clearSession, refreshProfile }),
+        [token, user, loading, signedOutOnPurpose]
     );
 
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

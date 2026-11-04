@@ -1,9 +1,9 @@
 /* ==========================================================================
-   DESIGN TOKENS - NOTION STYLE (Light, Calm, Document-like)
+   DESIGN TOKENS (light theme; text colors pass 4.5:1 on white and on surfaces)
    ========================================================================== */
 
 :root {
-    /* ---------- Layer 1: Notion palette ---------- */
+    /* ---------- Layer 1: palette ---------- */
     --c-canvas: #ffffff;
     --c-surface: #f7f7f5;
     --c-elevated: #ffffff;
@@ -11,13 +11,13 @@
     --c-line-strong: #d3d3d1;
 
     --c-text: #37352f;
-    --c-text-2: #787774;
-    --c-text-3: #9a9a97;
+    --c-text-2: #6b6a66;
+    --c-text-3: #6f6e6a;
 
-    --c-accent: #2383e2;
-    --c-success: #0f7b6c;
-    --c-warning: #d9730d;
-    --c-danger: #e03e3e;
+    --c-accent: #1a66b3;
+    --c-success: #0f7564;
+    --c-warning: #9c4d00;
+    --c-danger: #bf2b2b;
     --c-brand-deep: #13213d;
     --c-brand-mid: #173866;
     --c-brand-teal: #16556b;
@@ -47,15 +47,15 @@
 
     --accent: var(--c-accent);
     --accent-hover: color-mix(in srgb, var(--c-accent) 85%, black);
-    --accent-soft: rgba(35, 131, 226, 0.1);
-    --focus-ring: rgba(35, 131, 226, 0.4);
+    --accent-soft: rgba(26, 102, 179, 0.1);
+    --focus-ring: var(--c-accent);
 
     --success: var(--c-success);
-    --success-soft: rgba(15, 123, 108, 0.1);
+    --success-soft: rgba(15, 117, 100, 0.1);
     --warning: var(--c-warning);
-    --warning-soft: rgba(217, 115, 13, 0.1);
+    --warning-soft: rgba(156, 77, 0, 0.1);
     --danger: var(--c-danger);
-    --danger-soft: rgba(224, 62, 62, 0.1);
+    --danger-soft: rgba(191, 43, 43, 0.1);
     --auth-text: #eef4ff;
     --auth-text-82: rgba(238, 244, 255, 0.82);
     --auth-text-72: rgba(238, 244, 255, 0.72);
@@ -71,6 +71,8 @@
     --auth-green-glow: rgba(48, 206, 169, 0.16);
     --overlay: rgba(20, 35, 60, 0.28);
     --sidebar-shadow: rgba(20, 35, 60, 0.12);
+    --shadow-card: 0 1px 2px rgba(15, 15, 15, 0.05);
+    --shadow-dialog: 0 12px 40px rgba(15, 15, 15, 0.18);
 
     --session-lecture: var(--c-lecture);
     --session-tutorial: var(--c-tutorial);
@@ -84,8 +86,8 @@
     --text-sm: 0.875rem;
     --text-base: 1rem;
     --text-lg: 1.125rem;
-    --text-xl: 1.5rem;
-    --text-2xl: 1.875rem;
+    --text-xl: 1.25rem;
+    --text-2xl: 1.5rem;
 
     /* ---------- Shape, spacing, motion ---------- */
     --radius-sm: 3px;
@@ -100,6 +102,11 @@
     --space-6: 32px;
 
     --sidebar-width: 240px;
+    --header-height: 52px;
+    --control-height: 36px;
+    --page-gutter: 24px;
+    --page-width-reading: 960px;
+    --page-width-form: 640px;
     --transition: 100ms ease-in-out;
 }
 

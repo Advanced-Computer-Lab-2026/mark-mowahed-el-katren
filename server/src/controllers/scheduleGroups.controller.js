@@ -166,18 +166,18 @@ async function validateEntries({ academicTermId, major, semester, entries }) {
         const offeringId = String(entry.offering?._id ?? entry.offering);
         const offering = offeringsById.get(offeringId);
         if (!offering) {
-            throw notFoundError(`Course offering in entries[${index}] was not found.`);
+            throw notFoundError("A selected course offering no longer exists.");
         }
         if (!offering.isPublished) {
-            throw validationError(`Course offering in entries[${index}] is not published.`);
+            throw validationError(`${offering.course?.canonicalCode || "A selected course"} is no longer published. Remove it from this group.`);
         }
         if (String(offering.academicTerm) !== String(academicTermId)) {
-            throw validationError(`Course offering in entries[${index}] belongs to a different academic term.`);
+            throw validationError(`${offering.course?.canonicalCode || "A selected course"} belongs to a different academic term.`);
         }
 
         const courseId = String(offering.course?._id ?? offering.course);
         if (seenCourses.has(courseId)) {
-            throw validationError(`entries[${index}] selects a second offering for the same course.`);
+            throw validationError(`${offering.course?.canonicalCode || "A course"} is in this group twice.`);
         }
         seenCourses.add(courseId);
 
@@ -186,7 +186,7 @@ async function validateEntries({ academicTermId, major, semester, entries }) {
         );
         if (!isEligible) {
             throw validationError(
-                `Course offering in entries[${index}] is not eligible for ${major ?? "no major"} semester ${semester}.`
+                `${offering.course?.canonicalCode || "A selected course"} is not open to ${major ?? "no major"} semester ${semester}.`
             );
         }
 
@@ -197,7 +197,7 @@ async function validateEntries({ academicTermId, major, semester, entries }) {
             }
             const slot = offering.slots.id(slotId);
             if (!slot || slot.type !== type) {
-                throw validationError(`entries[${index}].${field} does not reference a valid ${type} slot.`);
+                throw validationError(`The ${type} chosen for ${offering.course?.canonicalCode || "a course"} is no longer available.`);
             }
             selectedSessions.push({
                 ...slot.toObject(),
@@ -247,7 +247,14 @@ export async function listScheduleGroupTemplates(req, res, next) {
         const groups = await ScheduleGroup.find(filter)
             .populate(POPULATE_GROUP)
             .sort({ academicTerm: 1, semester: 1, major: 1, groupNumber: 1 });
-        return res.json({ groups });
+        const counts = await StudentSchedule.aggregate([
+            { $match: { scheduleGroup: { $in: groups.map((group) => group._id) } } },
+            { $group: { _id: "$scheduleGroup", count: { $sum: 1 } } },
+        ]);
+        const countsById = new Map(counts.map((item) => [String(item._id), item.count]));
+        return res.json({
+            groups: groups.map((group) => ({ ...group.toJSON(), assignedCount: countsById.get(String(group._id)) ?? 0 })),
+        });
     } catch (error) {
         return next(toHttpError(error));
     }
@@ -262,7 +269,13 @@ export async function getScheduleGroupTemplate(req, res, next) {
         if (!group) {
             throw notFoundError("Schedule group not found.");
         }
-        return res.json({ group });
+        const schedules = await StudentSchedule.find({ scheduleGroup: group._id })
+            .populate("student", "fullName studentId isActive");
+        const assignedStudents = schedules
+            .filter((schedule) => schedule.student)
+            .map(({ student }) => ({ _id: student._id, fullName: student.fullName, studentId: student.studentId, isActive: student.isActive }))
+            .sort((a, b) => a.fullName.localeCompare(b.fullName));
+        return res.json({ group: { ...group.toJSON(), assignedCount: schedules.length, assignedStudents } });
     } catch (error) {
         return next(toHttpError(error));
     }
@@ -303,6 +316,30 @@ export async function createScheduleGroupTemplate(req, res, next) {
 
         await group.populate(POPULATE_GROUP);
         return res.status(201).json({ message: "Schedule group created successfully.", group });
+    } catch (error) {
+        return next(toHttpError(error));
+    }
+}
+
+// Only an unpublished group with no students can go, so a mistaken draft doesn't stay forever.
+export async function deleteScheduleGroupTemplate(req, res, next) {
+    try {
+        if (!mongoose.isValidObjectId(req.params.id)) {
+            throw notFoundError("Schedule group not found.");
+        }
+        const group = await ScheduleGroup.findById(req.params.id);
+        if (!group) {
+            throw notFoundError("Schedule group not found.");
+        }
+        if (group.status !== "draft") {
+            throw httpError(409, "Only draft schedule groups can be deleted. Move this group to draft first.");
+        }
+        const assignedCount = await StudentSchedule.countDocuments({ scheduleGroup: group._id });
+        if (assignedCount > 0) {
+            throw httpError(409, `This schedule group has ${assignedCount} assigned student(s) and cannot be deleted.`);
+        }
+        await group.deleteOne();
+        return res.json({ message: "Schedule group deleted successfully." });
     } catch (error) {
         return next(toHttpError(error));
     }

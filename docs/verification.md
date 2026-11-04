@@ -2,7 +2,217 @@
 
 ## Status of this document
 
-The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03.
+The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
+
+## Sign-in redirect fix (2026-11-04)
+
+**Found by hand in the browser:** signing out as an administrator on `/admin/courses`, then signing in as a student, opened `/admin/courses`. The page refused access and showed no administrator data, so nothing was exposed. It affected any role.
+
+**Cause:** signing out cleared the session while navigation to `/login` was still deferred, so the route guard saw "signed out on a protected page" and saved that address for whoever signed in next.
+
+**Fix:** signing out on purpose saves no address. After signing in, a saved address is used only if that person may open it, and otherwise they go to their home page.
+
+**Result:** the same browser test failed 8 checks before the fix, reproducing the report, and passes 43 of 43 after it. It covers all 25 pairs of the five account types, links opened while signed out, an expired session, Back and refresh after signing out, and a typed wrong-role address.
+
+**Limits:** an expired session followed by a different person with the same role still returns to the saved address. The API still limits what that person can see. Access checks on the routes and API weren't changed.
+
+## Full audit (2026-11-04)
+
+Automated browser checks in Edge, plus axe-core, installed outside the repository. The matrix is in [workflow-audit.md](../design/workflow-audit.md).
+
+| Check | Result |
+|---|---|
+| axe (WCAG A, AA, best practice) on 39 role pages and 3 public pages | 3 rule types at first, all fixed. Clean on the final sweep |
+| Tab through every page | Focus visible at every stop. The search box is flagged by the check, but its wrapper shows the ring |
+| Internal links | 152 checked, none dead |
+| Slow, then blocked API on 26 screens | All show loading, explain the failure, offer retry and recover. No crashes |
+| Keyboard-only journeys | Coordinator finds a student and moves their group, for real. Advisor opens and cancels a rejection. Student opens a session. 29 of 29 |
+| Zoom at 125%, 150% and 200% of 1280 | 150% and 200% clean. 125% found 38px of overflow on the offering editor, fixed and rechecked on the offering pages |
+| Very long names, emails and titles on 10 lists and pages | Wrap without breaking. The advisor's student list scrolls inside its card |
+| Fresh `seed:evaluation` on a throwaway database | Admin publishes offerings, coordinator builds a group and assigns a student, the student sees it, an advising student gets an advisor. 13 of 13. Database dropped afterwards |
+| Shared status styles compared directly | All badges share one shape, each tone differs |
+
+**Defects found and fixed:**
+- A browser `alert()` remained in the print feature. A blocked print window now shows a message on the page.
+- Pages didn't scroll to the top on navigation, and focus was left behind.
+- Back lost the place in a long list, because rows reload after the browser restores scrolling.
+- There was no skip link, and browser tabs didn't name the record.
+- Signing in after being redirected lost the address's filters.
+- Clashes on the week relied on color and border, so they now also say "Clash".
+- Contrast of the active account in the sidebar, links in sentences, and empty table headings.
+- The offerings Term filter said "Loading..." forever after a failed load.
+
+**Introduced during this audit, caught and fixed before commit:**
+- Removing the unused `.badge-danger-soft` style broke every red badge. It was caught by eye on a screenshot, and no layout or axe check noticed, so a direct comparison of badge styles was added.
+- The first focus code jumped into the page on load in development, because React runs effects twice there.
+- The new `.sr-only` helper widened the page at 125% zoom.
+
+**Limits:**
+- The keyboard journeys, long-value and fresh-database runs came before the last CSS fixes (the red badge, table headings and one filter label). Those fixes were rechecked directly, and the build passes, but those runs weren't repeated.
+- Zoom was simulated with narrower windows of the same proportion, not the browser's own zoom control.
+- Screen readers weren't tested. Automated rules and keyboard checks don't replace one.
+- Print's own window, a completed real password reset, and real wallet transactions remain untested.
+- The Profile's failed-refresh warning wasn't forced.
+
+**Data changed:** Nora Normal moved to group 2 and back, so that schedule's update time changed, and slot counts returned to where they were.
+
+## Remaining pages browser checks (2026-11-04)
+
+Automated browser checks in Edge against the local development database.
+
+**Result: 66 of 66 passed.** Covered:
+- Login: fits 1280x720, non-GUC email, a real wrong password, show password, a real sign-in.
+- Forgot password: a real code request, digits-only code, live password rules, mismatch, Change email.
+- Preferences: opening term, reorder with focus, unsaved warning, term change warning, field errors, a real save and restore, closed term.
+- Academic history: year change keeping focus, PDF, failed change keeping the page, the staff view.
+- Wallet, My advisor, Notifications (filter in the address, stale response, real mark read and mark all), Profile for three roles, and the status page.
+- **Sweep of every page for every role at 1280 and 1920 wide:** one heading, no sideways scrolling, no leftover old styling, no broken text, no unnamed controls. All five account types, 42 pages at two widths, 84 page loads.
+
+After that run, Edge's duplicate password icon was hidden and transcript columns were aligned. The build passes, and academic history and forgot password were rechecked.
+
+**Limits:**
+- A real password reset wasn't completed, because the code is only in the test inbox, so its success and refusal were simulated.
+- The wallet has no real transactions, so its list and paging were simulated.
+- Print wasn't opened. Browser zoom and a full keyboard-only pass weren't tested.
+
+**Data changed:** Salma Advisor's notifications are now read. Hassan Normal has an unused reset code, which expires by itself, and the sign-in test updated last sign-in times. Nora Nabil's preferences were reordered and restored, so their update time changed.
+
+## Requests and dashboards browser checks (2026-11-04)
+
+Automated browser checks in Edge against the local development database.
+
+**Result: 54 of 54 passed.** Covered:
+- Normal student: week, course details by click and keyboard, other groups, PDF and CSV downloads, failed action, failed load and retry.
+- No schedule: normal student, advising student with no advisor, and with an advisor. No empty week, and no actions that can't work.
+- Requests: empty reason, failed send keeping text, two real requests saved, listed and sent to the advisor.
+- Advisor: waiting requests first, cancelling and confirming a rejection, one-click approval, double-click sending once, decisions surviving refresh, a decided request refused with 409, another advisor refused with 403.
+- Wrong-role access, and 1280, 1440 and 1920 wide.
+
+**Defects found and fixed:** a decided request could be reversed through the API; "+ Request" could never succeed for a normal student; a student with no schedule saw a "Free" week and a swap button that failed.
+
+**Limits:**
+- No advising student has a schedule until the Sprint 2 builder exists, so that student's schedule was simulated in the browser while the requests themselves were real.
+- Conflicts, the stale-decision message and the advisor's empty states were simulated.
+- Print was only confirmed to be offered; its window wasn't opened.
+- Not tested: browser zoom, or a full keyboard-only pass.
+
+**Data added:** two override requests from Nora Nabil for CPS 402, "UI test: to be rejected" and "UI test: to be approved", now decided. The earlier pending CSEN 301 request wasn't touched. Overrides have no delete.
+
+## Advisor screens browser checks (2026-11-04)
+
+Automated browser checks in Edge against the local development database, as coordinator, plus access checks for the other roles.
+
+**Result: 51 of 52 passed.** The failure was a weak check: it used CSEN 301, which the older prerequisite rule refuses first. A separate test with a temporary course and offering confirmed the new rule: deletion is refused with an offering, and allowed once it is gone. Covered:
+- Manage advisors: list, search timing, Enter, no-match state, student-count link, adding and removing from the row and by email (required flow), cancelling, a blocked removal.
+- Assign to students: filters, address state, row dialog, history, stated consequence, failed save, cancelling, a real reassignment. Email preview links appeared.
+- The same dialog from a student's Overview, with history kept.
+- Dashboard count to the filtered list, wrong-role access, the student's My advisor page, and 1280, 1440 and 1920 wide.
+
+After that run, a lone toolbar filter was limited in width. The build passes, and the three sizes were rechecked for both advisor lists and the students list.
+
+**Limits:** assigning a student who has no advisor was tested only as far as a simulated failed save, because an assignment can't be undone in the app. Reassignment uses the same request and was tested for real. Not tested: browser zoom, or a full keyboard-only pass.
+
+**Data changed:** Yassin Adel moved to Omar Advisor and back to Salma Advisor, so their history has 2 more entries. Salma Advisor was removed and re-added twice, so the added date changed. Test emails went to a throwaway test inbox, and notifications were created.
+
+## Move to local MongoDB (2026-11-04)
+
+One developer's machine moved from Atlas to a local MongoDB 6.0.27 service, with a one-member replica set `rs0`. Teammates' setups are unchanged until they follow the README.
+
+| Measured the same way | Atlas | Local |
+|---|---|---|
+| Read one document | about 300ms | about 2ms |
+| Load all 75 courses | 745ms | 7ms |
+
+**Checked:**
+- All 124 records in 12 collections were copied, compared field by field, with their indexes. Atlas was only read and still holds its data.
+- `npm run db:init` works and is safe to run twice.
+- A direct transaction committed one write and rolled back another.
+- `npm run seed:evaluation` ran cleanly on a throwaway local database, which was then dropped. The copied data was unaffected.
+- Browser suites on local: administrator screens 108 of 108, including a CSV import that uses a transaction. Schedule groups: 27 of 27.
+
+**Limits:** Atlas runs MongoDB 8.0 and local runs 6.0, so a feature needing 8.0 would behave differently; none is used today. The two older local databases `todolist` and `university_schedule` were left alone.
+
+## Administrator screens browser checks (2026-11-04)
+
+Automated browser checks in Edge against the development database, using a temporary copy of the current API on port 5001, stopped afterwards. **Restart the API to get the new behavior, including deleting a draft schedule group.**
+
+**Final run: 107 of 108 passed.** The one failure was an outdated check: it expected the "not published" alert straight after creating an offering, where that alert is now deliberately replaced by the creation message. A separate check confirmed the alert shows on a normal visit. Covered:
+- Terms: list, required errors and focus, refused date order, duplicate, a real save with the same dates, missing term.
+- Catalogue: search timing, Enter, filters, address state, Back, no-match state, required errors, duplicate code, unknown prerequisite, double-click, a real create, edit and delete.
+- Offerings: opening on the running term, choices limited to what the term can add, session and group errors, clash message, real create, edit, publish, unpublish, session delete and offering delete. For an offering with students: no Delete, blocked unpublish with no raw IDs, no removing sessions, and a failed save keeping values.
+- Import: a file built from the downloaded template's header imports. An invalid row lists its field and imports nothing.
+- Schedule groups: deleting a draft keeps list filters, and published groups can't be deleted.
+- Advisor and coordinator access to administrator pages; 10 screens at each of 1280x720, 1440x900 and 1920x1080.
+
+**Defects found and fixed:** the downloadable CSV template couldn't be imported; term date-order mistakes returned 500; "All majors" on an offering's group really meant "no major"; API messages exposed `slots[1]` and database IDs; a taller neighbor stretched inputs in the same form row.
+
+**Limits:**
+- Creating a term was simulated, because terms can't be deleted. The refused cases and a real update used the real API.
+- Not tested: browser zoom, a full keyboard-only pass, large catalogues, or a real API clash with another offering's room.
+- Test courses and offerings were deleted afterwards. Course and term counts match the start (75 and 4), and Winter 2026/2027 still has 4 offerings.
+- Spring 2026/2027 was saved with its existing dates, so only its update time changed.
+
+**Data note:** the drafts `CS · Semester 3 · Group 3` and `No major · Semester 1 · Group 1` from the previous step remain, and can now be deleted from their pages.
+
+## Schedule-group browser checks (2026-11-04)
+
+Automated browser checks in Edge, as the coordinator, against the development database. The running API on port 5000 did not reload the changed controller, so a temporary copy of the current code on port 5001 served the tests and was then stopped. **Restart the API to get the new fields: without them the group page fails to load.**
+
+**First full run: 89 passed, 1 failed, then stopped by a selector mistake in the test.** It covered:
+- API: new counts, messages naming the course, 409 while students are assigned, 403 for other roles.
+- List: filters, search timing, Enter, address state, Back, bad address, slow and failed responses, empty state.
+- Group page: week, locked state, publish and draft, not found, withdrawn courses and full sessions (simulated).
+- Editor: prefill, required errors and focus, duplicate number, Add all, changing major, Enter, double-click save, failed save (simulated), unsaved-changes warning, No major draft.
+
+**Final run after the fixes: 27 of 27 passed.** It covered:
+- Focus after removing a course, including while courses are still loading.
+- Dashboard count to the filtered list.
+- Moving a real student between groups and back, with groups locking and unlocking.
+- A real save, the clash warning's position, and advisor and administrator access.
+- 1280x720, 1440x900 and 1920x1080: no sideways scrolling, and save controls in view.
+
+**Defects found and fixed:** the Spring/Winter filter race, "No major" that could never be saved, the status badge updating after its success message, lost focus when removing a course during loading, a clipped remove column causing sideways scrolling, session details cut off in dropdowns, and the clash warning hidden behind the save bar.
+
+**Limits:**
+- The first run's checks were not all repeated after the last small fixes (session summaries, code ordering, clash position). The build passes and the final run covers those fixes.
+- Clashes were simulated in the browser, because the data has no overlapping sessions. The API's clash check was not changed or run.
+- Not tested: browser zoom, a full keyboard-only pass, or a real offering being unpublished.
+
+**Data added:** drafts `CS · Semester 3 · Group 3` (4 courses) and `No major · Semester 1 · Group 1` (no courses), Winter 2026/2027. They could not be removed at the time; the delete added afterwards now allows it. Group 2 was edited and restored with the same sessions and status. Nora Normal is back in group 1.
+
+## Student workspace browser checks (2026-11-03)
+
+Same method and database as the checks below. All at 1440x900 unless stated.
+
+- **Workspace and search: 80 of 80 passed** in the final run, after the fixes below.
+  - Search: one request per typing pause, input focus kept, Enter without a duplicate request, immediate filters, a filter during the pause sending one combined request, Clear all, quick filter changes, an artificially slow older response not replacing newer results, rows kept while updating, zero matches, failed refresh with retry, first-load failure with retry.
+  - Navigation: four sections for advising students and two for normal, refresh staying on a section, Back to students and browser Back restoring filters, all ten old-address redirect cases checked, and a separate run of every old address for coordinator, advisor and administrator.
+  - Roles: advisor filters kept and all 10 advising students listed; no account or group card for advisors; students blocked from staff addresses; advisor blocked from the coordinator's address; coordinators see account status but can't change it.
+  - Real actions: moved Nora Normal from group 1 to group 2 and back; deactivated and reactivated Hassan Normal; downloaded a transcript and confirmed a real PDF.
+  - Dashboard: three counts compared with the API and with the filtered list each row opens. The draft-group row was seen showing 0; its count was not separately compared.
+  - Sizes: nothing cut off at 1280, 1440 and 1920, with very long names and emails simulated; all list columns fit at each size.
+- **Simulated:** slow and failed responses and long names used intercepted network responses.
+- **Data added:** published schedule group 2 for CS semester 3, using the same offerings as group 1. There is no API to delete a group, so it stays. Nora Normal is back in group 1, and Hassan Normal is active again.
+- **Removed pages:** StudentDirectoryPage, StudentDetailsPage, AdvisingStudentsPage, AdvisingStudentDetailPage, StaffPreferencesPage, StaffStudentSchedulePage and StaffAcademicHistoryPage, with their stylesheets. Their source is in Git history.
+- **Test tooling note:** Playwright reported a "target closed" error when a context closed after a download. A follow-up confirmed the browser keeps working and the PDF is valid, so this is treated as a tooling issue and excluded from the results.
+- **Real data checks: 19 of 19 passed** for advisor and coordinator: ranked preferences, a pending request, the transcript section, and the dashboard row for students waiting on a decision.
+- **Defect found and fixed during these checks:** the advising API omits `studentType`, so advisors saw only two sections and every student was labelled "Normal student". The earlier 80 checks had not caught this. `StudentWorkspace` now sets the type for advisors.
+- **Full page sweep: 79 of 79 passed** across all five roles at 1280, 1440 and 1920. That run started before the advisor fix; the 80 workspace checks were rerun after it and passed.
+- **More data added:** Nora Nabil has submitted preferences for Winter 2026/27 and has one pending prerequisite override for CSEN 301, reviewed by Ahmed Advisor. Her workflow now reads "Change Request Pending".
+- **Orphaned data found, not changed:** two `schedulingpreferences` records belong to users that no longer exist, left from before the last seed. They are invisible in the application.
+- **Not verified:** browser zoom; keyboard-only completion of the group move; a student with a real advisor and a real schedule through the whole flow, since no seeded advising student has a schedule.
+
+## Redesign browser checks (2026-11-03)
+
+Run in Microsoft Edge through Playwright, from scripts outside the repository, against the development Atlas database used by the developer running them. No seed was run. There is no automated client test suite; Vitest was considered and deferred by the team, so these checks must be repeated by hand or by an agent when the behavior changes.
+
+- **App frame and page sweep: 82 of 82 passed** for all five roles at 1280x720, 1440x900 and 1920x1080. It covered login and home routing, agreed sidebars, one active item and one `<h1>` per page, nothing cut off at the window edge, no page errors, no-access and not-found pages, old-route redirects, moved capabilities, bell label against the API, keyboard order, focus outlines, sidebar collapse, and equal widths across six staff pages at 1440.
+- **Shared components: 43 of 43 passed.** Confirmation dialog focus, Tab containment, Escape, Cancel, Close and backdrop behavior; real slot and offering deletion on a temporary record that was then removed; cancelled account deactivation, advisor reassignment and group change; session details by keyboard with focus returned; a failed override keeping typed text and showing the backend's reason; one request sent on double submit; Escape blocked while saving; advisor approval, both failed and successful; coordinator form errors; sign-in field sizes.
+- **Simulated in those tests:** the slow, successful override submission and the failed course-details and approval responses used intercepted network responses. The real override and real approval were made through the API and the advisor page respectively.
+- **Data left in the database for further testing:** 4 published Winter 2026/27 offerings (CPS 402, CSEN 301, DE 303, ELCT 301) for CS semester 3 under room names such as H16, schedule group 1, Nora Normal assigned to it, and one approved override from Nora Nabil to Ahmed Advisor.
+- **Fixed defect:** override cards read `student.name`, but the API returns `fullName`, so every card said "Unknown Student".
+- **Not verified:** confirming the "Remove advisor" dialog (the button is disabled because every seeded advisor has students); confirming reassignment or deactivation for real; a bell with unread notifications; browser zoom; printing and PDF or CSV downloads after these changes; submitting an override through the student page against the real API with success (the only seeded students with an advisor have no schedule to choose a course from).
+- **Limits:** representative desktop checks only, not a requirement-by-requirement Sprint 1 pass. Contrast values were calculated from token colors, not measured on rendered pages.
 
 ## Source review during cleanup (2026-11-03)
 

@@ -1,0 +1,93 @@
+import { BookOpen, Calendar, CalendarDays, ClipboardList, GraduationCap, Layers, LayoutDashboard, LayoutGrid, UserCheck, UserCog, Users, WalletCards } from "lucide-react";
+
+export const APP_NAME = "GUC Scheduling";
+
+const ROLE_LABELS = {
+    normal_student: "Normal student",
+    advising_student: "Advising student",
+    advisor: "Advisor",
+    coordinator: "Coordinator",
+    administrator: "Administrator",
+};
+
+const MY_SCHEDULE = { path: "/student", label: "My schedule", icon: Calendar, end: true };
+
+// One sidebar per role. Add a destination only once its feature exists, and name tasks rather than requirements.
+const NAV_BY_ROLE = {
+    normal_student: [MY_SCHEDULE],
+    advising_student: [
+        MY_SCHEDULE,
+        { path: "/student/preferences", label: "Preferences", icon: ClipboardList },
+        { path: "/student/history", label: "Academic history", icon: GraduationCap },
+        { path: "/student/wallet", label: "Wallet", icon: WalletCards },
+        { path: "/student/advisor", label: "My advisor", icon: UserCheck },
+    ],
+    advisor: [
+        { path: "/advisor", label: "Dashboard", icon: LayoutDashboard, end: true },
+        { path: "/advisor/students", label: "Students", icon: Users },
+    ],
+    coordinator: [
+        { path: "/coordinator", label: "Dashboard", icon: LayoutDashboard, end: true },
+        { path: "/staff/students", label: "Students", icon: Users },
+        { path: "/coordinator/advisors", label: "Advisors", icon: UserCog, match: ["/coordinator/advisor-assignments"] },
+        { path: "/coordinator/schedule-groups", label: "Schedule groups", icon: LayoutGrid },
+    ],
+    administrator: [
+        { path: "/staff/students", label: "Students", icon: Users },
+        { path: "/admin/courses", label: "Course catalogue", icon: BookOpen },
+        { path: "/admin/terms", label: "Academic terms", icon: CalendarDays },
+        { path: "/admin/offerings", label: "Course offerings", icon: Layers },
+    ],
+};
+
+// Most specific paths first: the first match names the browser tab.
+const PAGE_TITLES = [
+    ["/student/preferences", "Preferences"],
+    ["/student/history", "Academic history"],
+    ["/student/wallet", "Wallet"],
+    ["/student/advisor", "My advisor"],
+    ["/student", "My schedule"],
+    ["/advisor/students", "Students"],
+    ["/advisor", "Dashboard"],
+    ["/coordinator/advisor-assignments", "Assign advisors"],
+    ["/coordinator/advisors", "Advisors"],
+    ["/coordinator/schedule-groups", "Schedule groups"],
+    ["/coordinator", "Dashboard"],
+    ["/staff/students", "Students"],
+    ["/admin/courses/import", "Import courses"],
+    ["/admin/courses", "Course catalogue"],
+    ["/admin/terms", "Academic terms"],
+    ["/admin/offerings", "Course offerings"],
+    ["/notifications", "Notifications"],
+    ["/profile", "My profile"],
+];
+
+function isWithin(pathname, path) {
+    return pathname === path || pathname.startsWith(`${path}/`);
+}
+
+export function getNavItems(permissionRole) {
+    return NAV_BY_ROLE[permissionRole] ?? [];
+}
+
+export function isNavItemActive(item, pathname) {
+    if (item.end) return pathname === item.path;
+    return [item.path, ...(item.match ?? [])].some((path) => isWithin(pathname, path));
+}
+
+export function getRoleLabel(permissionRole) {
+    return ROLE_LABELS[permissionRole] ?? "User";
+}
+
+export function getInitials(fullName) {
+    return fullName.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase();
+}
+
+export function formatDocumentTitle(title) {
+    return `${title} · ${APP_NAME}`;
+}
+
+export function getDocumentTitle(pathname) {
+    const match = PAGE_TITLES.find(([path]) => isWithin(pathname, path));
+    return match ? `${match[1]} · ${APP_NAME}` : APP_NAME;
+}

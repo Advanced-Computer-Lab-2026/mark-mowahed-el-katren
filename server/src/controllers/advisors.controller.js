@@ -55,7 +55,17 @@ async function toAdvisorDetails(advisor) {
 export async function listAdvisors(req, res, next) {
     try {
         const advisors = await Advisor.find().sort({ fullName: 1 });
-        return res.json({ advisors: advisors.map(toAdvisorSummary) });
+        const counts = await Student.aggregate([
+            { $match: { advisor: { $in: advisors.map((advisor) => advisor._id) } } },
+            { $group: { _id: "$advisor", count: { $sum: 1 } } },
+        ]);
+        const countsById = new Map(counts.map((item) => [String(item._id), item.count]));
+        return res.json({
+            advisors: advisors.map((advisor) => ({
+                ...toAdvisorSummary(advisor),
+                assignedStudentCount: countsById.get(String(advisor._id)) ?? 0,
+            })),
+        });
     } catch (error) {
         return next(error);
     }

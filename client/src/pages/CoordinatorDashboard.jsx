@@ -1,108 +1,84 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { ChevronRight, LayoutGrid, UserCheck, UserRoundX, Users } from "lucide-react";
 import axiosClient from "../api/axiosClient.js";
-import "./StudentDashboard.css"; // Reuse styling
+import { ErrorState, LoadingState, PageHeader } from "../components/ui";
+import "./CoordinatorDashboard.css";
+
+// Each row opens the filtered list that shows exactly the records it counts.
+function buildWork(students, draftGroups) {
+    const normal = students.filter((student) => student.studentType === "normal");
+    const advising = students.filter((student) => student.studentType === "advising");
+    return [
+        {
+            icon: UserRoundX,
+            count: advising.filter((student) => !student.advisor).length,
+            label: "Advising students without an advisor",
+            to: "/coordinator/advisor-assignments?advisor=none",
+        },
+        {
+            icon: Users,
+            count: normal.filter((student) => student.workflowStatus === "Not Started").length,
+            label: "Normal students without a schedule group",
+            to: `/staff/students?studentType=normal&workflowStatus=${encodeURIComponent("Not Started")}`,
+        },
+        {
+            icon: UserCheck,
+            count: advising.filter((student) => student.workflowStatus === "Change Request Pending").length,
+            label: "Advising students waiting on an advisor's decision",
+            to: `/staff/students?studentType=advising&workflowStatus=${encodeURIComponent("Change Request Pending")}`,
+        },
+        {
+            icon: LayoutGrid,
+            count: draftGroups.length,
+            label: "Schedule groups still in draft",
+            to: "/coordinator/schedule-groups?status=draft",
+        },
+    ];
+}
 
 export default function CoordinatorDashboard() {
-    const [students, setStudents] = useState([]);
-    const [groups, setGroups] = useState([]);
-    const [studentId, setStudentId] = useState("");
-    const [scheduleGroupId, setScheduleGroupId] = useState("");
-    const [assignments, setAssignments] = useState({});
-    const [message, setMessage] = useState(null);
-    const [error, setError] = useState(null);
+    const [work, setWork] = useState(null);
+    const [error, setError] = useState("");
 
-    async function load() {
+    const load = useCallback(async () => {
+        setError("");
         try {
             const [studentsRes, groupsRes] = await Promise.all([
                 axiosClient.get("/students"),
-                axiosClient.get("/schedules/groups"),
+                axiosClient.get("/schedule-groups", { params: { status: "draft" } }),
             ]);
-            // Req 30 applies to normal students only.
-            setStudents(studentsRes.data.students.filter((s) => s.studentType !== "advising"));
-            setGroups(groupsRes.data.groups);
-            setAssignments(groupsRes.data.assignments || {});
+            setWork(buildWork(studentsRes.data.students, groupsRes.data.groups ?? []));
         } catch (err) {
-            setError(err.response?.data?.message || "Could not load students and groups.");
+            setError(err.response?.data?.message || "We could not load your dashboard.");
         }
-    }
+    }, []);
 
     useEffect(() => {
         load();
-    }, []);
-
-    function groupLabel(studentDbId) {
-        const group = groups.find((g) => g._id === assignments[studentDbId]);
-        return group ? `Group ${group.groupNumber}` : "No group";
-    }
-
-    const handleAssign = async (e) => {
-        e.preventDefault();
-        setMessage(null);
-        setError(null);
-        try {
-            const { data } = await axiosClient.put(`/schedules/students/${studentId}/standard-group`, { scheduleGroupId });
-            setMessage(data.message);
-            setStudentId("");
-            setScheduleGroupId("");
-            load();
-        } catch (err) {
-            setError(err.response?.data?.message || "Failed to assign student");
-        }
-    };
+    }, [load]);
 
     return (
-        <div className="dashboard-grid" style={{ maxWidth: "800px", margin: "40px auto" }}>
-            <div className="card" style={{ padding: "30px", width: "100%" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
-                    <h2 style={{ margin: 0 }}>Coordinator Dashboard (Dev)</h2>
-                    <a href="/staff/student-schedules" className="btn btn-outline-primary">View Student Schedules</a>
-                </div>
+        <div>
+            <PageHeader title="Dashboard" />
 
-                <h3 style={{ marginBottom: "15px" }}>Assign Normal Student to Schedule Group (Req 30)</h3>
-
-                {message && <div style={{ padding: "10px", backgroundColor: "#e6fffa", color: "#047481", borderRadius: "4px", marginBottom: "15px" }}>{message}</div>}
-                {error && <div style={{ padding: "10px", backgroundColor: "#fff5f5", color: "#c53030", borderRadius: "4px", marginBottom: "15px" }}>{error}</div>}
-
-                <form onSubmit={handleAssign} style={{ display: "flex", flexDirection: "column", gap: "15px" }}>
-                    <div>
-                        <label style={{ display: "block", marginBottom: "5px" }}>Student</label>
-                        <select
-                            required
-                            className="form-control"
-                            value={studentId}
-                            onChange={(e) => setStudentId(e.target.value)}
-                            style={{ width: "100%", padding: "10px", borderRadius: "4px", border: "1px solid #ddd" }}
-                        >
-                            <option value="">Select a student...</option>
-                            {students.map((s) => (
-                                <option key={s._id} value={s._id}>
-                                    {s.fullName} ({s.studentId}) - Sem {s.currentSemester}{s.major ? ` - ${s.major}` : ""} - {groupLabel(s._id)}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-                    <div>
-                        <label style={{ display: "block", marginBottom: "5px" }}>Schedule Group</label>
-                        <select
-                            required
-                            className="form-control"
-                            value={scheduleGroupId}
-                            onChange={(e) => setScheduleGroupId(e.target.value)}
-                            style={{ width: "100%", padding: "10px", borderRadius: "4px", border: "1px solid #ddd" }}
-                        >
-                            <option value="">Select a group...</option>
-                            {groups.map((g) => (
-                                <option key={g._id} value={g._id}>
-                                    Group {g.groupNumber} - {g.major} - Semester {g.semester}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-                    <button type="submit" className="btn btn-primary" style={{ marginTop: "10px", padding: "10px" }}>
-                        Assign / Reassign Student
-                    </button>
-                </form>
-            </div>
+            {error ? <ErrorState message={error} onRetry={load} /> : !work ? <LoadingState label="Loading your work..." /> : (
+                <section className="card coordinator-work" aria-labelledby="coordinator-work-heading">
+                    <h2 id="coordinator-work-heading">Your work</h2>
+                    <ul>
+                        {work.map(({ icon: Icon, count, label, to }) => (
+                            <li key={label}>
+                                <Link className="coordinator-work-row" to={to}>
+                                    <Icon size={18} aria-hidden="true" />
+                                    <span className="coordinator-work-label">{label}</span>
+                                    <strong className={count > 0 ? "has-work" : ""}>{count}</strong>
+                                    <ChevronRight size={16} aria-hidden="true" />
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
         </div>
     );
 }

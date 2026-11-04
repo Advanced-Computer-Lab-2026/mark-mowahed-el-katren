@@ -1,59 +1,84 @@
-import { useCallback, useEffect, useState } from "react";
-import { Bell, CheckCheck, Check, ExternalLink } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Bell, Check, CheckCheck, ExternalLink } from "lucide-react";
 import axiosClient from "../api/axiosClient.js";
+import { NOTIFICATIONS_CHANGED_EVENT } from "../components/NotificationBell.jsx";
+import { Alert, Button, EmptyState, ErrorState, LoadingState, PageHeader } from "../components/ui";
 import "./NotificationsPage.css";
 
-function formatNotificationType(type) {
-    return type.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+const PAGE_LIMIT = 100;
+
+function formatType(type) {
+    const text = type.replaceAll("_", " ");
+    return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function formatDate(value) {
     const date = new Date(value);
-    return Number.isNaN(date.getTime())
-        ? "Date unavailable"
-        : new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
+    return Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
+function requestError(error, fallback) {
+    return error.response?.data?.message || (error.response ? fallback : "We could not reach the server.");
 }
 
 export default function NotificationsPage() {
-    const [notifications, setNotifications] = useState([]);
+    const [searchParams, setSearchParams] = useSearchParams();
+    const unreadOnly = searchParams.get("filter") === "unread";
+    const listRef = useRef(null);
+    const [notifications, setNotifications] = useState(null);
     const [unreadCount, setUnreadCount] = useState(0);
-    const [unreadOnly, setUnreadOnly] = useState(false);
-    const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(true);
+    const [loadError, setLoadError] = useState("");
+    const [actionError, setActionError] = useState("");
     const [savingId, setSavingId] = useState("");
     const [markingAll, setMarkingAll] = useState(false);
-    const [error, setError] = useState("");
-
-    const loadNotifications = useCallback(async () => {
-        setLoading(true);
-        setError("");
-        try {
-            const { data } = await axiosClient.get("/notifications", {
-                params: { limit: 100, ...(unreadOnly ? { unreadOnly: "true" } : {}) },
-            });
-            setNotifications(data.notifications);
-            setUnreadCount(data.unreadCount);
-        } catch (requestError) {
-            setError(requestError.response?.data?.message || "Could not load notifications.");
-        } finally {
-            setLoading(false);
-        }
-    }, [unreadOnly]);
+    const [reloadKey, setReloadKey] = useState(0);
+    const reload = useCallback(() => setReloadKey((key) => key + 1), []);
 
     useEffect(() => {
-        loadNotifications();
-    }, [loadNotifications]);
+        const controller = new AbortController();
+
+        async function load() {
+            setRefreshing(true);
+            setLoadError("");
+            try {
+                const { data } = await axiosClient.get("/notifications", {
+                    params: { limit: PAGE_LIMIT, ...(unreadOnly ? { unreadOnly: "true" } : {}) },
+                    signal: controller.signal,
+                });
+                setNotifications(data.notifications);
+                setUnreadCount(data.unreadCount);
+            } catch (error) {
+                if (!controller.signal.aborted) setLoadError(requestError(error, "We could not load your notifications."));
+            } finally {
+                if (!controller.signal.aborted) setRefreshing(false);
+            }
+        }
+
+        load();
+        return () => controller.abort();
+    }, [reloadKey, unreadOnly]);
+
+    function setFilter(unread) {
+        setActionError("");
+        setSearchParams(unread ? { filter: "unread" } : {}, { replace: true });
+    }
 
     async function markRead(id) {
         setSavingId(id);
-        setError("");
+        setActionError("");
         try {
             const { data } = await axiosClient.patch(`/notifications/${id}/read`);
             setNotifications((current) => current
-                .map((notification) => notification._id === id ? data.notification : notification)
-                .filter((notification) => !unreadOnly || !notification.isRead));
+                .map((item) => (item._id === id ? data.notification : item))
+                .filter((item) => !unreadOnly || !item.isRead));
             setUnreadCount((current) => Math.max(0, current - 1));
-        } catch (requestError) {
-            setError(requestError.response?.data?.message || "Could not mark this notification as read.");
+            window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT));
+            // The button is gone now, so keep the keyboard in the list.
+            requestAnimationFrame(() => listRef.current?.focus());
+        } catch (error) {
+            setActionError(requestError(error, "We could not mark this notification as read."));
         } finally {
             setSavingId("");
         }
@@ -61,92 +86,68 @@ export default function NotificationsPage() {
 
     async function markAllRead() {
         setMarkingAll(true);
-        setError("");
+        setActionError("");
         try {
             await axiosClient.patch("/notifications/read-all");
-            await loadNotifications();
-        } catch (requestError) {
-            setError(requestError.response?.data?.message || "Could not mark notifications as read.");
+            window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT));
+            reload();
+        } catch (error) {
+            setActionError(requestError(error, "We could not mark your notifications as read."));
         } finally {
             setMarkingAll(false);
         }
     }
 
     return (
-        <section className="notifications-page">
-            <header className="notifications-heading">
-                <div>
-                    <span className="notifications-eyebrow">Updates</span>
-                    <h1>Notifications</h1>
-                    <p>Messages and updates addressed to your account.</p>
-                </div>
-                <div className="notifications-heading-actions">
-                    <span className="badge badge-accent">{unreadCount} unread</span>
-                    <button className="btn btn-outline-primary" type="button" onClick={markAllRead} disabled={markingAll || unreadCount === 0}>
-                        <CheckCheck size={16} /> {markingAll ? "Marking…" : "Mark all as read"}
-                    </button>
-                </div>
-            </header>
+        <div className="notifications-page">
+            <PageHeader
+                title="Notifications"
+                description={notifications ? `${unreadCount} unread` : undefined}
+                actions={<Button icon={CheckCheck} loading={markingAll} disabled={unreadCount === 0} onClick={markAllRead}>Mark all as read</Button>}
+            />
+            {actionError && <Alert tone="error" onDismiss={() => setActionError("")}>{actionError}</Alert>}
+            {loadError && notifications && <Alert tone="error" action={<Button className="btn-sm" onClick={reload}>Try again</Button>}>{loadError} This list may be out of date.</Alert>}
 
-            <div className="notifications-toolbar">
-                <div className="notifications-filter" aria-label="Notification filter">
-                    <button className={`btn ${!unreadOnly ? "btn-primary" : "btn-outline-primary"}`} type="button" aria-pressed={!unreadOnly} onClick={() => setUnreadOnly(false)}>All</button>
-                    <button className={`btn ${unreadOnly ? "btn-primary" : "btn-outline-primary"}`} type="button" aria-pressed={unreadOnly} onClick={() => setUnreadOnly(true)}>Unread</button>
-                </div>
-                <button className="btn btn-outline-primary" type="button" onClick={loadNotifications} disabled={loading}>
-                    {loading ? "Refreshing…" : "Refresh"}
-                </button>
+            <div className="notifications-filter" role="group" aria-label="Show">
+                <Button variant={unreadOnly ? "secondary" : "outline"} aria-pressed={!unreadOnly} onClick={() => setFilter(false)}>All</Button>
+                <Button variant={unreadOnly ? "outline" : "secondary"} aria-pressed={unreadOnly} onClick={() => setFilter(true)}>Unread</Button>
             </div>
 
-            {error && <div className="notifications-message notifications-error" role="alert">{error}</div>}
-            {loading ? <div className="state" role="status">Loading notifications…</div> : notifications.length === 0 ? (
-                <div className="card notifications-empty">
-                    <Bell size={24} />
-                    <h2>{unreadOnly ? "You’re all caught up" : "No notifications yet"}</h2>
-                    <p>{unreadOnly ? "You have no unread notifications." : "New updates for your account will appear here."}</p>
+            {!notifications ? (
+                loadError ? <ErrorState message={loadError} onRetry={reload} /> : <LoadingState label="Loading your notifications..." />
+            ) : notifications.length === 0 ? (
+                <div className="card">
+                    {unreadOnly
+                        ? <EmptyState icon={CheckCheck} title="You're all caught up" description="You have no unread notifications." />
+                        : <EmptyState icon={Bell} title="No notifications yet" description="Updates for your account appear here." />}
                 </div>
             ) : (
-                <div className="notifications-list">
+                <ul className={`notifications-list ${refreshing ? "is-refreshing" : ""}`} ref={listRef} tabIndex={-1} aria-busy={refreshing}>
                     {notifications.map((notification) => (
-                        <article className={`card notification-card ${notification.isRead ? "notification-read" : "notification-unread"}`} key={notification._id}>
-                            <div className="notification-mark" aria-hidden="true">{notification.isRead ? <Check size={16} /> : <span />}</div>
+                        <li className={`card notification-card ${notification.isRead ? "" : "notification-unread"}`} key={notification._id}>
                             <div className="notification-copy">
                                 <div className="notification-meta">
-                                    <span className="badge">{formatNotificationType(notification.type)}</span>
+                                    {!notification.isRead && <span className="badge badge-accent">Unread</span>}
+                                    <span>{formatType(notification.type)}</span>
                                     <time dateTime={notification.createdAt}>{formatDate(notification.createdAt)}</time>
-                                    {notification.senderName && (
-                                        <span className="badge badge-accent" title={notification.senderEmail}>
-                                            From: {notification.senderName} ({notification.senderEmail})
-                                        </span>
-                                    )}
                                 </div>
                                 <h2>{notification.title}</h2>
                                 <p>{notification.message}</p>
+                                {notification.senderName && <small>From {notification.senderName} ({notification.senderEmail})</small>}
                                 {notification.emailPreviewUrl && (
-                                    <div className="notification-email-preview">
-                                        <a
-                                            href={notification.emailPreviewUrl}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="btn btn-sm btn-outline-primary"
-                                            style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "6px" }}
-                                        >
-                                            <ExternalLink size={14} /> View Email ↗
-                                        </a>
-                                        <span className="muted" style={{ fontSize: "12px" }}>Captured in test inbox</span>
-                                    </div>
+                                    <a className="notification-email" href={notification.emailPreviewUrl} target="_blank" rel="noopener noreferrer">
+                                        View the email <ExternalLink size={13} aria-hidden="true" />
+                                    </a>
                                 )}
                             </div>
                             {!notification.isRead && (
-                                <button className="btn btn-outline-primary notification-read-action" type="button" onClick={() => markRead(notification._id)} disabled={savingId === notification._id}>
-                                    <Check size={16} /> {savingId === notification._id ? "Saving…" : "Mark read"}
-                                </button>
+                                <Button className="btn-sm" icon={Check} loading={savingId === notification._id} onClick={() => markRead(notification._id)} aria-label={`Mark "${notification.title}" as read`}>Mark read</Button>
                             )}
-                        </article>
+                        </li>
                     ))}
-                </div>
+                </ul>
             )}
-            {!loading && notifications.length === 100 && <p className="notifications-limit muted">Showing the 100 most recent notifications.</p>}
-        </section>
+            {notifications?.length === PAGE_LIMIT && <p className="muted notifications-limit">Showing the {PAGE_LIMIT} most recent notifications.</p>}
+        </div>
     );
 }
