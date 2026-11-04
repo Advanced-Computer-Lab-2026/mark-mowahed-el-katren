@@ -1,15 +1,14 @@
 import { useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import { Alert, EmptyState, ErrorState, LoadingState } from "../../components/ui";
+import { Alert, Button, EmptyState, ErrorState, LoadingState } from "../../components/ui";
 import AcademicHistoryView from "../AcademicHistoryView.jsx";
-import { downloadTranscript, useAcademicHistory } from "../AcademicHistoryPage.jsx";
-import "../AcademicHistory.css";
+import { downloadTranscript, useAcademicHistory } from "../academicHistoryShared.js";
 
 function AdvisingHistory({ student }) {
     const [academicYear, setAcademicYear] = useState("");
     const [downloading, setDownloading] = useState(false);
     const [downloadError, setDownloadError] = useState("");
-    const { history, loading, error } = useAcademicHistory(`/academic-history/students/${student._id}`, academicYear);
+    const { history, loading, error, retry } = useAcademicHistory(`/academic-history/students/${student._id}`, academicYear);
 
     async function handleDownload() {
         setDownloading(true);
@@ -26,18 +25,20 @@ function AdvisingHistory({ student }) {
 
     if (!history) {
         if (loading) return <LoadingState label="Loading academic history..." />;
-        return <div className="card"><ErrorState message={error} /></div>;
+        return <div className="card"><ErrorState message={error} onRetry={retry} /></div>;
     }
 
     return (
-        <div className="academic-history-page">
+        <div>
             {downloadError && <Alert tone="error" onDismiss={() => setDownloadError("")}>{downloadError}</Alert>}
+            {error && <Alert tone="error" action={<Button className="btn-sm" onClick={retry}>Try again</Button>}>{error} The courses below may be out of date.</Alert>}
             <AcademicHistoryView
                 history={history}
                 academicYear={academicYear}
                 onAcademicYearChange={setAcademicYear}
                 onDownload={handleDownload}
                 downloading={downloading}
+                updating={loading}
                 showCandidates
             />
         </div>

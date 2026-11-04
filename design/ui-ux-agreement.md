@@ -37,7 +37,7 @@ Constrained pages stay left-aligned, so headings line up from page to page. Neve
 - List filters live in the URL and are carried through detail links, so returning restores them.
 - One record has one page, with a route per section, rather than a separate search page per feature. See [lists and details](patterns/lists-and-details.md).
 
-## Forms and validation (Implemented in components, migration in progress)
+## Forms and validation (Implemented)
 
 - Use `FormField` for persistent labels, required marks, descriptions and errors linked to the input. Placeholders are not labels.
 - Keep entered values after a failed save, and show the error inside the form or dialog the user is working in.
@@ -45,7 +45,7 @@ Constrained pages stay left-aligned, so headings line up from page to page. Neve
 - Show the backend's message when it gives one. Use a specific fallback ("We could not delete this slot."), never raw technical text.
 - The backend decides academic rules. Do not copy eligibility or financial logic into shared components.
 
-## Feedback (Implemented in components, migration in progress)
+## Feedback (Implemented)
 
 Never use `window.alert` or `window.confirm`.
 
@@ -96,7 +96,7 @@ Everything must work by keyboard, focus must be visible, every control needs an 
 
 - Global selectors belong only in `base.css` and `components/ui/ui.css`.
 - Page CSS is imported by its own page and scoped under a page-specific class. Do not use generic class names such as `.header` or `.title` in page files.
-- A feature must not import another feature's stylesheet. Existing exceptions are being removed during migration.
+- A feature must not import another feature's stylesheet. If two features need the same component, the component imports its own styles.
 - Remove old styles only after confirming they are unused.
 
 ## Adding a shared component

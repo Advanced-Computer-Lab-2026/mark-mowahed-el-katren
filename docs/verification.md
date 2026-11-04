@@ -4,6 +4,27 @@
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Remaining pages browser checks (2026-11-04)
+
+Automated browser checks in Edge against the local development database.
+
+**Result: 66 of 66 passed.** Covered:
+- Login: fits 1280x720, non-GUC email, a real wrong password, show password, a real sign-in.
+- Forgot password: a real code request, digits-only code, live password rules, mismatch, Change email.
+- Preferences: opening term, reorder with focus, unsaved warning, term change warning, field errors, a real save and restore, closed term.
+- Academic history: year change keeping focus, PDF, failed change keeping the page, the staff view.
+- Wallet, My advisor, Notifications (filter in the address, stale response, real mark read and mark all), Profile for three roles, and the status page.
+- **Sweep of every page for every role at 1280 and 1920 wide:** one heading, no sideways scrolling, no leftover old styling, no broken text, no unnamed controls. All five account types, 42 pages at two widths, 84 page loads.
+
+After that run, Edge's duplicate password icon was hidden and transcript columns were aligned. The build passes, and academic history and forgot password were rechecked.
+
+**Limits:**
+- A real password reset wasn't completed, because the code is only in the test inbox, so its success and refusal were simulated.
+- The wallet has no real transactions, so its list and paging were simulated.
+- Print wasn't opened. Browser zoom and a full keyboard-only pass weren't tested.
+
+**Data changed:** Salma Advisor's notifications are now read. Hassan Normal has an unused reset code, which expires by itself, and the sign-in test updated last sign-in times. Nora Nabil's preferences were reordered and restored, so their update time changed.
+
 ## Requests and dashboards browser checks (2026-11-04)
 
 Automated browser checks in Edge against the local development database.

@@ -74,16 +74,17 @@ No address was removed. Old ones redirect.
 
 **After:** students see their week, courses and requests, or an explanation of who acts next. Requests are only offered when they can succeed. The advisor sees waiting requests first, with everything needed to decide. Rejecting asks first, approving does not, and decisions are final. Other groups now show their whole week.
 
-## Planned journey changes
+## Remaining pages
 
-The remaining pages move to shared components: preferences, history, wallet, my advisor, notifications, profile and login.
+**Before:** each page had its own heading, messages and colors, and several had real problems. Changing the year on academic history replaced the page and lost keyboard focus. Moving a preference lost keyboard focus too. Switching notification filters quickly could show the wrong list. The profile straight after sign-in left out schedule details until Refresh was pressed. Forgot password had an emoji developer banner and a link to `#`, and `/health` used developer wording. The profile claimed "Verified by GUC", which nothing backed.
+
+**After:** all use the shared components and one layout. Preferences open on the term still open, warn before losing changes, and hide what a closed term can't use. Profile reads fresh details on opening, so its Refresh button is gone. The notification filter is in the address.
 
 ## Open problems
 
 - Academic terms have no delete in the API, so a mistaken term stays in the list.
 - Prerequisites are typed as course codes. A picker would prevent typos, which the API already rejects.
 - The back link on a student's page goes to the student list, even when they were opened from a schedule group.
-- Some shared styles are still in page files (`AdminPages.css`, `AdvisorPages.css`), used only by My advisor.
 - Overrides aren't in the requirements workbook, and they can't store a response note, so a rejected student isn't told why. The team should decide whether to keep them, and add a note if so.
 - A new override only logs on the server, so the advisor isn't notified until they open the dashboard.
 - The API accepts identical repeat requests, and doesn't validate the course or type before saving.
@@ -91,4 +92,3 @@ The remaining pages move to shared components: preferences, history, wallet, my 
 - The API accepted a tutorial slot for a course with 0 tutorial hours (CPS 402). Whether that should be allowed needs a team decision; nothing was changed.
 - The group list on a student's Overview shows group numbers only, so groups from different terms with the same number would look alike. The API returns only the term's ID there.
 - The student list always loads every student. Fine at today's size; large lists would need server pagination.
-- `/health` is a public page with developer wording ("Sprint 1 scaffold").

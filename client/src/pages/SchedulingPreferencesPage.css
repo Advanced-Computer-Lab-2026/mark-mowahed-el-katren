@@ -1,37 +1,36 @@
-.preferences-page { display: grid; gap: var(--space-5); max-width: var(--page-width-reading); }
-.preferences-heading, .preferences-section-heading, .preferences-footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
-.preferences-heading > div { display: grid; gap: var(--space-2); }
-.preferences-heading p, .preferences-section-heading p { color: var(--text-secondary); }
-.preferences-eyebrow { color: var(--accent); font-size: var(--text-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.preferences-page { max-width: var(--page-width-reading); }
 .preferences-form { display: grid; gap: var(--space-4); }
-.preferences-term-card, .preferences-list-card, .preferences-note-card { padding: var(--space-5); }
-.preferences-label { display: grid; gap: var(--space-2); color: var(--text-secondary); font-size: var(--text-sm); }
-.preferences-label input, .preferences-label select, .preferences-label textarea, .preferences-term-card select, .preferences-note-card textarea { width: 100%; min-height: 40px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--bg-elevated); color: var(--text-primary); font: inherit; }
-.preferences-label textarea, .preferences-note-card textarea { resize: vertical; }
-.preferences-term-card { display: grid; gap: var(--space-3); }
-.preferences-term-card select { max-width: 420px; }
-.preferences-section-heading { align-items: flex-start; margin-bottom: var(--space-4); }
-.preferences-section-heading > div { display: grid; gap: var(--space-1); }
-.preferences-items { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
-.preferences-item { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: start; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-elevated); }
-.preferences-rank { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-.preferences-item-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
-.preferences-time-fields { display: flex; gap: var(--space-3); }
-.preferences-time-fields > * { min-width: 0; flex: 1; }
-.preferences-item-actions { display: flex; gap: var(--space-1); }
-.preferences-item-actions .btn { padding: var(--space-2); }
-.preferences-empty { padding: var(--space-4); color: var(--text-secondary); border: 1px dashed var(--border-strong); border-radius: var(--radius-md); }
-.preferences-message { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); }
-.preferences-error { color: var(--danger); background: var(--danger-soft); }
-.preferences-success { color: var(--success); background: var(--success-soft); }
-.preferences-warning { color: var(--warning); background: var(--warning-soft); }
-.preferences-note-card { display: grid; gap: var(--space-2); }
-.preferences-note-card > span { justify-self: end; font-size: var(--text-xs); }
-.preferences-footer { align-items: flex-end; }
-.preferences-footer p { max-width: 560px; }
-@media (max-width: 700px) {
-    .preferences-heading, .preferences-section-heading, .preferences-footer { align-items: stretch; flex-direction: column; }
-    .preferences-item { grid-template-columns: 28px minmax(0, 1fr); }
-    .preferences-item-actions { grid-column: 2; }
-    .preferences-item-fields { grid-template-columns: 1fr; }
+
+.preferences-card { display: grid; gap: var(--space-3); padding: var(--space-4); }
+.preferences-card.is-refreshing { opacity: 0.65; }
+.preferences-card h2 { font-size: var(--text-lg); }
+.preferences-card .muted { font-size: var(--text-sm); }
+.preferences-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+
+.preferences-items { display: grid; margin: 0; padding: 0; list-style: none; }
+.preferences-items > li {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--space-3);
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--border-subtle);
 }
+.preferences-items > li:first-child { padding-top: 0; border-top: 0; }
+.preferences-items > li:last-child { padding-bottom: 0; }
+
+.preferences-rank {
+    display: grid;
+    width: 28px;
+    height: 28px;
+    margin-top: 26px;
+    place-items: center;
+    color: var(--accent);
+    border-radius: 50%;
+    background: var(--accent-soft);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.preferences-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); }
+.preferences-row-actions { display: flex; gap: var(--space-1); margin-top: 22px; }

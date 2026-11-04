@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, ClipboardList, Plus, Trash2 } from "lucide-react";
 import axiosClient from "../api/axiosClient.js";
+import FormActions from "../components/patterns/FormActions.jsx";
+import { Alert, Button, EmptyState, ErrorState, FormField, IconButton, LoadingState, PageHeader, useConfirm } from "../components/ui";
+import useUnsavedChanges from "../hooks/useUnsavedChanges.js";
 import "./SchedulingPreferencesPage.css";
 
 const DAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
@@ -12,208 +15,301 @@ const TYPES = [
     ["preferred_group", "Preferred group"],
     ["desired_day_off", "Desired day off"],
 ];
+const TIME_TYPES = ["preferred_time_range", "avoided_time_range"];
+const NOTE_LIMIT = 1000;
+
+// The key stays with a preference as it moves, so the keyboard stays on the row being reordered.
+function withKey(item) {
+    return { ...item, key: crypto.randomUUID() };
+}
+
 function emptyPreference(type = "preferred_day") {
     if (type === "preferred_group") return { type, groupNumber: "" };
-    if (["preferred_time_range", "avoided_time_range"].includes(type)) {
-        return { type, day: "Monday", startTime: "09:00", endTime: "12:00" };
-    }
+    if (TIME_TYPES.includes(type)) return { type, day: "Monday", startTime: "09:00", endTime: "12:00" };
     return { type, day: "Monday" };
 }
 
-function serializePreference(item, priority) {
-    if (item.type === "preferred_group") {
-        return { type: item.type, priority, groupNumber: item.groupNumber };
-    }
-    if (["preferred_time_range", "avoided_time_range"].includes(item.type)) {
-        return {
-            type: item.type,
-            priority,
-            day: item.day,
-            startTime: item.startTime,
-            endTime: item.endTime,
-        };
-    }
+function serialize(item, priority) {
+    if (item.type === "preferred_group") return { type: item.type, priority, groupNumber: (item.groupNumber ?? "").trim() };
+    if (TIME_TYPES.includes(item.type)) return { type: item.type, priority, day: item.day, startTime: item.startTime, endTime: item.endTime };
     return { type: item.type, priority, day: item.day };
+}
+
+function snapshot(preferences, note) {
+    return JSON.stringify({ note, preferences: preferences.map((item, index) => serialize(item, index + 1)) });
+}
+
+function requestError(error, fallback) {
+    return error.response?.data?.message || (error.response ? fallback : "We could not reach the server.");
+}
+
+function formatTerm(term) {
+    return `${term.season} ${term.academicYear}`;
 }
 
 function formatDate(value) {
     return new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
 }
 
+// Opens on the term with the nearest deadline still ahead, since that's the one the student can change.
+function defaultTerm(terms) {
+    const now = Date.now();
+    const open = terms.filter((term) => new Date(term.advisingDeadline).getTime() >= now);
+    return open.sort((a, b) => new Date(a.advisingDeadline) - new Date(b.advisingDeadline))[0] ?? terms[0];
+}
+
+function validate(preferences) {
+    const errors = {};
+    for (const item of preferences) {
+        if (item.type === "preferred_group" && !(item.groupNumber ?? "").trim()) errors[item.key] = { groupNumber: "Enter a group number." };
+        if (TIME_TYPES.includes(item.type) && (!item.startTime || !item.endTime || item.startTime >= item.endTime)) errors[item.key] = { endTime: "Must end after it starts." };
+    }
+    return errors;
+}
+
 export default function SchedulingPreferencesPage() {
-    const [terms, setTerms] = useState([]);
+    const confirm = useConfirm();
+    const formRef = useRef(null);
+    const [terms, setTerms] = useState(null);
     const [termId, setTermId] = useState("");
     const [preferences, setPreferences] = useState([]);
     const [note, setNote] = useState("");
-    const [loading, setLoading] = useState(true);
+    const [saved, setSaved] = useState(snapshot([], ""));
+    const [loadError, setLoadError] = useState("");
+    const [reloadKey, setReloadKey] = useState(0);
+    const [loadingTerm, setLoadingTerm] = useState(true);
+    const [showErrors, setShowErrors] = useState(false);
     const [saving, setSaving] = useState(false);
-    const [error, setError] = useState("");
+    const [saveError, setSaveError] = useState("");
     const [notice, setNotice] = useState("");
 
-    const selectedTerm = useMemo(() => terms.find((term) => term._id === termId) ?? null, [terms, termId]);
-    const deadlinePassed = selectedTerm ? Date.now() > new Date(selectedTerm.advisingDeadline).getTime() : false;
+    useEffect(() => {
+        const controller = new AbortController();
+        setLoadError("");
+        axiosClient.get("/preferences/terms", { signal: controller.signal }).then(({ data }) => {
+            setTerms(data.terms);
+            setTermId((current) => current || defaultTerm(data.terms)?._id || "");
+            if (data.terms.length === 0) setLoadingTerm(false);
+        }).catch((error) => {
+            if (!controller.signal.aborted) setLoadError(requestError(error, "We could not load the academic terms."));
+        });
+        return () => controller.abort();
+    }, [reloadKey]);
 
     useEffect(() => {
-        let cancelled = false;
-        async function loadTerms() {
-            setLoading(true);
-            setError("");
+        if (!termId) return undefined;
+        const controller = new AbortController();
+
+        async function load() {
+            setLoadingTerm(true);
+            setLoadError("");
+            setShowErrors(false);
+            setSaveError("");
             try {
-                const { data } = await axiosClient.get("/preferences/terms");
-                if (cancelled) return;
-                const availableTerms = data.terms ?? [];
-                setTerms(availableTerms);
-                setTermId((current) => current || availableTerms[0]?._id || "");
-                if (!availableTerms.length) setError("No academic terms are available yet.");
-            } catch (requestError) {
-                if (!cancelled) setError(requestError.response?.data?.message || "Could not load academic terms.");
+                const { data } = await axiosClient.get("/preferences/me", { params: { academicTermId: termId }, signal: controller.signal });
+                const items = (data.preference?.preferences ?? []).map(withKey);
+                const savedNote = data.preference?.note ?? "";
+                setPreferences(items);
+                setNote(savedNote);
+                setSaved(snapshot(items, savedNote));
+            } catch (error) {
+                if (!controller.signal.aborted) setLoadError(requestError(error, "We could not load your preferences."));
             } finally {
-                if (!cancelled) setLoading(false);
+                if (!controller.signal.aborted) setLoadingTerm(false);
             }
         }
-        loadTerms();
-        return () => { cancelled = true; };
-    }, []);
 
-    useEffect(() => {
-        if (!termId) return;
-        let cancelled = false;
-        async function loadPreferences() {
-            setLoading(true);
-            setError("");
-            setNotice("");
-            try {
-                const { data } = await axiosClient.get("/preferences/me", { params: { academicTermId: termId } });
-                if (cancelled) return;
-                setPreferences(data.preference?.preferences ?? []);
-                setNote(data.preference?.note ?? "");
-            } catch (requestError) {
-                if (!cancelled) setError(requestError.response?.data?.message || "Could not load your preferences.");
-            } finally {
-                if (!cancelled) setLoading(false);
-            }
-        }
-        loadPreferences();
-        return () => { cancelled = true; };
-    }, [termId]);
+        load();
+        return () => controller.abort();
+    }, [reloadKey, termId]);
 
-    function updatePreference(index, updates) {
-        setPreferences((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, ...updates } : item));
+    const hasChanges = !loadingTerm && snapshot(preferences, note) !== saved;
+    useUnsavedChanges(hasChanges && !saving);
+
+    if (loadError && !terms) {
+        return (
+            <div className="preferences-page">
+                <PageHeader title="Scheduling preferences" />
+                <ErrorState message={loadError} onRetry={() => setReloadKey((key) => key + 1)} />
+            </div>
+        );
+    }
+    if (!terms) {
+        return (
+            <div className="preferences-page">
+                <PageHeader title="Scheduling preferences" />
+                <LoadingState label="Loading your preferences..." />
+            </div>
+        );
+    }
+    if (terms.length === 0) {
+        return (
+            <div className="preferences-page">
+                <PageHeader title="Scheduling preferences" />
+                <div className="card"><EmptyState icon={ClipboardList} title="No academic terms yet" description="You can add preferences once a term is open." /></div>
+            </div>
+        );
+    }
+
+    const selectedTerm = terms.find((term) => term._id === termId);
+    const closed = selectedTerm ? Date.now() > new Date(selectedTerm.advisingDeadline).getTime() : false;
+    const errors = validate(preferences);
+    const visibleErrors = showErrors ? errors : {};
+    const locked = closed || saving || loadingTerm;
+
+    function change() {
+        setNotice("");
+        setSaveError("");
+    }
+
+    function updatePreference(key, updates) {
+        change();
+        setPreferences((current) => current.map((item) => (item.key === key ? { ...item, ...updates } : item)));
     }
 
     function movePreference(index, offset) {
+        change();
         setPreferences((current) => {
             const next = [...current];
-            const targetIndex = index + offset;
-            if (targetIndex < 0 || targetIndex >= next.length) return current;
-            [next[index], next[targetIndex]] = [next[targetIndex], next[index]];
+            [next[index], next[index + offset]] = [next[index + offset], next[index]];
             return next;
         });
     }
 
-    async function savePreferences(event) {
-        event.preventDefault();
-        setSaving(true);
-        setError("");
+    function removePreference(key) {
+        change();
+        setPreferences((current) => current.filter((item) => item.key !== key));
+        // The remove button is about to disappear, so keep the keyboard somewhere useful.
+        requestAnimationFrame(() => formRef.current?.querySelector("[data-add-preference]")?.focus());
+    }
+
+    async function changeTerm(value) {
+        if (hasChanges) {
+            const confirmed = await confirm({
+                title: "Discard your changes?",
+                message: `Your changes for ${formatTerm(selectedTerm)} haven't been saved.`,
+                confirmLabel: "Discard changes",
+                danger: true,
+            });
+            if (!confirmed) return;
+        }
         setNotice("");
+        setTermId(value);
+    }
+
+    async function submit(event) {
+        event.preventDefault();
+        change();
+        setShowErrors(true);
+        if (Object.keys(errors).length > 0) {
+            setSaveError("Fix the marked fields before saving.");
+            requestAnimationFrame(() => formRef.current?.querySelector('[aria-invalid="true"]')?.focus());
+            return;
+        }
+        setSaving(true);
         try {
-            const payload = {
+            const { data } = await axiosClient.put("/preferences/me", {
                 academicTermId: termId,
                 note,
-                preferences: preferences.map((item, index) => serializePreference(item, index + 1)),
-            };
-            const { data } = await axiosClient.put("/preferences/me", payload);
-            setPreferences(data.preference.preferences);
+                preferences: preferences.map((item, index) => serialize(item, index + 1)),
+            });
+            const items = data.preference.preferences.map(withKey);
+            setPreferences(items);
             setNote(data.preference.note);
+            setSaved(snapshot(items, data.preference.note));
+            setShowErrors(false);
             setNotice(data.message);
-        } catch (requestError) {
-            setError(requestError.response?.data?.message || "Could not save your preferences.");
+        } catch (error) {
+            setSaveError(requestError(error, "We could not save your preferences."));
         } finally {
             setSaving(false);
         }
     }
 
-    if (loading && terms.length === 0) return <div className="state">Loading scheduling preferences…</div>;
-
     return (
-        <section className="preferences-page">
-            <header className="preferences-heading">
-                <div>
-                    <span className="preferences-eyebrow">Advising</span>
-                    <h1>Scheduling preferences</h1>
-                    <p>Tell your advisor what matters most when they prepare your draft schedule.</p>
-                </div>
-                <span className="badge badge-accent">Advisory only</span>
-            </header>
+        <div className="preferences-page">
+            <PageHeader title="Scheduling preferences" description="Your advisor considers these when feasible. They don't override academic or scheduling rules." />
+            {notice && <Alert tone="success" onDismiss={() => setNotice("")}>{notice}</Alert>}
+            {loadError && <Alert tone="error" action={<Button className="btn-sm" onClick={() => setReloadKey((key) => key + 1)}>Try again</Button>}>{loadError}</Alert>}
+            {closed && <Alert tone="info">The advising deadline for {formatTerm(selectedTerm)} has passed, so these preferences can only be viewed.</Alert>}
 
-            {error && <div className="preferences-message preferences-error" role="alert">{error}</div>}
-            {notice && <div className="preferences-message preferences-success" role="status">{notice}</div>}
+            <form className="preferences-form" ref={formRef} noValidate onSubmit={submit}>
+                <section className="card preferences-card" aria-label="Term">
+                    <FormField label="Academic term" description={selectedTerm && `Advising deadline: ${formatDate(selectedTerm.advisingDeadline)}`}>
+                        <select value={termId} disabled={saving} onChange={(event) => changeTerm(event.target.value)}>
+                            {terms.map((term) => <option key={term._id} value={term._id}>{formatTerm(term)}</option>)}
+                        </select>
+                    </FormField>
+                </section>
 
-            {terms.length > 0 && <form className="preferences-form" onSubmit={savePreferences}>
-                <div className="card preferences-term-card">
-                    <label className="preferences-label" htmlFor="preference-term">Academic term</label>
-                    <select id="preference-term" value={termId} onChange={(event) => setTermId(event.target.value)} disabled={loading || saving}>
-                        {terms.map((term) => <option key={term._id} value={term._id}>{term.academicYear} · {term.season}</option>)}
-                    </select>
-                    {selectedTerm && <p className="muted">Advising deadline: {formatDate(selectedTerm.advisingDeadline)}</p>}
-                </div>
-
-                {deadlinePassed && <div className="preferences-message preferences-warning" role="status">The advising deadline has passed. Your saved preferences are shown read-only.</div>}
-
-                <div className="card preferences-list-card">
-                    <div className="preferences-section-heading">
-                        <div><h2>Your priorities</h2><p className="muted">Use the arrows to rank each preference. Higher items have higher priority.</p></div>
-                        <button className="btn btn-outline-primary" type="button" onClick={() => setPreferences((current) => [...current, emptyPreference()])} disabled={deadlinePassed || saving}>
-                            <Plus size={16} /> Add preference
-                        </button>
+                <section className={`card preferences-card ${loadingTerm ? "is-refreshing" : ""}`} aria-labelledby="preferences-list-heading" aria-busy={loadingTerm}>
+                    <div className="preferences-card-head">
+                        <h2 id="preferences-list-heading">Your priorities</h2>
+                        {!closed && <Button data-add-preference icon={Plus} disabled={locked} onClick={() => { change(); setPreferences((current) => [...current, withKey(emptyPreference())]); }}>Add preference</Button>}
                     </div>
 
-                    {preferences.length === 0 && <p className="preferences-empty">No preferences added. Your advisor can still prepare a schedule for you.</p>}
-                    <ol className="preferences-items">
-                        {preferences.map((item, index) => <li className="preferences-item" key={`${index}-${item.type}`}>
-                            <span className="preferences-rank">{index + 1}</span>
-                            <div className="preferences-item-fields">
-                                <label className="preferences-label">Preference
-                                    <select value={item.type} onChange={(event) => updatePreference(index, emptyPreference(event.target.value))} disabled={deadlinePassed || saving}>
-                                        {TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                                    </select>
-                                </label>
-                                {item.type === "preferred_group" ? <label className="preferences-label">Group number
-                                    <input value={item.groupNumber ?? ""} onChange={(event) => updatePreference(index, { groupNumber: event.target.value })} maxLength={50} placeholder="e.g. G3" disabled={deadlinePassed || saving} />
-                                </label> : <>
-                                    <label className="preferences-label">Day
-                                        <select value={item.day ?? "Monday"} onChange={(event) => updatePreference(index, { day: event.target.value })} disabled={deadlinePassed || saving}>
-                                            {DAYS.map((day) => <option key={day} value={day}>{day}</option>)}
-                                        </select>
-                                    </label>
-                                    {["preferred_time_range", "avoided_time_range"].includes(item.type) && <div className="preferences-time-fields">
-                                        <label className="preferences-label">From<input type="time" value={item.startTime ?? "09:00"} onChange={(event) => updatePreference(index, { startTime: event.target.value })} disabled={deadlinePassed || saving} /></label>
-                                        <label className="preferences-label">To<input type="time" value={item.endTime ?? "12:00"} onChange={(event) => updatePreference(index, { endTime: event.target.value })} disabled={deadlinePassed || saving} /></label>
-                                    </div>}
-                                </>}
-                            </div>
-                            <div className="preferences-item-actions">
-                                <button className="btn btn-outline-primary" type="button" aria-label="Move preference up" onClick={() => movePreference(index, -1)} disabled={index === 0 || deadlinePassed || saving}><ArrowUp size={16} /></button>
-                                <button className="btn btn-outline-primary" type="button" aria-label="Move preference down" onClick={() => movePreference(index, 1)} disabled={index === preferences.length - 1 || deadlinePassed || saving}><ArrowDown size={16} /></button>
-                                <button className="btn btn-outline-primary" type="button" aria-label="Remove preference" onClick={() => setPreferences((current) => current.filter((_, itemIndex) => itemIndex !== index))} disabled={deadlinePassed || saving}><Trash2 size={16} /></button>
-                            </div>
-                        </li>)}
-                    </ol>
-                </div>
+                    {preferences.length === 0 ? (
+                        <p className="muted">{closed ? "You didn't add any preferences for this term." : "None added. Your advisor can still prepare your schedule. Add preferences if something matters to you."}</p>
+                    ) : (
+                        <ol className="preferences-items">
+                            {preferences.map((item, index) => {
+                                const issues = visibleErrors[item.key] ?? {};
+                                const name = `preference ${index + 1}`;
+                                return (
+                                    <li key={item.key}>
+                                        <span className="preferences-rank" aria-hidden="true">{index + 1}</span>
+                                        <div className="preferences-fields">
+                                            <FormField label="Preference">
+                                                <select value={item.type} disabled={locked} onChange={(event) => updatePreference(item.key, emptyPreference(event.target.value))}>
+                                                    {TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                                                </select>
+                                            </FormField>
+                                            {item.type === "preferred_group" ? (
+                                                <FormField label="Group number" error={issues.groupNumber}>
+                                                    <input value={item.groupNumber ?? ""} maxLength={50} disabled={locked} onChange={(event) => updatePreference(item.key, { groupNumber: event.target.value })} />
+                                                </FormField>
+                                            ) : (
+                                                <FormField label="Day">
+                                                    <select value={item.day ?? "Monday"} disabled={locked} onChange={(event) => updatePreference(item.key, { day: event.target.value })}>
+                                                        {DAYS.map((day) => <option key={day} value={day}>{day}</option>)}
+                                                    </select>
+                                                </FormField>
+                                            )}
+                                            {TIME_TYPES.includes(item.type) && <>
+                                                <FormField label="From">
+                                                    <input type="time" value={item.startTime ?? "09:00"} disabled={locked} onChange={(event) => updatePreference(item.key, { startTime: event.target.value })} />
+                                                </FormField>
+                                                <FormField label="To" error={issues.endTime}>
+                                                    <input type="time" value={item.endTime ?? "12:00"} disabled={locked} onChange={(event) => updatePreference(item.key, { endTime: event.target.value })} />
+                                                </FormField>
+                                            </>}
+                                        </div>
+                                        {!closed && (
+                                            <div className="preferences-row-actions">
+                                                <IconButton icon={ArrowUp} label={`Move ${name} up`} disabled={locked || index === 0} onClick={() => movePreference(index, -1)} />
+                                                <IconButton icon={ArrowDown} label={`Move ${name} down`} disabled={locked || index === preferences.length - 1} onClick={() => movePreference(index, 1)} />
+                                                <IconButton icon={Trash2} label={`Remove ${name}`} disabled={locked} onClick={() => removePreference(item.key)} />
+                                            </div>
+                                        )}
+                                    </li>
+                                );
+                            })}
+                        </ol>
+                    )}
+                </section>
 
-                <div className="card preferences-note-card">
-                    <label className="preferences-label" htmlFor="preference-note">Optional note</label>
-                    <textarea id="preference-note" value={note} onChange={(event) => setNote(event.target.value)} maxLength={1000} rows={4} placeholder="Add context that may help your advisor." disabled={deadlinePassed || saving} />
-                    <span className="muted">{note.length}/1000</span>
-                </div>
+                <section className="card preferences-card" aria-label="Note">
+                    <FormField label="Note for your advisor" description={`Optional. ${note.length} of ${NOTE_LIMIT} characters.`}>
+                        <textarea rows={3} maxLength={NOTE_LIMIT} value={note} disabled={locked} onChange={(event) => { change(); setNote(event.target.value); }} />
+                    </FormField>
+                </section>
 
-                <div className="preferences-footer">
-                    <p className="muted">Preferences are considered when feasible and do not override academic or scheduling rules.</p>
-                    <button className="btn btn-primary" type="submit" disabled={deadlinePassed || saving || loading || !termId}>
-                        <Save size={16} /> {saving ? "Saving…" : "Save preferences"}
-                    </button>
-                </div>
-            </form>}
-        </section>
+                {!closed && (
+                    <FormActions error={saveError}>
+                        <Button variant="primary" type="submit" loading={saving} disabled={loadingTerm}>Save preferences</Button>
+                    </FormActions>
+                )}
+            </form>
+        </div>
     );
 }
