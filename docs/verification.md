@@ -4,6 +4,32 @@
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Schedule-group browser checks (2026-11-04)
+
+Automated browser checks in Edge, as the coordinator, against the development database. The running API on port 5000 did not reload the changed controller, so a temporary copy of the current code on port 5001 served the tests and was then stopped. **Restart the API to get the new fields: without them the group page fails to load.**
+
+**First full run: 89 passed, 1 failed, then stopped by a selector mistake in the test.** It covered:
+- API: new counts, messages naming the course, 409 while students are assigned, 403 for other roles.
+- List: filters, search timing, Enter, address state, Back, bad address, slow and failed responses, empty state.
+- Group page: week, locked state, publish and draft, not found, withdrawn courses and full sessions (simulated).
+- Editor: prefill, required errors and focus, duplicate number, Add all, changing major, Enter, double-click save, failed save (simulated), unsaved-changes warning, No major draft.
+
+**Final run after the fixes: 27 of 27 passed.** It covered:
+- Focus after removing a course, including while courses are still loading.
+- Dashboard count to the filtered list.
+- Moving a real student between groups and back, with groups locking and unlocking.
+- A real save, the clash warning's position, and advisor and administrator access.
+- 1280x720, 1440x900 and 1920x1080: no sideways scrolling, and save controls in view.
+
+**Defects found and fixed:** the Spring/Winter filter race, "No major" that could never be saved, the status badge updating after its success message, lost focus when removing a course during loading, a clipped remove column causing sideways scrolling, session details cut off in dropdowns, and the clash warning hidden behind the save bar.
+
+**Limits:**
+- The first run's checks were not all repeated after the last small fixes (session summaries, code ordering, clash position). The build passes and the final run covers those fixes.
+- Clashes were simulated in the browser, because the data has no overlapping sessions. The API's clash check was not changed or run.
+- Not tested: browser zoom, a full keyboard-only pass, or a real offering being unpublished.
+
+**Data added:** drafts `CS · Semester 3 · Group 3` (4 courses) and `No major · Semester 1 · Group 1` (no courses), Winter 2026/2027. They can't be removed because the API has no delete. Group 2 was edited and restored with the same sessions and status. Nora Normal is back in group 1.
+
 ## Student workspace browser checks (2026-11-03)
 
 Same method and database as the checks below. All at 1440x900 unless stated.

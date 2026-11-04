@@ -134,6 +134,14 @@ From `components/patterns/SectionTabs.jsx`. Links between sibling routes of one 
 
 The search box, filters, result count and Clear all, with the agreed behavior built in. Usage and return values are in [lists and details](patterns/lists-and-details.md).
 
+## useUnsavedChanges
+
+From `hooks/useUnsavedChanges.js`. Pass `true` while a form has unsaved work. Following a link asks first, and closing or refreshing the tab shows the browser's warning. The browser's Back button and Log out aren't covered. Navigating from code, such as after a save, isn't interrupted.
+
+```jsx
+useUnsavedChanges(hasChanges && !saving);
+```
+
 ## Where screens use them
 
 `GroupAssignmentCard` in `pages/students/StudentOverviewSection.jsx` for `FormField`, `Button`, `Alert` and `useConfirm` together; `StudentDashboard.jsx` for `Dialog` with a form; `pages/students/StudentListPage.jsx` for list states; `CoordinatorDashboard.jsx` for `ErrorState` and `LoadingState`.

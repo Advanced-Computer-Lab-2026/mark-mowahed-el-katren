@@ -32,7 +32,7 @@ function buildWork(students, draftGroups) {
             icon: LayoutGrid,
             count: draftGroups.length,
             label: "Schedule groups still in draft",
-            to: "/coordinator/schedule-groups",
+            to: "/coordinator/schedule-groups?status=draft",
         },
     ];
 }

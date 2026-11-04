@@ -98,8 +98,8 @@ the Req 30 assignment route and `GET /api/schedules/groups` contract unchanged.
 | Method + path | Purpose |
 |---|---|
 | `GET /options` | Return academic terms and, when `academicTermId` is provided, the published offerings in that term |
-| `GET /` | List templates; optional `academicTermId`, `status`, `major` (`CS`, `DMET`, `none`), and `semester` filters |
-| `GET /:id` | Read one template |
+| `GET /` | List templates, each with `assignedCount`; optional `academicTermId`, `status`, `major` (`CS`, `DMET`, `none`), and `semester` filters |
+| `GET /:id` | Read one template, with `assignedCount` and `assignedStudents` (`_id`, `fullName`, `studentId`, `isActive`) |
 | `POST /` | Create a draft/published template from `{ academicTermId, major, semester, groupNumber, entries, status? }` |
 | `PUT /:id` | Partially update template fields |
 

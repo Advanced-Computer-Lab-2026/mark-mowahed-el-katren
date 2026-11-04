@@ -6,7 +6,9 @@ import { ProtectedRoute, PublicOnlyRoute } from "./auth/ProtectedRoute.jsx";
 import StudentDashboard from "./pages/StudentDashboard";
 import AdvisorDashboard from "./pages/AdvisorDashboard";
 import CoordinatorDashboard from "./pages/CoordinatorDashboard";
-import ScheduleGroupsPage from "./pages/ScheduleGroupsPage.jsx";
+import ScheduleGroupDetailPage from "./pages/scheduleGroups/ScheduleGroupDetailPage.jsx";
+import ScheduleGroupEditorPage from "./pages/scheduleGroups/ScheduleGroupEditorPage.jsx";
+import ScheduleGroupListPage from "./pages/scheduleGroups/ScheduleGroupListPage.jsx";
 import HealthCheck from "./pages/HealthCheck";
 import { NotFoundPage } from "./pages/RouteStatusPages.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
@@ -82,7 +84,10 @@ export default function App() {
                         <Route path="/coordinator" element={<CoordinatorDashboard />} />
                         <Route path="/coordinator/advisors" element={<ManageAdvisorsPage />} />
                         <Route path="/coordinator/advisor-assignments" element={<AssignAdvisorsPage />} />
-                        <Route path="/coordinator/schedule-groups" element={<ScheduleGroupsPage />} />
+                        <Route path="/coordinator/schedule-groups" element={<ScheduleGroupListPage />} />
+                        <Route path="/coordinator/schedule-groups/new" element={<ScheduleGroupEditorPage />} />
+                        <Route path="/coordinator/schedule-groups/:groupId" element={<ScheduleGroupDetailPage />} />
+                        <Route path="/coordinator/schedule-groups/:groupId/edit" element={<ScheduleGroupEditorPage />} />
                     </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={["coordinator", "administrator"]} />}>

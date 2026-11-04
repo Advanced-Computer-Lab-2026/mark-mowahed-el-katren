@@ -79,7 +79,7 @@ function GroupAssignmentCard({ student, reload }) {
             {groups && matching.length === 0 ? (
                 <p className="muted">
                     No {current ? "other " : ""}published group matches {student.major || "undeclared"} semester {student.currentSemester}.{" "}
-                    <Link to="/coordinator/schedule-groups">Open schedule groups</Link>
+                    <Link to={`/coordinator/schedule-groups?major=${student.major ?? "none"}&semester=${student.currentSemester}`}>Open schedule groups</Link>
                 </p>
             ) : (
                 <form className="student-assign-form" onSubmit={submit}>

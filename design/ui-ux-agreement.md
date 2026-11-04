@@ -75,9 +75,9 @@ Keep distinct workflow states distinct, and do not merge them into generic label
 - Provide one clear reset and keep filters in the URL.
 - Keep showing current results while refreshing, and ignore out-of-date responses.
 
-Use `useListQuery` and `ListToolbar` for server-backed lists. Lists that filter data already in the browser must still follow the same rules. The course catalogue, assign advisors, schedule groups and course offerings have not been reviewed yet.
+Use `useListQuery` and `ListToolbar` for server-backed lists. Lists that filter data already in the browser must still follow the same rules. Schedule groups use the hook and match the text in `load`, because the API has no text search. The course catalogue, assign advisors and course offerings have not been reviewed yet.
 
-## Editing surfaces (Planned)
+## Editing surfaces (Implemented for schedule groups; other screens planned)
 
 | Edit type | Surface |
 |---|---|
@@ -86,7 +86,7 @@ Use `useListQuery` and `ListToolbar` for server-backed lists. Lists that filter 
 | Simple single value | Inline, only when the link to the value is obvious |
 | Must compare with visible context | Side panel, only when that context is truly needed |
 
-Existing side-panel editors have not been reviewed yet.
+Schedule groups follow this: reading is the default, and editing has its own page with a week preview. See [schedule workspace](patterns/schedule-workspace.md). Use `useUnsavedChanges` on any long form. The side-panel editors in the catalogue, terms, offerings and advisors have not been reviewed yet.
 
 ## Accessibility (Implemented in shared components; check your page)
 

@@ -22,6 +22,7 @@ A concise record of friction found per role, what changed, and what is still ope
 | Staff: Student preferences, schedules, academic history pages | Sections of one student page | Old addresses redirect to the right section, or to the student list |
 | Advisor and staff: two separate student lists and detail pages | One list and workspace, with role-specific filters and API | Same URLs: `/advisor/students`, `/staff/students` |
 | Coordinator home: assign-to-group form | Dashboard of real work counts; assignment is on the normal student's Overview | Same API; the form now offers only groups matching the student |
+| Schedule groups: one page holding the list, an always-open form and the details | List, read-only group page and editor page, each with its own address | Same API. The old address is now the list |
 | Notifications in the sidebar | Bell in the top bar with unread count | Same route |
 | My profile in the sidebar | Account link at the bottom of the sidebar | Same route |
 | `/student/courses`, `/student/overrides` (text only) | Redirect to `/student` | Overrides are requested from the schedule page |
@@ -36,16 +37,27 @@ No address was removed. Old ones redirect.
 
 **Kept:** every filter for both roles, the transcript PDF, account activation (administrators only), assignment history, and advisor scope through the advising API.
 
+## Schedule groups (Reqs 28-30)
+
+**Before:** the create form filled the page even when reading, and a group's details appeared below it, off screen. There was no week view. Clashes, locked groups and duplicates appeared only as errors after saving. "Templates" and "groups" named the same thing.
+
+**Bugs found and fixed:**
+- The term filter showed Spring while listing Winter groups, because an older response overwrote a newer one.
+- "No major" could never be saved, so groups for early semesters couldn't be created.
+- API messages said `entries[1]` instead of naming the course.
+
+**After:** filter or search the list, open a group to see its week, courses, seats and students, then edit on a separate page. Choosing a course fills in its session, "Add all" adds every course open to the group, and clashes show immediately. A group with students explains why it is locked and lists who to move. Moving a student is still done from their record, and the group page links to the matching students.
+
 ## Planned journey changes
 
 **Editing surfaces.** Review the side-panel editors in the catalogue, terms and offerings.
 
-**Schedule groups.** A full workflow review of `/coordinator/schedule-groups`.
-
-**Search elsewhere.** Bring the course catalogue, assign advisors, schedule groups and course offerings in line with the agreement.
+**Search elsewhere.** Bring the course catalogue, assign advisors and course offerings in line with the agreement.
 
 ## Open problems
 
+- Schedule groups have no delete in the API, so a mistaken draft stays in the list. Adding one needs a team decision.
+- The back link on a student's page goes to the student list, even when they were opened from a schedule group.
 - A student with no schedule sees a full week of "Free" and a "View Swap Options" button.
 - The student dashboard still uses `fetch`, and some shared styles are still in page files.
 - "+ Request" stays available to students with no advisor or no courses, and only explains the problem after they submit.
