@@ -58,4 +58,4 @@ Role-specific API paths belong in one helper (`getStudentArea`). Show actions by
 
 ## Not migrated yet
 
-These lists still have their own search behavior, reviewed in later steps: course catalogue, assign advisors, course offerings.
+This list still has its own search behavior, reviewed in a later step: assign advisors.

@@ -102,6 +102,7 @@ the Req 30 assignment route and `GET /api/schedules/groups` contract unchanged.
 | `GET /:id` | Read one template, with `assignedCount` and `assignedStudents` (`_id`, `fullName`, `studentId`, `isActive`) |
 | `POST /` | Create a draft/published template from `{ academicTermId, major, semester, groupNumber, entries, status? }` |
 | `PUT /:id` | Partially update template fields |
+| `DELETE /:id` | Delete a draft with no assigned students; otherwise 409 |
 
 `entries` use `{ offering, lectureSlot, tutorialSlot, labSlot }`; slot references are
 embedded slot IDs. The API checks published offerings, term membership, exact

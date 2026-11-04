@@ -142,6 +142,28 @@ From `hooks/useUnsavedChanges.js`. Pass `true` while a form has unsaved work. Fo
 useUnsavedChanges(hasChanges && !saving);
 ```
 
+## useLocationNotice
+
+From `hooks/useLocationNotice.js`. Shows a success message passed from the previous page, and clears it so a refresh doesn't repeat it.
+
+```jsx
+navigate(`/admin/courses/${id}`, { state: { notice: "Changes saved." } });
+
+const [notice, clearNotice] = useLocationNotice();
+{notice && <Alert tone="success" onDismiss={clearNotice}>{notice}</Alert>}
+```
+
+## FormActions
+
+From `components/patterns/FormActions.jsx`. The save buttons of a long form, kept in view while scrolling. `error` shows beside them, and `hint` shows when there is no error.
+
+```jsx
+<FormActions error={saveError}>
+    <Link className="btn btn-outline-primary" to={backTo}>Cancel</Link>
+    <Button variant="primary" type="submit" loading={saving}>Save changes</Button>
+</FormActions>
+```
+
 ## Where screens use them
 
 `GroupAssignmentCard` in `pages/students/StudentOverviewSection.jsx` for `FormField`, `Button`, `Alert` and `useConfirm` together; `StudentDashboard.jsx` for `Dialog` with a form; `pages/students/StudentListPage.jsx` for list states; `CoordinatorDashboard.jsx` for `ErrorState` and `LoadingState`.

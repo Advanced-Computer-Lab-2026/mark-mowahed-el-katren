@@ -2,7 +2,27 @@
 
 ## Run locally
 
-From the `server` directory, set `MONGO_URI` and `JWT_SECRET` in `.env`. The database name should be `university_scheduling`. Start the API with:
+### Database
+
+Local MongoDB is recommended: reads took about 2ms, against about 300ms for Atlas when measured from one developer machine. Transactions need a replica set, even with one server.
+
+1. Install [MongoDB Community Server](https://www.mongodb.com/try/download/community).
+2. Add this to `mongod.cfg` (on Windows, `C:\Program Files\MongoDB\Server\<version>\bin\mongod.cfg`) and restart the MongoDB service as an administrator:
+
+   ```yaml
+   replication:
+     replSetName: rs0
+   ```
+
+3. In `server/.env`, set `MONGO_URI=mongodb://127.0.0.1:27017/university_scheduling?replicaSet=rs0`.
+4. From the `server` directory, run `npm install`, then `npm run db:init` once to start the replica set. It is safe to run again.
+5. Run `npm run seed:evaluation` to fill the database. **This deletes existing data in the database `MONGO_URI` points to**, so check that address first.
+
+If the API can't connect, check that the MongoDB service is running. It stops if the disk fills up.
+
+### API
+
+From the `server` directory, set `JWT_SECRET` in `.env`. Start the API with:
 
 ```bash
 npm install

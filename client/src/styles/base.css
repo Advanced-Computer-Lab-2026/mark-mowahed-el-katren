@@ -202,7 +202,8 @@ a {
 .alert-info { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 22%, transparent); background: var(--accent-soft); }
 
 /* ---------- Form fields ---------- */
-.form-field { display: grid; gap: var(--space-1); }
+/* align-content: a taller neighbor in the same row must not stretch this field's input. */
+.form-field { display: grid; align-content: start; gap: var(--space-1); }
 
 .form-field label {
     color: var(--text-primary);

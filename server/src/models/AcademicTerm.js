@@ -59,6 +59,12 @@ const academicTermSchema = new mongoose.Schema(
 
 academicTermSchema.index({ academicYear: 1, season: 1 }, { unique: true });
 
+function dateOrderError(message) {
+    const error = new Error(message);
+    error.statusCode = 400;
+    return error;
+}
+
 academicTermSchema.pre("validate", function (next) {
     const dateChecks = [
         ["registrationStartDate", this.registrationStartDate],
@@ -78,35 +84,35 @@ academicTermSchema.pre("validate", function (next) {
     }
 
     if (this.registrationStartDate > this.registrationEndDate) {
-        return next(new Error("registrationStartDate must be before registrationEndDate."));
+        return next(dateOrderError("Registration must open before it closes."));
     }
 
     if (this.termStartDate > this.termEndDate) {
-        return next(new Error("termStartDate must be before termEndDate."));
+        return next(dateOrderError("The term must start before it ends."));
     }
 
     if (this.teachingStartDate > this.teachingEndDate) {
-        return next(new Error("teachingStartDate must be before teachingEndDate."));
+        return next(dateOrderError("Teaching must start before it ends."));
     }
 
     if (this.registrationEndDate > this.advisingDeadline) {
-        return next(new Error("advisingDeadline must be after the registration deadline."));
+        return next(dateOrderError("The advising deadline can't be before registration closes."));
     }
 
     if (this.advisingDeadline > this.swapDeadline) {
-        return next(new Error("swapDeadline must be after the advising deadline."));
+        return next(dateOrderError("The swap deadline can't be before the advising deadline."));
     }
 
     if (this.registrationStartDate > this.termStartDate) {
-        return next(new Error("registration must begin before the academic term starts."));
+        return next(dateOrderError("Registration must open before the term starts."));
     }
 
     if (this.teachingStartDate < this.termStartDate) {
-        return next(new Error("teachingStartDate must be on or after the academic term starts."));
+        return next(dateOrderError("Teaching can't start before the term starts."));
     }
 
     if (this.teachingEndDate > this.termEndDate) {
-        return next(new Error("teachingEndDate must fall within the academic term."));
+        return next(dateOrderError("Teaching can't end after the term ends."));
     }
 
     return next();

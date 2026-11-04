@@ -23,6 +23,7 @@ A concise record of friction found per role, what changed, and what is still ope
 | Advisor and staff: two separate student lists and detail pages | One list and workspace, with role-specific filters and API | Same URLs: `/advisor/students`, `/staff/students` |
 | Coordinator home: assign-to-group form | Dashboard of real work counts; assignment is on the normal student's Overview | Same API; the form now offers only groups matching the student |
 | Schedule groups: one page holding the list, an always-open form and the details | List, read-only group page and editor page, each with its own address | Same API. The old address is now the list |
+| Administrator: one page per area, holding a narrow list and an always-open form | List, read-only record and editor page for courses and offerings; list and editor for terms | Same API. The old addresses are now the lists |
 | Notifications in the sidebar | Bell in the top bar with unread count | Same route |
 | My profile in the sidebar | Account link at the bottom of the sidebar | Same route |
 | `/student/courses`, `/student/overrides` (text only) | Redirect to `/student` | Overrides are requested from the schedule page |
@@ -48,15 +49,28 @@ No address was removed. Old ones redirect.
 
 **After:** filter or search the list, open a group to see its week, courses, seats and students, then edit on a separate page. Choosing a course fills in its session, "Add all" adds every course open to the group, and clashes show immediately. A group with students explains why it is locked and lists who to move. Moving a student is still done from their record, and the group page links to the matching students.
 
+## Administrator screens (Reqs 19-27)
+
+**Before:** each page split a narrow list and an open form side by side. Nothing had its own address, so a course or offering couldn't be linked to. The offerings page opened on whichever term sorted first, even with none of its data. Refresh buttons stood in for up-to-date data, and search applied differently on each page. API errors showed `slots[1]`, database IDs and field names.
+
+**Bugs found and fixed:**
+- The downloadable CSV template could not be imported: its headers weren't ones the server accepts.
+- Date-order mistakes on a term returned a 500 error instead of a 400.
+- "All majors" on an offering's group actually meant "no major", because the API compares it exactly. It now says "No major".
+
+**After:** terms list every date in one table. Courses and offerings can be searched, filtered and linked to. Offerings open on the running term, and the form offers only courses that term can still add. New sessions start from the previous one. Actions a record can't take are hidden, with the reason shown.
+
 ## Planned journey changes
 
-**Editing surfaces.** Review the side-panel editors in the catalogue, terms and offerings.
+**Editing surfaces.** Review the side-panel editors on the advisor pages.
 
-**Search elsewhere.** Bring the course catalogue, assign advisors and course offerings in line with the agreement.
+**Search elsewhere.** Bring assign advisors in line with the agreement.
 
 ## Open problems
 
-- Schedule groups have no delete in the API, so a mistaken draft stays in the list. Adding one needs a team decision.
+- Academic terms have no delete in the API, so a mistaken term stays in the list.
+- The API lets a course be deleted while offerings still use it, as its own TODO notes. Those offerings then show "Unknown course". Blocking this is a backend change.
+- Prerequisites are typed as course codes. A picker would prevent typos, which the API already rejects.
 - The back link on a student's page goes to the student list, even when they were opened from a schedule group.
 - A student with no schedule sees a full week of "Free" and a "View Swap Options" button.
 - The student dashboard still uses `fetch`, and some shared styles are still in page files.

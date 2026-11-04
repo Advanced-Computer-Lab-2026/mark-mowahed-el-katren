@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { Pencil } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import GucCalendar from "../../components/GucCalendar.jsx";
-import { Alert, Button, ErrorState, LoadingState, PageHeader } from "../../components/ui";
+import { Alert, Button, ErrorState, LoadingState, PageHeader, useConfirm } from "../../components/ui";
+import useLocationNotice from "../../hooks/useLocationNotice.js";
 import StatusBadge from "./StatusBadge.jsx";
 import { BASE_PATH, SLOT_TYPES, buildSessions, courseCode, courseName, formatMajor, formatSeats, formatSession, formatTerm, groupName, idOf, markClashes, requestError } from "./scheduleGroupsShared.js";
 import "./ScheduleGroups.css";
@@ -75,21 +76,18 @@ function StudentsCard({ group }) {
 
 export default function ScheduleGroupDetailPage() {
     const { groupId } = useParams();
-    const { search, state: locationState, pathname } = useLocation();
+    const { search } = useLocation();
     const navigate = useNavigate();
+    const confirm = useConfirm();
+    const [notice, clearNotice] = useLocationNotice();
     const [group, setGroup] = useState(null);
     const [loadError, setLoadError] = useState(null);
     const [reloadKey, setReloadKey] = useState(0);
     const [saving, setSaving] = useState(false);
-    const [result, setResult] = useState(locationState?.notice ? { tone: "success", text: locationState.notice } : null);
+    const [result, setResult] = useState(null);
     const back = { to: `${BASE_PATH}${search}`, label: "Back to schedule groups" };
 
     const reload = useCallback(() => setReloadKey((key) => key + 1), []);
-
-    // The saved message came from the editor; clear it so a refresh doesn't show it again.
-    useEffect(() => {
-        if (locationState?.notice) navigate(`${pathname}${search}`, { replace: true, state: null });
-    }, [locationState, navigate, pathname, search]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -104,8 +102,28 @@ export default function ScheduleGroupDetailPage() {
         return () => controller.abort();
     }, [groupId, reloadKey]);
 
+    async function deleteGroup() {
+        const confirmed = await confirm({
+            title: `Delete ${groupName(group)}?`,
+            message: "This draft will be removed. This cannot be undone.",
+            confirmLabel: "Delete group",
+            danger: true,
+        });
+        if (!confirmed) return;
+        setSaving(true);
+        setResult(null);
+        try {
+            await axiosClient.delete(`/schedule-groups/${groupId}`);
+            navigate(`${BASE_PATH}${search}`, { state: { notice: `${groupName(group)} was deleted.` } });
+        } catch (error) {
+            setResult({ tone: "error", text: requestError(error, "We could not delete this group.") });
+            setSaving(false);
+        }
+    }
+
     async function changeStatus(status) {
         setSaving(true);
+        clearNotice();
         setResult(null);
         try {
             const { data } = await axiosClient.put(`/schedule-groups/${groupId}`, { status });
@@ -160,10 +178,12 @@ export default function ScheduleGroupDetailPage() {
                         {group.status === "draft"
                             ? <Button variant="primary" loading={saving} disabled={!hasCourses} onClick={() => changeStatus("published")}>Publish</Button>
                             : <Button loading={saving} onClick={() => changeStatus("draft")}>Move to draft</Button>}
+                        {group.status === "draft" && <Button className="btn-outline-danger" icon={Trash2} disabled={saving} onClick={deleteGroup}>Delete</Button>}
                     </>}
                 </>}
             />
 
+            {notice && !result && <Alert tone="success" onDismiss={clearNotice}>{notice}</Alert>}
             {result && <Alert tone={result.tone} onDismiss={() => setResult(null)}>{result.text}</Alert>}
             {locked && (
                 <Alert tone="info">

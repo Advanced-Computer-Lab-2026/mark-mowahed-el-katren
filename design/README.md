@@ -10,6 +10,7 @@ Start here before building or changing a screen. Rules live in one place each, s
 | [components.md](components.md) | How to use each shared component, with props and examples |
 | [workflow-audit.md](workflow-audit.md) | What was wrong per role, what changed, and what is still open |
 | [patterns/lists-and-details.md](patterns/lists-and-details.md) | How to build a searchable list and a record page, with files to copy |
+| [patterns/forms-and-feedback.md](patterns/forms-and-feedback.md) | How to build a form: validation, saving, leaving and deleting |
 | [patterns/schedule-workspace.md](patterns/schedule-workspace.md) | How to build a complex editor with a live week preview |
 
 ## Where shared code lives
@@ -20,9 +21,10 @@ Start here before building or changing a screen. Rules live in one place each, s
 | `client/src/styles/base.css` | Global classes (`.btn`, `.card`, `.badge`, `.alert`, `.form-field`, `.table`) |
 | `client/src/styles/motion.css` | Color and focus transitions only |
 | `client/src/components/ui/` | Generic controls with no API calls or business rules |
-| `client/src/components/patterns/` | Reusable page patterns (`SectionTabs`, `ListToolbar`) |
+| `client/src/components/patterns/` | Reusable page patterns (`SectionTabs`, `ListToolbar`, `FormActions`) |
 | `client/src/hooks/useListQuery.js` | Search, filter and loading behavior for lists |
 | `client/src/hooks/useUnsavedChanges.js` | Warning before unsaved work is lost |
+| `client/src/hooks/useLocationNotice.js` | Showing a success message after moving to another page |
 | `client/src/components/navigation.js` | Sidebar destinations per role, active-item rules and browser tab titles |
 | `client/src/components/Layout.jsx` | App frame: sidebar, top bar and confirmation provider |
 
@@ -42,7 +44,8 @@ Start here before building or changing a screen. Rules live in one place each, s
 | Searchable list or record page | [Lists and details](patterns/lists-and-details.md) |
 | Short form inside a record | `GroupAssignmentCard` in `pages/students/StudentOverviewSection.jsx` |
 | Form in a dialog | Override request in `pages/StudentDashboard.jsx` |
-| Complex form on its own page | [Schedule workspace](patterns/schedule-workspace.md) |
+| Long form on its own page | [Forms and feedback](patterns/forms-and-feedback.md) |
+| Editor with a week preview | [Schedule workspace](patterns/schedule-workspace.md) |
 
 ## Reviewing shared changes
 
@@ -50,8 +53,8 @@ A change to `tokens.css`, `base.css`, `components/ui/`, `components/patterns/` o
 
 ## Status
 
-Implemented: the app frame, tokens, page-width policy, shared components, replacement of browser popups, the student list and workspace, the shared search behavior, the coordinator dashboard, and the schedule-group list, record and editor.
+Implemented: the app frame, tokens, page-width policy, shared components, replacement of browser popups, the student list and workspace, the shared search behavior, the coordinator dashboard, schedule groups, and the administrator's terms, catalogue, import and offerings.
 
-Not yet implemented: editing-surface migration for the catalogue, terms, offerings and advisors, moving the remaining pages to shared components, and the other pattern documents. The planned rules are marked in the agreement. Add a pattern document only once a working reference screen exists.
+Not yet implemented: editing-surface migration for advisors, moving the remaining pages to shared components, and the other pattern documents. The planned rules are marked in the agreement. Add a pattern document only once a working reference screen exists.
 
 The external design skill collection removed on 2026-11-03 was never an application dependency. Do not restore it.

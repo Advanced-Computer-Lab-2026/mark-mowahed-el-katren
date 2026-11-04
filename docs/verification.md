@@ -4,6 +4,46 @@
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Move to local MongoDB (2026-11-04)
+
+One developer's machine moved from Atlas to a local MongoDB 6.0.27 service, with a one-member replica set `rs0`. Teammates' setups are unchanged until they follow the README.
+
+| Measured the same way | Atlas | Local |
+|---|---|---|
+| Read one document | about 300ms | about 2ms |
+| Load all 75 courses | 745ms | 7ms |
+
+**Checked:**
+- All 124 records in 12 collections were copied, compared field by field, with their indexes. Atlas was only read and still holds its data.
+- `npm run db:init` works and is safe to run twice.
+- A direct transaction committed one write and rolled back another.
+- `npm run seed:evaluation` ran cleanly on a throwaway local database, which was then dropped. The copied data was unaffected.
+- Browser suites on local: administrator screens 108 of 108, including a CSV import that uses a transaction. Schedule groups: 27 of 27.
+
+**Limits:** Atlas runs MongoDB 8.0 and local runs 6.0, so a feature needing 8.0 would behave differently; none is used today. The two older local databases `todolist` and `university_schedule` were left alone.
+
+## Administrator screens browser checks (2026-11-04)
+
+Automated browser checks in Edge against the development database, using a temporary copy of the current API on port 5001, stopped afterwards. **Restart the API to get the new behavior, including deleting a draft schedule group.**
+
+**Final run: 107 of 108 passed.** The one failure was an outdated check: it expected the "not published" alert straight after creating an offering, where that alert is now deliberately replaced by the creation message. A separate check confirmed the alert shows on a normal visit. Covered:
+- Terms: list, required errors and focus, refused date order, duplicate, a real save with the same dates, missing term.
+- Catalogue: search timing, Enter, filters, address state, Back, no-match state, required errors, duplicate code, unknown prerequisite, double-click, a real create, edit and delete.
+- Offerings: opening on the running term, choices limited to what the term can add, session and group errors, clash message, real create, edit, publish, unpublish, session delete and offering delete. For an offering with students: no Delete, blocked unpublish with no raw IDs, no removing sessions, and a failed save keeping values.
+- Import: a file built from the downloaded template's header imports. An invalid row lists its field and imports nothing.
+- Schedule groups: deleting a draft keeps list filters, and published groups can't be deleted.
+- Advisor and coordinator access to administrator pages; 10 screens at each of 1280x720, 1440x900 and 1920x1080.
+
+**Defects found and fixed:** the downloadable CSV template couldn't be imported; term date-order mistakes returned 500; "All majors" on an offering's group really meant "no major"; API messages exposed `slots[1]` and database IDs; a taller neighbor stretched inputs in the same form row.
+
+**Limits:**
+- Creating a term was simulated, because terms can't be deleted. The refused cases and a real update used the real API.
+- Not tested: browser zoom, a full keyboard-only pass, large catalogues, or a real API clash with another offering's room.
+- Test courses and offerings were deleted afterwards. Course and term counts match the start (75 and 4), and Winter 2026/2027 still has 4 offerings.
+- Spring 2026/2027 was saved with its existing dates, so only its update time changed.
+
+**Data note:** the drafts `CS · Semester 3 · Group 3` and `No major · Semester 1 · Group 1` from the previous step remain, and can now be deleted from their pages.
+
 ## Schedule-group browser checks (2026-11-04)
 
 Automated browser checks in Edge, as the coordinator, against the development database. The running API on port 5000 did not reload the changed controller, so a temporary copy of the current code on port 5001 served the tests and was then stopped. **Restart the API to get the new fields: without them the group page fails to load.**
@@ -28,7 +68,7 @@ Automated browser checks in Edge, as the coordinator, against the development da
 - Clashes were simulated in the browser, because the data has no overlapping sessions. The API's clash check was not changed or run.
 - Not tested: browser zoom, a full keyboard-only pass, or a real offering being unpublished.
 
-**Data added:** drafts `CS · Semester 3 · Group 3` (4 courses) and `No major · Semester 1 · Group 1` (no courses), Winter 2026/2027. They can't be removed because the API has no delete. Group 2 was edited and restored with the same sessions and status. Nora Normal is back in group 1.
+**Data added:** drafts `CS · Semester 3 · Group 3` (4 courses) and `No major · Semester 1 · Group 1` (no courses), Winter 2026/2027. They could not be removed at the time; the delete added afterwards now allows it. Group 2 was edited and restored with the same sessions and status. Nora Normal is back in group 1.
 
 ## Student workspace browser checks (2026-11-03)
 

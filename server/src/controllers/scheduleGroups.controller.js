@@ -321,6 +321,30 @@ export async function createScheduleGroupTemplate(req, res, next) {
     }
 }
 
+// Only an unpublished group with no students can go, so a mistaken draft doesn't stay forever.
+export async function deleteScheduleGroupTemplate(req, res, next) {
+    try {
+        if (!mongoose.isValidObjectId(req.params.id)) {
+            throw notFoundError("Schedule group not found.");
+        }
+        const group = await ScheduleGroup.findById(req.params.id);
+        if (!group) {
+            throw notFoundError("Schedule group not found.");
+        }
+        if (group.status !== "draft") {
+            throw httpError(409, "Only draft schedule groups can be deleted. Move this group to draft first.");
+        }
+        const assignedCount = await StudentSchedule.countDocuments({ scheduleGroup: group._id });
+        if (assignedCount > 0) {
+            throw httpError(409, `This schedule group has ${assignedCount} assigned student(s) and cannot be deleted.`);
+        }
+        await group.deleteOne();
+        return res.json({ message: "Schedule group deleted successfully." });
+    } catch (error) {
+        return next(toHttpError(error));
+    }
+}
+
 export async function updateScheduleGroupTemplate(req, res, next) {
     try {
         if (!mongoose.isValidObjectId(req.params.id)) {

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import { Plus, X } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import GucCalendar from "../../components/GucCalendar.jsx";
+import FormActions from "../../components/patterns/FormActions.jsx";
 import { Alert, Button, ErrorState, FormField, IconButton, LoadingState, PageHeader, useConfirm } from "../../components/ui";
 import useUnsavedChanges from "../../hooks/useUnsavedChanges.js";
 import { BASE_PATH, SEMESTERS, SLOT_TYPES, buildSessions, courseCode, courseName, formatMajor, formatSeats, formatSession, formatTerm, groupName, idOf, markClashes, requestError, sortByCourse } from "./scheduleGroupsShared.js";
@@ -455,10 +456,7 @@ export default function ScheduleGroupEditorPage() {
                     </section>
                 </div>
 
-                <div className="group-editor-actions">
-                    <div className="group-editor-message">
-                        {saveError ? <Alert tone="error">{saveError}</Alert> : <span className="muted">{publishedGroup ? "This group is published. Changes apply as soon as you save." : "Students can only be assigned once the group is published."}</span>}
-                    </div>
+                <FormActions error={saveError} hint={publishedGroup ? "This group is published. Changes apply as soon as you save." : "Students can only be assigned once the group is published."}>
                     <Link className="btn btn-outline-primary" to={backTo}>Cancel</Link>
                     {publishedGroup ? (
                         <Button variant="primary" loading={saving === "published"} onClick={() => save("published")}>Save changes</Button>
@@ -466,7 +464,7 @@ export default function ScheduleGroupEditorPage() {
                         <Button loading={saving === "draft"} disabled={Boolean(saving)} onClick={() => save("draft")}>Save as draft</Button>
                         <Button variant="primary" loading={saving === "published"} disabled={Boolean(saving)} onClick={() => save("published")}>Save and publish</Button>
                     </>}
-                </div>
+                </FormActions>
             </form>
         </div>
     );

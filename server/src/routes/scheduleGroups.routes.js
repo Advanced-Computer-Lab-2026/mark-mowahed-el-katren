@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
     createScheduleGroupTemplate,
+    deleteScheduleGroupTemplate,
     getScheduleGroupOptions,
     getScheduleGroupTemplate,
     listScheduleGroupTemplates,
@@ -16,5 +17,6 @@ router.get("/", listScheduleGroupTemplates);
 router.post("/", createScheduleGroupTemplate);
 router.get("/:id", getScheduleGroupTemplate);
 router.put("/:id", updateScheduleGroupTemplate);
+router.delete("/:id", deleteScheduleGroupTemplate);
 
 export default router;

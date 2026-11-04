@@ -16,10 +16,15 @@ import ForgotPasswordPage from "./pages/ForgotPasswordPage.jsx";
 import ProfilePage from "./pages/ProfilePage.jsx";
 import SchedulingPreferencesPage from "./pages/SchedulingPreferencesPage.jsx";
 import WalletPage from "./pages/WalletPage.jsx";
-import AcademicTermsPage from "./pages/AcademicTermsPage.jsx";
-import CourseCatalogPage from "./pages/CourseCatalogPage.jsx";
-import CourseCsvImportPage from "./pages/CourseCsvImportPage.jsx";
-import CourseOfferingsPage from "./pages/CourseOfferingsPage.jsx";
+import AcademicTermsPage from "./pages/admin/AcademicTermsPage.jsx";
+import CourseDetailPage from "./pages/admin/CourseDetailPage.jsx";
+import CourseEditorPage from "./pages/admin/CourseEditorPage.jsx";
+import OfferingDetailPage from "./pages/admin/OfferingDetailPage.jsx";
+import OfferingEditorPage from "./pages/admin/OfferingEditorPage.jsx";
+import TermEditorPage from "./pages/admin/TermEditorPage.jsx";
+import CourseCatalogPage from "./pages/admin/CourseCatalogPage.jsx";
+import CourseCsvImportPage from "./pages/admin/CourseCsvImportPage.jsx";
+import CourseOfferingsPage from "./pages/admin/CourseOfferingsPage.jsx";
 import NotificationsPage from "./pages/NotificationsPage.jsx";
 import AcademicHistoryPage from "./pages/AcademicHistoryPage.jsx";
 import ManageAdvisorsPage from "./pages/ManageAdvisorsPage.jsx";
@@ -97,9 +102,17 @@ export default function App() {
 
                     <Route element={<ProtectedRoute allowedRoles={["administrator"]} />}>
                         <Route path="/admin/terms" element={<AcademicTermsPage />} />
+                        <Route path="/admin/terms/new" element={<TermEditorPage />} />
+                        <Route path="/admin/terms/:termId/edit" element={<TermEditorPage />} />
                         <Route path="/admin/courses" element={<CourseCatalogPage />} />
                         <Route path="/admin/courses/import" element={<CourseCsvImportPage />} />
+                        <Route path="/admin/courses/new" element={<CourseEditorPage />} />
+                        <Route path="/admin/courses/:courseId" element={<CourseDetailPage />} />
+                        <Route path="/admin/courses/:courseId/edit" element={<CourseEditorPage />} />
                         <Route path="/admin/offerings" element={<CourseOfferingsPage />} />
+                        <Route path="/admin/offerings/new" element={<OfferingEditorPage />} />
+                        <Route path="/admin/offerings/:offeringId" element={<OfferingDetailPage />} />
+                        <Route path="/admin/offerings/:offeringId/edit" element={<OfferingEditorPage />} />
                     </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={["advisor", "coordinator", "administrator"]} />}>

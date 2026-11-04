@@ -44,23 +44,6 @@
 .group-entries-table small { margin-top: 2px; }
 .group-row-remove { text-align: right; }
 
-/* The save controls stay in view on a long form. */
-.group-editor-actions {
-    position: sticky;
-    bottom: 0;
-    z-index: 10;
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-md);
-    background: var(--bg-elevated);
-}
-
-.group-editor-message { flex: 1; min-width: 0; font-size: var(--text-sm); }
-.group-editor-message .alert { margin: 0; }
-
 @media (min-width: 1680px) {
     .group-editor-columns { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
 }

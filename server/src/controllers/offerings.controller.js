@@ -111,7 +111,7 @@ function assertNoInternalClashes(slots) {
             const overlaps = a.startTime < b.endTime && b.startTime < a.endTime;
             if (overlaps) {
                 throw validationError(
-                    `slots[${i}] and slots[${j}] clash: same ${sameMeeting ? "group" : "room"} with overlapping times on ${a.day}.`
+                    `Two sessions clash on ${a.day}: ${a.type} group ${a.groupNumber} (${a.startTime}–${a.endTime}) and ${b.type} group ${b.groupNumber} (${b.startTime}–${b.endTime}) use the same ${sameMeeting ? "group" : "room"}.`
                 );
             }
         }
@@ -217,7 +217,7 @@ function assertEligibleGroupsMatchMajorScope(course, eligibleGroups) {
     eligibleGroups.forEach((group, index) => {
         if (group.major !== course.majorScope) {
             throw validationError(
-                `eligibleGroups[${index}].major is "${group.major ?? "null"}", but ${course.canonicalCode} has majorScope "${course.majorScope}" — every eligible group must match it.`
+                `${course.canonicalCode} is for ${course.majorScope} only, so every eligible group must be ${course.majorScope}.`
             );
         }
     });
@@ -235,10 +235,10 @@ function assertSlotsHaveNoAssignedStudents(slots) {
     }
 
     const names = blocked
-        .map((slot) => `${slot._id.toString()} (${slot.type} ${slot.groupNumber}, ${slot.assignedCount} assigned)`)
+        .map((slot) => `${slot.type} group ${slot.groupNumber} (${slot.assignedCount} assigned)`)
         .join("; ");
 
-    throw validationError(`Cannot remove the following slot(s) because they have assigned students: ${names}.`);
+    throw validationError(`These sessions have assigned students, so they can't be removed: ${names}.`);
 }
 
 // Req 27: a published offering cannot be unpublished while a schedule that depends on it
@@ -255,11 +255,9 @@ async function assertNoBlockingSchedules(offeringId) {
         return;
     }
 
-    const names = blockingSchedules
-        .map((schedule) => `${schedule._id.toString()} (student ${schedule.student.toString()}, status "${schedule.status}")`)
-        .join("; ");
-
-    throw validationError(`Cannot unpublish: the following schedule(s) are still active or processed: ${names}.`);
+    throw validationError(
+        `This course can't be unpublished while ${blockingSchedules.length} student ${blockingSchedules.length === 1 ? "schedule uses" : "schedules use"} it.`
+    );
 }
 
 export async function createCourseOffering(req, res, next) {
@@ -543,7 +541,7 @@ export async function updateCourseOffering(req, res, next) {
 
                 if (newSlot.maxCapacity < existingSlot.assignedCount) {
                     throw validationError(
-                        `${label}.maxCapacity (${newSlot.maxCapacity}) cannot be less than its current assignedCount (${existingSlot.assignedCount}).`
+                        `The capacity of ${newSlot.type} group ${newSlot.groupNumber} can't be below its ${existingSlot.assignedCount} assigned students.`
                     );
                 }
 

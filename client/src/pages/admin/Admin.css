@@ -1,0 +1,55 @@
+/* ---------- Lists ---------- */
+.admin-list-wrap { overflow-x: auto; }
+.admin-list-wrap.is-refreshing { opacity: 0.65; }
+
+.admin-list { min-width: 760px; font-size: var(--text-sm); }
+.admin-list th { padding: var(--space-2) var(--space-3); }
+.admin-list td { padding: var(--space-2) var(--space-3); vertical-align: top; }
+.admin-list small { display: block; color: var(--text-secondary); font-size: var(--text-xs); }
+
+.admin-row { cursor: pointer; }
+.admin-row-link { font-weight: 600; white-space: nowrap; }
+.admin-nowrap { white-space: nowrap; }
+
+/* ---------- Record pages ---------- */
+.admin-reading { max-width: var(--page-width-reading); }
+.admin-sections { display: grid; gap: var(--space-4); }
+
+.admin-card { display: grid; gap: var(--space-3); min-width: 0; padding: var(--space-4); }
+.admin-card h2 { font-size: var(--text-lg); }
+.admin-card-note { color: var(--text-secondary); font-size: var(--text-sm); }
+
+.admin-facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-3) var(--space-4);
+    margin: 0;
+    font-size: var(--text-sm);
+}
+.admin-facts dt { color: var(--text-secondary); font-size: var(--text-xs); }
+.admin-facts dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+
+/* ---------- Editors ---------- */
+.admin-editor { display: grid; gap: var(--space-4); }
+
+.admin-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.admin-fields-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.admin-field-wide { grid-column: 1 / -1; }
+
+.admin-check { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
+
+.admin-rows { min-width: 820px; table-layout: fixed; }
+.admin-rows td { vertical-align: top; }
+.admin-rows th:last-child { width: 56px; }
+.admin-rows .field-error { margin-top: var(--space-1); }
+.admin-rows [aria-invalid="true"] { border-color: var(--danger); }
+.admin-row-action { text-align: right; }
+
+.admin-group-row { display: flex; align-items: flex-end; gap: var(--space-3); }
+.admin-group-row .form-field { flex: 1; }
+
+.admin-add { justify-self: start; }
+
+/* ---------- CSV import ---------- */
+.admin-import-file { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
+.admin-import-result p { margin-top: var(--space-1); overflow-wrap: anywhere; }
