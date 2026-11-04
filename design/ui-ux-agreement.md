@@ -1,6 +1,6 @@
 # UI/UX agreement
 
-These are the rules for every screen. Each section is marked **Implemented** (working in the code now) or **Planned** (decided, but not all screens follow it yet). Desktop browsers are the target: check 1280x720, 1440x900 and 1920x1080. Dedicated phone or tablet layouts are out of scope.
+These are the rules for every screen, and each section says how far it is implemented. Desktop browsers are the target: check 1280x720, 1440x900 and 1920x1080. Dedicated phone or tablet layouts are out of scope.
 
 ## Visual tokens (Implemented)
 
@@ -68,7 +68,7 @@ Use `useConfirm()` for consequential or irreversible actions: deleting, deactiva
 
 Keep distinct workflow states distinct, and do not merge them into generic labels. Workflow labels and badge colors for students are centralized in `pages/students/studentsShared.js`. Neutral states such as "Not Started" use a plain `.badge`. Other pages still choose their own badges. Centralize them only where meanings are genuinely the same.
 
-## Search and filters (Implemented in `useListQuery` for the student lists; other lists not yet migrated)
+## Search and filters (Implemented)
 
 - Text search applies automatically about 300ms after typing stops.
 - Selects and checkboxes apply immediately.

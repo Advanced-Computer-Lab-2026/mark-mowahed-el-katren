@@ -6,9 +6,11 @@ Start here before building or changing a screen. Rules live in one place each, s
 
 | Document | Use it for |
 |---|---|
+| [implementation-brief.md](implementation-brief.md) | Start here for a Sprint 2 feature: a reusable prompt for AI agents, your starting pattern, and mistakes to avoid |
 | [ui-ux-agreement.md](ui-ux-agreement.md) | The rules: tokens, page widths, navigation, forms, feedback, status, editing surfaces, CSS ownership and the feature checklist |
 | [components.md](components.md) | How to use each shared component, with props and examples |
-| [workflow-audit.md](workflow-audit.md) | What was wrong per role, what changed, and what is still open |
+| [workflow-audit.md](workflow-audit.md) | What was wrong per role, what changed, the audit matrix, and what is still open |
+| [final-report.md](final-report.md) | Summary of the redesign and the decisions left for the team |
 | [patterns/lists-and-details.md](patterns/lists-and-details.md) | How to build a searchable list and a record page, with files to copy |
 | [patterns/forms-and-feedback.md](patterns/forms-and-feedback.md) | How to build a form: validation, saving, leaving and deleting |
 | [patterns/schedule-workspace.md](patterns/schedule-workspace.md) | How to build a complex editor with a live week preview |

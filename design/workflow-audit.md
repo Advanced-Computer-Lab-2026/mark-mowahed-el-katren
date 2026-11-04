@@ -115,6 +115,7 @@ What each screen was seen doing in a browser. Slow and failed loads were forced 
 
 ## Open problems
 
+- The unsaved-work warning covers links, refresh and closing the tab, but not the browser's Back button or Log out.
 - Academic terms have no delete in the API, so a mistaken term stays in the list.
 - Prerequisites are typed as course codes. A picker would prevent typos, which the API already rejects.
 - The back link on a student's page goes to the student list, even when they were opened from a schedule group.

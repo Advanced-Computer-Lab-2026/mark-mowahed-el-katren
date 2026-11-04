@@ -6,7 +6,8 @@
 - [docs/architecture.md](docs/architecture.md): architecture, shared contracts and rationale.
 - [docs/team-ownership.md](docs/team-ownership.md): active Sprint 2 assignments for members 1-10, dependency caveats and historical Sprint 1 context.
 - [docs/verification.md](docs/verification.md): dated evidence, current source-review notes and unresolved questions.
-- [design/README.md](design/README.md): starting point for any screen; links the [UI/UX agreement](design/ui-ux-agreement.md), [component guide](design/components.md) and [workflow audit](design/workflow-audit.md).
+- [design/README.md](design/README.md): starting point for any screen; links the [UI/UX agreement](design/ui-ux-agreement.md), [component guide](design/components.md), pattern guides and [workflow audit](design/workflow-audit.md).
+- [design/implementation-brief.md](design/implementation-brief.md): how to build a Sprint 2 feature, with a reusable prompt and the starting pattern for each member.
 - [docs/project-requirements.xlsx](docs/project-requirements.xlsx): tracked requirements. Local root workbook/CSV exports are intentionally ignored.
 
 ## Project facts
@@ -35,7 +36,7 @@ Current source takes precedence over historical implementation notes. Verify whe
 
 Retain React/Vite, CSS tokens and Lucide. Follow design/ui-ux-agreement.md and reuse `client/src/components/ui/` rather than creating new controls or styles. Sidebar destinations and tab titles live in `client/src/components/navigation.js`. Never use `window.alert` or `window.confirm`. Desktop browsers are the target. Preserve required capabilities and backend authorization. Navigation must be reversible without relying solely on browser Back.
 
-The redesign is in progress: design/README.md states what is implemented and what is planned. The external design skill collection has been removed; do not reinstall it. Do not introduce framework migrations or conflicting aesthetic rules by default.
+The redesign is complete; [design/final-report.md](design/final-report.md) summarizes it. Copy the reference screens listed in design/README.md for new work. The external design skill collection has been removed; do not reinstall it. Do not introduce framework migrations or conflicting aesthetic rules by default.
 
 ## Verification and maintenance
 
