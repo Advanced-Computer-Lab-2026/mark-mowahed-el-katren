@@ -56,6 +56,6 @@ Fetch filter choices once from the unfiltered list, as `StudentListPage` does, s
 
 Role-specific API paths belong in one helper (`getStudentArea`). Show actions by role for clarity, but the backend still decides: for example, only administrators see "Deactivate account", and the API enforces it too.
 
-## Not migrated yet
+## Already migrated
 
-This list still has its own search behavior, reviewed in a later step: assign advisors.
+Students, schedule groups, course catalogue, course offerings, manage advisors and assign advisors all use `useListQuery` and `ListToolbar`. Academic terms has no search, because a university only adds a few terms a year.

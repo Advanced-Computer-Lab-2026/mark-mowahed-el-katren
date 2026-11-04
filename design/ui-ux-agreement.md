@@ -75,9 +75,9 @@ Keep distinct workflow states distinct, and do not merge them into generic label
 - Provide one clear reset and keep filters in the URL.
 - Keep showing current results while refreshing, and ignore out-of-date responses.
 
-Use `useListQuery` and `ListToolbar` for server-backed lists. Lists that filter data already in the browser must still follow the same rules. Schedule groups use the hook and match the text in `load`, because the API has no text search. The course catalogue and course offerings do the same. Assign advisors has not been reviewed yet.
+Use `useListQuery` and `ListToolbar` for server-backed lists. Lists that filter data already in the browser must still follow the same rules. Schedule groups use the hook and match the text in `load`, because the API has no text search. The course catalogue and course offerings do the same. So do the two advisor lists.
 
-## Editing surfaces (Implemented for schedule groups and administrator screens; advisors planned)
+## Editing surfaces (Implemented)
 
 | Edit type | Surface |
 |---|---|
@@ -86,7 +86,7 @@ Use `useListQuery` and `ListToolbar` for server-backed lists. Lists that filter 
 | Simple single value | Inline, only when the link to the value is obvious |
 | Must compare with visible context | Side panel, only when that context is truly needed |
 
-Reading is the default, and long forms have their own page. See [forms and feedback](patterns/forms-and-feedback.md) and [schedule workspace](patterns/schedule-workspace.md). No side-panel editor remains in schedule groups, the catalogue, terms or offerings, because none needed its neighbor while editing. The advisor pages have not been reviewed yet.
+Reading is the default, and long forms have their own page. See [forms and feedback](patterns/forms-and-feedback.md) and [schedule workspace](patterns/schedule-workspace.md). Assigning an advisor and adding one by email are short, so they use `Dialog`, and the dialog's text states the consequence instead of a second confirmation. No side-panel editor remains, because none needed its neighbor while editing.
 
 ## Accessibility (Implemented in shared components; check your page)
 

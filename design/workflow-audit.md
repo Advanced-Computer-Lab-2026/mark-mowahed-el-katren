@@ -17,7 +17,7 @@ A concise record of friction found per role, what changed, and what is still ope
 
 | Before | After | Capability kept through |
 |---|---|---|
-| Coordinator: Manage advisors, Assign advisors | Advisors, with two tabs | Same routes |
+| Coordinator: Manage advisors, Assign advisors, each a list beside a side panel | Advisors, with two tabs. Each is a searchable list with row actions and a dialog | Same routes. Also from the student's Overview |
 | Admin: Import courses | Removed from the sidebar | "Import CSV" in the catalogue |
 | Staff: Student preferences, schedules, academic history pages | Sections of one student page | Old addresses redirect to the right section, or to the student list |
 | Advisor and staff: two separate student lists and detail pages | One list and workspace, with role-specific filters and API | Same URLs: `/advisor/students`, `/staff/students` |
@@ -60,16 +60,21 @@ No address was removed. Old ones redirect.
 
 **After:** terms list every date in one table. Courses and offerings can be searched, filtered and linked to. Offerings open on the running term, and the form offers only courses that term can still add. New sessions start from the previous one. Actions a record can't take are hidden, with the reason shown.
 
+## Advisors (Reqs 11-15)
+
+**Before:** both tabs split a list and a side panel. Removing an advisor meant filling in their email first, even from the list. Nothing showed how many students an advisor had until they were selected. Assigning meant leaving the student's record for a separate page, which then lost the student.
+
+**After:** Manage advisors lists everyone with status and student count, and adds or removes from the row. The required email flow stays in its own dialog, showing the name once the email is valid. An advisor's student count opens exactly those students. Assign to students filters by advisor, major and semester, and assigns in a dialog that shows history and the consequence. The same dialog is on the student's Overview. The dashboard's "without an advisor" count opens this list, ready to assign.
+
+**Backend:** a course can no longer be deleted while an offering uses it.
+
 ## Planned journey changes
 
-**Editing surfaces.** Review the side-panel editors on the advisor pages.
-
-**Search elsewhere.** Bring assign advisors in line with the agreement.
+The remaining pages move to shared components: student and advisor dashboards, preferences, history, wallet, my advisor, notifications, profile and login.
 
 ## Open problems
 
 - Academic terms have no delete in the API, so a mistaken term stays in the list.
-- The API lets a course be deleted while offerings still use it, as its own TODO notes. Those offerings then show "Unknown course". Blocking this is a backend change.
 - Prerequisites are typed as course codes. A picker would prevent typos, which the API already rejects.
 - The back link on a student's page goes to the student list, even when they were opened from a schedule group.
 - A student with no schedule sees a full week of "Free" and a "View Swap Options" button.

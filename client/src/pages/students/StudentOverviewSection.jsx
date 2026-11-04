@@ -3,6 +3,8 @@ import { Link, useOutletContext } from "react-router-dom";
 import axiosClient from "../../api/axiosClient.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import { Alert, Button, FormField, useConfirm } from "../../components/ui";
+import AssignAdvisorDialog from "../advisors/AssignAdvisorDialog.jsx";
+import EmailResultAlert from "../advisors/EmailResultAlert.jsx";
 import { REQUEST_TYPE_LABELS, SCHEDULE_STATUS_LABELS, formatDateTime, formatTerm, workflowBadgeClass } from "./studentsShared.js";
 
 function Fact({ label, children }) {
@@ -152,6 +154,8 @@ export default function StudentOverviewSection() {
     const role = user.permissionRole;
     const { schedule, schedulingPreferences: preferences, pendingRequests = [], advisorHistory = [] } = student;
     const isAdvising = student.studentType === "advising";
+    const [assigningAdvisor, setAssigningAdvisor] = useState(false);
+    const [advisorResult, setAdvisorResult] = useState(null);
 
     return (
         <div className="student-overview">
@@ -218,6 +222,7 @@ export default function StudentOverviewSection() {
 
             <section className="card student-card" aria-labelledby="student-advisor-heading">
                 <h2 id="student-advisor-heading">Advisor</h2>
+                {advisorResult && <EmailResultAlert result={advisorResult} onDismiss={() => setAdvisorResult(null)} />}
                 {student.advisor ? (
                     <p><strong>{student.advisor.fullName}</strong> · <a href={`mailto:${student.advisor.email}`}>{student.advisor.email}</a></p>
                 ) : <p className="muted">No advisor is assigned.</p>}
@@ -235,10 +240,22 @@ export default function StudentOverviewSection() {
                         </ul>
                     </>
                 )}
-                {role === "coordinator" && isAdvising && <div className="student-card-actions"><Link className="btn btn-outline-primary" to="/coordinator/advisor-assignments">Assign advisors</Link></div>}
+                {role === "coordinator" && isAdvising && <div className="student-card-actions"><Button variant="outline" onClick={() => { setAdvisorResult(null); setAssigningAdvisor(true); }}>{student.advisor ? "Change advisor" : "Assign advisor"}</Button></div>}
             </section>
 
             {role !== "advisor" && <AccountCard student={student} reload={reload} canEdit={role === "administrator"} />}
+
+            {assigningAdvisor && (
+                <AssignAdvisorDialog
+                    student={{ ...student, advisorHistory }}
+                    onClose={() => setAssigningAdvisor(false)}
+                    onAssigned={(_, result) => {
+                        setAssigningAdvisor(false);
+                        setAdvisorResult(result);
+                        reload();
+                    }}
+                />
+            )}
         </div>
     );
 }

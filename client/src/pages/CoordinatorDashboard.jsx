@@ -14,7 +14,7 @@ function buildWork(students, draftGroups) {
             icon: UserRoundX,
             count: advising.filter((student) => !student.advisor).length,
             label: "Advising students without an advisor",
-            to: "/staff/students?studentType=advising&advisor=none",
+            to: "/coordinator/advisor-assignments?advisor=none",
         },
         {
             icon: Users,

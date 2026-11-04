@@ -8,6 +8,7 @@ import Course, {
     OFFERING_SEASONS,
     normalizeCourseCode,
 } from "../models/Course.js";
+import CourseOffering from "../models/CourseOffering.js";
 import { CourseCsvImportError, importCoursesFromCsv } from "../services/courseCsvImport.js";
 
 /* ------------------------------------------------------------------ */
@@ -538,7 +539,14 @@ export async function deleteCourse(req, res, next) {
             );
         }
 
-        // TODO (offerings step): also block deletion while the course has course offerings.
+        const offeringCount = await CourseOffering.countDocuments({ course: course._id });
+        if (offeringCount > 0) {
+            throw httpError(
+                409,
+                `Cannot delete ${course.canonicalCode}: ${offeringCount === 1 ? "1 term offering uses" : `${offeringCount} term offerings use`} it. Delete ${offeringCount === 1 ? "that offering" : "those offerings"} first, or mark the course inactive.`
+            );
+        }
+
         await course.deleteOne();
 
         return res.json({

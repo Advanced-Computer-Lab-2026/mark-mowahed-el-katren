@@ -43,7 +43,8 @@ Start here before building or changing a screen. Rules live in one place each, s
 |---|---|
 | Searchable list or record page | [Lists and details](patterns/lists-and-details.md) |
 | Short form inside a record | `GroupAssignmentCard` in `pages/students/StudentOverviewSection.jsx` |
-| Form in a dialog | Override request in `pages/StudentDashboard.jsx` |
+| Form in a dialog | `pages/advisors/AssignAdvisorDialog.jsx` |
+| List with an action on each row | `pages/advisors/ManageAdvisorsPage.jsx` |
 | Long form on its own page | [Forms and feedback](patterns/forms-and-feedback.md) |
 | Editor with a week preview | [Schedule workspace](patterns/schedule-workspace.md) |
 
@@ -55,6 +56,6 @@ A change to `tokens.css`, `base.css`, `components/ui/`, `components/patterns/` o
 
 Implemented: the app frame, tokens, page-width policy, shared components, replacement of browser popups, the student list and workspace, the shared search behavior, the coordinator dashboard, schedule groups, and the administrator's terms, catalogue, import and offerings.
 
-Not yet implemented: editing-surface migration for advisors, moving the remaining pages to shared components, and the other pattern documents. The planned rules are marked in the agreement. Add a pattern document only once a working reference screen exists.
+Also implemented: advisor management and assignment. Not yet implemented: moving the remaining pages to shared components, and the other pattern documents. The planned rules are marked in the agreement. Add a pattern document only once a working reference screen exists.
 
 The external design skill collection removed on 2026-11-03 was never an application dependency. Do not restore it.

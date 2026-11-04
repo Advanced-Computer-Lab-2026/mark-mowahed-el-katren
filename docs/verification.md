@@ -4,6 +4,22 @@
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Advisor screens browser checks (2026-11-04)
+
+Automated browser checks in Edge against the local development database, as coordinator, plus access checks for the other roles.
+
+**Result: 51 of 52 passed.** The failure was a weak check: it used CSEN 301, which the older prerequisite rule refuses first. A separate test with a temporary course and offering confirmed the new rule: deletion is refused with an offering, and allowed once it is gone. Covered:
+- Manage advisors: list, search timing, Enter, no-match state, student-count link, adding and removing from the row and by email (required flow), cancelling, a blocked removal.
+- Assign to students: filters, address state, row dialog, history, stated consequence, failed save, cancelling, a real reassignment. Email preview links appeared.
+- The same dialog from a student's Overview, with history kept.
+- Dashboard count to the filtered list, wrong-role access, the student's My advisor page, and 1280, 1440 and 1920 wide.
+
+After that run, a lone toolbar filter was limited in width. The build passes, and the three sizes were rechecked for both advisor lists and the students list.
+
+**Limits:** assigning a student who has no advisor was tested only as far as a simulated failed save, because an assignment can't be undone in the app. Reassignment uses the same request and was tested for real. Not tested: browser zoom, or a full keyboard-only pass.
+
+**Data changed:** Yassin Adel moved to Omar Advisor and back to Salma Advisor, so their history has 2 more entries. Salma Advisor was removed and re-added twice, so the added date changed. Test emails went to a throwaway test inbox, and notifications were created.
+
 ## Move to local MongoDB (2026-11-04)
 
 One developer's machine moved from Atlas to a local MongoDB 6.0.27 service, with a one-member replica set `rs0`. Teammates' setups are unchanged until they follow the README.

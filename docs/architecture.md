@@ -36,6 +36,8 @@ Reviewed against selected current source on 2026-11-03. Source models/controller
 - Cross-offering clash checks now exist for overlapping times on the same day and term with the same room or shared instructors. Test coverage must be refreshed; older failure reports are historical.
 - Validate IDs before querying to avoid malformed IDs becoming server errors. Use existing error/status conventions.
 - Catalogue CSV import validates rows and prerequisites and uses transactions for all-or-nothing writes. Deployment must support MongoDB transactions.
+- `GET /api/advisors` returns `assignedStudentCount` for each advisor.
+- A course cannot be deleted while a course offering uses it (409), as well as while it is a prerequisite of another course.
 
 ## Scheduling contract (consolidated team agreement)
 
