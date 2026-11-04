@@ -1,6 +1,6 @@
 # Requests and decisions
 
-**Status: implemented for override requests.** Copy these files for the Sprint 2 slot-change, mandatory-course removal, extra-hours and exit-exam requests.
+**Status: implemented for override requests.** Copy these files for the Sprint 2 slot-change, mandatory-course removal, extra-hours and exit-exam requests. Overrides themselves aren't a requirement, so they aren't being extended.
 
 | Need | Copy from |
 |---|---|
@@ -31,6 +31,6 @@
 
 Say what the state means and who acts next, not just that nothing exists. Don't show a screen that looks like real data: a student with no schedule sees an explanation, not a week of "Free". Treat a 404 for "nothing yet" as a normal state, not a failure.
 
-## Not settled yet
+## Response notes
 
-Overrides have no response note, so a rejected student isn't told why. Several Sprint 2 requests require a note, so add one field that way rather than a separate design for each request.
+Overrides have no response note, but several Sprint 2 requests require one. Check your requirement, and add the note in the same place in the decision and in the requester's view, rather than designing each request differently.

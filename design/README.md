@@ -6,7 +6,7 @@ Start here before building or changing a screen. Rules live in one place each, s
 
 | Document | Use it for |
 |---|---|
-| [implementation-brief.md](implementation-brief.md) | Start here for a Sprint 2 feature: a reusable prompt for AI agents, your starting pattern, and mistakes to avoid |
+| [implementation-brief.md](implementation-brief.md) | Start here for a Sprint 2 feature: how to work, the prompt for AI agents, your starting pattern, and mistakes to avoid |
 | [ui-ux-agreement.md](ui-ux-agreement.md) | The rules: tokens, page widths, navigation, forms, feedback, status, editing surfaces, CSS ownership and the feature checklist |
 | [components.md](components.md) | How to use each shared component, with props and examples |
 | [workflow-audit.md](workflow-audit.md) | What was wrong per role, what changed, the audit matrix, and what is still open |
@@ -55,6 +55,17 @@ Start here before building or changing a screen. Rules live in one place each, s
 ## Reviewing shared changes
 
 A change to `tokens.css`, `base.css`, `components/ui/`, `components/patterns/` or `navigation.js` affects every screen, so check at least one affected page for each role that uses it and update [components.md](components.md) in the same commit. A named reviewer for shared UI still needs team agreement.
+
+**Recommended way to manage this:** one shared-UI owner and one backup, who only review the files that affect everyone.
+
+| Change | Review |
+|---|---|
+| A page or stylesheet in your own feature | Normal pull request review |
+| Adding a line to `App.jsx`, `app.js` or `navigation.js` | Normal review. These conflict often but are low risk |
+| A new prop or a new shared component that changes nothing existing | The owner, quickly |
+| A change to how `tokens.css`, `base.css`, `components/ui/`, `components/patterns/` or a shared hook already behaves | The owner, in its own small pull request, after telling the team |
+
+GitHub can enforce this with a `.github/CODEOWNERS` file listing those paths and the owner's username, plus branch protection requiring code-owner review on `main`.
 
 ## Status
 

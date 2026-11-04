@@ -136,15 +136,12 @@ The team has no automated client test suite, by decision. These checks were run 
 
 ## Unresolved items
 
-**Decisions for the team:**
+**Still needs a decision:** who reviews shared UI changes. A recommended way to manage it is under "Reviewing shared changes" in the [design README](README.md).
 
-1. **Do override requests stay?** They aren't in the requirements workbook, and Sprint 2's slot-change requests may replace them. If they stay:
-   - Add a response note, so a rejected student is told why.
-   - Move pending requests to the new advisor on reassignment. From reading the code, they stay with the old advisor, which looks like it conflicts with the requirement that reassignment preserves requests.
-   - Notify the advisor of new requests, because today this only writes a server log line.
-   - Reject identical repeat requests, and validate the course and type before saving.
-2. **May a course with 0 tutorial hours have a tutorial session?** The API allows it. This is an academic rule for the team to decide.
-3. **Who reviews shared UI changes?** [team-ownership.md](../docs/team-ownership.md) records this as unassigned, and shared files affect everyone.
-4. **Should academic terms be deletable?** A mistaken term currently stays in the list.
+**Decided on 2026-11-04, not to be built:**
+
+- **Extending override requests.** They aren't in the requirements, so they stay as they are, without response notes, advisor notifications, duplicate checks, or moving to a new advisor on reassignment.
+- **Restricting tutorial sessions by tutorial hours.** The API allows a tutorial session for a course with 0 tutorial hours, and the effect is small.
+- **Deleting academic terms.** It isn't a requirement.
 
 **Smaller known limits** are listed under "Open problems" in the [workflow audit](workflow-audit.md). Examples: typing prerequisites as codes rather than picking them, lists loading every record with no paging, and unsaved-work warnings not covering the browser's Back button or Log out.

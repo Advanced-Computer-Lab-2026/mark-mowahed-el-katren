@@ -115,14 +115,10 @@ What each screen was seen doing in a browser. Slow and failed loads were forced 
 
 ## Open problems
 
+The team decided on 2026-11-04 not to extend override requests, restrict tutorial sessions by tutorial hours, or add deleting academic terms. See the [final report](final-report.md).
+
 - The unsaved-work warning covers links, refresh and closing the tab, but not the browser's Back button or Log out.
-- Academic terms have no delete in the API, so a mistaken term stays in the list.
 - Prerequisites are typed as course codes. A picker would prevent typos, which the API already rejects.
 - The back link on a student's page goes to the student list, even when they were opened from a schedule group.
-- Overrides aren't in the requirements workbook, and they can't store a response note, so a rejected student isn't told why. The team should decide whether to keep them, and add a note if so.
-- A new override only logs on the server, so the advisor isn't notified until they open the dashboard.
-- The API accepts identical repeat requests, and doesn't validate the course or type before saving.
-- A pending override stays with the advisor who was assigned when it was sent, so after a reassignment the new advisor doesn't see it, and the old one still decides it.
-- The API accepted a tutorial slot for a course with 0 tutorial hours (CPS 402). Whether that should be allowed needs a team decision; nothing was changed.
 - The group list on a student's Overview shows group numbers only, so groups from different terms with the same number would look alike. The API returns only the term's ID there.
 - The student list always loads every student. Fine at today's size; large lists would need server pagination.

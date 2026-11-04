@@ -4,7 +4,7 @@
 
 Provided by the team on 2026-11-03. Member numbers 1-10 are the current Sprint 2 identifiers; do not infer a mapping to historical 1A-5B identifiers. Requirement ownership does not imply exclusive ownership of shared components, files, or screens.
 
-Validated against functional-requirements.csv: all 82 Sprint 2 requirements are assigned exactly once, totaling 220 marks.
+Validated against functional-requirements.csv: all 82 Sprint 2 requirements are assigned exactly once, totaling 220 marks. Each member's full requirement text is in [sprint-2-requirements.md](sprint-2-requirements.md).
 
 | Member | Main responsibility | Requirements | Count | Marks |
 |---|---|---|---|---|

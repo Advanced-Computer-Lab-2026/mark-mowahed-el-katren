@@ -8,7 +8,7 @@
 - [docs/verification.md](docs/verification.md): dated evidence, current source-review notes and unresolved questions.
 - [design/README.md](design/README.md): starting point for any screen; links the [UI/UX agreement](design/ui-ux-agreement.md), [component guide](design/components.md), pattern guides and [workflow audit](design/workflow-audit.md).
 - [design/implementation-brief.md](design/implementation-brief.md): how to build a Sprint 2 feature, with a reusable prompt and the starting pattern for each member.
-- [docs/project-requirements.xlsx](docs/project-requirements.xlsx): tracked requirements. Local root workbook/CSV exports are intentionally ignored.
+- [docs/sprint-2-requirements.md](docs/sprint-2-requirements.md): Sprint 2 requirements by member, generated for reading. [docs/project-requirements.xlsx](docs/project-requirements.xlsx) is the source and wins if they differ. Local root workbook/CSV exports are intentionally ignored.
 
 ## Project facts
 
