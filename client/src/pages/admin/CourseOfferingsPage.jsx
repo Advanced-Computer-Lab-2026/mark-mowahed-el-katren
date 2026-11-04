@@ -86,7 +86,7 @@ export default function CourseOfferingsPage() {
 
             <ListToolbar query={query} searchLabel="Search by course code or name" resultLabel={resultLabel}>
                 <FilterSelect label="Term" value={selectedTermId} onChange={setter("academicTermId")}>
-                    {!terms && <option value="">Loading...</option>}
+                    {!terms && <option value="">{query.error ? "Not available" : "Loading..."}</option>}
                     {terms?.map((term) => <option key={term._id} value={term._id}>{formatTerm(term)}</option>)}
                 </FilterSelect>
                 <FilterSelect label="Status" value={filters.status} onChange={setter("status")}>

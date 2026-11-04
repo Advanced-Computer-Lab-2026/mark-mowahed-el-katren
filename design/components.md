@@ -66,7 +66,7 @@ Wrap exactly one input, select or textarea. It connects the label, description a
 
 ## PageHeader
 
-Renders the page's single `<h1>`.
+Renders the page's single `<h1>`, and sets the browser tab title from `title`.
 
 | Prop | Notes |
 |---|---|

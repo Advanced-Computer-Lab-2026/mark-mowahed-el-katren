@@ -310,7 +310,7 @@ export default function OfferingEditorPage() {
                                     <th scope="col">Ends</th>
                                     <th scope="col">Room</th>
                                     <th scope="col">Capacity</th>
-                                    <th scope="col" aria-label="Remove" />
+                                    <th scope="col"><span className="sr-only">Remove</span></th>
                                 </tr>
                             </thead>
                             <tbody>

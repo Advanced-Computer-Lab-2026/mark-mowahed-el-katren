@@ -429,7 +429,7 @@ export default function ScheduleGroupEditorPage() {
                                         <tr>
                                             <th scope="col">Course</th>
                                             {SLOT_TYPES.map(({ label }) => <th scope="col" key={label}>{label}</th>)}
-                                            <th scope="col" aria-label="Remove" />
+                                            <th scope="col"><span className="sr-only">Remove</span></th>
                                         </tr>
                                     </thead>
                                     <tbody>

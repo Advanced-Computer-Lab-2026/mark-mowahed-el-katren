@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Outlet, useLocation } from "react-router-dom";
+import useNavigationFocus from "../hooks/useNavigationFocus.js";
 import NotificationBell from "./NotificationBell.jsx";
 import Sidebar from "./Sidebar";
 import { ConfirmProvider } from "./ui";
@@ -34,6 +35,7 @@ function useIsMobile() {
 
 export default function Layout() {
     const location = useLocation();
+    const mainRef = useRef(null);
     const isMobile = useIsMobile();
     // Mobile: the slide-in drawer. Desktop: the remembered collapsed state.
     const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -42,9 +44,12 @@ export default function Layout() {
 
     useEffect(() => setSidebarOpen(false), [location.pathname]);
 
-    useEffect(() => {
+    // A layout effect, so a page's own title (set by PageHeader in a normal effect) always wins.
+    useLayoutEffect(() => {
         document.title = getDocumentTitle(location.pathname);
     }, [location.pathname]);
+
+    useNavigationFocus(mainRef);
 
     function toggleSidebar() {
         if (isMobile) {
@@ -67,6 +72,7 @@ export default function Layout() {
 
     return (
         <div className={`layout-root ${collapsed ? "sidebar-collapsed" : ""}`}>
+            <button className="skip-link" type="button" onClick={() => mainRef.current?.focus()}>Skip to content</button>
             <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
             {isMobile && sidebarOpen && <button className="sidebar-overlay" type="button" aria-label="Close navigation" onClick={() => setSidebarOpen(false)} />}
             <div className="layout-main">
@@ -83,7 +89,7 @@ export default function Layout() {
                     </button>
                     <NotificationBell />
                 </header>
-                <main className="layout-content">
+                <main className="layout-content" ref={mainRef} tabIndex={-1}>
                     <ConfirmProvider>
                         <Outlet />
                     </ConfirmProvider>

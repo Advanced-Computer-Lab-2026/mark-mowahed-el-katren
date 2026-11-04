@@ -45,3 +45,4 @@
 .advisor-home-table { min-width: 680px; font-size: var(--text-sm); }
 .advisor-home-table th,
 .advisor-home-table td { padding: var(--space-2) var(--space-3); }
+.advisor-home-table td:nth-child(2) { white-space: nowrap; }

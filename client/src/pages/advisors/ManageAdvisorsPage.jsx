@@ -103,7 +103,7 @@ export default function ManageAdvisorsPage() {
                                 <th scope="col">Status</th>
                                 <th scope="col">Students</th>
                                 <th scope="col">Added</th>
-                                <th scope="col" aria-label="Actions" />
+                                <th scope="col"><span className="sr-only">Actions</span></th>
                             </tr>
                         </thead>
                         <tbody>

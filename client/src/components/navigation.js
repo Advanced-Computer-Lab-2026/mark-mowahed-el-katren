@@ -83,6 +83,10 @@ export function getInitials(fullName) {
     return fullName.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase();
 }
 
+export function formatDocumentTitle(title) {
+    return `${title} · ${APP_NAME}`;
+}
+
 export function getDocumentTitle(pathname) {
     const match = PAGE_TITLES.find(([path]) => isWithin(pathname, path));
     return match ? `${match[1]} · ${APP_NAME}` : APP_NAME;

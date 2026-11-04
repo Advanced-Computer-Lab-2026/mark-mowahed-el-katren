@@ -11,7 +11,7 @@ A concise record of friction found per role, what changed, and what is still ope
 | Advising student | Schedule, preferences, history, wallet, advisor | Same schedule page issues | As above |
 | Advisor | Review overrides, review students | Search repeated across 4 pages; back links lose the student; override cards showed "Unknown Student"; generic error text | Fixed |
 | Coordinator | Advisors, groups, students | Search repeated across 4 pages; home page labelled "(Dev)" and "(Req 30)" and held only one form; two sidebar items for one area | Fixed |
-| Administrator | Catalogue, terms, offerings, students | Search repeated; import listed separately from the catalogue | Fixed. Side-panel editors open |
+| Administrator | Catalogue, terms, offerings, students | Search repeated; import listed separately from the catalogue; side-panel editors | Fixed |
 
 ## Navigation changes
 
@@ -79,6 +79,39 @@ No address was removed. Old ones redirect.
 **Before:** each page had its own heading, messages and colors, and several had real problems. Changing the year on academic history replaced the page and lost keyboard focus. Moving a preference lost keyboard focus too. Switching notification filters quickly could show the wrong list. The profile straight after sign-in left out schedule details until Refresh was pressed. Forgot password had an emoji developer banner and a link to `#`, and `/health` used developer wording. The profile claimed "Verified by GUC", which nothing backed.
 
 **After:** all use the shared components and one layout. Preferences open on the term still open, warn before losing changes, and hide what a closed term can't use. Profile reads fresh details on opening, so its Refresh button is gone. The notification filter is in the address.
+
+## Audit matrix (2026-11-04)
+
+What each screen was seen doing in a browser. Slow and failed loads were forced by slowing and then blocking the API on every screen. "Real" means a real action on real data, and "Sim" means the failure was simulated. Full evidence is in [verification.md](../docs/verification.md).
+
+| Screen | Roles | Slow load | Failed load, then retry | Empty | Save or action | Back | Wrong role |
+|---|---|---|---|---|---|---|---|
+| Student list and record | Advisor, coordinator, administrator | Shows | Recovers | Real | Real, failure sim | Keeps filters | Refused |
+| My schedule | Students | Shows | Recovers | Real | Real, failure sim | Sidebar | Refused |
+| Preferences | Advising student | Shows | Recovers | Real | Real | Sidebar | Refused |
+| Academic history | Advising student, staff | Shows | Recovers | Real | Download real | Sidebar or record | Refused |
+| Wallet | Advising student | Shows | Recovers | Real | List sim | Sidebar | Refused |
+| My advisor | Advising student | Shows | Recovers | Real | Not applicable | Sidebar | Refused |
+| Notifications | All signed in | Shows | Recovers | Real | Real | Sidebar | Not applicable |
+| Profile | All signed in | Not checked | Warning only, not forced | Not applicable | Not applicable | Sidebar | Not applicable |
+| Advisor dashboard | Advisor | Shows | Recovers | Sim | Real, failure sim | Sidebar | Refused |
+| Coordinator dashboard | Coordinator | Shows | Recovers | Not applicable | Not applicable | Sidebar | Refused |
+| Manage and assign advisors | Coordinator | Shows | Recovers | Filtered only | Real, failure sim | Keeps filters | Refused |
+| Schedule groups | Coordinator | Shows | Recovers | Real | Real, failure sim | Keeps filters | Refused |
+| Terms | Administrator | Shows | Recovers | Not seen | Create sim, update real | Sidebar | Refused |
+| Catalogue | Administrator | Shows | Recovers | Filtered only | Real | Keeps filters | Refused |
+| Offerings | Administrator | Shows | Recovers | Real | Real, failure sim | Keeps filters | Refused |
+| CSV import | Administrator | Not applicable | Not applicable | Not applicable | Real | Back link | Refused |
+
+| Across every screen | Result |
+|---|---|
+| One heading, no sideways scrolling, no old styling, no broken text | Yes: 42 pages at 1280 and 1920 |
+| Accessibility rules (axe, WCAG A and AA) | No violations on the final sweep. Screen readers not tested |
+| Internal links | All 152 open a real page |
+| Keyboard | Skip link, visible focus, dialogs keep and return focus. Real journeys completed for coordinator, advisor and student |
+| Browser zoom (simulated) | No sideways scrolling at 125%, 150% and 200% of 1280, after one fix |
+| Very long names, emails and titles | Wrap without breaking the page. One advisor list scrolls inside its card |
+| Fresh `seed:evaluation` database | Empty states explain the next step, and the full journey works across roles |
 
 ## Open problems
 

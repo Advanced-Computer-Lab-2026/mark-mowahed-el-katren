@@ -98,7 +98,7 @@ export default function AssignAdvisorsPage() {
                                 <th scope="col">Student</th>
                                 <th scope="col">Major · Semester</th>
                                 <th scope="col">Advisor</th>
-                                <th scope="col" aria-label="Actions" />
+                                <th scope="col"><span className="sr-only">Actions</span></th>
                             </tr>
                         </thead>
                         <tbody>

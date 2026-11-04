@@ -4,6 +4,46 @@
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Full audit (2026-11-04)
+
+Automated browser checks in Edge, plus axe-core, installed outside the repository. The matrix is in [workflow-audit.md](../design/workflow-audit.md).
+
+| Check | Result |
+|---|---|
+| axe (WCAG A, AA, best practice) on 39 role pages and 3 public pages | 3 rule types at first, all fixed. Clean on the final sweep |
+| Tab through every page | Focus visible at every stop. The search box is flagged by the check, but its wrapper shows the ring |
+| Internal links | 152 checked, none dead |
+| Slow, then blocked API on 26 screens | All show loading, explain the failure, offer retry and recover. No crashes |
+| Keyboard-only journeys | Coordinator finds a student and moves their group, for real. Advisor opens and cancels a rejection. Student opens a session. 29 of 29 |
+| Zoom at 125%, 150% and 200% of 1280 | 150% and 200% clean. 125% found 38px of overflow on the offering editor, fixed and rechecked on the offering pages |
+| Very long names, emails and titles on 10 lists and pages | Wrap without breaking. The advisor's student list scrolls inside its card |
+| Fresh `seed:evaluation` on a throwaway database | Admin publishes offerings, coordinator builds a group and assigns a student, the student sees it, an advising student gets an advisor. 13 of 13. Database dropped afterwards |
+| Shared status styles compared directly | All badges share one shape, each tone differs |
+
+**Defects found and fixed:**
+- A browser `alert()` remained in the print feature. A blocked print window now shows a message on the page.
+- Pages didn't scroll to the top on navigation, and focus was left behind.
+- Back lost the place in a long list, because rows reload after the browser restores scrolling.
+- There was no skip link, and browser tabs didn't name the record.
+- Signing in after being redirected lost the address's filters.
+- Clashes on the week relied on color and border, so they now also say "Clash".
+- Contrast of the active account in the sidebar, links in sentences, and empty table headings.
+- The offerings Term filter said "Loading..." forever after a failed load.
+
+**Introduced during this audit, caught and fixed before commit:**
+- Removing the unused `.badge-danger-soft` style broke every red badge. It was caught by eye on a screenshot, and no layout or axe check noticed, so a direct comparison of badge styles was added.
+- The first focus code jumped into the page on load in development, because React runs effects twice there.
+- The new `.sr-only` helper widened the page at 125% zoom.
+
+**Limits:**
+- The keyboard journeys, long-value and fresh-database runs came before the last CSS fixes (the red badge, table headings and one filter label). Those fixes were rechecked directly, and the build passes, but those runs weren't repeated.
+- Zoom was simulated with narrower windows of the same proportion, not the browser's own zoom control.
+- Screen readers weren't tested. Automated rules and keyboard checks don't replace one.
+- Print's own window, a completed real password reset, and real wallet transactions remain untested.
+- The Profile's failed-refresh warning wasn't forced.
+
+**Data changed:** Nora Normal moved to group 2 and back, so that schedule's update time changed, and slot counts returned to where they were.
+
 ## Remaining pages browser checks (2026-11-04)
 
 Automated browser checks in Edge against the local development database.

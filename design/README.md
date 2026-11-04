@@ -26,6 +26,7 @@ Start here before building or changing a screen. Rules live in one place each, s
 | `client/src/hooks/useListQuery.js` | Search, filter and loading behavior for lists |
 | `client/src/hooks/useUnsavedChanges.js` | Warning before unsaved work is lost |
 | `client/src/hooks/useLocationNotice.js` | Showing a success message after moving to another page |
+| `client/src/hooks/useNavigationFocus.js` | Scroll and focus when the page changes. Used by `Layout` |
 | `client/src/components/navigation.js` | Sidebar destinations per role, active-item rules and browser tab titles |
 | `client/src/components/Layout.jsx` | App frame: sidebar, top bar and confirmation provider |
 

@@ -50,14 +50,25 @@ a {
     text-decoration: none;
 }
 
+/* A link inside a sentence needs more than color to stand out. */
+p a,
+.alert a { text-decoration: underline; }
+
+/* Keeps a hidden column heading inside its table, so it scrolls with it rather than widening the page. */
+th { position: relative; }
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
 :focus-visible {
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
-}
-
-.mono {
-    font-family: var(--font-mono);
-    font-size: 0.92em;
 }
 
 .muted {
@@ -151,7 +162,7 @@ a {
     background: var(--bg-surface);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-md);
-    box-shadow: 0 1px 2px rgba(15, 15, 15, 0.05);
+    box-shadow: var(--shadow-card);
 }
 
 .badge {
@@ -181,8 +192,7 @@ a {
     color: var(--accent);
 }
 
-.badge-danger,
-.badge-danger-soft {
+.badge-danger {
     background: var(--danger-soft);
     color: var(--danger);
 }
@@ -240,32 +250,6 @@ a {
 .field-hint { color: var(--text-muted); font-size: var(--text-xs); line-height: 1.45; }
 .field-hint-success { color: var(--success); }
 .field-hint-error { color: var(--danger); }
-
-.state {
-    padding: var(--space-6);
-    text-align: center;
-    color: var(--text-secondary);
-}
-
-.state-error {
-    color: var(--danger);
-}
-
-.status-dot {
-    display: inline-block;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    margin-right: 8px;
-}
-
-.status-dot.ok {
-    background: var(--success);
-}
-
-.status-dot.down {
-    background: var(--danger);
-}
 
 .session-loading {
     min-height: 100vh;

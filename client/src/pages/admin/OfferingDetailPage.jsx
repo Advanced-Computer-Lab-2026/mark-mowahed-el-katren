@@ -158,7 +158,7 @@ export default function OfferingDetailPage() {
                                     <th scope="col">Room</th>
                                     <th scope="col">Assigned</th>
                                     <th scope="col">Seats left</th>
-                                    <th scope="col" aria-label="Delete" />
+                                    <th scope="col"><span className="sr-only">Delete</span></th>
                                 </tr>
                             </thead>
                             <tbody>

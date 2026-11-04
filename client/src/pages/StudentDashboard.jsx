@@ -217,7 +217,7 @@ export default function StudentDashboard() {
                 title="My schedule"
                 description={description}
                 actions={processed && <>
-                    <Button icon={Printer} onClick={() => printSchedule({ sessions, student: user, term: schedule.academicTerm })}>Print</Button>
+                    <Button icon={Printer} onClick={() => { if (!printSchedule({ sessions, student: user, term: schedule.academicTerm })) setActionError("Your browser blocked the print window. Allow pop-ups for this site, then try again."); }}>Print</Button>
                     <Button icon={Download} loading={downloading} onClick={downloadPdf}>PDF</Button>
                     <Button icon={Download} onClick={() => downloadScheduleCsv({ sessions, term: schedule.academicTerm })}>CSV</Button>
                 </>}

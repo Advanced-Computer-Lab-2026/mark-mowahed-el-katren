@@ -36,6 +36,8 @@ Constrained pages stay left-aligned, so headings line up from page to page. Neve
 - When a route moves, redirect the old address rather than letting it break.
 - List filters live in the URL and are carried through detail links, so returning restores them.
 - One record has one page, with a route per section, rather than a separate search page per feature. See [lists and details](patterns/lists-and-details.md).
+- A new page starts at the top, with the keyboard in its content. Back returns to the earlier place in a long list. `Layout` handles this through `useNavigationFocus`, so pages do nothing.
+- `PageHeader` also sets the browser tab title, so tabs show the record's name.
 
 ## Forms and validation (Implemented)
 
@@ -90,7 +92,7 @@ Reading is the default, and long forms have their own page. See [forms and feedb
 
 ## Accessibility (Implemented in shared components; check your page)
 
-Everything must work by keyboard, focus must be visible, every control needs an accessible name, and dialogs must trap focus, close with Escape and return focus. Clickable non-buttons need a role, focus and key handling; prefer a real `<button>`.
+Everything must work by keyboard, focus must be visible, every control needs an accessible name, and dialogs must trap focus, close with Escape and return focus. When a control is about to disappear, such as a remove button, move focus somewhere useful. A column with no visible heading uses `<span className="sr-only">`. Underline links inside sentences. Clickable non-buttons need a role, focus and key handling; prefer a real `<button>`.
 
 ## CSS ownership (Implemented for new code)
 

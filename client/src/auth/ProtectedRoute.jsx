@@ -9,7 +9,7 @@ function LoadingScreen() {
             <div className="loading-mark">GUC</div>
             <div>
                 <strong>Preparing your workspace</strong>
-                <span>Verifying your secure session…</span>
+                <span>Checking your session...</span>
             </div>
         </div>
     );
@@ -20,7 +20,7 @@ export function ProtectedRoute({ allowedRoles }) {
     const location = useLocation();
 
     if (loading) return <LoadingScreen />;
-    if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    if (!user) return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />;
     if (allowedRoles && !allowedRoles.includes(user.permissionRole)) {
         return <NoAccessPage />;
     }

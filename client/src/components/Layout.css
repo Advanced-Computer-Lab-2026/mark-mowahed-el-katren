@@ -192,6 +192,7 @@
 
 .sidebar-account:hover { background: var(--bg-hover); }
 .sidebar-account.active { background: var(--accent-soft); }
+.sidebar-account.active .sidebar-account-copy span { color: var(--text-primary); }
 
 .sidebar-account-avatar {
     display: flex;
@@ -256,6 +257,26 @@
 .route-status p { color: var(--text-secondary); }
 
 .sidebar-overlay { display: none; }
+
+.layout-content:focus { outline: none; }
+
+/* Out of sight until a keyboard user reaches it. */
+.skip-link {
+    position: fixed;
+    top: var(--space-2);
+    left: var(--space-2);
+    z-index: 60;
+    padding: var(--space-2) var(--space-3);
+    color: var(--text-on-accent);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: var(--accent);
+    font: inherit;
+    font-size: var(--text-sm);
+    cursor: pointer;
+    transform: translateY(-200%);
+}
+.skip-link:focus { transform: translateY(0); }
 
 /* Narrow windows: the sidebar becomes a slide-in drawer. */
 @media (max-width: 860px) {

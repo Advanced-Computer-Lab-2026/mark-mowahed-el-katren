@@ -124,7 +124,7 @@
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-lg);
     background: var(--bg-elevated);
-    box-shadow: 0 12px 40px rgba(15, 15, 15, 0.18);
+    box-shadow: var(--shadow-dialog);
 }
 
 .ui-dialog[open] { display: flex; flex-direction: column; }
