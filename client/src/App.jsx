@@ -37,6 +37,7 @@ import StudentScheduleSection from "./pages/students/StudentScheduleSection.jsx"
 import StudentHistorySection from "./pages/students/StudentHistorySection.jsx";
 import StudentPreferencesSection from "./pages/students/StudentPreferencesSection.jsx";
 import StudentRecordRedirect from "./pages/students/StudentRecordRedirect.jsx";
+import DraftEditorPage from "./pages/advisingDrafts/DraftEditorPage.jsx";
 
 const studentSections = (
     <>
@@ -83,6 +84,7 @@ export default function App() {
                         <Route path="/advisor" element={<AdvisorDashboard />} />
                         <Route path="/advisor/students" element={<StudentListPage />} />
                         <Route path="/advisor/students/:studentId" element={<StudentWorkspace />}>{studentSections}</Route>
+                        <Route path="/advisor/students/:studentId/schedule/drafts/:scheduleId" element={<DraftEditorPage />} />
                     </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={["coordinator"]} />}>
@@ -93,6 +95,7 @@ export default function App() {
                         <Route path="/coordinator/schedule-groups/new" element={<ScheduleGroupEditorPage />} />
                         <Route path="/coordinator/schedule-groups/:groupId" element={<ScheduleGroupDetailPage />} />
                         <Route path="/coordinator/schedule-groups/:groupId/edit" element={<ScheduleGroupEditorPage />} />
+                        <Route path="/staff/students/:studentId/schedule/drafts/:scheduleId" element={<DraftEditorPage />} />
                     </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={["coordinator", "administrator"]} />}>

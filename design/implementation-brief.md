@@ -62,8 +62,10 @@ STOP. Wait for my approval.
 Follow the existing code. Controllers use async/await and next(error), with the local httpError style.
 Backend relative imports include .js. Use four-space indentation and double quotes. Mount new routers in
 app.js before notFound and errorHandler.
-- Use authenticate and requireRole with permissionRole, and also check ownership: an advisor only reaches
-  their own students. Never trust roles, eligibility, counts or prices sent by the client.
+- Use authenticate and requireRole with permissionRole, and check access exactly as the requirement states
+  it: students reach only their own records, and advisors in the advising system may open and work on any
+  advising student unless a requirement says otherwise (Reqs 50, 53, 54). Never trust roles, eligibility,
+  counts or prices sent by the client.
 - Validate every body field and ID, and return 400 or 404 rather than letting a bad ID become a 500.
 - Reject state changes that aren't allowed, with a 409. Decisions are final unless a requirement says otherwise.
 - Keep counts derived: remaining capacity comes from authoritative counts, and credits from hour fields.

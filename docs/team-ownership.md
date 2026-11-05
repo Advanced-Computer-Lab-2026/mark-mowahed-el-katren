@@ -38,7 +38,7 @@ The supplied dependency screenshot is incomplete relative to the CSV: it omits M
 
 ## Dependency caveat: verify business semantics
 
-The CSV dependency column contains apparent numbering inconsistencies. These are preserved, not silently corrected. For example, Req 41 is slot-change request history but points to Req 39 (whole-schedule swap withdrawal), while Req 40 creates a slot-change request. Reqs 104-107 (graduation-plan operations) point to Req 102 (financial reversal), while Req 103 creates a graduation plan. Confirm corrected dependency semantics with the team before using the table as an implementation or merge order.
+The CSV dependency column contains apparent numbering inconsistencies. These are preserved, not silently corrected. For example, Req 41 is slot-change request history but points to Req 39 (whole-schedule swap withdrawal), while Req 40 creates a slot-change request. Reqs 104-107 (graduation-plan operations) point to Req 102 (financial reversal), while Req 103 creates a graduation plan. Req 39 (whole-schedule swap withdrawal) points to Req 79 (draft validation), which is unrelated. Req 74 (saving an advising draft) points to Req 26 (deleting offerings and sessions); the only real link is that drafts must survive a deleted offering or session, recorded in [architecture.md](architecture.md). Confirm corrected dependency semantics with the team before using the table as an implementation or merge order.
 
 Practical integration also requires shared schemas, route contracts, validation rules, event/notification contracts and state transitions. A member marked independent still consumes existing services and may need coordination.
 

@@ -57,8 +57,10 @@ function canViewSchedule(viewer, student, schedule) {
         return true;
     }
 
+    // Req 31: Advisors may view any advising student's schedule, not only their own
+    // advisees' (Reqs 50, 53). Normal students' schedules stay out of their reach.
     if (role === "advisor") {
-        return Boolean(student.advisor) && student.advisor.equals(viewer._id);
+        return Boolean(viewer.inAdvisingSystem) && student.studentType === "advising";
     }
 
     return false;
