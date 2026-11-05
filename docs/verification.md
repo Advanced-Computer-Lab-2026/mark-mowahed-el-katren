@@ -293,3 +293,18 @@ Current checks:
 - User's pre-existing deletion of docs/ui-ux-rulebook-source.md is preserved outside the merge commit.
 
 Limits: this is not a new full Sprint 1 audit, an axe/screen-reader certification, fresh seed:evaluation run or a real payment/provider test. Financial mutations still need a transaction-capable application deployment and Members 8/9's real settlement writers. Larger graduation exceptions remain dependent on an academic assessment. Historic verification elsewhere in this document is not a claim that every page was retested today.
+
+
+### 2026-11-05: advisor student-workspace integration
+
+Client build passed. The ignored Chrome runner passed all 26 reported tests after adding the student-tab journey: empty scoped list, no separate advisor request sidebar link, creation/preview/submission, one POST on rapid double-click, return to student request history, and preservation of advisor=me. One h1 and no horizontal document overflow were checked at 1280 and 1920; screenshots were saved locally. Existing coordinator decisions, settlement choice, financial history/reversal dialog, legacy advisor detail redirect/withdrawal, schedule removal and wrong-role checks also passed. Initial expanded test attempts failed due to a malformed test selector and a button-only helper used on links; the harness was corrected. This is targeted workflow evidence, not a complete design-agreement audit. Tests remain ignored.
+
+
+### 2026-11-05: staff dashboard updates and charcoal theme
+
+Production client build passed. The local ignored browser/API runner passed all 26 reported tests. Added checks cover the coordinator dashboard pending count (two fixture requests), coordinator approval appearing on the advisor dashboard with zero pending requests for that advisor, manual refresh, updatedAt ordering of an older request, and 400 responses for invalid/array sort values. Coordinator dark screenshots were captured at 1280 and 1920 with overflow checks; advisor and student dark dashboards and the existing administrator dark profile were captured. Coordinator, advisor and student screenshots were visually inspected. An initial test expected one pending request despite two fixtures; corrected the expectation. Screenshot review found missing dashboard-card padding and stretched header controls; fixed and reran the build and browser checks. Existing multi-role submission/decision/settlement/reversal-dialog, failure/retry and wrong-role flows still passed. This does not establish complete WCAG/screen-reader compliance or test real financial providers. Automatic focus/visibility/30-second refresh is implemented; the timed refresh interval was not separately exercised end-to-end. No application database seed or production data migration was run.
+
+
+### 2026-11-05: compact Your work correction
+
+Replaced the standalone extra-hours card with a collapsed native disclosure inside coordinator Your work and a matching advisor Your work section. Client production build passed; local ignored browser/API runner passed all 26 reported tests. Added assertions verify collapsed defaults, coordinator containment within the existing work list, pending counts, keyboard expansion using Space, advisor expansion showing the latest approved status, and manual refresh. Collapsed coordinator screenshots at 1280/1920 and advisor collapsed/expanded screenshots were captured; the 1280 coordinator and advisor collapsed screenshots were visually inspected. Initial synthetic Enter activation failed to expand in the browser harness; the subsequent Space activation passed. Existing multi-role flows still pass. No backend behavior changed in this correction.

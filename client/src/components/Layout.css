@@ -298,3 +298,5 @@
     .sidebar,
     .layout-root.sidebar-collapsed .sidebar { transition: none; }
 }
+
+.layout-header-actions { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }

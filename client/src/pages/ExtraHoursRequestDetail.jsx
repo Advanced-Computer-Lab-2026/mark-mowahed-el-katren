@@ -8,7 +8,7 @@ import useLocationNotice from "../hooks/useLocationNotice.js";
 import { ExtraHoursQuote, RequestStatus, dateTime, money } from "./extraHoursShared.jsx";
 import "./ExtraHours.css";
 
-export default function ExtraHoursRequestDetail() {
+export default function ExtraHoursRequestDetail({ workspace = null }) {
     const { requestId } = useParams();
     const { user } = useAuth();
     const { search } = useLocation();
@@ -20,13 +20,16 @@ export default function ExtraHoursRequestDetail() {
     const current = useRef(requestId); current.current = requestId;
     const inFlight = useRef(false);
     const student = user.permissionRole === "advising_student";
-    const base = student ? "/student/extra-hours" : user.permissionRole === "advisor" ? "/advisor/extra-hours" : "/coordinator/extra-hours";
+    const base = workspace ? `${workspace.root}/extra-hours` : student ? "/student/extra-hours" : user.permissionRole === "advisor" ? "/advisor/extra-hours" : "/coordinator/extra-hours";
     useUnsavedChanges(!busy && Boolean(request?.canDecide && note.trim() || request?.canChooseSettlement && choice));
     useEffect(() => {
         const controller = new AbortController();
         setLoading(true); setError(""); setRequest(null); setNote(""); setChoice(""); setSuccess("");
         axiosClient.get(`/extra-hours/requests/${requestId}`, { signal: controller.signal })
-            .then(({ data }) => { if (!controller.signal.aborted) setRequest(data.request); })
+            .then(({ data }) => { if (!controller.signal.aborted) {
+                if (workspace && data.request.student?.id !== workspace.student._id) setError("This request belongs to a different student. Open it from that student record.");
+                else setRequest(data.request);
+            } })
             .catch((failure) => { if (!controller.signal.aborted) setError(failure.response?.data?.message || "We could not load this request."); })
             .finally(() => { if (!controller.signal.aborted) setLoading(false); });
         return () => controller.abort();
@@ -56,7 +59,7 @@ export default function ExtraHoursRequestDetail() {
         } finally { inFlight.current = false; if (current.current === id) setBusy(false); }
     }
     return <section className="extra-hours-page">
-        <PageHeader title={request ? `Extra hours · ${request.student?.fullName || "Student"}` : "Extra-hours request"} back={{ to: base + search, label: student ? "Back to my extra hours" : "Back to requests" }} actions={request && <RequestStatus status={request.status} />} />
+        {workspace ? <header className="ui-page-header"><Link to={base + search}>Back to requests</Link><div className="ui-page-header-row"><h2>Extra-hours request</h2>{request && <RequestStatus status={request.status} />}</div></header> : <PageHeader title={request ? `Extra hours · ${request.student?.fullName || "Student"}` : "Extra-hours request"} back={{ to: base + search, label: student ? "Back to my extra hours" : "Back to requests" }} actions={request && <RequestStatus status={request.status} />} />}
         {(success || notice) && <Alert tone="success">{success || notice}</Alert>}
         {error && (request ? <Alert tone="error">{error}</Alert> : <ErrorState message={error} onRetry={() => setReload((value) => value + 1)} />)}
         {loading ? <LoadingState label="Loading request..." /> : request && <>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { CheckCircle2, ExternalLink, Inbox, XCircle } from "lucide-react";
+import ExtraHoursDashboard from "./ExtraHoursDashboard.jsx";
 import axiosClient from "../api/axiosClient.js";
 import { Alert, Button, EmptyState, ErrorState, LoadingState, PageHeader, useConfirm } from "../components/ui";
 import { REQUEST_TYPE_LABELS, formatDateTime } from "./students/studentsShared.js";
@@ -76,6 +77,7 @@ export default function AdvisorDashboard() {
     return (
         <div className="advisor-home">
             <PageHeader title="Dashboard" />
+
             {result && <Alert tone={result.tone} onDismiss={() => setResult(null)}>{result.text}</Alert>}
 
             {loadError ? (
@@ -112,6 +114,11 @@ export default function AdvisorDashboard() {
                                 ))}
                             </ul>
                         )}
+                    </section>
+
+                    <section className="card extra-hours-work" aria-labelledby="advisor-work-heading">
+                        <h2 id="advisor-work-heading">Your work</h2>
+                        <ExtraHoursDashboard />
                     </section>
 
                     {notifications.length > 0 && (

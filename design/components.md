@@ -169,3 +169,11 @@ From `components/patterns/FormActions.jsx`. The save buttons of a long form, kep
 ## Where screens use them
 
 `GroupAssignmentCard` in `pages/students/StudentOverviewSection.jsx` for `FormField`, `Button`, `Alert` and `useConfirm` together; `StudentDashboard.jsx` for `Dialog` with a form; `pages/students/StudentListPage.jsx` for list states; `CoordinatorDashboard.jsx` for `ErrorState` and `LoadingState`.
+
+
+### Extra-hours dashboard integration (2026-11-05)
+
+ExtraHoursDashboard is a domain component in pages/, used by AdvisorDashboard and CoordinatorDashboard, not a generic UI control. Its coordinator prop selects the pending-decision summary plus recent changes; the advisor variant shows latest changes for assigned students. Existing IconButton is reused for the accessible theme action; Layout groups it with notifications. Navigation allows an end-matched destination to name additional match paths, so coordinator request pages keep Dashboard active without also activating it on Students/Advisors. No existing control props were changed.
+
+
+ExtraHoursDashboard now renders a native details/summary disclosure row, not a standalone card. Dashboard parents supply the Your work container. Its domain data fetching and coordinator prop are unchanged. Styles are scoped to extra-hours-work/disclosure classes and use the existing row spacing and semantic tokens.

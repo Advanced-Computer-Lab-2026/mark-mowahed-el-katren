@@ -34,6 +34,8 @@ export const createExtraHours = respond(async (req, res) => {
 
 export const listExtraHours = respond(async (req, res) => {
     const { page, limit, status, term, student, studentId } = readExtraHoursListQuery(req.query);
+    if (req.query.sort !== undefined && !["created", "updated"].includes(req.query.sort)) throw extraHoursError(400, "Unknown request sort order.");
+    const order = req.query.sort === "updated" ? { updatedAt: -1, _id: -1 } : { createdAt: -1, _id: -1 };
     const filter = {};
     if (status) filter.status = status;
     if (term) filter.academicTerm = term;
@@ -46,7 +48,7 @@ export const listExtraHours = respond(async (req, res) => {
         filter.student = { $in: students.map((item) => item._id) };
     }
     const [records, total] = await Promise.all([
-        ExtraHoursRequest.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit),
+        ExtraHoursRequest.find(filter).sort(order).skip((page - 1) * limit).limit(limit),
         ExtraHoursRequest.countDocuments(filter),
     ]);
     res.json({ records: await Promise.all(records.map((request) => serializeExtraHoursRequest(request, req.user))),

@@ -22,7 +22,7 @@ function RequestQueue() {
     const base = advisor ? "/advisor/extra-hours" : "/coordinator/extra-hours";
     const query = useListQuery({ filterKeys: ["status", "page", "studentId", "term", "student"], pageKey: "page", load: async ({ q, ...params }, signal) => (await axiosClient.get("/extra-hours/requests", { params: { ...params, ...(q && { studentId: q }) }, signal })).data });
     const list = query.rows;
-    return <section className="extra-hours-page"><PageHeader title="Extra-hours requests" actions={advisor && <Link className="btn btn-primary" to={`${base}/new`} state={{ fromSearch: query.search }}>New request</Link>} />
+    return <section className="extra-hours-page"><PageHeader title="Extra-hours requests" back={!advisor ? { to: "/coordinator", label: "Back to dashboard" } : undefined} actions={advisor && <Link className="btn btn-primary" to={`${base}/new`} state={{ fromSearch: query.search }}>New request</Link>} />
         <ListToolbar query={query} searchLabel="Search by student ID" resultLabel={query.refreshing ? "Updating..." : `${list?.pagination.total || 0} requests`}>
             <FilterSelect label="Status" value={query.filters.status} onChange={(value) => query.setFilter("status", value)}><option value="">All statuses</option>{Object.entries(EXTRA_HOURS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</FilterSelect>
         </ListToolbar>

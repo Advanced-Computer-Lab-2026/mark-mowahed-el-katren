@@ -51,7 +51,7 @@ export default function StudentScheduleSection() {
             {error && <Alert tone="error">{error}</Alert>}{notice && <Alert tone="success">{notice}</Alert>}
             <p className="student-card-note">Status: {SCHEDULE_STATUS_LABELS[state.schedule.status] ?? state.schedule.status}</p>
             <GucCalendar sessions={state.schedule.sessions} />
-            {state.schedule.canEditDraft && root.startsWith("/advisor") && <Link className="btn" to={`/advisor/extra-hours/new?studentId=${student._id}&academicTermId=${state.schedule.academicTerm._id || state.schedule.academicTerm.id}`}>Request extra hours</Link>}
+            {state.schedule.canEditDraft && root.startsWith("/advisor") && <Link className="btn" to={`${root}/extra-hours/new?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(search)), academicTermId: state.schedule.academicTerm._id || state.schedule.academicTerm.id })}`}>Request extra hours</Link>}
             {state.schedule.courses?.length > 0 && <div className="student-table-wrap"><table className="table"><thead><tr><th>Course</th><th>Hours</th><th>Requirement</th><th>Action</th></tr></thead><tbody>{state.schedule.courses.map((course) => <tr key={course.offeringId}><td>{course.courseCode} · {course.courseName}</td><td>{course.creditHours}</td><td>{course.isMandatory ? "Mandatory" : "Optional"}</td><td>{course.canRemove ? <Button disabled={busy} onClick={() => remove(course)}>Remove from draft</Button> : <span className="muted">{course.isMandatory ? "Mandatory course" : "Read only"}</span>}</td></tr>)}</tbody></table></div>}
         </section>
     );

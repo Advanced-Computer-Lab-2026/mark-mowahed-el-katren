@@ -62,6 +62,7 @@ export default function StudentWorkspace() {
             { to: `${root}/history${search}`, label: "Academic history" },
             { to: `${root}/preferences${search}`, label: "Preferences" },
         ] : []),
+        ...(user.permissionRole === "advisor" ? [{ to: `${root}/extra-hours${search}`, label: "Extra hours" }] : []),
     ];
 
     return (

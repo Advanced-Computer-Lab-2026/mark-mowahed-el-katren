@@ -135,3 +135,18 @@ On Feature/Extra-requests-and-financial-management, main's redesigned foundation
 - Existing light styling is main's baseline. The user's explicit dark-mode option is retained via semantic overrides only, as documented in the agreement.
 - Browser audit caught same-tick duplicate submission before the loading render. Synchronous in-flight guards now protect form submission and decision/settlement/reversal handlers; the browser check verifies one POST for two immediate clicks.
 - Existing unsaved-navigation limits remain: app links and reload/close are guarded; native Back/Forward and Log out are not globally blocked.
+
+
+### Advisor extra hours inside the student record (2026-11-05)
+
+The advisor sidebar now leads to Students, with Extra hours as a section of each assigned student record. The section lists only that student's requests, provides New request, and keeps creation and details under /advisor/students/:studentId/extra-hours. The workspace retains its single student heading and tabs. The form fixes the student from the record; backend eligibility still decides whether a draft can receive extra hours. Request status and pagination use ehStatus/ehPage to avoid colliding with student-list filters. Old advisor extra-hours links redirect to the student workspace (or Students when no student is supplied). Coordinator and financial navigation are outside this change.
+
+
+### Coordinator dashboard and advisor updates (2026-11-05)
+
+Removed the coordinator request sidebar entry. Pending requests are now summarized first on the dashboard, with real counts, five review links at most, a link to the full pending queue and request history. Detailed decisions retain their existing record pages so the full quote/reason is available. Financials remains a separate ledger destination, also reachable from the dashboard; recent request/settlement changes include reversal statuses. Advisor recent updates link into assigned student records, after existing advisor decisions. Summaries load on mount, refresh on focus/visibility and every 30 seconds while visible, and provide manual refresh. These are periodically refreshed summaries, not WebSocket push or an unread-event inbox. Failures preserve old results with a warning.
+
+
+### Correction: compact dashboard work rows (2026-11-05)
+
+The standalone expanded extra-hours dashboard card is superseded. Coordinator extra hours is a collapsed-by-default disclosure row inside the existing Your work list. Advisor extra hours uses the same disclosure in a Your work section. The row shows an icon, descriptive label, pending count and expansion chevron; the table, empty/loading/error messages, refresh control and links appear only when expanded. Native details/summary supports keyboard expansion. Counts keep refreshing while collapsed. Existing coordinator rows keep their original navigation behavior.

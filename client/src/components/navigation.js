@@ -25,12 +25,10 @@ const NAV_BY_ROLE = {
     ],
     advisor: [
         { path: "/advisor", label: "Dashboard", icon: LayoutDashboard, end: true },
-        { path: "/advisor/extra-hours", label: "Extra-hours requests", icon: ClipboardList },
         { path: "/advisor/students", label: "Students", icon: Users },
     ],
     coordinator: [
-        { path: "/coordinator", label: "Dashboard", icon: LayoutDashboard, end: true },
-        { path: "/coordinator/extra-hours", label: "Extra-hours requests", icon: ClipboardList },
+        { path: "/coordinator", label: "Dashboard", icon: LayoutDashboard, end: true, match: ["/coordinator/extra-hours"] },
         { path: "/staff/extra-hours-financials", label: "Extra-hours financials", icon: WalletCards },
         { path: "/staff/students", label: "Students", icon: Users },
         { path: "/coordinator/advisors", label: "Advisors", icon: UserCog, match: ["/coordinator/advisor-assignments"] },
@@ -80,7 +78,7 @@ export function getNavItems(permissionRole) {
 }
 
 export function isNavItemActive(item, pathname) {
-    if (item.end) return pathname === item.path;
+    if (item.end) return pathname === item.path || (item.match ?? []).some((path) => isWithin(pathname, path));
     return [item.path, ...(item.match ?? [])].some((path) => isWithin(pathname, path));
 }
 

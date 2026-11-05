@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
+import { IconButton } from "../components/ui";
 import { Moon, Sun } from "lucide-react";
 
 const ThemeContext = createContext(null);
@@ -21,7 +22,5 @@ export function ThemeToggle() {
     const { theme, setTheme } = useContext(ThemeContext);
     const dark = theme === "dark";
     const Icon = dark ? Sun : Moon;
-    return <button className="btn theme-toggle" type="button" aria-label={`Switch to ${dark ? "light" : "dark"} mode`} onClick={() => setTheme(dark ? "light" : "dark")}>
-        <Icon size={16} aria-hidden="true" /><span>{dark ? "Light mode" : "Dark mode"}</span>
-    </button>;
+    return <IconButton icon={Icon} label={`Switch to ${dark ? "light" : "dark"} mode`} onClick={() => setTheme(dark ? "light" : "dark")} />;
 }

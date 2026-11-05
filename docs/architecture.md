@@ -144,3 +144,13 @@ Implemented contracts are detailed in [extra-hours-contract.md](extra-hours-cont
 - Approval and settlement choice alone create no active hours or financial charges. Members 8/9 must atomically write genuine settlement records, installment lines and activation/ownership. Larger graduation exceptions require a real trusted academic assessment; default evidence remains unverified. Do not infer success from semester number.
 - Routes after the redesign: advisor/coordinator extra-hours lists, /new advisor editor, /:requestId record pages; own student requests at /student/extra-hours and financial history at /student/extra-hours/history; staff financial list at /staff/extra-hours-financials. Legacy ?tab=history links redirect. Req 72 now lives in the shared student's Schedule section; legacy staff schedule addresses redirect with term context intact.
 - The redesigned UI keeps backend contracts, role/resource guards, snapshot/version checks and financial state meanings. The optional useListQuery pageKey extension resets page on filter/search changes without changing existing nonpaginated lists.
+
+
+### Advisor extra-hours navigation (2026-11-05)
+
+Advisor UI routes now live inside StudentWorkspace: /advisor/students/:studentId/extra-hours, /new and /:requestId. StudentExtraHoursSection passes workspace context into the existing form/detail components. The list sends the fixed Mongo student ID to GET /extra-hours/requests; existing assigned-advisor authorization remains authoritative. Details reject a request/student route mismatch before showing actions. AdvisorExtraHoursRedirect preserves old record/notification links by resolving their student through the authorized API. No backend routes or settlement semantics changed.
+
+
+### Extra-hours dashboard ordering (2026-11-05)
+
+GET /api/extra-hours/requests accepts optional sort=updated (updatedAt descending, _id descending), or sort=created (the unchanged default creation order). Other values return 400. Existing role/assigned-student scope and pagination apply to both. ExtraHoursDashboard uses updated ordering for staff summaries, and server pagination.total for pending counts. No database model, settlement or authorization contract changed. Refresh uses abortable requests on mount, focus, visibility and a 30-second visible-page interval; no real-time socket delivery is claimed.

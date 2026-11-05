@@ -119,3 +119,13 @@ A feature is complete only when:
 - [ ] Its role permissions were checked, including a wrong-role attempt.
 - [ ] Related existing workflows still work, and `npm run build` passes in `client/`.
 - [ ] The relevant documents were updated in the same commit.
+
+
+### Staff extra-hours entry points and dark appearance (2026-11-05)
+
+Advisor creation and records belong in the assigned student workspace; the advisor dashboard surfaces recent changes. Coordinator pending extra-hours work appears first on the dashboard, with review links and a full queue/history beneath that dashboard destination. Financials remains a separate cross-student ledger destination because it supports date/status searches and consequential reversals. The coordinator dashboard also links to the ledger and exposes recent request/settlement updates. Optional dark mode uses neutral charcoal palette overrides, readable semantic status colors and distinct surface levels; the light foundation is unchanged. The theme action uses the shared labeled IconButton alongside notifications.
+
+
+### Correction: compact dashboard work rows (2026-11-05)
+
+The standalone expanded extra-hours dashboard card is superseded. Coordinator extra hours is a collapsed-by-default disclosure row inside the existing Your work list. Advisor extra hours uses the same disclosure in a Your work section. The row shows an icon, descriptive label, pending count and expansion chevron; the table, empty/loading/error messages, refresh control and links appear only when expanded. Native details/summary supports keyboard expansion. Counts keep refreshing while collapsed. Existing coordinator rows keep their original navigation behavior.

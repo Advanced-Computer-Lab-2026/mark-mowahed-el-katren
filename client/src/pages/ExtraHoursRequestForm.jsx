@@ -7,14 +7,15 @@ import axiosClient from "../api/axiosClient.js";
 import { ExtraHoursQuote, money } from "./extraHoursShared.jsx";
 import "./ExtraHours.css";
 
-export default function ExtraHoursRequestForm() {
+export default function ExtraHoursRequestForm({ workspace = null }) {
     const [params] = useSearchParams();
-    const [studentId, setStudentId] = useState(params.get("studentId") || "");
+    const [studentId, setStudentId] = useState(workspace?.student._id || params.get("studentId") || "");
     const [academicTermId, setAcademicTermId] = useState(params.get("academicTermId") || "");
     const navigate = useNavigate();
     const location = useLocation();
     const confirm = useConfirm();
-    const back = "/advisor/extra-hours" + (location.state?.fromSearch || "");
+    const base = workspace ? `${workspace.root}/extra-hours` : "/advisor/extra-hours";
+    const back = base + (workspace?.search || location.state?.fromSearch || "");
     const onClose = () => navigate(back);
     const [options, setOptions] = useState(null);
     const [selected, setSelected] = useState({});
@@ -90,7 +91,7 @@ export default function ExtraHoursRequestForm() {
         setBusy("submit"); setError("");
         try {
             const { data } = await axiosClient.post("/extra-hours/requests", { ...payload(), quoteFingerprint: preview.quoteFingerprint });
-            if (currentView.current === view) { navigate(`/advisor/extra-hours/${data.request.id}`, {
+            if (currentView.current === view) { navigate(`${base}/${data.request.id}${workspace?.search || ""}`, {
                 state: { notice: data.message + (data.notificationWarning ? " Some notifications could not be delivered." : "") },
             }); }
         } catch (failure) {
@@ -110,7 +111,7 @@ export default function ExtraHoursRequestForm() {
         : !reason.trim() ? "Enter a reason before previewing your request." : "Ready to check eligibility and calculate the charge.";
     const validAllocation = selectedOfferings.length > 0 && allocated === needed && needed > 0 && projected <= 34 && Boolean(reason.trim());
 
-    return <section className="extra-hours-page"><PageHeader title="Request extra hours" back={{ to: back, label: "Back to requests" }} />
+    return <section className="extra-hours-page">{workspace ? <header className="ui-page-header"><Link to={back}>Back to requests</Link><h2>Request extra hours</h2></header> : <PageHeader title="Request extra hours" back={{ to: back, label: "Back to requests" }} />}
 <div className="eh-dialog-content">
         <ol className="eh-steps" aria-label="Request progress"><li className={!preview ? "is-current" : ""}>1. Student & courses</li><li className={preview ? "is-current" : ""}>2. Review & submit</li></ol>
         {error && <Alert tone="error" action={!options && <Button onClick={() => setReload((value) => value + 1)}>Try again</Button>}>{error}</Alert>}
@@ -118,7 +119,7 @@ export default function ExtraHoursRequestForm() {
             <fieldset disabled={loading || Boolean(busy)} className="extra-hours-fieldset">
                 <legend>Student and term</legend>
                 <div className="eh-form-grid">
-                    <FormField label="Assigned student" required error={fieldErrors.student}><select value={studentId} onChange={(event) => { const value = event.target.value; leave(() => { setStudentId(value); setAcademicTermId(""); setReason(""); setFieldErrors({}); }); }}>
+                    <FormField label="Assigned student" required error={fieldErrors.student}><select value={studentId} disabled={Boolean(workspace)} onChange={(event) => { const value = event.target.value; leave(() => { setStudentId(value); setAcademicTermId(""); setReason(""); setFieldErrors({}); }); }}>
                         <option value="">Select a student</option>
                         {options?.students.map((student) => <option key={student.id} value={student.id}>{student.studentId} · {student.fullName}</option>)}
                     </select></FormField>
@@ -130,7 +131,7 @@ export default function ExtraHoursRequestForm() {
             </fieldset>
             {loading && <LoadingState label="Loading students and eligible courses..." />}
             {!loading && options && !options.canRequest && <Alert tone="warning">{options.blockingReason}
-                {options.unresolvedRequestId && <> <Link to={`/advisor/extra-hours/${options.unresolvedRequestId}`}>Open existing request</Link></>}
+                {options.unresolvedRequestId && <> <Link to={`${base}/${options.unresolvedRequestId}${workspace?.search || ""}`}>Open existing request</Link></>}
             </Alert>}
             {options?.canRequest && <fieldset disabled={Boolean(busy)} className="extra-hours-fieldset">
                 <legend>Courses and requested extra hours</legend>

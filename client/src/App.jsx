@@ -37,6 +37,8 @@ import StudentScheduleSection from "./pages/students/StudentScheduleSection.jsx"
 import StudentHistorySection from "./pages/students/StudentHistorySection.jsx";
 import StudentPreferencesSection from "./pages/students/StudentPreferencesSection.jsx";
 import StudentRecordRedirect from "./pages/students/StudentRecordRedirect.jsx";
+import AdvisorExtraHoursRedirect from "./pages/students/AdvisorExtraHoursRedirect.jsx";
+import StudentExtraHoursSection from "./pages/students/StudentExtraHoursSection.jsx";
 import ExtraHoursRequestsPage from "./pages/ExtraHoursRequestsPage.jsx";
 import StudentExtraHoursPage from "./pages/StudentExtraHoursPage.jsx";
 import ExtraHoursFinancialsPage from "./pages/ExtraHoursFinancialsPage.jsx";
@@ -92,11 +94,15 @@ export default function App() {
 
                     <Route element={<ProtectedRoute allowedRoles={["advisor"]} />}>
                         <Route path="/advisor" element={<AdvisorDashboard />} />
-                        <Route path="/advisor/extra-hours" element={<ExtraHoursRequestsPage />} />
-                        <Route path="/advisor/extra-hours/new" element={<ExtraHoursRequestsPage createMode />} />
-                        <Route path="/advisor/extra-hours/:requestId" element={<ExtraHoursRequestsPage />} />
+                        <Route path="/advisor/extra-hours" element={<AdvisorExtraHoursRedirect />} />
+                        <Route path="/advisor/extra-hours/new" element={<AdvisorExtraHoursRedirect createMode />} />
+                        <Route path="/advisor/extra-hours/:requestId" element={<AdvisorExtraHoursRedirect />} />
                         <Route path="/advisor/students" element={<StudentListPage />} />
-                        <Route path="/advisor/students/:studentId" element={<StudentWorkspace />}>{studentSections}</Route>
+                        <Route path="/advisor/students/:studentId" element={<StudentWorkspace />}>{studentSections}
+                            <Route path="extra-hours" element={<StudentExtraHoursSection />} />
+                            <Route path="extra-hours/new" element={<StudentExtraHoursSection createMode />} />
+                            <Route path="extra-hours/:requestId" element={<StudentExtraHoursSection />} />
+                        </Route>
                     </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={["coordinator"]} />}>

@@ -88,7 +88,7 @@ export default function Layout() {
                     >
                         <ToggleIcon size={18} />
                     </button>
-                    <ThemeToggle /><NotificationBell />
+                    <div className="layout-header-actions"><ThemeToggle /><NotificationBell /></div>
                 </header>
                 <main className="layout-content" ref={mainRef} tabIndex={-1}>
                     <ConfirmProvider>
