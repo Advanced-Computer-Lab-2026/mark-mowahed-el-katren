@@ -38,6 +38,19 @@ No address was removed. Old ones redirect.
 
 **Kept:** every filter for both roles, the transcript PDF, account activation (administrators only), assignment history, and advisor scope through the advising API.
 
+## Advising drafts (Reqs 62, 70, 74, 75), 2026-11-05
+
+**Journey:** an advisor in the advising system, or a coordinator, opens an advising student's record. From the **Schedule** tab they choose **Create draft schedule** and pick the term in a dialog. Only terms still open for advising, and with no schedule yet for that student, are offered. The draft editor then opens on its own page. It shows the student's preferences, the chosen courses (each with its sessions and remaining seats on request), and the other eligible courses with **Add**. **Save draft** returns to the Schedule tab with "Draft saved.", where the chosen courses and **Edit draft** wait for next time.
+
+**Decisions:**
+- Any advisor in the advising system can work on any advising student's draft (Reqs 50, 53, 62). Administrators read only, and are refused at the editor address.
+- The reason a draft is locked is shown before anyone starts: the advising deadline, or the schedule no longer being a draft. The same goes for why no draft can be started: every term is closed, every open term already has a schedule, or the account is deactivated.
+- A draft without assigned sessions says "No sessions assigned yet" instead of showing a week of "Free".
+- When two people edit at once, the second save is refused and offers **Reload draft**.
+- Other terms' schedules are linked from the Schedule tab, so a second draft is never out of reach.
+
+**Limits:** sessions are assigned by Member 3's Reqs 76 and 77, which don't exist yet, so the editor shows sessions but can't assign them.
+
 ## Schedule groups (Reqs 28-30)
 
 **Before:** the create form filled the page even when reading, and a group's details appeared below it, off screen. There was no week view. Clashes, locked groups and duplicates appeared only as errors after saving. "Templates" and "groups" named the same thing.
@@ -87,6 +100,7 @@ What each screen was seen doing in a browser. Slow and failed loads were forced 
 | Screen | Roles | Slow load | Failed load, then retry | Empty | Save or action | Back | Wrong role |
 |---|---|---|---|---|---|---|---|
 | Student list and record | Advisor, coordinator, administrator | Shows | Recovers | Real | Real, failure sim | Keeps filters | Refused |
+| Advising draft editor and Schedule tab (2026-11-05) | Advisor, coordinator; administrator reads | Shows | Recovers | Real | Real, failure sim | Back to schedule | Refused |
 | My schedule | Students | Shows | Recovers | Real | Real, failure sim | Sidebar | Refused |
 | Preferences | Advising student | Shows | Recovers | Real | Real | Sidebar | Refused |
 | Academic history | Advising student, staff | Shows | Recovers | Real | Download real | Sidebar or record | Refused |

@@ -4,6 +4,31 @@
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Advising draft browser checks (2026-11-05)
+
+Scripted checks in the installed Edge (headless, through Playwright), plus axe-core, all installed outside the repository. They ran against a test client on port 5174 and the test API on port 5001, on the throwaway database `member1_draft_test`, freshly filled by `seed:evaluation`. Offerings were created and published through the admin API, and preferences submitted through the student API. Screenshots were looked at, at 1280, 1440 and 1920 wide.
+
+**Result: 68 of 68 journey checks, and 12 of 12 neighbouring-screen checks, passed.** The first runs had failures, all of them in the test script and none in the app:
+- checks that ran before the page finished updating;
+- the wrong course chosen after re-seeding changed the list order;
+- a "no open term" check run while Spring was still open.
+
+Each was fixed and the whole run repeated on a fresh database.
+
+- **Journey:** a non-assigned advisor creates the draft from the Schedule tab. The dialog offers only open terms with no schedule, refuses an empty choice, and creates only once on double-click. The editor shows preferences in priority order with the note. Two courses are added (one by keyboard). Sessions show remaining seats (33 of 120), a Full label, a biweekly lab and the instructor. Leaving with unsaved changes asks first. Saving only once on double-click returns to "Draft saved.", and the tab lists the courses and who saved them. Editing again, a course is removed and saved. The assigned advisor and a coordinator then see the same draft and can edit it.
+- **Two editors:** the second, stale save is refused, and **Reload draft** shows the other person's courses.
+- **States, simulated:** a failed save keeps the choices. A failed editor load and a failed sessions load each retry and recover. A slow load shows the loading message.
+- **Empty states, real:** no eligible courses (a Spring draft with no Spring offerings), no preferences, and an unknown draft or one opened under another student's record ("Draft schedule not found.", no retry).
+- **Locked, simulated:** a deadline in the past gives "View draft" with the reason, and a read-only editor in which sessions can still be viewed. With every term closed, the tab explains who acts next and offers no Create button.
+- **Roles:** an administrator reads the schedule with no Edit or Create, sees "No sessions assigned yet" instead of a week of Free, and gets "You don't have access" at the editor address. So does a student. The student's own page doesn't show the draft. Signing in as another advisor in the same browser lands on that advisor's home.
+- **Keyboard and accessibility:** the dialog focuses the term, Escape closes it and returns focus, Show sessions sets `aria-expanded`, and Remove moves focus to the Chosen courses heading. axe found no WCAG A or AA issue on the Schedule tab (empty and with a draft), the dialog, and the editor (empty, sessions open, locked).
+- **Layout:** one `<h1>`, the tab title names the student, Students stays active in the sidebar, and there is no sideways scroll at 1280, 1440 and 1920 or with a 52-character name. Preferences sit beside the courses at 1440 and above.
+- **Neighbouring screens:** Overview, Academic history, Preferences and the student list still work for advisor, coordinator and administrator. Normal students' Schedule tab is unchanged. `npm run build` passes.
+- **Existing defects found, not changed:**
+  - creating an offering through the admin API ignores `isBiweekly`, so the test set it directly;
+  - a refused preference submission says "preferences[1] requires…", which shows a field path to users.
+- **Not tested:** a screen reader, browser zoom, and real session assignment (Member 3).
+
 ## Advising draft API tests (2026-11-05)
 
 Member 1's Reqs 62, 70, 74 and 75, and the Req 31 fix, tested with real HTTP requests against a test API on port 5001 using a throwaway database, `member1_draft_test`, filled by `seed:evaluation`. The development database was not touched. Test data went in through the admin and student APIs where they allow it. The test scripts are outside the repository.
@@ -28,7 +53,7 @@ Member 1's Reqs 62, 70, 74 and 75, and the Req 31 fix, tested with real HTTP req
   - a standard schedule for a normal student.
 - **Req 31 fix:** a non-assigned advisor in the advising system can now view an advising student's schedule. The assigned advisor, coordinator and administrator still can. An advisor outside the advising system and an advisor viewing a normal student get 403. A normal student still sees their own processed schedule.
 - **Existing behaviour unaffected:** unpublishing an offering that a draft has selected is still allowed, and academic history still loads.
-- **Not tested:** the screens (not built yet), and Member 3's real session assignment.
+- **Not tested here:** the screens (see the browser checks above), and Member 3's real session assignment.
 - **Still open:** offering and session deletion (Req 26) checks only `assignedCount`, so it doesn't protect drafts, which hold no seats. Drafts tolerate this, as tested above.
 
 ## Sign-in redirect fix (2026-11-04)
