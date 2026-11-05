@@ -4,6 +4,33 @@
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Advising draft API tests (2026-11-05)
+
+Member 1's Reqs 62, 70, 74 and 75, and the Req 31 fix, tested with real HTTP requests against a test API on port 5001 using a throwaway database, `member1_draft_test`, filled by `seed:evaluation`. The development database was not touched. Test data went in through the admin and student APIs where they allow it. The test scripts are outside the repository.
+
+**Result: 151 of 151 passed** (148 in the main run, and 3 in a follow-up).
+
+- **Access, on all six routes:** no token gives 401. Advising students, normal students, administrators and advisors outside the advising system get 403. An advisor who isn't the student's assigned advisor can create, open and save drafts.
+- **Req 62:** the terms list shows which terms are open and which already have a schedule. Creating a draft rejects missing, malformed and unknown terms; unknown, malformed and normal students (404 for advisors, 400 for coordinators); deactivated students; a term past its deadline; and a second schedule in a term, whose 409 includes the existing `scheduleId`. Two creates sent at once give one 201 and one 409, and only one schedule is stored. The response carries preferences in priority order. A student with none gets `null` and isn't blocked. The stored record was read back. Workflow status goes from Not Started to Draft, and the student's own `/schedules/me` still hides the draft.
+- **Req 70:** two eligible courses are listed. These are left out: an unmet prerequisite, a semester 5 course, a passed course, a DMET-only course, a mandatory candidate, an unpublished offering, another term's offering, a Spring-season course and an elective. The last two were inserted directly, because the admin API already refuses them.
+  - The first mandatory-candidate check was weak, because that course also had unmet prerequisites. The follow-up used a course whose only problem was an unattended latest attempt. It was listed, then left out once that attempt was recorded, and it could still be saved.
+- **Req 75:** remaining capacity is calculated (100 − 37 = 63). A full session is shown with 0 remaining and `isFull`. Sessions are sorted, and labs are included. A mandatory course's sessions are viewable. An unpublished offering gives 409, and another term's, malformed and unknown offerings give 404. Seat counts were unchanged afterwards.
+- **Req 74:** invalid bodies give 400 (missing, not a list, malformed, non-string, duplicate, unknown, missing or bad `expectedUpdatedAt`). Each eligibility rule is refused with its reason, and refused saves stored nothing.
+  - Saves work across sessions and people: adding, removing, saving an empty draft, and saving by an assigned advisor, another advisor and a coordinator. The stored list was read back, and no seats changed.
+  - A stale timestamp gives 409. Two saves at once give one 200 and one 409.
+  - A course unpublished after it was saved is kept. A deleted offering shows `available: false`, and the next save drops it and says so.
+- **Simulated with direct database changes, because the features that cause them don't exist yet:**
+  - assigned sessions, which block removing their course (409) and appear in `sessions`;
+  - a ready-for-review status, which can't be edited (409);
+  - the advising deadline passing, which blocks create and save (409) and then was restored;
+  - an advisor outside the advising system;
+  - a full session;
+  - a standard schedule for a normal student.
+- **Req 31 fix:** a non-assigned advisor in the advising system can now view an advising student's schedule. The assigned advisor, coordinator and administrator still can. An advisor outside the advising system and an advisor viewing a normal student get 403. A normal student still sees their own processed schedule.
+- **Existing behaviour unaffected:** unpublishing an offering that a draft has selected is still allowed, and academic history still loads.
+- **Not tested:** the screens (not built yet), and Member 3's real session assignment.
+- **Still open:** offering and session deletion (Req 26) checks only `assignedCount`, so it doesn't protect drafts, which hold no seats. Drafts tolerate this, as tested above.
+
 ## Sign-in redirect fix (2026-11-04)
 
 **Found by hand in the browser:** signing out as an administrator on `/admin/courses`, then signing in as a student, opened `/admin/courses`. The page refused access and showed no administrator data, so nothing was exposed. It affected any role.

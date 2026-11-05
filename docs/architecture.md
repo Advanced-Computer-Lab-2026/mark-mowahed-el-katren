@@ -82,13 +82,14 @@ the error message.
 One per `{ student, academicTerm }`. `scheduleType`: `standard` | `advising`;
 `status`: `draft` | `ready_for_student_review` | `processed`. Assigning a student to a
 group (Req 30) copies the group's `entries`, sets `status: "processed"`, and updates
-each slot's `assignedCount` (blocked when a slot is full).
+each slot's `assignedCount` (blocked when a slot is full). Advising drafts will add
+`selectedCourses`; see "Advising draft schedules" below.
 
 ## 3B endpoints (all under `/api/schedules`)
 | Req | Method + path | Roles |
 |---|---|---|
 | 30 | `PUT /students/:studentId/standard-group` body `{ scheduleGroupId }` | coordinator |
-| 31 | `GET /me`, `GET /students/:studentId` (`?academicTermId=`) | students (own), advisor (own advisees), coordinator, administrator |
+| 31 | `GET /me`, `GET /students/:studentId` (`?academicTermId=`) | students (own), advisors in the advising system (any advising student, as Req 31 states; not normal students), coordinator, administrator |
 | 32 | `GET /me/courses` | normal / advising student |
 | 33 | `GET /me/courses/:offeringId` | normal / advising student |
 | 34 | `GET /me/swap-options` | normal student |
@@ -119,6 +120,35 @@ students must be reassigned before the template is changed.
 StudentSchedule references the offering.
 
 
+
+## Advising draft schedules (Reqs 62, 70, 74, 75; Member 1)
+
+Agreed on 2026-11-05. The API is built and tested (see [verification.md](verification.md)); the screens are not built yet. Members 3 (Reqs 76, 77, 80) and 8 (Req 73) build on this contract. Eligibility lives in `services/courseEligibility.js` for reuse by Req 79.
+
+Routes under `/api/advising-schedules`, for coordinators and advisors in the advising system:
+
+| Req | Method + path | Body | Success |
+|---|---|---|---|
+| 62 | `GET /students/:studentId/terms` | | 200 `{ terms: [{ _id, academicYear, season, advisingDeadline, isOpen, schedule: { _id, status } \| null }] }` |
+| 62 | `POST /students/:studentId` | `{ academicTermId }` | 201 `{ message, schedule }` |
+| 62, 74 | `GET /:scheduleId` | | 200 `{ schedule }` |
+| 74 | `PUT /:scheduleId` | `{ selectedCourses: [offeringId], expectedUpdatedAt }` | 200 `{ message, schedule }` |
+| 70 | `GET /:scheduleId/eligible-courses` | | 200 `{ courses: [{ offeringId, courseId, canonicalCode, title, creditHours, courseType, recommendedSemester, prerequisites, sessionCounts }] }` |
+| 75 | `GET /:scheduleId/offerings/:offeringId/sessions` | | 200 `{ offering, lectures, tutorials, labs }`, each session with `slotId`, `groupNumber`, `day`, `startTime`, `endTime`, `room`, `maxCapacity`, `remainingCapacity`, `isFull`, `isBiweekly` |
+
+The draft view `schedule` has `_id`, `status`, `updatedAt`, `updatedBy`, `student`, `academicTerm`, `schedulingPreferences` (or null), `selectedCourses` (each with `available: false` when its offering was deleted), `sessions` (assigned sessions from `entries`), `canEdit` and `editBlockedReason`.
+
+Errors: 400 for invalid bodies or a course that may not be added (the message says why), 403 for other roles, 404 for unknown or malformed path IDs and for normal students on advisor routes, 409 for a second schedule in a term (with `scheduleId`), a deactivated student, the advising deadline, a non-draft schedule, a stale `expectedUpdatedAt`, removing a course that has assigned sessions, and an unpublished offering's sessions.
+
+Saving: a course new to the draft must be published, in the draft's term, and eligible or a mandatory candidate. A course saved earlier stays even if it has since become invalid, for Req 79 to report. `expectedUpdatedAt` is matched atomically, so of two simultaneous saves one gets 409.
+
+- **Who:** coordinators, and any advisor in the advising system, may create and edit any advising student's draft, as Reqs 50, 53 and 62 state. The draft is not limited to the student's assigned advisor.
+- **Deadline:** creating or editing a draft after the term's `advisingDeadline` returns 409, and the screen explains this before the user starts.
+- **What a draft stores:** a new additive field `StudentSchedule.selectedCourses` (CourseOffering IDs, default `[]`) holds the courses chosen so far. Session choices stay in the existing `entries`, written by Member 3's slot assignment (Reqs 76, 77), which owns atomic seat reservation. Choosing a course for a draft does not reserve seats. The shared `scheduleEntrySchema` is unchanged, so schedule groups and existing schedules keep working.
+- **Eligible other courses (Req 70):** active, not elective, with a published offering in the selected term, open to the student's major (`BOTH` only when the major is undeclared), offered in the term's season or `Any`, not passed (latest transcript outcome), every prerequisite passed on a transcript, recommended semester for the student's major at or below `currentSemester`, and not already a mandatory candidate (Member 2, Req 63) or in the draft. Electives are left to Member 8's elective feature.
+- **Sessions (Req 75):** every session of the chosen offering, with derived remaining capacity. Full sessions are shown and labelled, not hidden.
+- **Creation refused:** 409 when the student already has a schedule for that term (any status), 409 for a deactivated account, and 404 from advisor routes or 400 for coordinators when the student is a normal student.
+- **Deleted offerings and sessions (Req 26):** deletion is guarded only by `assignedCount`, and a draft holds no seats, so an administrator can delete an offering or session a draft references. Drafts must tolerate this: a missing offering or session is reported as no longer offered and dropped on the next save, never a server error.
 
 ## Other shared feature boundaries
 

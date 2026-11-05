@@ -246,6 +246,34 @@ export async function buildAcademicHistory(student, { academicYear = null, inclu
     return history;
 }
 
+/**
+ * Latest transcript outcome per course for one student, as the advising draft needs it:
+ * codes of passed courses (prerequisites are codes), and IDs of passed and mandatory
+ * candidate courses (latest attempt failed or unattended).
+ */
+export async function transcriptOutcomesForStudent(studentId) {
+    const transcripts = await Transcript.find({ student: studentId })
+        .populate("academicTerm", "academicYear season")
+        .populate("entries.course", "canonicalCode");
+
+    const passedCodes = new Set();
+    const passedCourseIds = new Set();
+    const mandatoryCourseIds = new Set();
+
+    for (const [courseId, { entry }] of latestOutcomeByCourse(transcripts)) {
+        if (entry.outcome === "passed") {
+            passedCourseIds.add(courseId);
+            if (entry.course?.canonicalCode) {
+                passedCodes.add(entry.course.canonicalCode);
+            }
+        } else {
+            mandatoryCourseIds.add(courseId);
+        }
+    }
+
+    return { passedCodes, passedCourseIds, mandatoryCourseIds };
+}
+
 export async function transcriptFlagsForStudents(studentIds) {
     if (!studentIds.length) {
         return new Map();
