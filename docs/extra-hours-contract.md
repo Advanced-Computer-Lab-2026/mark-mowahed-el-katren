@@ -425,3 +425,15 @@ Coordinator/admin route /staff/extra-hours-financials supplies basic filtering/p
 Checks passed: production client build, 65 reported standalone backend regression tests, 16 isolated replica-set financial tests and 26 browser-suite tests. Replica tests exercise actual commits, competing refunds and rollback after wallet/draft or installment changes. Standalone tests verify 503 with no changed records. Browser verifies financial filtering and confirmation/cancel on mobile. Tests use unique temporary databases, mocked email and a separately started/stopped mongod; application database/service is untouched. Tests, profiles and screenshots remain ignored.
 
 Configured application MongoDB is currently standalone: filtering works, live reversal remains unavailable until deployed with transaction support. Member 6's FR 100/102 code is implemented; full production settlement/reversal still needs Members 8/9 to write genuine records/lines and preserve schedule ownership.
+
+## 17. Redesign migration on the feature branch (2026-11-05)
+
+Main's design/ agreement supersedes the older UI notes in sections 13-16. Backend/API/financial contracts remain unchanged.
+
+Queues and financial filters now reuse the shared useListQuery/ListToolbar behavior (300ms text debounce, immediate filters, URL state, cancellation of obsolete responses and retained results during refresh). Optional pageKey resets server pagination when filters change. Advisor request creation and request detail/review use dedicated pages; short record/reversal tasks use the existing shared Dialog and useConfirm. Nested dialogs and the older duplicate dialog/unsaved components were removed.
+
+Student settlement/history uses real SectionTabs routes; legacy ?tab=history redirects. Req 72 and request entry links live in pages/students/StudentScheduleSection.jsx; the legacy staff schedule route still redirects with its academicTermId. Shared student workflow labels retain Awaiting Payment/Installment Confirmation and their distinct badge meanings.
+
+Main's light tokens remain unchanged. The user's prior dark-mode requirement is preserved through optional theme/Theme.css overrides rather than new page-specific colors. Updated code follows the shared PageHeader, FormField, state views, Button and FormActions contracts.
+
+Dated browser/backend evidence, the duplicate-click defect found/fixed, and remaining runtime/integration limits are in verification.md. The integration is on the existing Member 6 branch; local main is not modified and nothing is pushed.

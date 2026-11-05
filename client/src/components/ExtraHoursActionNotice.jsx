@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { WalletCards } from "lucide-react";
+import { Alert, Button } from "./ui";
 import axiosClient from "../api/axiosClient.js";
-import "../pages/ExtraHours.css";
 
 export default function ExtraHoursActionNotice() {
     const [data, setData] = useState(null);
@@ -16,9 +15,9 @@ export default function ExtraHoursActionNotice() {
             .catch(() => { if (!cancelled) setError(true); });
         return () => { cancelled = true; };
     }, [reload]);
-    if (error) return <div className="extra-hours-message eh-student-notice" role="alert"><span>Could not check extra-hours actions.</span><button className="btn" onClick={() => setReload((value) => value + 1)}>Retry</button><Link to="/student/extra-hours">Open my extra hours</Link></div>;
+    if (error) return <Alert tone="warning" action={<Button onClick={() => setReload((value) => value + 1)}>Try again</Button>}>Could not check extra-hours actions. <Link to="/student/extra-hours">Open my extra hours</Link></Alert>;
     if (!data?.pagination.total) return null;
-    return <aside className="eh-student-notice extra-hours-message" role="status"><WalletCards size={23} aria-hidden="true" /><div><strong>Extra hours approved — choose a settlement option</strong><p>{data.pagination.total === 1 ? "Your approved request is ready for your payment or installment choice." : `${data.pagination.total} approved requests need your settlement choice.`}</p></div>
+    return <Alert tone="info"><strong>Extra hours approved — choose a settlement option</strong><p>{data.pagination.total === 1 ? "Your approved request is ready for your payment or installment choice." : `${data.pagination.total} approved requests need your settlement choice.`}</p>
         <Link className="btn btn-primary" to={data.pagination.total === 1 ? `/student/extra-hours/${data.records[0].id}` : "/student/extra-hours"}>Choose settlement</Link>
-    </aside>;
+    </Alert>;
 }

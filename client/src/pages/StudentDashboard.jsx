@@ -1,143 +1,171 @@
-import { useState, useEffect } from "react";
-import { AlertCircle, Clock, Calendar as CalendarIcon, Download, Printer, X } from "lucide-react";
-import { API_BASE_URL } from "../api/axiosClient.js";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Calendar, Download, Inbox, Plus, Printer } from "lucide-react";
+import axiosClient from "../api/axiosClient.js";
 import { useAuth } from "../auth/AuthContext.jsx";
-import "./StudentDashboard.css";
 import GucCalendar from "../components/GucCalendar.jsx";
+import { Alert, Button, Dialog, EmptyState, ErrorState, FormField, LoadingState, PageHeader } from "../components/ui";
 import { downloadScheduleCsv, printSchedule } from "../utils/scheduleExport.js";
+import { REQUEST_TYPE_LABELS, SCHEDULE_STATUS_LABELS, formatDateTime, formatTerm } from "./students/studentsShared.js";
+import "./StudentDashboard.css";
 import ExtraHoursActionNotice from "../components/ExtraHoursActionNotice.jsx";
 
-const days = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
-const timeSlots = ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00"];
+const REQUEST_STATUS = {
+    pending: { label: "Waiting for your advisor", badge: "badge-warning" },
+    approved: { label: "Approved", badge: "badge-success" },
+    rejected: { label: "Rejected", badge: "badge-danger" },
+};
+const SESSION_GROUPS = [["lectures", "Lecture"], ["tutorials", "Tutorial"], ["labs", "Lab"]];
+const EMPTY_REQUEST = { courseId: "", type: "capacity", reason: "" };
+
+function requestError(error, fallback) {
+    return error.response?.data?.message || (error.response ? fallback : "We could not reach the server.");
+}
+
+// The calendar and the print and CSV exports all read this shape.
+function toCalendarSession(session, index) {
+    return {
+        id: index,
+        offeringId: session.offeringId,
+        course: session.courseCode,
+        title: session.courseName,
+        type: session.type.charAt(0).toUpperCase() + session.type.slice(1),
+        day: session.day,
+        start: session.startTime,
+        end: session.endTime,
+        location: session.room,
+        isBiweekly: session.isBiweekly,
+        conflict: session.conflict || false,
+    };
+}
+
+function toSwapSession(session) {
+    return { ...session, course: session.courseCode, type: session.type.charAt(0).toUpperCase() + session.type.slice(1) };
+}
+
+function NoSchedule({ isAdvising, hasAdvisor }) {
+    if (!isAdvising) {
+        return <EmptyState icon={Calendar} title="You don't have a schedule yet" description="A coordinator assigns you to a schedule group. Your schedule appears here once that's done." />;
+    }
+    return (
+        <EmptyState
+            icon={Calendar}
+            title="You don't have a schedule yet"
+            description={hasAdvisor
+                ? "Your advisor prepares your schedule. It appears here when it's ready for you to review."
+                : "A coordinator assigns you an advisor, who then prepares your schedule."}
+            action={<Link className="btn btn-outline-primary" to="/student/preferences">Review your preferences</Link>}
+        />
+    );
+}
 
 export default function StudentDashboard() {
-    const { token, user } = useAuth();
-    const [schedule, setSchedule] = useState([]);
-    const [scheduleStatus, setScheduleStatus] = useState(null);
-    const [scheduleTerm, setScheduleTerm] = useState(null);
-    const [myOverrides, setMyOverrides] = useState([]);
-    const [totalCredits, setTotalCredits] = useState(0);
-    const [myCourses, setMyCourses] = useState([]);
-    const [swapOptions, setSwapOptions] = useState([]);
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState(null);
+    const { user } = useAuth();
+    const isAdvising = user.permissionRole === "advising_student";
+    const hasAdvisor = Boolean(user.advisor);
 
-    // Modals state
-    const [showOverrideModal, setShowOverrideModal] = useState(false);
-    const [overrideForm, setOverrideForm] = useState({ courseId: "", academicTermId: "", type: "capacity", reason: "" });
-    const [selectedCourseDetails, setSelectedCourseDetails] = useState(null);
-    const [showSwapModal, setShowSwapModal] = useState(false);
+    const [data, setData] = useState(null);
+    const [loadError, setLoadError] = useState("");
+    const [reloadKey, setReloadKey] = useState(0);
+    const [notice, setNotice] = useState("");
+    const [actionError, setActionError] = useState("");
+    const [downloading, setDownloading] = useState(false);
 
-    const fetchData = async (authToken) => {
-        setLoading(true); setError(null);
-        try {
-            // Fetch Schedule
-            const schedRes = await fetch(`${API_BASE_URL}/schedules/me`, { headers: { Authorization: `Bearer ${authToken}` } });
-            if (schedRes.ok) {
-                const schedData = await schedRes.json();
-                setScheduleStatus(schedData.schedule.status);
-                setScheduleTerm(schedData.schedule.academicTerm);
-                setSchedule(schedData.schedule.sessions.map((session, index) => ({
-                    id: index,
-                    offeringId: session.offeringId,
-                    course: session.courseCode,
-                    title: session.courseName,
-                    type: session.type.charAt(0).toUpperCase() + session.type.slice(1),
-                    day: session.day,
-                    start: session.startTime,
-                    end: session.endTime,
-                    location: session.room,
-                    conflict: session.conflict || false
-                })));
-                if (schedData.schedule.academicTerm) {
-                    const termId = typeof schedData.schedule.academicTerm === 'object' ? schedData.schedule.academicTerm._id : schedData.schedule.academicTerm;
-                    setOverrideForm(prev => ({ ...prev, academicTermId: termId }));
-                }
-            }
+    const [courseDetails, setCourseDetails] = useState(null);
+    const [swapOptions, setSwapOptions] = useState(null);
+    const [loadingSwaps, setLoadingSwaps] = useState(false);
 
-            // Fetch Courses (Req 32)
-            const coursesRes = await fetch(`${API_BASE_URL}/schedules/me/courses`, { headers: { Authorization: `Bearer ${authToken}` } });
-            if (coursesRes.ok) {
-                const coursesData = await coursesRes.json();
-                setTotalCredits(coursesData.totalCreditHours || 0);
-                setMyCourses(coursesData.courses || []);
-                if (coursesData.courses && coursesData.courses.length > 0) {
-                    setOverrideForm(prev => ({ ...prev, courseId: coursesData.courses[0].courseId }));
-                }
-            }
+    const [requestOpen, setRequestOpen] = useState(false);
+    const [requestForm, setRequestForm] = useState(EMPTY_REQUEST);
+    const [requestFailure, setRequestFailure] = useState("");
+    const [showReasonError, setShowReasonError] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
 
-            // Fetch Overrides
-            const overRes = await fetch(`${API_BASE_URL}/overrides/me`, { headers: { Authorization: `Bearer ${authToken}` } });
-            if (overRes.ok) {
-                const overData = await overRes.json();
-                setMyOverrides(overData.overrides || []);
-            }
-        } catch (err) {
-            setError(err.message);
-        } finally {
-            setLoading(false);
-        }
-    };
+    const retry = useCallback(() => setReloadKey((key) => key + 1), []);
 
     useEffect(() => {
-        if (token) fetchData(token);
-    }, [token]);
+        const controller = new AbortController();
+        const { signal } = controller;
 
-    const handleCourseClick = async (offeringId) => {
+        async function load() {
+            setLoadError("");
+            try {
+                // No schedule yet is a normal state, not a failure, so a 404 means "nothing to show".
+                const scheduleResponse = await axiosClient.get("/schedules/me", { signal }).catch((error) => {
+                    if (error.response?.status === 404) return null;
+                    throw error;
+                });
+                const [coursesResponse, requestsResponse] = await Promise.all([
+                    scheduleResponse ? axiosClient.get("/schedules/me/courses", { signal }) : null,
+                    axiosClient.get("/overrides/me", { signal }),
+                ]);
+                setData({
+                    schedule: scheduleResponse?.data.schedule ?? null,
+                    sessions: scheduleResponse?.data.schedule.sessions.map(toCalendarSession) ?? [],
+                    courses: coursesResponse?.data.courses ?? [],
+                    totalCredits: coursesResponse?.data.totalCreditHours ?? 0,
+                    requests: requestsResponse.data.overrides,
+                });
+            } catch (error) {
+                if (!signal.aborted) setLoadError(requestError(error, "We could not load your schedule."));
+            }
+        }
+
+        load();
+        return () => controller.abort();
+    }, [reloadKey]);
+
+    if (!data) {
+        return (
+            <div>
+                <PageHeader title="My schedule" />
+                {loadError ? <ErrorState message={loadError} onRetry={retry} /> : <LoadingState label="Loading your schedule..." />}
+            </div>
+        );
+    }
+
+    const { schedule, sessions, courses, totalCredits, requests } = data;
+    const processed = schedule?.status === "processed" && sessions.length > 0;
+    const conflicts = sessions.filter((session) => session.conflict);
+    const canRequest = isAdvising && hasAdvisor && courses.length > 0;
+    const showRequests = isAdvising || requests.length > 0;
+
+    const description = schedule ? [
+        formatTerm(schedule.academicTerm),
+        SCHEDULE_STATUS_LABELS[schedule.status] ?? schedule.status,
+        `${totalCredits} credit ${totalCredits === 1 ? "hour" : "hours"}`,
+    ].join(" · ") : undefined;
+
+    async function openCourse(offeringId) {
         if (!offeringId) return;
+        setActionError("");
         try {
-            const res = await fetch(`${API_BASE_URL}/schedules/me/courses/${offeringId}`, { headers: { Authorization: `Bearer ${token}` } });
-            if (res.ok) {
-                const data = await res.json();
-                setSelectedCourseDetails(data);
-            }
-        } catch (err) {
-            alert("Failed to load details: " + err.message);
+            const { data: details } = await axiosClient.get(`/schedules/me/courses/${offeringId}`);
+            setCourseDetails(details);
+        } catch (error) {
+            setActionError(requestError(error, "We could not load this course's details."));
         }
-    };
+    }
 
-    const fetchSwapOptions = async () => {
+    async function openSwaps() {
+        setLoadingSwaps(true);
+        setActionError("");
         try {
-            const res = await fetch(`${API_BASE_URL}/schedules/me/swap-options`, { headers: { Authorization: `Bearer ${token}` } });
-            if (res.ok) {
-                const data = await res.json();
-                setSwapOptions(data.options || []);
-                setShowSwapModal(true);
-            } else {
-                const errData = await res.json();
-                alert(errData.message || "Failed to load swap options");
-            }
-        } catch (err) {
-            alert(err.message);
+            const { data: swaps } = await axiosClient.get("/schedules/me/swap-options");
+            setSwapOptions(swaps.options);
+        } catch (error) {
+            setActionError(requestError(error, "We could not load the other groups."));
+        } finally {
+            setLoadingSwaps(false);
         }
-    };
+    }
 
-    const submitOverride = async (e) => {
-        e.preventDefault();
+    async function downloadPdf() {
+        setDownloading(true);
+        setActionError("");
         try {
-            const res = await fetch(`${API_BASE_URL}/overrides`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-                body: JSON.stringify(overrideForm)
-            });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.message || "Failed to submit override");
-            alert("Override submitted successfully!");
-            setShowOverrideModal(false);
-            fetchData(token); // Refresh the list
-        } catch (err) {
-            alert(err.message);
-        }
-    };
-
-    const downloadPdf = async () => {
-        try {
-            const res = await fetch(`${API_BASE_URL}/schedules/me/pdf`, { headers: { Authorization: `Bearer ${token}` } });
-            if (!res.ok) {
-                const data = await res.json().catch(() => ({}));
-                throw new Error(data.message || "Failed to download schedule");
-            }
-            const url = URL.createObjectURL(await res.blob());
+            const { data: blob } = await axiosClient.get("/schedules/me/pdf", { responseType: "blob" });
+            const url = URL.createObjectURL(blob);
             const link = document.createElement("a");
             link.href = url;
             link.download = "my-schedule.pdf";
@@ -145,216 +173,186 @@ export default function StudentDashboard() {
             link.click();
             link.remove();
             URL.revokeObjectURL(url);
-        } catch (err) {
-            alert(err.message);
+        } catch (error) {
+            setActionError(error.response ? "We could not download your schedule." : "We could not reach the server.");
+        } finally {
+            setDownloading(false);
         }
-    };
+    }
 
-    const conflicts = schedule.filter(c => c.conflict);
+    function openRequest() {
+        setNotice("");
+        setRequestFailure("");
+        setShowReasonError(false);
+        setRequestForm({ ...EMPTY_REQUEST, courseId: courses[0].courseId });
+        setRequestOpen(true);
+    }
+
+    async function submitRequest(event) {
+        event.preventDefault();
+        setRequestFailure("");
+        if (!requestForm.reason.trim()) {
+            setShowReasonError(true);
+            return;
+        }
+        setSubmitting(true);
+        try {
+            await axiosClient.post("/overrides", {
+                ...requestForm,
+                reason: requestForm.reason.trim(),
+                academicTermId: schedule.academicTerm?._id ?? schedule.academicTerm,
+            });
+            setRequestOpen(false);
+            setNotice("Request sent. Your advisor can now review it.");
+            retry();
+        } catch (error) {
+            setRequestFailure(requestError(error, "We could not send this request."));
+        } finally {
+            setSubmitting(false);
+        }
+    }
 
     return (
-        <>
-        {user.permissionRole === "advising_student" && <ExtraHoursActionNotice />}
-        <div className="dashboard-grid">
-            <div className="calendar-section card">
-                <div className="section-header">
-                    <h3>Weekly Schedule</h3>
-                    <div className="calendar-actions" style={{ display: 'flex', gap: '10px' }}>
-                        {scheduleStatus === "processed" && schedule.length > 0 && (
-                            <>
-                                <button className="btn btn-outline-primary" onClick={() => printSchedule({ sessions: schedule, student: user, term: scheduleTerm })}>
-                                    <Printer size={16} /> Print
-                                </button>
-                                <button className="btn btn-outline-primary" onClick={downloadPdf}>
-                                    <Download size={16} /> Download PDF
-                                </button>
-                                <button className="btn btn-outline-primary" onClick={() => downloadScheduleCsv({ sessions: schedule, term: scheduleTerm })}>
-                                    <Download size={16} /> Download CSV
-                                </button>
-                            </>
-                        )}
-                        <button className="btn btn-primary" onClick={() => fetchData(token)}>
-                            <CalendarIcon size={16} /> Refresh schedule
-                        </button>
-                    </div>
-                </div>
-
-                {error && <div style={{ color: 'var(--danger)', margin: '10px 0' }}>{error}</div>}
-                {loading && <div style={{ margin: '10px 0' }}>Loading data...</div>}
-
-                <GucCalendar
-                    sessions={schedule}
-                    onSessionClick={handleCourseClick}
-                />
-            </div>
-
-            <div className="action-sidebar">
-                <div className="stats-panel card">
-                    <div className="panel-header">
-                        <h4>Registration Status</h4>
-                    </div>
-                    <div className="panel-content">
-                        <div className="stat-row" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
-                            <span className="muted">Total Credits</span>
-                            <span className="font-medium">{totalCredits}</span>
-                        </div>
-                        <div className="registered-courses-list" style={{ marginBottom: '15px', borderTop: '1px solid var(--border-subtle)', paddingTop: '10px' }}>
-                            <h5 style={{ fontSize: '12px', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '8px' }}>Registered Courses</h5>
-                            {myCourses.length === 0 ? <p className="muted text-sm">No courses registered yet.</p> : null}
-                            {myCourses.map(c => (
-                                <div key={c.courseId} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '4px' }}>
-                                    <span>{c.courseCode}</span>
-                                    <span className="muted">{c.creditHours} cr</span>
-                                </div>
-                            ))}
-                        </div>
-                        <button className="btn btn-outline-primary w-full" onClick={fetchSwapOptions}>
-                            View Swap Options
-                        </button>
-                    </div>
-                </div>
-
-                {conflicts.length > 0 && (
-                    <div className="conflict-panel card border-danger mt-4">
-                        <div className="panel-header warning-header">
-                            <AlertCircle size={18} className="text-danger" />
-                            <h4>Schedule Conflicts</h4>
-                        </div>
-                        <div className="panel-content">
-                            <p className="text-sm muted mb-3">You have overlapping sessions. Please resolve them to finalize registration.</p>
-                            <div className="conflict-list">
-                                {conflicts.map(c => (
-                                    <div key={c.id} className="conflict-item">
-                                        <div className="course-name">{c.course} ({c.type})</div>
-                                        <div className="course-time">{c.day.substring(0, 3)} {c.start}-{c.end}</div>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                <div className="stats-panel card mt-4">
-                    <div className="panel-header">
-                        <h4>My Overrides</h4>
-                        <button className="btn btn-sm btn-primary" onClick={() => setShowOverrideModal(true)}>+ Request</button>
-                    </div>
-                    <div className="panel-content">
-                        {myOverrides.length === 0 ? <p className="muted text-sm">No pending overrides.</p> : null}
-                        {myOverrides.map(ovr => (
-                            <div key={ovr._id} className="override-item" style={{ marginBottom: '10px', paddingBottom: '10px', borderBottom: '1px solid var(--border-subtle)' }}>
-                                <div className="override-title" style={{ fontWeight: 500 }}>{ovr.course?.canonicalCode}</div>
-                                <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{ovr.type} override</div>
-                                <span className={`badge ${ovr.status === 'approved' ? 'badge-success' : ovr.status === 'rejected' ? 'badge-danger' : 'badge-warning'}`}>
-                                    {ovr.status}
-                                </span>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            </div>
-
-            {/* Course Details Modal (Req 33) */}
-            {selectedCourseDetails && (
-                <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'var(--overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-                    <div className="card" style={{ width: '450px', backgroundColor: 'var(--bg-surface)', padding: '20px' }}>
-                        <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '15px' }}>
-                            <h3>{selectedCourseDetails.course?.courseCode} - {selectedCourseDetails.course?.courseName}</h3>
-                            <button onClick={() => setSelectedCourseDetails(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={20} /></button>
-                        </div>
-                        <p><strong>Credits:</strong> {selectedCourseDetails.course?.creditHours}</p>
-
-                        <div style={{ marginTop: '15px' }}>
-                            {selectedCourseDetails.lectures?.map((lecture, i) => (
-                                <div key={`lec-${i}`} style={{ marginBottom: '10px' }}>
-                                    <strong>Lecture:</strong> {lecture.day} {lecture.startTime}-{lecture.endTime} in {lecture.room} {lecture.isBiweekly ? '(Bi-weekly)' : ''}
-                                </div>
-                            ))}
-                            {selectedCourseDetails.tutorials?.map((tutorial, i) => (
-                                <div key={`tut-${i}`} style={{ marginBottom: '10px' }}>
-                                    <strong>Tutorial:</strong> {tutorial.day} {tutorial.startTime}-{tutorial.endTime} in {tutorial.room} {tutorial.isBiweekly ? '(Bi-weekly)' : ''}
-                                </div>
-                            ))}
-                            {selectedCourseDetails.labs?.map((lab, i) => (
-                                <div key={`lab-${i}`} style={{ marginBottom: '10px' }}>
-                                    <strong>Lab:</strong> {lab.day} {lab.startTime}-{lab.endTime} in {lab.room} {lab.isBiweekly ? '(Bi-weekly)' : ''}
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                </div>
+        <div>
+            <PageHeader
+                title="My schedule"
+                description={description}
+                actions={processed && <>
+                    <Button icon={Printer} onClick={() => { if (!printSchedule({ sessions, student: user, term: schedule.academicTerm })) setActionError("Your browser blocked the print window. Allow pop-ups for this site, then try again."); }}>Print</Button>
+                    <Button icon={Download} loading={downloading} onClick={downloadPdf}>PDF</Button>
+                    <Button icon={Download} onClick={() => downloadScheduleCsv({ sessions, term: schedule.academicTerm })}>CSV</Button>
+                </>}
+            />
+            {notice && <Alert tone="success" onDismiss={() => setNotice("")}>{notice}</Alert>}
+            {isAdvising && <ExtraHoursActionNotice />}
+            {actionError && <Alert tone="error" onDismiss={() => setActionError("")}>{actionError}</Alert>}
+            {conflicts.length > 0 && (
+                <Alert tone="warning">
+                    These sessions overlap: {conflicts.map((session) => `${session.course} ${session.type.toLowerCase()} (${session.day.slice(0, 3)} ${session.start}–${session.end})`).join(", ")}. Ask your advisor or coordinator to fix this.
+                </Alert>
             )}
 
-            {/* Override Request Modal */}
-            {showOverrideModal && (
-                <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'var(--overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-                    <div className="card" style={{ width: '400px', backgroundColor: 'var(--bg-surface)' }}>
-                        <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between' }}>
-                            <h3>Request Override</h3>
-                            <button onClick={() => setShowOverrideModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={20} /></button>
-                        </div>
-                        <form onSubmit={submitOverride} style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                            <div>
-                                <label style={{ display: 'block', marginBottom: '5px' }}>Course</label>
-                                <select className="form-control" value={overrideForm.courseId} onChange={e => setOverrideForm({ ...overrideForm, courseId: e.target.value })} style={{ width: '100%', padding: '8px', border: '1px solid var(--border-strong)', borderRadius: '4px' }}>
-                                    {myCourses.map(course => (
-                                        <option key={course.courseId} value={course.courseId}>
-                                            {course.courseCode} - {course.courseName}
-                                        </option>
+            <div className="my-schedule">
+                <section className="card my-schedule-card" aria-labelledby="my-week-heading">
+                    <h2 id="my-week-heading">Weekly schedule</h2>
+                    {schedule
+                        ? <GucCalendar sessions={sessions} onSessionClick={openCourse} />
+                        : <NoSchedule isAdvising={isAdvising} hasAdvisor={hasAdvisor} />}
+                </section>
+
+                <div className="my-schedule-columns">
+                    {schedule && (
+                        <section className="card my-schedule-card" aria-labelledby="my-courses-heading">
+                            <div className="my-schedule-card-head">
+                                <h2 id="my-courses-heading">My courses</h2>
+                                {!isAdvising && <Button className="btn-sm" loading={loadingSwaps} onClick={openSwaps}>See other groups</Button>}
+                            </div>
+                            {courses.length === 0 ? <p className="muted">No courses in this schedule yet.</p> : (
+                                <ul className="my-schedule-courses">
+                                    {courses.map((course) => (
+                                        <li key={course.courseId}>
+                                            <button type="button" onClick={() => openCourse(course.offeringId)}>
+                                                <strong>{course.courseCode}</strong> {course.courseName}
+                                            </button>
+                                            <small>{course.creditHours} {course.creditHours === 1 ? "credit" : "credits"}</small>
+                                        </li>
                                     ))}
-                                </select>
-                            </div>
-                            {/* Academic Term ID is securely managed in the background, no need to show it here. */}
-                            <div>
-                                <label style={{ display: 'block', marginBottom: '5px' }}>Override Type</label>
-                                <select className="form-control" value={overrideForm.type} onChange={e => setOverrideForm({ ...overrideForm, type: e.target.value })} style={{ width: '100%', padding: '8px', border: '1px solid var(--border-strong)', borderRadius: '4px' }}>
-                                    <option value="capacity">Capacity</option>
-                                    <option value="prerequisite">Prerequisite</option>
-                                    <option value="time_conflict">Time Conflict</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label style={{ display: 'block', marginBottom: '5px' }}>Reason / Justification</label>
-                                <textarea required className="form-control" rows={3} value={overrideForm.reason} onChange={e => setOverrideForm({ ...overrideForm, reason: e.target.value })} placeholder="Why do you need this?" style={{ width: '100%', padding: '8px', border: '1px solid var(--border-strong)', borderRadius: '4px' }} />
-                            </div>
-                            <button type="submit" className="btn btn-primary w-full">Submit Request</button>
-                        </form>
-                    </div>
-                </div>
-            )}
-
-            {/* Swap Options Modal (Req 34) */}
-            {showSwapModal && (
-                <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'var(--overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
-                    <div className="card" style={{ width: '600px', maxHeight: '80vh', overflowY: 'auto', backgroundColor: 'var(--bg-surface)' }}>
-                        <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', padding: '20px', borderBottom: '1px solid var(--border-subtle)' }}>
-                            <h3>Eligible Swap Groups</h3>
-                            <button onClick={() => setShowSwapModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={20} /></button>
-                        </div>
-                        <div style={{ padding: '20px' }}>
-                            {swapOptions.length === 0 ? (
-                                <p>No eligible groups available for swap.</p>
-                            ) : (
-                                swapOptions.map(option => (
-                                    <div key={option.scheduleGroupId} style={{ border: '1px solid var(--border-strong)', borderRadius: '8px', padding: '15px', marginBottom: '15px' }}>
-                                        <h4>Group {option.groupNumber} ({option.major} - Sem {option.semester})</h4>
-                                        <p className="text-sm muted">ID: {option.scheduleGroupId}</p>
-                                        <div style={{ marginTop: '10px' }}>
-                                            {option.sessions.map((sess, idx) => (
-                                                <div key={idx} style={{ fontSize: '12px', padding: '5px 0', borderBottom: '1px solid var(--border-subtle)' }}>
-                                                    <strong>{sess.courseCode}</strong> ({sess.type}): {sess.day} {sess.startTime}-{sess.endTime}
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </div>
-                                ))
+                                </ul>
                             )}
-                        </div>
-                    </div>
+                        </section>
+                    )}
+
+                    {showRequests && (
+                        <section className="card my-schedule-card" aria-labelledby="my-requests-heading">
+                            <div className="my-schedule-card-head">
+                                <h2 id="my-requests-heading">Override requests</h2>
+                                {canRequest && <Button className="btn-sm" variant="outline" icon={Plus} onClick={openRequest}>New request</Button>}
+                            </div>
+                            {isAdvising && !hasAdvisor && <p className="muted">You can send requests once a coordinator assigns you an advisor.</p>}
+                            {isAdvising && hasAdvisor && courses.length === 0 && <p className="muted">You can send requests once you have courses in your schedule.</p>}
+                            {requests.length === 0 ? (
+                                canRequest && <EmptyState icon={Inbox} title="No requests yet" description="Ask your advisor for an exception on one of your courses." />
+                            ) : (
+                                <ul className="my-schedule-requests">
+                                    {requests.map((request) => {
+                                        const status = REQUEST_STATUS[request.status];
+                                        return (
+                                            <li key={request._id}>
+                                                <div>
+                                                    <strong>{request.course?.canonicalCode ?? "Course unavailable"}</strong> · {REQUEST_TYPE_LABELS[request.type] ?? request.type}
+                                                    <small>Sent {formatDateTime(request.createdAt)}</small>
+                                                </div>
+                                                <span className={`badge ${status?.badge ?? ""}`}>{status?.label ?? request.status}</span>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            )}
+                        </section>
+                    )}
                 </div>
+            </div>
+
+            {courseDetails && (
+                <Dialog open onClose={() => setCourseDetails(null)} title={`${courseDetails.course.courseCode} · ${courseDetails.course.courseName}`}>
+                    <dl className="my-schedule-details">
+                        <div><dt>Credits</dt><dd>{courseDetails.course.creditHours}</dd></div>
+                        {SESSION_GROUPS.flatMap(([key, label]) => (courseDetails[key] ?? []).map((session, index) => (
+                            <div key={`${key}-${index}`}>
+                                <dt>{label}</dt>
+                                <dd>{session.day} {session.startTime}–{session.endTime} in {session.room}{session.isBiweekly ? " (every two weeks)" : ""}</dd>
+                            </div>
+                        )))}
+                    </dl>
+                </Dialog>
             )}
 
+            {requestOpen && (
+                <Dialog
+                    open
+                    onClose={() => setRequestOpen(false)}
+                    title="New override request"
+                    busy={submitting}
+                    footer={<>
+                        <Button onClick={() => setRequestOpen(false)} disabled={submitting}>Cancel</Button>
+                        <Button variant="primary" type="submit" form="override-request-form" loading={submitting}>Send to advisor</Button>
+                    </>}
+                >
+                    <form id="override-request-form" className="my-schedule-form" noValidate onSubmit={submitRequest}>
+                        {requestFailure && <Alert tone="error">{requestFailure}</Alert>}
+                        <FormField label="Course" required>
+                            <select value={requestForm.courseId} onChange={(event) => setRequestForm((current) => ({ ...current, courseId: event.target.value }))}>
+                                {courses.map((course) => <option key={course.courseId} value={course.courseId}>{course.courseCode} · {course.courseName}</option>)}
+                            </select>
+                        </FormField>
+                        <FormField label="Type of exception" required>
+                            <select value={requestForm.type} onChange={(event) => setRequestForm((current) => ({ ...current, type: event.target.value }))}>
+                                {Object.entries(REQUEST_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                            </select>
+                        </FormField>
+                        <FormField label="Reason" required description="Your advisor reads this when deciding." error={showReasonError && !requestForm.reason.trim() ? "Enter a reason." : undefined}>
+                            <textarea data-autofocus rows={3} value={requestForm.reason} onChange={(event) => setRequestForm((current) => ({ ...current, reason: event.target.value }))} />
+                        </FormField>
+                    </form>
+                </Dialog>
+            )}
+
+            {swapOptions && (
+                <Dialog open onClose={() => setSwapOptions(null)} title="Other groups with your courses" size="lg">
+                    {swapOptions.length === 0 ? (
+                        <EmptyState title="No other groups" description="No other group this term has exactly the same courses as your schedule." />
+                    ) : (
+                        <div className="my-schedule-swaps">
+                            {swapOptions.map((option) => (
+                                <section key={option.scheduleGroupId} aria-label={`Group ${option.groupNumber}`}>
+                                    <h3>Group {option.groupNumber}</h3>
+                                    <GucCalendar sessions={option.sessions.map(toSwapSession)} />
+                                </section>
+                            ))}
+                        </div>
+                    )}
+                </Dialog>
+            )}
         </div>
-        </>
     );
 }

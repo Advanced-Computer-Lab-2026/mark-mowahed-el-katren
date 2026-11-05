@@ -31,12 +31,12 @@ export default function GucCalendar({ sessions, onSessionClick }) {
 
     return (
         <div className="guc-calendar-container">
-            <table className="guc-calendar">
+            <table className="guc-calendar" aria-label="Weekly schedule">
                 <thead>
                     <tr>
-                        <th className="day-col-header"></th>
+                        <th className="day-col-header" scope="col"><span className="sr-only">Day</span></th>
                         {PERIODS.map(period => (
-                            <th key={period}>{period}</th>
+                            <th key={period} scope="col">{period}</th>
                         ))}
                     </tr>
                 </thead>
@@ -48,7 +48,7 @@ export default function GucCalendar({ sessions, onSessionClick }) {
 
                         return (
                             <tr key={day}>
-                                <td className="day-name">{day}</td>
+                                <th className="day-name" scope="row">{day}</th>
                                 {isDayFree ? (
                                     <td colSpan={5} className="free-cell free-day">
                                         <div className="free-content">Free</div>
@@ -70,9 +70,17 @@ export default function GucCalendar({ sessions, onSessionClick }) {
                                                         return (
                                                             <div 
                                                                 key={sIndex} 
-                                                                className={`guc-session-block ${isConflict ? 'has-conflict' : ''}`}
+                                                                className={`guc-session-block ${isConflict ? 'has-conflict' : ''} ${onSessionClick ? 'is-clickable' : ''}`}
                                                                 onClick={() => onSessionClick && onSessionClick(session.offeringId)}
-                                                                style={{ cursor: onSessionClick ? 'pointer' : 'default' }}
+                                                                onKeyDown={onSessionClick ? (event) => {
+                                                                    if (event.key === "Enter" || event.key === " ") {
+                                                                        event.preventDefault();
+                                                                        onSessionClick(session.offeringId);
+                                                                    }
+                                                                } : undefined}
+                                                                role={onSessionClick ? "button" : undefined}
+                                                                tabIndex={onSessionClick ? 0 : undefined}
+                                                                aria-label={onSessionClick ? `${code} ${type}, ${day}, room ${room}. Open course details` : undefined}
                                                             >
                                                                 <div className="guc-session-group">{group}</div>
                                                                 <div className="guc-session-room">{room}</div>
@@ -80,6 +88,7 @@ export default function GucCalendar({ sessions, onSessionClick }) {
                                                                     <strong>{code}</strong><br/>
                                                                     <span>{type}</span>
                                                                     {session.isBiweekly && <div className="guc-session-biweekly">Bi-weekly</div>}
+                                                                    {isConflict && <div className="guc-session-clash">Clash</div>}
                                                                 </div>
                                                             </div>
                                                         );

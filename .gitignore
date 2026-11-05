@@ -142,9 +142,20 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
 
-# Local tests stay untracked until the user explicitly changes this preference.
+# Local requirements workbook and exports
+/requirements.xlsx
+/functional-requirements.csv
+/non-functional-requirements.csv
+/curriculum.csv
+/evaluation-db.csv
+
+
+# Generated Python artifacts and Excel owner files
+__pycache__/
+*.py[cod]
+~$*.xlsx
+
+# Local tests and design resources remain untracked by user preference.
+# Design instructions already tracked by main remain tracked.
 /server/test/
-
-# Local design resources.
 /design/
-

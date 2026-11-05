@@ -1,14 +1,15 @@
 .guc-calendar-container {
     width: 100%;
     overflow-x: auto;
-    background: var(--bg-surface);
+    background: var(--bg-elevated);
     border-radius: var(--radius-md);
 }
 
 .guc-calendar {
     width: 100%;
     border-collapse: collapse;
-    min-width: 900px;
+    table-layout: fixed;
+    min-width: 620px;
     font-size: 0.85rem;
     color: var(--text-primary);
 }
@@ -21,32 +22,34 @@
 }
 
 .guc-calendar th {
-    background: var(--bg-elevated);
-    padding: 1rem 0.5rem;
+    background: var(--bg-surface);
+    padding: 0.5rem 0.25rem;
     font-weight: 500;
     color: var(--text-secondary);
 }
 
 .day-col-header {
-    width: 80px;
+    width: 92px;
 }
 
-.day-name {
+.guc-calendar th.day-name {
+    color: var(--text-primary);
+    background: transparent;
     font-weight: 600;
-    padding: 1rem 0.5rem;
+    padding: 0.5rem 0.25rem;
 }
 
 .free-cell {
-    background-color: var(--accent-soft);
+    background-color: var(--bg-surface);
     height: 70px;
 }
 
 .free-day {
-    background-color: var(--accent-soft);
+    background-color: var(--bg-surface);
 }
 
 .free-content {
-    font-weight: 600;
+    font-weight: 400;
     color: var(--text-secondary);
 }
 
@@ -65,7 +68,12 @@
 .guc-session-block {
     display: flex;
     flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
     min-height: 70px;
+    padding: 0.25rem;
+    overflow-wrap: anywhere;
     border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -79,35 +87,24 @@
 
 .guc-session-block.has-conflict {
     border: 2px dashed var(--danger);
-    background: var(--danger-soft);
+    background: color-mix(in srgb, var(--danger) 10%, var(--bg-elevated));
 }
+
+.guc-session-course {
+    order: -1;
+    line-height: 1.25;
+}
+
+.guc-session-course br { display: none; }
+.guc-session-course strong { display: block; }
+
+.guc-session-group:empty { display: none; }
 
 .guc-session-group,
-.guc-session-room,
-.guc-session-course {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    padding: 0.25rem;
-    border-right: 1px solid var(--border-subtle);
-}
-
-.guc-session-course {
-    border-right: none;
-    flex: 1;
-}
-
-.guc-session-group {
-    width: 60px;
-    color: var(--text-secondary);
-    font-size: 0.8rem;
-}
-
 .guc-session-room {
-    width: 60px;
     color: var(--text-secondary);
     font-size: 0.8rem;
+    line-height: 1.25;
 }
 
 .guc-session-course strong {
@@ -119,6 +116,9 @@
     font-size: 0.8rem;
     color: var(--text-secondary);
 }
+
+.guc-session-block.is-clickable { cursor: pointer; }
+.guc-session-clash { color: var(--danger); font-size: var(--text-xs); font-weight: 600; }
 
 .guc-session-biweekly {
     font-size: 0.75rem;

@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "./AuthContext.jsx";
-import { getRoleHome } from "./roleHome.js";
+import { getPathAfterLogin } from "./roleHome.js";
+import { NoAccessPage } from "../pages/RouteStatusPages.jsx";
 
 function LoadingScreen() {
     return (
@@ -8,20 +9,20 @@ function LoadingScreen() {
             <div className="loading-mark">GUC</div>
             <div>
                 <strong>Preparing your workspace</strong>
-                <span>Verifying your secure session…</span>
+                <span>Checking your session...</span>
             </div>
         </div>
     );
 }
 
 export function ProtectedRoute({ allowedRoles }) {
-    const { user, loading } = useAuth();
+    const { user, loading, signedOutOnPurpose } = useAuth();
     const location = useLocation();
 
     if (loading) return <LoadingScreen />;
-    if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    if (!user) return <Navigate to="/login" replace state={signedOutOnPurpose ? undefined : { from: `${location.pathname}${location.search}` }} />;
     if (allowedRoles && !allowedRoles.includes(user.permissionRole)) {
-        return <Navigate to="/profile" replace />;
+        return <NoAccessPage />;
     }
 
     return <Outlet />;
@@ -32,6 +33,6 @@ export function PublicOnlyRoute() {
     const location = useLocation();
 
     if (loading) return <LoadingScreen />;
-    if (user) return <Navigate to={location.state?.from || getRoleHome(user.permissionRole)} replace />;
+    if (user) return <Navigate to={getPathAfterLogin(user.permissionRole, location.state?.from)} replace />;
     return <Outlet />;
 }

@@ -1,241 +1,177 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { CheckCircle2, XCircle, Clock, AlertCircle, Bell, ExternalLink } from "lucide-react";
-import { API_BASE_URL } from "../api/axiosClient.js";
-import { useAuth } from "../auth/AuthContext.jsx";
+import { CheckCircle2, ExternalLink, Inbox, XCircle } from "lucide-react";
+import axiosClient from "../api/axiosClient.js";
+import { Alert, Button, EmptyState, ErrorState, LoadingState, PageHeader, useConfirm } from "../components/ui";
+import { REQUEST_TYPE_LABELS, formatDateTime } from "./students/studentsShared.js";
 import "./AdvisorDashboard.css";
 
+const STATUS_BADGES = { approved: "badge-success", rejected: "badge-danger" };
+const STATUS_LABELS = { approved: "Approved", rejected: "Rejected" };
+
+function requestLabel(request) {
+    return `${request.course?.canonicalCode ?? "this course"} for ${request.student?.fullName ?? "this student"}`;
+}
+
+function StudentLink({ student }) {
+    if (!student) return <span className="muted">Student unavailable</span>;
+    return <Link className="advisor-home-student" to={`/advisor/students/${student._id}`}>{student.fullName}</Link>;
+}
+
 export default function AdvisorDashboard() {
-    const { token } = useAuth();
-    const [overrides, setOverrides] = useState([]);
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState(null);
+    const confirm = useConfirm();
+    const [requests, setRequests] = useState(null);
     const [notifications, setNotifications] = useState([]);
-    const [notificationsLoading, setNotificationsLoading] = useState(false);
-
-    const fetchOverrides = async (authToken) => {
-        setLoading(true); setError(null);
-        try {
-            const res = await fetch(`${API_BASE_URL}/overrides/advisor`, {
-                headers: { Authorization: `Bearer ${authToken}` }
-            });
-            if (!res.ok) throw new Error("Failed to fetch overrides. Check token.");
-            const data = await res.json();
-            setOverrides(data.overrides || []);
-        } catch (err) {
-            setError(err.message);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const fetchNotifications = async (authToken) => {
-        setNotificationsLoading(true);
-        try {
-            const res = await fetch(`${API_BASE_URL}/notifications?limit=5`, {
-                headers: { Authorization: `Bearer ${authToken}` }
-            });
-            if (res.ok) {
-                const data = await res.json();
-                setNotifications(data.notifications || []);
-            }
-        } catch {
-            // Notifications optional on dashboard
-        } finally {
-            setNotificationsLoading(false);
-        }
-    };
+    const [loadError, setLoadError] = useState("");
+    const [reloadKey, setReloadKey] = useState(0);
+    const [savingId, setSavingId] = useState("");
+    const [result, setResult] = useState(null);
+    const reload = useCallback(() => setReloadKey((key) => key + 1), []);
 
     useEffect(() => {
-        if (token) {
-            fetchOverrides(token);
-            fetchNotifications(token);
-        }
-    }, [token]);
-
-    const handleAction = async (id, action) => {
-        try {
-            const res = await fetch(`${API_BASE_URL}/overrides/${id}/resolve`, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-                body: JSON.stringify({ action: action === "approved" ? "approve" : "reject" })
+        const controller = new AbortController();
+        setLoadError("");
+        axiosClient.get("/overrides/advisor", { signal: controller.signal })
+            .then(({ data }) => setRequests(data.overrides))
+            .catch((error) => {
+                if (controller.signal.aborted) return;
+                setLoadError(error.response?.data?.message || (error.response ? "We could not load your requests." : "We could not reach the server."));
             });
-            if (!res.ok) throw new Error("Failed to update override.");
-            
-            // Optimistic update
-            setOverrides(prev => prev.map(o => o._id === id ? { ...o, status: action } : o));
-        } catch (err) {
-            alert(err.message);
-        }
-    };
+        // Requests are the page's job, so failing to load these only hides them.
+        axiosClient.get("/notifications", { params: { limit: 5 }, signal: controller.signal })
+            .then(({ data }) => setNotifications(data.notifications))
+            .catch(() => {});
+        return () => controller.abort();
+    }, [reloadKey]);
 
-    const pendingOverrides = overrides.filter(o => o.status === "pending");
-    const resolvedOverrides = overrides.filter(o => o.status !== "pending");
+    async function resolve(request, action) {
+        setSavingId(request._id);
+        setResult(null);
+        try {
+            const { data } = await axiosClient.put(`/overrides/${request._id}/resolve`, { action });
+            setRequests((current) => current.map((item) => (item._id === request._id ? { ...item, status: data.override.status, updatedAt: data.override.updatedAt } : item)));
+            setResult({ tone: "success", text: `${action === "approve" ? "Approved" : "Rejected"} ${requestLabel(request)}.` });
+        } catch (error) {
+            setResult({ tone: "error", text: error.response?.data?.message || (error.response ? "We could not update this request." : "We could not reach the server.") });
+            // Someone or something else may have changed it, so show what is true now.
+            if (error.response?.status === 409) reload();
+        } finally {
+            setSavingId("");
+        }
+    }
+
+    async function reject(request) {
+        const confirmed = await confirm({
+            title: `Reject ${requestLabel(request)}?`,
+            message: "The student will see this request as rejected. This can't be changed afterwards.",
+            confirmLabel: "Reject request",
+            danger: true,
+        });
+        if (confirmed) resolve(request, "reject");
+    }
+
+    const pending = requests?.filter((request) => request.status === "pending") ?? [];
+    const resolved = requests?.filter((request) => request.status !== "pending") ?? [];
 
     return (
-        <div className="advisor-dashboard">
-            <div className="page-header">
-                <div>
-                    <h2>Advisor Dashboard</h2>
-                    <p className="muted">Review and manage student override requests</p>
-                </div>
-                <div className="header-stats" style={{display: 'flex', gap: '15px', alignItems: 'center'}}>
-                    <a href="/staff/student-schedules" className="btn btn-outline-primary">View Student Schedules</a>
-                    <button className="btn btn-primary" onClick={() => fetchOverrides(token)}>Refresh requests</button>
-                    
-                    <div className="stat-card" style={{marginLeft: '20px'}}>
-                        <span className="stat-value text-warning">{pendingOverrides.length}</span>
-                        <span className="stat-label">Pending</span>
-                    </div>
-                    <div className="stat-card">
-                        <span className="stat-value text-success">{resolvedOverrides.length}</span>
-                        <span className="stat-label">Resolved</span>
-                    </div>
-                </div>
-            </div>
+        <div className="advisor-home">
+            <PageHeader title="Dashboard" />
+            {result && <Alert tone={result.tone} onDismiss={() => setResult(null)}>{result.text}</Alert>}
 
-            {error && <div style={{color: 'var(--danger)', margin: '10px 0'}}>{error}</div>}
-            {loading && <div style={{margin: '10px 0'}}>Loading overrides...</div>}
-
-            <div className="dashboard-content">
-                {notifications.length > 0 && (
-                    <div className="card" style={{ marginBottom: "var(--space-6)" }}>
-                        <div className="card-header border-bottom" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                                <Bell size={18} className="text-warning" />
-                                <h3 style={{ margin: 0 }}>Advising Notifications</h3>
-                            </div>
-                            <Link to="/notifications" className="btn btn-sm btn-outline-primary" style={{ textDecoration: "none" }}>
-                                View all notifications →
-                            </Link>
-                        </div>
-                        <div className="override-list">
-                            {notifications.map((item) => (
-                                <div key={item._id} className="override-card" style={{ display: "grid", gap: "8px" }}>
-                                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
-                                        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                                            <span className="badge badge-accent">
-                                                {item.type ? item.type.replaceAll("_", " ").toUpperCase() : "UPDATE"}
-                                            </span>
-                                            {item.senderName && (
-                                                <span className="badge" title={item.senderEmail}>
-                                                    From: {item.senderName} ({item.senderEmail})
-                                                </span>
-                                            )}
+            {loadError ? (
+                <ErrorState message={loadError} onRetry={reload} />
+            ) : !requests ? (
+                <LoadingState label="Loading your requests..." />
+            ) : (
+                <div className="advisor-home-sections">
+                    <section className="card advisor-home-card" aria-labelledby="advisor-pending-heading">
+                        <h2 id="advisor-pending-heading">Waiting for your decision ({pending.length})</h2>
+                        {pending.length === 0 ? (
+                            <EmptyState icon={CheckCircle2} title="You're all caught up" description="New override requests from your students appear here." />
+                        ) : (
+                            <ul className="advisor-home-requests">
+                                {pending.map((request) => (
+                                    <li key={request._id}>
+                                        <div className="advisor-home-request-head">
+                                            <div>
+                                                <StudentLink student={request.student} />
+                                                <small>{[request.student?.studentId, request.student?.email].filter(Boolean).join(" · ")}</small>
+                                            </div>
+                                            <small>{formatDateTime(request.createdAt)}</small>
                                         </div>
-                                        <span className="request-date">
-                                            <Clock size={14} /> {new Date(item.createdAt).toLocaleString()}
-                                        </span>
-                                    </div>
-                                    <h4 style={{ margin: "4px 0 0 0", fontSize: "var(--text-base)" }}>{item.title}</h4>
-                                    <p style={{ margin: 0, color: "var(--text-secondary)", whiteSpace: "pre-line" }}>{item.message}</p>
-                                    {item.emailPreviewUrl && (
-                                        <div style={{ marginTop: "6px", display: "flex", alignItems: "center", gap: "10px" }}>
-                                            <a
-                                                href={item.emailPreviewUrl}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="btn btn-sm btn-outline-primary"
-                                                style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "6px" }}
-                                            >
-                                                <ExternalLink size={14} /> View Email ↗
-                                            </a>
-                                            <span className="muted" style={{ fontSize: "12px" }}>Captured in test inbox</span>
+                                        <p className="advisor-home-course">
+                                            <strong>{request.course ? `${request.course.canonicalCode} · ${request.course.title}` : "Course unavailable"}</strong>
+                                            <span className="badge badge-warning">{REQUEST_TYPE_LABELS[request.type] ?? request.type}</span>
+                                        </p>
+                                        <p className="advisor-home-reason">{request.reason}</p>
+                                        <div className="advisor-home-actions">
+                                            <Button className="btn-outline-danger" icon={XCircle} disabled={Boolean(savingId)} onClick={() => reject(request)} aria-label={`Reject ${requestLabel(request)}`}>Reject</Button>
+                                            <Button variant="primary" icon={CheckCircle2} loading={savingId === request._id} disabled={Boolean(savingId)} onClick={() => resolve(request, "approve")} aria-label={`Approve ${requestLabel(request)}`}>Approve</Button>
                                         </div>
-                                    )}
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                )}
-
-                <div className="card">
-                    <div className="card-header border-bottom">
-                        <h3>Pending Requests</h3>
-                    </div>
-                    
-                    {pendingOverrides.length === 0 ? (
-                        <div className="state">
-                            <CheckCircle2 size={32} className="text-success mb-3" />
-                            <p>All caught up! No pending requests.</p>
-                        </div>
-                    ) : (
-                        <div className="override-list">
-                            {pendingOverrides.map(req => (
-                                <div key={req._id} className="override-card">
-                                    <div className="override-header">
-                                        <div className="student-info">
-                                            <span className="student-name">{req.student?.name || "Unknown Student"}</span>
-                                            <span className="badge">{req.student?.email || ""}</span>
-                                        </div>
-                                        <span className="request-date">
-                                            <Clock size={14} /> {new Date(req.createdAt).toLocaleDateString()}
-                                        </span>
-                                    </div>
-                                    
-                                    <div className="override-body">
-                                        <div className="course-badge">
-                                            <strong>{req.course?.canonicalCode || "Course"}</strong>
-                                            <span>•</span>
-                                            <span className="text-warning">{req.type}</span>
-                                        </div>
-                                        <p className="request-reason">"{req.reason}"</p>
-                                    </div>
-                                    
-                                    <div className="override-actions">
-                                        <button 
-                                            className="btn btn-outline-danger"
-                                            onClick={() => handleAction(req._id, "rejected")}
-                                        >
-                                            <XCircle size={16} /> Reject
-                                        </button>
-                                        <button 
-                                            className="btn btn-primary"
-                                            onClick={() => handleAction(req._id, "approved")}
-                                        >
-                                            <CheckCircle2 size={16} /> Approve
-                                        </button>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </div>
-
-                {resolvedOverrides.length > 0 && (
-                    <div className="card mt-6">
-                        <div className="card-header border-bottom">
-                            <h3>Recently Resolved</h3>
-                        </div>
-                        <table className="table">
-                            <thead>
-                                <tr>
-                                    <th>Student</th>
-                                    <th>Course</th>
-                                    <th>Type</th>
-                                    <th>Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {resolvedOverrides.map(req => (
-                                    <tr key={req._id}>
-                                        <td>
-                                            <div className="font-medium">{req.student?.name}</div>
-                                        </td>
-                                        <td>{req.course?.canonicalCode}</td>
-                                        <td>{req.type}</td>
-                                        <td>
-                                            <span className={`badge ${req.status === 'approved' ? 'badge-success' : 'badge-danger'}`}>
-                                                {req.status.charAt(0).toUpperCase() + req.status.slice(1)}
-                                            </span>
-                                        </td>
-                                    </tr>
+                                    </li>
                                 ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
-            </div>
+                            </ul>
+                        )}
+                    </section>
+
+                    {notifications.length > 0 && (
+                        <section className="card advisor-home-card" aria-labelledby="advisor-notifications-heading">
+                            <div className="advisor-home-card-head">
+                                <h2 id="advisor-notifications-heading">Recent notifications</h2>
+                                <Link to="/notifications">View all</Link>
+                            </div>
+                            <ul className="advisor-home-notifications">
+                                {notifications.map((item) => (
+                                    <li key={item._id}>
+                                        <div className="advisor-home-request-head">
+                                            <strong>{item.title}</strong>
+                                            <small>{formatDateTime(item.createdAt)}</small>
+                                        </div>
+                                        <p>{item.message}</p>
+                                        {item.emailPreviewUrl && (
+                                            <a className="advisor-home-email" href={item.emailPreviewUrl} target="_blank" rel="noopener noreferrer">
+                                                View the email <ExternalLink size={13} aria-hidden="true" />
+                                            </a>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    )}
+
+                    <section className="card advisor-home-card" aria-labelledby="advisor-resolved-heading">
+                        <h2 id="advisor-resolved-heading">Decided requests</h2>
+                        {resolved.length === 0 ? (
+                            <EmptyState icon={Inbox} title="No decisions yet" description="Requests you approve or reject are listed here." />
+                        ) : (
+                            <div className="advisor-home-table-wrap">
+                                <table className="table advisor-home-table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Student</th>
+                                            <th scope="col">Course</th>
+                                            <th scope="col">Type</th>
+                                            <th scope="col">Decision</th>
+                                            <th scope="col">Decided</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {resolved.map((request) => (
+                                            <tr key={request._id}>
+                                                <td><StudentLink student={request.student} /></td>
+                                                <td>{request.course?.canonicalCode ?? "Course unavailable"}</td>
+                                                <td>{REQUEST_TYPE_LABELS[request.type] ?? request.type}</td>
+                                                <td><span className={`badge ${STATUS_BADGES[request.status] ?? ""}`}>{STATUS_LABELS[request.status] ?? request.status}</span></td>
+                                                <td>{formatDateTime(request.updatedAt)}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </section>
+                </div>
+            )}
         </div>
     );
 }

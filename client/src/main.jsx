@@ -5,6 +5,7 @@ import App from "./App.jsx";
 import { AuthProvider } from "./auth/AuthContext.jsx";
 import { ThemeProvider } from "./theme/ThemeContext.jsx";
 import "./index.css";
+import "./theme/Theme.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
     <React.StrictMode>

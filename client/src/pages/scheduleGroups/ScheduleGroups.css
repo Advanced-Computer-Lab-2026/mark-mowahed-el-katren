@@ -1,0 +1,49 @@
+/* ---------- List ---------- */
+.group-table-wrap { overflow-x: auto; }
+.group-table-wrap.is-refreshing { opacity: 0.65; }
+
+.group-table { min-width: 760px; font-size: var(--text-sm); }
+.group-table th { padding: var(--space-2) var(--space-3); }
+.group-table td { padding: var(--space-2) var(--space-3); vertical-align: top; }
+.group-table small { display: block; color: var(--text-secondary); font-size: var(--text-xs); }
+
+.group-row { cursor: pointer; }
+.group-link { font-weight: 600; white-space: nowrap; }
+.group-updated { color: var(--text-secondary); white-space: nowrap; }
+
+/* ---------- Group page and editor ---------- */
+.group-sections,
+.group-editor-columns { display: grid; gap: var(--space-4); }
+
+.group-card { display: grid; gap: var(--space-3); min-width: 0; padding: var(--space-4); }
+.group-card h2 { font-size: var(--text-lg); }
+.group-card h2:focus { outline: none; }
+.group-note { color: var(--text-secondary); font-size: var(--text-sm); }
+
+.group-students { display: grid; gap: var(--space-1); padding: 0; margin: 0; list-style: none; font-size: var(--text-sm); }
+.group-students .badge { margin-left: var(--space-2); }
+
+.group-courses-table td:first-child { width: 34%; }
+
+/* ---------- Editor ---------- */
+.group-editor form { display: grid; gap: var(--space-4); }
+
+.group-details-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
+
+.group-add-course { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-3); }
+.group-add-course .form-field { flex: 1 1 340px; }
+/* Lines the button up with the select, below the field's label. */
+.group-add-course > .btn { margin-top: 25px; }
+
+.group-entries-table { min-width: 760px; table-layout: fixed; }
+.group-entries-table th:first-child { width: 24%; }
+.group-entries-table th:last-child { width: 60px; }
+.group-entries-table td { vertical-align: middle; }
+.group-entries-table td .field-error { margin-top: var(--space-1); }
+.group-entries-table select[aria-invalid="true"] { border-color: var(--danger); }
+.group-entries-table small { margin-top: 2px; }
+.group-row-remove { text-align: right; }
+
+@media (min-width: 1680px) {
+    .group-editor-columns { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
+}

@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import Course from "../models/Course.js";
 
-// Course is live — 2A's real model merged 2026-10-03 (see docs/schema-agreement.md).
+// Course is live — 2A's real model merged 2026-10-03 (see docs/architecture.md).
 // This file remains the single place offerings.controller.js looks up a course by id,
 // so if the lookup strategy ever needs to change again, this is still the only file to touch.
 //

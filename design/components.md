@@ -1,0 +1,171 @@
+# Shared components
+
+Import from `client/src/components/ui/index.js`. These components contain no API calls or business rules: pages own the data and pass in states. Rules for when to use them are in the [agreement](ui-ux-agreement.md).
+
+```jsx
+import { Alert, Button, Dialog, EmptyState, ErrorState, FormField, IconButton, LoadingState, PageHeader, useConfirm } from "../components/ui";
+```
+
+## Button
+
+| Prop | Values | Notes |
+|---|---|---|
+| `variant` | `secondary` (default), `primary`, `outline`, `danger` | One `primary` per area |
+| `loading` | boolean | Shows a spinner, disables the button and blocks repeat clicks |
+| `icon` | Lucide component | Hidden from screen readers |
+| `type` | defaults to `button` | Set `type="submit"` in forms |
+
+```jsx
+<Button variant="primary" type="submit" loading={saving}>Save course</Button>
+```
+
+For navigation, use a link with the same look: `<Link className="btn btn-outline-primary" to="/somewhere">Open</Link>`.
+
+## IconButton
+
+`label` is required and becomes the accessible name and tooltip.
+
+```jsx
+<IconButton icon={X} label="Close details" onClick={close} />
+```
+
+## FormField
+
+Wrap exactly one input, select or textarea. It connects the label, description and error to the control for you, so don't set `id` yourself unless you need to.
+
+| Prop | Notes |
+|---|---|
+| `label` | Required |
+| `required` | Marks the field and sets `required` on the control |
+| `description` | Help text that stays visible |
+| `error` | Message shown under the control; marks it invalid |
+
+```jsx
+<FormField label="Reason" required error={errors.reason} description="Your advisor sees this.">
+    <textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+</FormField>
+```
+
+## Alert
+
+`tone` is `error`, `success`, `warning` or `info`. Errors and warnings are announced immediately; others politely. Optional `onDismiss` adds a close button, and `action` holds a button such as retry. Show it near what it describes, and clear it when the next action starts.
+
+```jsx
+{error && <Alert tone="error" onDismiss={() => setError("")}>{error}</Alert>}
+```
+
+## LoadingState, EmptyState, ErrorState
+
+```jsx
+<LoadingState label="Loading students..." />
+<EmptyState icon={Users} title="No students match these filters" description="Clear a filter to see more." action={<Button onClick={clear}>Clear filters</Button>} />
+<ErrorState message={error} onRetry={reload} />
+```
+
+`ErrorState` hides the retry button when `onRetry` is omitted. Use it only when nothing could load; if data is already visible, use `Alert` and keep the data.
+
+## PageHeader
+
+Renders the page's single `<h1>`, and sets the browser tab title from `title`.
+
+| Prop | Notes |
+|---|---|
+| `title` | Required |
+| `description` | One short line, only if it adds something |
+| `back` | `{ to, label }` renders a back link above the title |
+| `actions` | Buttons shown on the right |
+
+```jsx
+<PageHeader title={student.fullName} back={{ to: `/staff/students${search}`, label: "Back to students" }} actions={<Button>Edit</Button>} />
+```
+
+## Dialog
+
+Built on the browser's `<dialog>`, which keeps focus inside and returns it on close. Render it conditionally or control it with `open`.
+
+| Prop | Notes |
+|---|---|
+| `open`, `onClose` | Required. Escape and the close button call `onClose` |
+| `title` | Required; name the action and record |
+| `size` | `sm`, `md` (default), `lg` |
+| `footer` | Action buttons, kept in view while long content scrolls |
+| `busy` | Blocks closing while saving |
+
+Clicking the backdrop does not close a dialog, so nobody loses typed work by accident. Mark an element with `data-autofocus` to focus it first. Don't nest dialogs.
+
+```jsx
+<Dialog open={open} onClose={close} title="Request override" busy={saving}
+    footer={<>
+        <Button onClick={close} disabled={saving}>Cancel</Button>
+        <Button variant="primary" type="submit" form="override-form" loading={saving}>Submit request</Button>
+    </>}>
+    <form id="override-form" onSubmit={submit}>...</form>
+</Dialog>
+```
+
+## useConfirm
+
+Replaces `window.confirm` on any page inside `Layout`. It returns a promise that resolves to `true` or `false`.
+
+```jsx
+const confirm = useConfirm();
+
+async function deleteCourse() {
+    const confirmed = await confirm({
+        title: `Delete ${course.canonicalCode}?`,
+        message: "This cannot be undone.",
+        confirmLabel: "Delete course",
+        danger: true,
+    });
+    if (!confirmed) return;
+    // call the API here
+}
+```
+
+## SectionTabs
+
+From `components/patterns/SectionTabs.jsx`. Links between sibling routes of one area.
+
+```jsx
+<SectionTabs label="Advisors" items={[{ to: "/coordinator/advisors", label: "Manage advisors" }, { to: "/coordinator/advisor-assignments", label: "Assign to students" }]} />
+```
+
+## ListToolbar and useListQuery
+
+The search box, filters, result count and Clear all, with the agreed behavior built in. Usage and return values are in [lists and details](patterns/lists-and-details.md).
+
+Paginated lists may pass optional pageKey: "page" to useListQuery and include "page" in filterKeys. Changing text or another filter resets the page; changing the page itself preserves filters. Without pageKey, existing lists behave exactly as before. Member 6 lists return the full server records/pagination envelope from load rather than a bare rows array. They still pass the AbortSignal and retain current results while refreshing.
+
+## useUnsavedChanges
+
+From `hooks/useUnsavedChanges.js`. Pass `true` while a form has unsaved work. Following a link asks first, and closing or refreshing the tab shows the browser's warning. The browser's Back button and Log out aren't covered. Navigating from code, such as after a save, isn't interrupted.
+
+```jsx
+useUnsavedChanges(hasChanges && !saving);
+```
+
+## useLocationNotice
+
+From `hooks/useLocationNotice.js`. Shows a success message passed from the previous page, and clears it so a refresh doesn't repeat it.
+
+```jsx
+navigate(`/admin/courses/${id}`, { state: { notice: "Changes saved." } });
+
+const [notice, clearNotice] = useLocationNotice();
+{notice && <Alert tone="success" onDismiss={clearNotice}>{notice}</Alert>}
+```
+
+## FormActions
+
+From `components/patterns/FormActions.jsx`. The save buttons of a long form, kept in view while scrolling. `error` shows beside them, and `hint` shows when there is no error.
+
+```jsx
+<FormActions error={saveError}>
+    <Link className="btn btn-outline-primary" to={backTo}>Cancel</Link>
+    <Button variant="primary" type="submit" loading={saving}>Save changes</Button>
+</FormActions>
+```
+
+## Where screens use them
+
+`GroupAssignmentCard` in `pages/students/StudentOverviewSection.jsx` for `FormField`, `Button`, `Alert` and `useConfirm` together; `StudentDashboard.jsx` for `Dialog` with a form; `pages/students/StudentListPage.jsx` for list states; `CoordinatorDashboard.jsx` for `ErrorState` and `LoadingState`.

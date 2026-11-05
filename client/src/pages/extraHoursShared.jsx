@@ -9,8 +9,8 @@ export const dateTime = (value) => value ? new Date(value).toLocaleString("en-GB
 
 export function RequestStatus({ status }) {
     const tone = ["paid", "deferred"].includes(status) ? "success" : ["rejected", "cancelled", "refunded"].includes(status) ? "danger"
-        : status === "pending" ? "warning" : status.startsWith("awaiting") ? "accent" : "neutral";
-    return <span className={`badge eh-status badge-${tone}`}><span aria-hidden="true" className="eh-status-dot" />{EXTRA_HOURS_LABELS[status] || status}</span>;
+        : status === "pending" ? "warning" : status.startsWith("awaiting") ? "accent" : "";
+    return <span className={`badge${tone ? ` badge-${tone}` : ""}`}>{EXTRA_HOURS_LABELS[status] || status}</span>;
 }
 
 export function ExtraHoursQuote({ quote, compact = false }) {
