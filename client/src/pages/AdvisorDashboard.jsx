@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { CheckCircle2, ExternalLink, Inbox, XCircle } from "lucide-react";
-import ExtraHoursDashboard from "./ExtraHoursDashboard.jsx";
+import ExtraHoursDashboard from "./extraHours/ExtraHoursDashboard.jsx";
 import axiosClient from "../api/axiosClient.js";
 import { Alert, Button, EmptyState, ErrorState, LoadingState, PageHeader, useConfirm } from "../components/ui";
 import { REQUEST_TYPE_LABELS, formatDateTime } from "./students/studentsShared.js";

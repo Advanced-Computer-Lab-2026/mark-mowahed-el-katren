@@ -6,7 +6,7 @@ import ExtraHoursRequest, { UNRESOLVED_EXTRA_HOURS_STATUSES } from "../models/Ex
 import { getAdvisingAllowance } from "./advisingAllowance.js";
 import { latestOutcomeByCourse } from "./academicOutcomes.js";
 import { extraHoursCourseIneligibility } from "./extraHoursCourseEligibility.js";
-import { extraHoursError, requireAssignedExtraHoursStudent, requireExtraHoursId } from "./extraHoursWorkflow.js";
+import { extraHoursError, requireExtraHoursStudent, requireExtraHoursId } from "./extraHoursWorkflow.js";
 import { draftOfferingIds } from "../utils/schedule.js";
 
 export async function getExtraHoursOptions(viewer, query) {
@@ -17,7 +17,7 @@ export async function getExtraHoursOptions(viewer, query) {
         terms: [], selectedTerm: null, offerings: [], allowance: null, currentSelectedHours: 0,
         existingActiveExtraHours: 0, unresolvedRequestId: null, canRequest: false, blockingReason: "Select a student and academic term." };
     if (query.studentId === undefined || query.studentId === "") return result;
-    const student = await requireAssignedExtraHoursStudent(viewer, query.studentId);
+    const student = await requireExtraHoursStudent(viewer, query.studentId);
     if (query.academicTermId !== undefined && query.academicTermId !== "") requireExtraHoursId(query.academicTermId, "academicTermId");
     const schedules = await StudentSchedule.find({ student: student._id, scheduleType: "advising" })
         .sort({ updatedAt: -1, _id: -1 }).populate("academicTerm", "academicYear season");

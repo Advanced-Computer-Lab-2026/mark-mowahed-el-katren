@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { Alert, Button, FormField, LoadingState, PageHeader, useConfirm } from "../components/ui";
-import FormActions from "../components/patterns/FormActions.jsx";
-import useUnsavedChanges from "../hooks/useUnsavedChanges.js";
-import axiosClient from "../api/axiosClient.js";
+import { Alert, Button, FormField, LoadingState, PageHeader, useConfirm } from "../../components/ui";
+import FormActions from "../../components/patterns/FormActions.jsx";
+import useUnsavedChanges from "../../hooks/useUnsavedChanges.js";
+import axiosClient from "../../api/axiosClient.js";
 import { ExtraHoursQuote, money } from "./extraHoursShared.jsx";
 import "./ExtraHours.css";
 

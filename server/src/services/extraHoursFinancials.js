@@ -41,7 +41,7 @@ export function readFinancialQuery(query) {
     const scalar = (name) => {
         const value = query[name];
         if (value === undefined || value === "") return null;
-        if (typeof value !== "string" || value.length > 100) throw extraHoursError(400, `${name} must be a single value of at most 100 characters.`);
+        if (typeof value !== "string" || value.length > 100) throw extraHoursError(400, "A search or filter value is not valid. Clear the filters and try again.");
         return value.trim() || null;
     };
     const status = scalar("status"), settlementOption = scalar("settlementOption");
@@ -138,7 +138,7 @@ async function revokeUnprocessedAdditions(request, student, session) {
 export async function reverseFinancialRecord(viewer, id, body) {
     requireStaff(viewer); requireExtraHoursId(id, "financialRecordId");
     if (typeof body?.reason !== "string" || !body.reason.trim() || body.reason.trim().length > 500) throw extraHoursError(400, "A cancellation reason of 1 to 500 characters is required.");
-    if (!Number.isSafeInteger(body.version) || body.version < 0) throw extraHoursError(400, "The current financial-record version is required.");
+    if (!Number.isSafeInteger(body.version) || body.version < 0) throw extraHoursError(400, "Reload the financial record and try again.");
     const session = await mongoose.startSession();
     let result;
     try {

@@ -16,7 +16,11 @@ function respond(handler) {
         catch (error) {
             if (error.code === 11000) return next(extraHoursError(409, "An unresolved request already exists for this student and term."));
             if (error.name === "VersionError" || error.name === "DocumentNotFoundError") return next(extraHoursError(409, "This request changed while saving. Reload it and try again."));
-            if (error.name === "ValidationError") return next(extraHoursError(400, error.message));
+            // Database validation text names fields, so log it and say something the reader can act on.
+            if (error.name === "ValidationError") {
+                console.error("[extra-hours validation]", error.message);
+                return next(extraHoursError(400, "Some of the request details are not valid. Reload the page and try again."));
+            }
             return next(error);
         }
     };
@@ -40,7 +44,9 @@ export const listExtraHours = respond(async (req, res) => {
     if (status) filter.status = status;
     if (term) filter.academicTerm = term;
     const studentFilter = {};
-    if (req.user.permissionRole === "advisor") studentFilter.advisor = req.user._id;
+    // An advisor's own list (the dashboard) covers their students; a student's record may
+    // show that student's requests to any advisor in the advising system.
+    if (req.user.permissionRole === "advisor" && !student) studentFilter.advisor = req.user._id;
     if (student) studentFilter._id = student;
     if (studentId) studentFilter.studentId = new RegExp(studentId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
     if (Object.keys(studentFilter).length) {

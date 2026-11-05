@@ -14,9 +14,10 @@ import { draftOfferingIds } from "../utils/schedule.js";
 function fail(statusCode, message) {
     throw Object.assign(new Error(message), { statusCode });
 }
+const ID_LABELS = { studentId: "student", student: "student", academicTermId: "academic term", term: "academic term", requestId: "request", excludeRequestId: "request", financialRecordId: "financial record", offeringId: "course" };
 function requireId(value, label) {
     if (!(typeof value === "string" || value instanceof mongoose.Types.ObjectId)
-        || !mongoose.isValidObjectId(value)) fail(400, `${label} must be a valid database id.`);
+        || !mongoose.isValidObjectId(value)) fail(400, `The selected ${ID_LABELS[label] ?? "record"} is not valid.`);
     return String(value);
 }
 
@@ -41,7 +42,7 @@ export function createExtraHoursCalculator({ assessGraduation = getGraduationWin
             if (seen.has(offeringId)) fail(400, "A course offering cannot be requested twice.");
             seen.add(offeringId);
             if (!Number.isInteger(item.requestedExtraHours) || item.requestedExtraHours < 1 || item.requestedExtraHours > 34) {
-                fail(400, "Each requestedExtraHours must be a whole number from 1 to 34.");
+                fail(400, "Each course's extra hours must be a whole number from 1 to 34.");
             }
             return { offeringId, requestedExtraHours: item.requestedExtraHours };
         });

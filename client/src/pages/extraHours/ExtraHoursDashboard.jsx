@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { ChevronRight, ClipboardList } from "lucide-react";
 import { Link } from "react-router-dom";
-import axiosClient from "../api/axiosClient.js";
-import { Alert, Button, EmptyState, LoadingState } from "../components/ui";
+import axiosClient from "../../api/axiosClient.js";
+import { Alert, Button, EmptyState, LoadingState } from "../../components/ui";
 import { RequestStatus, dateTime } from "./extraHoursShared.jsx";
 import "./ExtraHours.css";
 

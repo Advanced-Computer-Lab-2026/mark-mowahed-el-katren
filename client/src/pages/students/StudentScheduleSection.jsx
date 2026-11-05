@@ -132,8 +132,8 @@ export default function StudentScheduleSection() {
                         <Link className={`btn ${draft.canEdit ? "btn-primary" : "btn-outline-primary"}`} to={editorPath}>
                             {draft.canEdit ? "Edit draft" : "View draft"}
                         </Link>
-                        {/* Req 83: only the student's assigned advisor submits extra-hours requests. */}
-                        {draft.canEdit && user.permissionRole === "advisor" && student.advisor?._id === user._id && (
+                        {/* Req 83: an advisor submits extra-hours requests for an editable draft. */}
+                        {draft.canEdit && user.permissionRole === "advisor" && (
                             <Link
                                 className="btn"
                                 to={`${root}/extra-hours/new?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(search)), academicTermId: draft.academicTerm._id })}`}

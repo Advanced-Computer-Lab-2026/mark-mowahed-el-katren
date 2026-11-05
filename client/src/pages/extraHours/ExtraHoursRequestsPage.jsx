@@ -1,9 +1,9 @@
 import { Link, useParams } from "react-router-dom";
-import { useAuth } from "../auth/AuthContext.jsx";
-import axiosClient from "../api/axiosClient.js";
-import { Alert, EmptyState, ErrorState, LoadingState, PageHeader } from "../components/ui";
-import ListToolbar, { FilterSelect } from "../components/patterns/ListToolbar.jsx";
-import useListQuery from "../hooks/useListQuery.js";
+import { useAuth } from "../../auth/AuthContext.jsx";
+import axiosClient from "../../api/axiosClient.js";
+import { Alert, EmptyState, ErrorState, LoadingState, PageHeader } from "../../components/ui";
+import ListToolbar, { FilterSelect } from "../../components/patterns/ListToolbar.jsx";
+import useListQuery from "../../hooks/useListQuery.js";
 import ExtraHoursRequestForm from "./ExtraHoursRequestForm.jsx";
 import ExtraHoursRequestDetail from "./ExtraHoursRequestDetail.jsx";
 import { EXTRA_HOURS_LABELS, RequestStatus, dateTime, money } from "./extraHoursShared.jsx";

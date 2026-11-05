@@ -40,9 +40,9 @@ import StudentRecordRedirect from "./pages/students/StudentRecordRedirect.jsx";
 import DraftEditorPage from "./pages/advisingDrafts/DraftEditorPage.jsx";
 import AdvisorExtraHoursRedirect from "./pages/students/AdvisorExtraHoursRedirect.jsx";
 import StudentExtraHoursSection from "./pages/students/StudentExtraHoursSection.jsx";
-import ExtraHoursRequestsPage from "./pages/ExtraHoursRequestsPage.jsx";
-import StudentExtraHoursPage from "./pages/StudentExtraHoursPage.jsx";
-import ExtraHoursFinancialsPage from "./pages/ExtraHoursFinancialsPage.jsx";
+import ExtraHoursRequestsPage from "./pages/extraHours/ExtraHoursRequestsPage.jsx";
+import StudentExtraHoursPage from "./pages/extraHours/StudentExtraHoursPage.jsx";
+import ExtraHoursFinancialsPage from "./pages/extraHours/ExtraHoursFinancialsPage.jsx";
 
 const studentSections = (
     <>

@@ -1,6 +1,6 @@
 # Extra-hours integration contract — Member 6
 
-> **Superseded in part (2026-11-06).** Member 1 took over this work on `feat/member-6-extra-hours`. Req 72's separate DELETE route, its assigned-advisor-only rule, and counting a draft's courses from `entries` alone are replaced by the advising draft contract in [architecture.md](architecture.md). Sections that still describe them will be rewritten.
+> **Superseded in part (2026-11-06).** Member 1 took over this work on `feat/member-6-extra-hours`. Req 72's separate DELETE route, its assigned-advisor-only rule, counting a draft's courses from `entries` alone, limiting requests to the assigned advisor, and limiting requested courses to the student's exact semester are replaced by the advising draft contract in [architecture.md](architecture.md). Sections that still describe them will be rewritten.
 
 Date: 2026-11-02. Status: Phases 1–3 implemented and tested, including browser verification of Phase 3. Real graduation assessment and settlement/payment/activation remain pending. See sections 11–13 for implemented interfaces.
 
