@@ -43,8 +43,6 @@ import StudentExtraHoursSection from "./pages/students/StudentExtraHoursSection.
 import ExtraHoursRequestsPage from "./pages/ExtraHoursRequestsPage.jsx";
 import StudentExtraHoursPage from "./pages/StudentExtraHoursPage.jsx";
 import ExtraHoursFinancialsPage from "./pages/ExtraHoursFinancialsPage.jsx";
-import { ThemeToggle } from "./theme/ThemeContext.jsx";
-import { useLocation } from "react-router-dom";
 
 const studentSections = (
     <>
@@ -61,10 +59,7 @@ function HomeRedirect() {
 }
 
 export default function App() {
-    const location = useLocation();
     return (
-        <>
-        {["/login", "/forgot-password", "/health"].includes(location.pathname) && <div className="public-theme-control"><ThemeToggle /></div>}
         <Routes>
             <Route element={<PublicOnlyRoute />}>
                 <Route path="/login" element={<LoginPage />} />
@@ -154,6 +149,5 @@ export default function App() {
                 </Route>
             </Route>
         </Routes>
-        </>
     );
 }

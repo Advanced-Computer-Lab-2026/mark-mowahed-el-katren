@@ -39,7 +39,7 @@
     font-size: var(--text-sm);
 }
 
-.student-card-actions { margin-top: var(--space-3); }
+.student-card-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
 
 .student-facts {
     display: grid;

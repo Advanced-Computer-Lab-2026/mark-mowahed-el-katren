@@ -112,9 +112,9 @@ async function loadSelectedOfferings(ids) {
     return new Map(offerings.map((offering) => [idKey(offering._id), offering]));
 }
 
-function selectedCourseView(offeringId, offering, academicTermId) {
+function selectedCourseView(offeringId, offering, academicTermId, context) {
     if (!offering?.course || !offering.academicTerm.equals(academicTermId)) {
-        return { offeringId, available: false };
+        return { offeringId, available: false, isMandatory: false };
     }
     const { course } = offering;
     return {
@@ -124,13 +124,17 @@ function selectedCourseView(offeringId, offering, academicTermId) {
         title: course.title,
         creditHours: course.creditHours,
         isPublished: offering.isPublished,
+        isMandatory: isMandatoryCandidate(course, context),
         available: true,
     };
 }
 
 async function serializeDraft(schedule) {
     const term = schedule.academicTerm;
-    const offerings = await loadSelectedOfferings(schedule.selectedCourses);
+    const [offerings, context] = await Promise.all([
+        loadSelectedOfferings(schedule.selectedCourses),
+        loadEligibilityContext(schedule.student, term),
+    ]);
     const schedulingPreferences = await getStudentSchedulingPreferenceSummary(schedule.student._id, term._id);
     const blockedReason = editBlockedReason(schedule);
 
@@ -154,7 +158,7 @@ async function serializeDraft(schedule) {
         },
         schedulingPreferences,
         selectedCourses: schedule.selectedCourses.map((id) =>
-            selectedCourseView(id, offerings.get(idKey(id)), term._id)
+            selectedCourseView(id, offerings.get(idKey(id)), term._id, context)
         ),
         sessions: buildSessions(schedule.entries),
         canEdit: blockedReason === null,
@@ -452,10 +456,30 @@ export async function saveDraft(req, res, next) {
             throw httpError(409, `${code} has assigned sessions. Remove them before removing the course.`);
         }
 
+        // Req 72: only non-mandatory courses may be removed. A mandatory course leaves the
+        // draft only through an approved mandatory-course removal (Reqs 64, 69).
+        const removedIds = [...previous].filter((id) => !keptKeys.has(id));
+        if (removedIds.length > 0) {
+            const removedOfferings = await loadSelectedOfferings(removedIds);
+            context ??= await loadEligibilityContext(schedule.student, term);
+            const mandatory = [...removedOfferings.values()]
+                .filter((offering) => offering.course && isMandatoryCandidate(offering.course, context));
+            if (mandatory.length > 0) {
+                const codes = mandatory.map((offering) => offering.course.canonicalCode).join(", ");
+                throw httpError(
+                    409,
+                    `${codes} ${mandatory.length === 1 ? "is a mandatory course" : "are mandatory courses"}, so ${
+                        mandatory.length === 1 ? "it stays" : "they stay"
+                    } in the draft unless a mandatory-course removal request is approved.`
+                );
+            }
+        }
+
         // The updatedAt filter makes the check and the write one step, so two saves can't both win.
+        // __v changes with every draft write, so an extra-hours request can tell the draft changed (Req 87).
         const updated = await StudentSchedule.findOneAndUpdate(
             { _id: schedule._id, status: "draft", updatedAt: schedule.updatedAt },
-            { $set: { selectedCourses: kept, updatedBy: req.user._id } },
+            { $set: { selectedCourses: kept, updatedBy: req.user._id }, $inc: { __v: 1 } },
             { new: true, runValidators: true }
         );
         if (!updated) {

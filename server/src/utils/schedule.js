@@ -82,3 +82,19 @@ export function courseCodeSet(entries) {
 export function sameCourseSet(a, b) {
     return a.length === b.length && a.every((code, i) => code === b[i]);
 }
+
+/**
+ * Offering IDs of every course in an advising draft, as strings: the chosen courses
+ * (`selectedCourses`) plus any course with assigned sessions in `entries`. Read this
+ * rather than `entries` alone, which only holds courses whose sessions are assigned.
+ */
+export function draftOfferingIds(schedule) {
+    const ids = new Set((schedule.selectedCourses ?? []).map((id) => (id?._id ?? id).toString()));
+    for (const entry of schedule.entries ?? []) {
+        const id = entry.offering?._id ?? entry.offering;
+        if (id) {
+            ids.add(id.toString());
+        }
+    }
+    return [...ids];
+}

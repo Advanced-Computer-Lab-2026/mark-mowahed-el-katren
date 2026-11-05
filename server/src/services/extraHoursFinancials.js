@@ -7,6 +7,7 @@ import CourseOffering from "../models/CourseOffering.js";
 import WalletTransaction from "../models/WalletTransaction.js";
 import { Student } from "../models/User.js";
 import { getAdvisingAllowance } from "./advisingAllowance.js";
+import { draftOfferingIds } from "../utils/schedule.js";
 import { extraHoursError, requireExtraHoursId } from "./extraHoursWorkflow.js";
 import { readStudentPagination, serializeExtraHoursFinancialRecord } from "./extraHoursSettlement.js";
 
@@ -108,12 +109,16 @@ async function revokeUnprocessedAdditions(request, student, session) {
         if (overlaps && !owned) throw extraHoursError(409, "A requested course has no matching activation ownership. Reconcile it before reversal.");
         if (!owned) retained.push(entry.toObject());
     }
+    // The request's courses also leave the draft's chosen courses (selectedCourses), where
+    // activation adds them. A request may only name courses not already in the draft (Req 83).
+    const retainedSelected = (schedule.selectedCourses ?? []).filter((id) => !requested.has(String(id)));
+    const remainingIds = draftOfferingIds({ selectedCourses: retainedSelected, entries: retained });
     // Drafts reserve no seats. Never decrement assignedCount without reservation provenance.
-    const remainingOfferings = await CourseOffering.find({ _id: { $in: retained.map((entry) => entry.offering) } }).populate("course", "creditHours").session(session);
+    const remainingOfferings = await CourseOffering.find({ _id: { $in: remainingIds } }).populate("course", "creditHours").session(session);
     const hours = new Map(remainingOfferings.map((offering) => [String(offering._id), offering.course?.creditHours]));
     let total = 0;
-    for (const entry of retained) {
-        const value = hours.get(String(entry.offering));
+    for (const id of remainingIds) {
+        const value = hours.get(id);
         if (!Number.isInteger(value) || value < 1) throw extraHoursError(409, "The remaining draft contains an invalid course. Reconcile it before reversal.");
         total += value;
     }
@@ -123,9 +128,9 @@ async function revokeUnprocessedAdditions(request, student, session) {
     if (total > allowance) throw extraHoursError(409, "The remaining draft would exceed its allowance. Adjust the draft before cancellation.");
     // Always write the schedule to conflict with concurrent edits/processing/settlement.
     const result = await StudentSchedule.updateOne({ _id: schedule._id, status: "draft", __v: schedule.__v },
-        { $set: { entries: retained }, $inc: { __v: 1 } }, { session });
+        { $set: { entries: retained, selectedCourses: retainedSelected }, $inc: { __v: 1 } }, { session });
     if (result.modifiedCount !== 1) throw extraHoursError(409, "Schedule changed during reversal. Reload and retry.");
-    return schedule.entries.length - retained.length;
+    return draftOfferingIds(schedule).length - remainingIds.length;
 }
 
 /** The staff command is the cancellation authorization; actor/reason are persisted

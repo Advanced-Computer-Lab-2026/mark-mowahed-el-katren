@@ -1,5 +1,7 @@
 # Extra-hours integration contract — Member 6
 
+> **Superseded in part (2026-11-06).** Member 1 took over this work on `feat/member-6-extra-hours`. Req 72's separate DELETE route, its assigned-advisor-only rule, and counting a draft's courses from `entries` alone are replaced by the advising draft contract in [architecture.md](architecture.md). Sections that still describe them will be rewritten.
+
 Date: 2026-11-02. Status: Phases 1–3 implemented and tested, including browser verification of Phase 3. Real graduation assessment and settlement/payment/activation remain pending. See sections 11–13 for implemented interfaces.
 
 The user approved preparing this contract, then explicitly directed Member 6 to implement first without waiting for teammate confirmation. No teammate acceptance is claimed and no messages have been sent. Rules labelled **Requirement** come from `project-requirements.xlsx`, sheet `Functional Requirements`. Rules labelled **Proposal** remain design candidates; Member 6 may choose and document implementation decisions within the authorized phase. Teammate review is a later integration activity, not an approval gate.

@@ -12,7 +12,6 @@ import {
     slotKeys,
 } from "../utils/schedule.js";
 import { streamSchedulePdf } from "../services/schedulePdf.js";
-import { getMandatoryCourseDecisions } from "../services/mandatoryCourses.js";
 
 function httpError(statusCode, message) {
     const error = new Error(message);
@@ -89,42 +88,6 @@ function serializeSchedule(schedule) {
     };
 }
 
-async function serializeStaffSchedule(schedule, student, viewer) {
-    const mandatory = schedule.scheduleType === "advising"
-        ? await getMandatoryCourseDecisions(student._id, schedule.academicTerm)
-        : new Map();
-    const canEditDraft = student.studentType === "advising" && student.isActive
-        && schedule.scheduleType === "advising" && schedule.status === "draft"
-        && (viewer.permissionRole === "coordinator"
-            || (viewer.permissionRole === "advisor" && viewer.inAdvisingSystem
-                && student.advisor?.equals(viewer._id)));
-    const courses = new Map();
-    for (const entry of schedule.entries) {
-        const offering = entry.offering;
-        const course = offering?.course;
-        if (!course || courses.has(String(offering._id))) continue;
-        const decision = mandatory.get(String(course._id));
-        const isMandatory = decision?.isMandatory ?? false;
-        courses.set(String(offering._id), {
-            offeringId: offering._id,
-            courseId: course._id,
-            courseCode: course.canonicalCode,
-            courseName: course.title,
-            creditHours: course.creditHours,
-            isMandatory,
-            mandatoryReason: isMandatory ? decision.basis : null,
-            canRemove: Boolean(canEditDraft && !isMandatory),
-        });
-    }
-    return {
-        ...serializeSchedule(schedule),
-        version: schedule.__v ?? 0,
-        canEditDraft: Boolean(canEditDraft),
-        courses: [...courses.values()],
-        totalCreditHours: [...courses.values()].reduce((sum, course) => sum + (course.creditHours ?? 0), 0),
-    };
-}
-
 // Loads the viewer's own schedule, enforcing the same visibility rules as Req 31.
 async function loadOwnSchedule(req) {
     const schedule = await findStudentSchedule(req.user._id, req.query.academicTermId);
@@ -184,89 +147,7 @@ export async function getStudentSchedule(req, res, next) {
 
         return res.json({
             student: { id: student._id, fullName: student.fullName, studentId: student.studentId },
-            schedule: await serializeStaffSchedule(schedule, student, req.user),
-        });
-    } catch (error) {
-        return next(error);
-    }
-}
-
-/* ------------------------------------------------------------------ */
-/* Req 72: remove a non-mandatory course from an advising draft         */
-/* ------------------------------------------------------------------ */
-
-export async function removeNonMandatoryCourse(req, res, next) {
-    try {
-        const { studentId, offeringId } = req.params;
-        const { academicTermId, version } = req.query;
-        assertValidId(studentId, "studentId");
-        assertValidId(offeringId, "offeringId");
-        if (typeof academicTermId !== "string" || !academicTermId) {
-            throw validationError("academicTermId is required.");
-        }
-        assertValidId(academicTermId, "academicTermId");
-        if (version !== undefined && (typeof version !== "string" || !/^\d+$/.test(version)
-            || !Number.isSafeInteger(Number(version)))) {
-            throw validationError("version must be a non-negative integer.");
-        }
-
-        const student = await Student.findById(studentId);
-        if (!student) throw notFoundError("Student not found.");
-        if (req.user.permissionRole === "advisor"
-            && (!req.user.inAdvisingSystem || !student.advisor?.equals(req.user._id))) {
-            throw forbiddenError("Only the student's assigned advisor in the advising system can edit this draft.");
-        }
-        if (student.studentType !== "advising" || !student.isActive) {
-            throw validationError("An active advising student is required.");
-        }
-
-        const schedule = await findStudentSchedule(student._id, academicTermId);
-        if (!schedule) throw notFoundError("No schedule exists for this student and academic term.");
-        if (schedule.scheduleType !== "advising" || schedule.status !== "draft") {
-            throw httpError(409, "Only an advising draft can be edited. Reload the schedule.");
-        }
-        if (version !== undefined && Number(version) !== (schedule.__v ?? 0)) {
-            throw httpError(409, "The draft has changed. Reload it before removing a course.");
-        }
-        const entry = schedule.entries.find((item) => item.offering?._id.equals(offeringId));
-        if (!entry) throw notFoundError("This offering is not in the selected draft.");
-        if (!entry.offering.course || !schedule.academicTerm
-            || !entry.offering.academicTerm.equals(schedule.academicTerm._id)) {
-            throw validationError("The draft contains an invalid course or academic-term reference.");
-        }
-        const mandatory = await getMandatoryCourseDecisions(student._id, schedule.academicTerm);
-        if (mandatory.get(String(entry.offering.course._id))?.isMandatory) {
-            throw validationError("Mandatory courses cannot be removed directly. Use the mandatory-course removal request workflow.");
-        }
-
-        // Draft entries select slots but do not reserve seats. Capacity belongs to
-        // the assignment/processing flow; never decrement another student's seat.
-        // Match the exact entries as well as __v so legacy writers that don't bump
-        // the version cannot silently overwrite a simultaneous draft edit.
-        const updated = await StudentSchedule.findOneAndUpdate(
-            {
-                _id: schedule._id,
-                student: student._id,
-                academicTerm: academicTermId,
-                scheduleType: "advising",
-                status: "draft",
-                __v: schedule.__v === undefined ? { $exists: false } : schedule.__v,
-                entries: schedule.entries.map((item) => ({
-                    offering: item.offering?._id,
-                    lectureSlot: item.lectureSlot,
-                    tutorialSlot: item.tutorialSlot,
-                    labSlot: item.labSlot,
-                    ...(item.extraHoursRequest !== undefined && { extraHoursRequest: item.extraHoursRequest }),
-                })),
-            },
-            { $pull: { entries: { offering: offeringId } }, $inc: { __v: 1 } },
-            { new: true, runValidators: true }
-        ).populate(ENTRY_POPULATE).populate("academicTerm");
-        if (!updated) throw httpError(409, "The draft changed while saving. Reload it and try again.");
-
-        return res.json({
-            message: "Course removed from the draft.",
-            schedule: await serializeStaffSchedule(updated, student, req.user),
+            schedule: serializeSchedule(schedule),
         });
     } catch (error) {
         return next(error);

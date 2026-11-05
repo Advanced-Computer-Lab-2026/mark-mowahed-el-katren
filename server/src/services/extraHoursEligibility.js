@@ -9,6 +9,7 @@ import { getAdvisingAllowance } from "./advisingAllowance.js";
 import { latestOutcomeByCourse } from "./academicOutcomes.js";
 import { getGraduationWindow } from "./graduationEligibility.js";
 import { extraHoursCourseIneligibility } from "./extraHoursCourseEligibility.js";
+import { draftOfferingIds } from "../utils/schedule.js";
 
 function fail(statusCode, message) {
     throw Object.assign(new Error(message), { statusCode });
@@ -73,10 +74,15 @@ export function createExtraHoursCalculator({ assessGraduation = getGraduationWin
                 return sum + request.totalExtraHours;
             }, 0);
 
+        // Every course in the draft counts, including those with no sessions assigned yet.
+        const draftIds = draftOfferingIds(schedule);
+        const draftOfferings = await CourseOffering.find({ _id: { $in: draftIds } }).populate("course").session(session);
+        if (draftOfferings.length !== draftIds.length) {
+            fail(409, "The draft contains a course that is no longer offered. Save the draft again to remove it.");
+        }
         const selectedCourseIds = new Set();
         let currentSelectedHours = 0;
-        for (const entry of schedule.entries) {
-            const offering = entry.offering;
+        for (const offering of draftOfferings) {
             const course = offering?.course;
             if (!course || String(offering.academicTerm) !== String(academicTerm._id)
                 || !Number.isInteger(course.creditHours) || course.creditHours < 1) {

@@ -6,7 +6,7 @@ These are the rules for every screen, and each section says how far it is implem
 
 Use values from `client/src/styles/tokens.css`. Do not add hex colors or new font sizes to page files.
 
-- **Theme:** the main light theme remains the default. On the Member 6 integration branch, the user's explicit dark-mode direction is preserved through optional semantic-token overrides in theme/Theme.css and the existing theme control. Page layouts, shared controls and main's light tokens remain the same. Do not add page-specific dark colors.
+- **Theme:** light only for now. Dark mode may be added later by redefining the semantic tokens, which is another reason not to hard-code colors.
 - **One accent:** `--accent` marks primary actions, links and the active page.
 - **Text:** `--text-primary`, `--text-secondary`, `--text-muted`. All pass 4.5:1 on white and on `--bg-surface`.
 - **Status:** `--success`, `--warning`, `--danger`, each with a `-soft` background. Never use status color as the only signal; pair it with text or an icon.

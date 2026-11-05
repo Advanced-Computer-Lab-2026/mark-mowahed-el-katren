@@ -44,14 +44,6 @@ There is no automated client test suite: the team chose browser checks for now (
 
 Keep this guide concise. Historical layouts and superseded implementation diaries remain available through Git history.
 
-### Member 6 branch context
-
-Active feature branch: Feature/Extra-requests-and-financial-management. FRs 72, 83, 85, 87, 90, 96, 97, 100 and 102 have implementations; exact behavior and remaining settlement/graduation dependencies are in [docs/extra-hours-contract.md](docs/extra-hours-contract.md) and the Member 6 section of architecture.md. Do not replace the implemented APIs/models with the older proposed schemas.
-
-User preferences: tests remain local and ignored under server/test/ until explicitly changed. The design folder remains ignored for new untracked resources; main's tracked design instructions stay tracked. Explain changed functions, data flow, tests and integration limits in detail after tasks. All main-integration conflict fixes stay on this feature branch; never change or push main for this work.
-
-The 2026-11-05 integration adopts main's design agreement and shared controls for Member 6. The user's earlier explicit dark-mode instruction is retained as an optional semantic-token override in theme/Theme.css; the main light appearance remains the default. Do not restore the removed external design skills or the obsolete duplicate dialog system.
-
 ### Keeping documents current
 
 Every important change updates its document in the same commit. Update links when moving documents.
