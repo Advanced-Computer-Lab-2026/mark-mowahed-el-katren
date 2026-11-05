@@ -16,7 +16,7 @@ Local MongoDB is recommended: reads took about 2ms, against about 300ms for Atla
 
 3. In `server/.env`, set `MONGO_URI=mongodb://127.0.0.1:27017/university_scheduling?replicaSet=rs0`.
 4. From the `server` directory, run `npm install`, then `npm run db:init` once to start the replica set. It is safe to run again.
-5. Run `npm run seed:evaluation` to fill the database. **This deletes existing data in the database `MONGO_URI` points to**, so check that address first.
+5. Run `npm run seed:evaluation` to fill the database. **This deletes existing data in the database `MONGO_URI` points to**, so check that address first. It clears users, terms, courses, offerings, schedule groups, schedules, override and extra-hours requests, extra-hours financial records and transcripts. Notifications, preferences and wallet transactions are left in place.
 
 If the API can't connect, check that the MongoDB service is running. It stops if the disk fills up.
 

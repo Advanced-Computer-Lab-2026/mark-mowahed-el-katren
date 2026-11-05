@@ -134,7 +134,7 @@ From `components/patterns/SectionTabs.jsx`. Links between sibling routes of one 
 
 The search box, filters, result count and Clear all, with the agreed behavior built in. Usage and return values are in [lists and details](patterns/lists-and-details.md).
 
-Paginated lists may pass optional pageKey: "page" to useListQuery and include "page" in filterKeys. Changing text or another filter resets the page; changing the page itself preserves filters. Without pageKey, existing lists behave exactly as before. Member 6 lists return the full server records/pagination envelope from load rather than a bare rows array. They still pass the AbortSignal and retain current results while refreshing.
+Paginated lists may pass optional pageKey: "page" to useListQuery and include "page" in filterKeys. Changing text or another filter resets the page; changing the page itself preserves filters. Without pageKey, existing lists behave exactly as before. Extra-hours lists return the full server records/pagination envelope from load rather than a bare rows array. They still pass the AbortSignal and retain current results while refreshing.
 
 ## useUnsavedChanges
 
@@ -170,10 +170,11 @@ From `components/patterns/FormActions.jsx`. The save buttons of a long form, kep
 
 `GroupAssignmentCard` in `pages/students/StudentOverviewSection.jsx` for `FormField`, `Button`, `Alert` and `useConfirm` together; `StudentDashboard.jsx` for `Dialog` with a form; `pages/students/StudentListPage.jsx` for list states; `CoordinatorDashboard.jsx` for `ErrorState` and `LoadingState`.
 
+## Extra-hours feature components
 
-### Extra-hours dashboard integration (2026-11-05)
+These live in `pages/extraHours/` because only the extra-hours screens use them; they are not shared controls.
 
-ExtraHoursDashboard is a domain component in pages/, used by AdvisorDashboard and CoordinatorDashboard, not a generic UI control. Its coordinator prop selects the pending-decision summary plus recent changes; the advisor variant shows latest changes for assigned students. Existing IconButton is reused for the accessible theme action; Layout groups it with notifications. Navigation allows an end-matched destination to name additional match paths, so coordinator request pages keep Dashboard active without also activating it on Students/Advisors. No existing control props were changed.
+- `ExtraHoursDashboard`: a collapsed `<details>` row inside a dashboard's Your work list, with the pending count in its summary. Expanded, it lists up to five requests with links. With `coordinator`, it shows requests waiting for a decision and recent changes; otherwise, the latest requests for the advisor's own students. It loads when the dashboard opens and offers Try again if that fails. There is no refresh button.
+- `ExtraHoursActionNotice`: on the student dashboard, an alert linking to an approved request that needs a settlement choice.
 
-
-ExtraHoursDashboard now renders a native details/summary disclosure row, not a standalone card. Dashboard parents supply the Your work container. Its domain data fetching and coordinator prop are unchanged. Styles are scoped to extra-hours-work/disclosure classes and use the existing row spacing and semantic tokens.
+In `navigation.js`, an item with `end` may also list `match` paths, so the coordinator's extra-hours pages keep Dashboard active.
