@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useOutletContext } from "react-router-dom";
+import { Link, useOutletContext, useSearchParams } from "react-router-dom";
 import { Calendar, Plus } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
@@ -24,7 +24,7 @@ function DraftSummary({ draft }) {
                     {course.available ? <>
                         <span>{course.canonicalCode} — {course.title}</span>
                         <small className="muted">
-                            {formatCredits(course.creditHours)}{course.isPublished ? "" : " · No longer published for this term"}
+                            {formatCredits(course.creditHours)}{course.isMandatory ? " · Mandatory" : ""}{course.isPublished ? "" : " · No longer published for this term"}
                         </small>
                     </> : <span className="muted">A course that is no longer offered</span>}
                 </li>
@@ -34,7 +34,10 @@ function DraftSummary({ draft }) {
 }
 
 export default function StudentScheduleSection() {
-    const { student } = useOutletContext();
+    const { student, root, search } = useOutletContext();
+    const [searchParams] = useSearchParams();
+    // Links such as an extra-hours request's "Open term schedule" name the term to show.
+    const academicTermId = searchParams.get("academicTermId") || "";
     const { user } = useAuth();
     const { basePath } = getStudentArea(user.permissionRole);
     const canDraft = canBuildDrafts(user.permissionRole, student);
@@ -51,7 +54,7 @@ export default function StudentScheduleSection() {
         async function load() {
             try {
                 const [scheduleResponse, termsResponse] = await Promise.all([
-                    axiosClient.get(`/schedules/students/${student._id}`, { signal })
+                    axiosClient.get(`/schedules/students/${student._id}`, { params: academicTermId ? { academicTermId } : {}, signal })
                         .catch((error) => (error.response?.status === 404 ? null : Promise.reject(error))),
                     canDraft ? axiosClient.get(`/advising-schedules/students/${student._id}/terms`, { signal }) : null,
                 ]);
@@ -68,7 +71,7 @@ export default function StudentScheduleSection() {
 
         load();
         return () => controller.abort();
-    }, [canDraft, reloadKey, student._id]);
+    }, [academicTermId, canDraft, reloadKey, student._id]);
 
     if (state.status === "loading") return <LoadingState label="Loading schedule..." />;
     if (state.status === "error") return <div className="card"><ErrorState message={state.message} onRetry={() => setReloadKey((key) => key + 1)} /></div>;
@@ -129,6 +132,15 @@ export default function StudentScheduleSection() {
                         <Link className={`btn ${draft.canEdit ? "btn-primary" : "btn-outline-primary"}`} to={editorPath}>
                             {draft.canEdit ? "Edit draft" : "View draft"}
                         </Link>
+                        {/* Req 83: an advisor submits extra-hours requests for an editable draft. */}
+                        {draft.canEdit && user.permissionRole === "advisor" && (
+                            <Link
+                                className="btn"
+                                to={`${root}/extra-hours/new?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(search)), academicTermId: draft.academicTerm._id })}`}
+                            >
+                                Request extra hours
+                            </Link>
+                        )}
                     </div>
                     <h3>Week</h3>
                 </>}

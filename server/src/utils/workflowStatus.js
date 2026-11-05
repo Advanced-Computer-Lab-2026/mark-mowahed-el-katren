@@ -6,9 +6,8 @@
  * Current data supports normal-student states Not Started and Schedule Assigned,
  * plus advising-student states Not Started, Draft, Ready for Student Review,
  * Change Request Pending and Processed.
- * Pending Approval, Awaiting Payment Choice, Deferred to Next Installment,
- * Ready to Process and Reopened need Sprint 2 data; extend this function when
- * those models exist.
+ * Extra-hours states use only the displayed schedule's term. Processed schedules
+ * never regress because a historical financial record remains deferred.
  *
  * @param {object} input
  * @param {{ status: string, scheduleType?: string, updatedAt: Date } | null} input.schedule  the student's latest StudentSchedule
@@ -16,7 +15,13 @@
  * @param {string} [input.studentType="advising"]                      normal or advising
  * @returns {{ workflowStatus: string, blockingStep: string }}
  */
-export function deriveWorkflowStatus({ schedule, pendingOverrides = [], studentType = "advising" }) {
+export function extraHoursForSchedule(schedule, requests = []) {
+    const termId = schedule?.academicTerm?._id ?? schedule?.academicTerm;
+    if (!termId) return [];
+    return requests.filter((request) => String(request.academicTerm?._id ?? request.academicTerm) === String(termId));
+}
+
+export function deriveWorkflowStatus({ schedule, pendingOverrides = [], studentType = "advising", extraHoursRequests = [] }) {
     if (studentType === "normal") {
         if (!schedule) {
             return {
@@ -46,6 +51,20 @@ export function deriveWorkflowStatus({ schedule, pendingOverrides = [], studentT
             workflowStatus: "Not Started",
             blockingStep: "Advisor has not created a draft schedule",
         };
+    }
+
+    if (schedule.status !== "processed") {
+        const requests = extraHoursForSchedule(schedule, extraHoursRequests);
+        const states = [
+            ["pending", "Pending Approval", "Coordinator decision on extra credit hours request"],
+            ["awaiting_payment_choice", "Awaiting Payment Choice", "Student must choose Pay Now or Next Installment settlement"],
+            ["awaiting_payment", "Awaiting Payment", "Successful payment is required before extra hours can be activated"],
+            ["awaiting_deferred_confirmation", "Awaiting Installment Confirmation", "Confirmation of the next-installment charge is required"],
+            ["deferred", "Deferred to Next Installment", "None"],
+        ];
+        for (const [status, workflowStatus, blockingStep] of states) {
+            if (requests.some((request) => request.status === status)) return { workflowStatus, blockingStep };
+        }
     }
 
     switch (schedule.status) {

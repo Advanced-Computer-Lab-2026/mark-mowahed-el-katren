@@ -1,21 +1,12 @@
 import Course from "../models/Course.js";
 import StudentSchedule from "../models/StudentSchedule.js";
 import Transcript from "../models/Transcript.js";
+import { latestOutcomeByCourse, termOrder } from "./academicOutcomes.js";
 
-const SEASON_ORDER = { Winter: 0, Spring: 1, Summer: 2 };
 const COURSE_FIELDS = "canonicalCode title creditHours courseType majorScope recommendedSemester majorSemesterOverrides isActive";
 
 function idKey(id) {
     return id?.toString?.() ?? "";
-}
-
-function termOrder(term) {
-    if (!term?.academicYear) {
-        return 0;
-    }
-
-    const year = Number.parseInt(String(term.academicYear).slice(0, 4), 10) || 0;
-    return year * 10 + (SEASON_ORDER[term.season] ?? 0);
 }
 
 function courseOfferedToStudent(course, major) {
@@ -56,25 +47,6 @@ function entryView(entry, term) {
         academicYear: term?.academicYear ?? null,
         season: term?.season ?? null,
     };
-}
-
-function latestOutcomeByCourse(transcripts) {
-    const latest = new Map();
-    const ordered = transcripts
-        .slice()
-        .sort((left, right) => termOrder(left.academicTerm) - termOrder(right.academicTerm));
-
-    for (const transcript of ordered) {
-        for (const entry of transcript.entries) {
-            const courseId = idKey(entry.course?._id ?? entry.course);
-            if (!courseId) {
-                continue;
-            }
-            latest.set(courseId, { entry, term: transcript.academicTerm });
-        }
-    }
-
-    return latest;
 }
 
 function flagsFromTranscripts(transcripts) {
@@ -244,34 +216,6 @@ export async function buildAcademicHistory(student, { academicYear = null, inclu
     }
 
     return history;
-}
-
-/**
- * Latest transcript outcome per course for one student, as the advising draft needs it:
- * codes of passed courses (prerequisites are codes), and IDs of passed and mandatory
- * candidate courses (latest attempt failed or unattended).
- */
-export async function transcriptOutcomesForStudent(studentId) {
-    const transcripts = await Transcript.find({ student: studentId })
-        .populate("academicTerm", "academicYear season")
-        .populate("entries.course", "canonicalCode");
-
-    const passedCodes = new Set();
-    const passedCourseIds = new Set();
-    const mandatoryCourseIds = new Set();
-
-    for (const [courseId, { entry }] of latestOutcomeByCourse(transcripts)) {
-        if (entry.outcome === "passed") {
-            passedCourseIds.add(courseId);
-            if (entry.course?.canonicalCode) {
-                passedCodes.add(entry.course.canonicalCode);
-            }
-        } else {
-            mandatoryCourseIds.add(courseId);
-        }
-    }
-
-    return { passedCodes, passedCourseIds, mandatoryCourseIds };
 }
 
 export async function transcriptFlagsForStudents(studentIds) {

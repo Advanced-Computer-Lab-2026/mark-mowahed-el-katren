@@ -13,13 +13,18 @@ export const STUDENT_SCHEDULE_STATUSES = ["draft", "ready_for_student_review", "
  * An advising draft also lists the courses chosen so far in `selectedCourses` (Req 74).
  * Choosing a course reserves no seats; sessions and seats live in `entries` (Reqs 76, 77).
  */
+// Ownership is stamped by the future settlement/activation writer, never inferred
+// from a matching offering. The shared ScheduleGroup template remains unchanged.
+const studentEntrySchema = scheduleEntrySchema.clone();
+studentEntrySchema.add({ extraHoursRequest: { type: mongoose.Schema.Types.ObjectId, ref: "ExtraHoursRequest" } });
+
 const studentScheduleSchema = new mongoose.Schema(
     {
         student: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
         academicTerm: { type: mongoose.Schema.Types.ObjectId, ref: "AcademicTerm", required: true },
         scheduleType: { type: String, enum: SCHEDULE_TYPES, required: true },
         scheduleGroup: { type: mongoose.Schema.Types.ObjectId, ref: "ScheduleGroup", default: null },
-        entries: { type: [scheduleEntrySchema], default: [] },
+        entries: { type: [studentEntrySchema], default: [] },
         selectedCourses: [{ type: mongoose.Schema.Types.ObjectId, ref: "CourseOffering" }],
         status: { type: String, enum: STUDENT_SCHEDULE_STATUSES, default: "draft" },
         assignedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },

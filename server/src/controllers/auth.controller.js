@@ -5,6 +5,9 @@ import User from "../models/User.js";
 import PasswordResetOTP from "../models/PasswordResetOTP.js";
 import StudentSchedule from "../models/StudentSchedule.js";
 import { sendPasswordResetCode } from "../services/email.service.js";
+import OverrideRequest from "../models/OverrideRequest.js";
+import { getExtraHoursByStudent } from "../services/extraHoursWorkflowLookup.js";
+import { deriveWorkflowStatus } from "../utils/workflowStatus.js";
 
 // Computed once at startup. Used to burn the same bcrypt time when the email
 // doesn't exist, so response timing doesn't reveal which emails are registered.
@@ -271,11 +274,17 @@ export async function getMe(req, res, next) {
         if (user.role === "student") {
             const schedule = await StudentSchedule.findOne({ student: user._id })
                 .sort({ updatedAt: -1 })
-                .select("status updatedAt scheduleGroup")
+                .select("status updatedAt scheduleGroup academicTerm")
                 .populate("scheduleGroup", "groupNumber");
             profile.scheduleStatus = schedule?.status || "not_started";
             profile.scheduleStatusLabel = scheduleStatusLabel(user, schedule);
             profile.scheduleGroupNumber = schedule?.scheduleGroup?.groupNumber ?? null;
+            const [pendingOverrides, extraHours] = user.studentType === "advising" ? await Promise.all([
+                OverrideRequest.find({ student: user._id, status: "pending" }).select("updatedAt academicTerm"),
+                getExtraHoursByStudent([user._id]),
+            ]) : [[], new Map()];
+            Object.assign(profile, deriveWorkflowStatus({ schedule, pendingOverrides, studentType: user.studentType,
+                extraHoursRequests: extraHours.get(String(user._id)) ?? [] }));
         }
 
         return res.json({ user: profile });

@@ -2,19 +2,19 @@
     max-width: var(--page-width-reading);
 }
 
-.coordinator-work h2 {
+.coordinator-work > h2 {
     padding: var(--space-3) var(--space-4);
     border-bottom: 1px solid var(--border-subtle);
     font-size: var(--text-base);
 }
 
-.coordinator-work ul {
+.coordinator-work > ul {
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
-.coordinator-work li + li { border-top: 1px solid var(--border-subtle); }
+.coordinator-work > ul > li + li { border-top: 1px solid var(--border-subtle); }
 
 .coordinator-work-row {
     display: flex;

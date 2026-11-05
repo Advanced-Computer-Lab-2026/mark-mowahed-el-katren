@@ -20,6 +20,7 @@ const NAV_BY_ROLE = {
         { path: "/student/preferences", label: "Preferences", icon: ClipboardList },
         { path: "/student/history", label: "Academic history", icon: GraduationCap },
         { path: "/student/wallet", label: "Wallet", icon: WalletCards },
+        { path: "/student/extra-hours", label: "Extra hours", icon: ClipboardList },
         { path: "/student/advisor", label: "My advisor", icon: UserCheck },
     ],
     advisor: [
@@ -27,13 +28,15 @@ const NAV_BY_ROLE = {
         { path: "/advisor/students", label: "Students", icon: Users },
     ],
     coordinator: [
-        { path: "/coordinator", label: "Dashboard", icon: LayoutDashboard, end: true },
+        { path: "/coordinator", label: "Dashboard", icon: LayoutDashboard, end: true, match: ["/coordinator/extra-hours"] },
         { path: "/staff/students", label: "Students", icon: Users },
+        { path: "/staff/extra-hours-financials", label: "Extra-hours financials", icon: WalletCards },
         { path: "/coordinator/advisors", label: "Advisors", icon: UserCog, match: ["/coordinator/advisor-assignments"] },
         { path: "/coordinator/schedule-groups", label: "Schedule groups", icon: LayoutGrid },
     ],
     administrator: [
         { path: "/staff/students", label: "Students", icon: Users },
+        { path: "/staff/extra-hours-financials", label: "Extra-hours financials", icon: WalletCards },
         { path: "/admin/courses", label: "Course catalogue", icon: BookOpen },
         { path: "/admin/terms", label: "Academic terms", icon: CalendarDays },
         { path: "/admin/offerings", label: "Course offerings", icon: Layers },
@@ -42,6 +45,10 @@ const NAV_BY_ROLE = {
 
 // Most specific paths first: the first match names the browser tab.
 const PAGE_TITLES = [
+    ["/student/extra-hours", "Extra hours"],
+    ["/advisor/extra-hours", "Extra-hours requests"],
+    ["/coordinator/extra-hours", "Extra-hours requests"],
+    ["/staff/extra-hours-financials", "Extra-hours financials"],
     ["/student/preferences", "Preferences"],
     ["/student/history", "Academic history"],
     ["/student/wallet", "Wallet"],
@@ -71,7 +78,7 @@ export function getNavItems(permissionRole) {
 }
 
 export function isNavItemActive(item, pathname) {
-    if (item.end) return pathname === item.path;
+    if (item.end) return pathname === item.path || (item.match ?? []).some((path) => isWithin(pathname, path));
     return [item.path, ...(item.match ?? [])].some((path) => isWithin(pathname, path));
 }
 

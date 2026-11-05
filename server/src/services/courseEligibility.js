@@ -1,4 +1,4 @@
-import { transcriptOutcomesForStudent } from "./academicHistory.js";
+import { getMandatoryCourseDecisions } from "./mandatoryCourses.js";
 
 /**
  * Req 70: which courses an advising student may take in a term, besides their
@@ -14,14 +14,32 @@ function semesterFor(course, major) {
     return major ? course.recommendedSemesterFor(major) : course.recommendedSemester;
 }
 
-/** Everything about the student the rule needs, loaded once per request. */
+/**
+ * Everything about the student the rule needs, loaded once per request. Outcomes are
+ * as of the draft's term and come from the mandatory-course authority.
+ */
 export async function loadEligibilityContext(student, academicTerm) {
-    const outcomes = await transcriptOutcomesForStudent(student._id);
+    const decisions = await getMandatoryCourseDecisions(student._id, academicTerm);
+    const passedCodes = new Set();
+    const passedCourseIds = new Set();
+    const mandatoryCourseIds = new Set();
+    for (const [courseId, decision] of decisions) {
+        if (decision.isMandatory) {
+            mandatoryCourseIds.add(courseId);
+        } else if (decision.basis === "passed") {
+            passedCourseIds.add(courseId);
+            if (decision.canonicalCode) {
+                passedCodes.add(decision.canonicalCode);
+            }
+        }
+    }
     return {
         major: student.major ?? null,
         currentSemester: student.currentSemester,
         season: academicTerm.season,
-        ...outcomes,
+        passedCodes,
+        passedCourseIds,
+        mandatoryCourseIds,
     };
 }
 

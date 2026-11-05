@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, LayoutGrid, UserCheck, UserRoundX, Users } from "lucide-react";
+import ExtraHoursDashboard from "./extraHours/ExtraHoursDashboard.jsx";
 import axiosClient from "../api/axiosClient.js";
 import { ErrorState, LoadingState, PageHeader } from "../components/ui";
 import "./CoordinatorDashboard.css";
@@ -62,10 +63,12 @@ export default function CoordinatorDashboard() {
         <div>
             <PageHeader title="Dashboard" />
 
+
             {error ? <ErrorState message={error} onRetry={load} /> : !work ? <LoadingState label="Loading your work..." /> : (
                 <section className="card coordinator-work" aria-labelledby="coordinator-work-heading">
                     <h2 id="coordinator-work-heading">Your work</h2>
                     <ul>
+                        <li><ExtraHoursDashboard coordinator /></li>
                         {work.map(({ icon: Icon, count, label, to }) => (
                             <li key={label}>
                                 <Link className="coordinator-work-row" to={to}>

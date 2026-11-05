@@ -236,6 +236,7 @@ export default function DraftEditorPage() {
                                                             {unavailable ? <span className="muted">A course that is no longer offered</span> : courseLabel(course)}
                                                             {unavailable && <span className="field-error">Its offering was deleted. It will be removed when you save.</span>}
                                                             {!unavailable && !course.isPublished && <span className="field-error">No longer published for this term.</span>}
+                                                            {course?.isMandatory && <small className="draft-mandatory">Mandatory. It stays unless a mandatory-course removal request is approved.</small>}
                                                         </td>
                                                         <td>{unavailable ? "—" : course.creditHours}</td>
                                                         <td>
@@ -253,7 +254,9 @@ export default function DraftEditorPage() {
                                                         </td>
                                                         {draft.canEdit && (
                                                             <td className="draft-row-remove">
-                                                                <IconButton icon={X} label={`Remove ${code}`} onClick={() => removeCourse(offeringId)} />
+                                                                {course?.isMandatory
+                                                                    ? <span className="badge">Mandatory</span>
+                                                                    : <IconButton icon={X} label={`Remove ${code}`} onClick={() => removeCourse(offeringId)} />}
                                                             </td>
                                                         )}
                                                     </tr>

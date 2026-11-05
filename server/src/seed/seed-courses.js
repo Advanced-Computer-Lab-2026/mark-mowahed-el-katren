@@ -7,6 +7,9 @@ import CourseOffering from "../models/CourseOffering.js";
 import ScheduleGroup from "../models/ScheduleGroup.js";
 import StudentSchedule from "../models/StudentSchedule.js";
 import OverrideRequest from "../models/OverrideRequest.js";
+import ExtraHoursRequest from "../models/ExtraHoursRequest.js";
+import ExtraHoursFinancialRecord from "../models/ExtraHoursFinancialRecord.js";
+import ExtraHoursInstallmentCharge from "../models/ExtraHoursInstallmentCharge.js";
 
 async function seedCourses() {
     await connectDB();
@@ -18,6 +21,10 @@ async function seedCourses() {
     await ScheduleGroup.deleteMany({});
     await StudentSchedule.deleteMany({});
     await OverrideRequest.deleteMany({});
+    // Extra-hours records point at the schedules, offerings and students cleared here.
+    await ExtraHoursRequest.deleteMany({});
+    await ExtraHoursFinancialRecord.deleteMany({});
+    await ExtraHoursInstallmentCharge.deleteMany({});
     const Transcript = (await import('../models/Transcript.js')).default;
     await Transcript.deleteMany({});
 

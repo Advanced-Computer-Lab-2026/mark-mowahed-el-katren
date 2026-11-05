@@ -140,7 +140,7 @@ The draft view `schedule` has `_id`, `status`, `updatedAt`, `updatedBy`, `studen
 
 Errors: 400 for invalid bodies or a course that may not be added (the message says why), 403 for other roles, 404 for unknown or malformed path IDs and for normal students on advisor routes, 409 for a second schedule in a term (with `scheduleId`), a deactivated student, the advising deadline, a non-draft schedule, a stale `expectedUpdatedAt`, removing a course that has assigned sessions, and an unpublished offering's sessions.
 
-Saving: a course new to the draft must be published, in the draft's term, and eligible or a mandatory candidate. A course saved earlier stays even if it has since become invalid, for Req 79 to report. `expectedUpdatedAt` is matched atomically, so of two simultaneous saves one gets 409.
+Saving: a course new to the draft must be published, in the draft's term, and eligible or a mandatory candidate. A course saved earlier stays even if it has since become invalid, for Req 79 to report. A mandatory course can't be removed (409). `expectedUpdatedAt` is matched atomically, so of two simultaneous saves one gets 409, and each save increments `__v`. Each selected course in the draft view carries `isMandatory`. Passed and mandatory courses come from `getMandatoryCourseDecisions` in `services/mandatoryCourses.js`, as of the draft's term.
 
 - **Who:** coordinators, and any advisor in the advising system, may create and edit any advising student's draft, as Reqs 50, 53 and 62 state. The draft is not limited to the student's assigned advisor.
 - **Deadline:** creating or editing a draft after the term's `advisingDeadline` returns 409, and the screen explains this before the user starts.
@@ -162,3 +162,29 @@ Saving: a course new to the draft must be published, in the draft's term, and el
 ## Specification assumptions
 
 See the historical questions in [verification.md](verification.md) before changing GPA interpretation, study-group semantics, credit-hour derivation, curriculum defaults, or workflow states. Resolve requirements against the workbook and instructor guidance; do not infer that a current implementation settles an ambiguous rule.
+
+## Member 6 extra-hours integration (2026-11-05)
+
+Implemented contracts are detailed in [extra-hours-contract.md](extra-hours-contract.md), sections 11-16. The original Phase 0 proposals in that document are historical where later implementation sections supersede them.
+
+- Models: ExtraHoursRequest (immutable course/hour/price/eligibility snapshot, optimistic version, one unresolved request per student/term), ExtraHoursFinancialRecord (one settlement record per request with original confirmation date and reversal provenance), ExtraHoursInstallmentCharge (real installment-linked line ledger). StudentSchedule entries optionally carry extraHoursRequest ownership; templates remain unchanged.
+- Req 72 (changed 2026-11-06): a non-mandatory course is removed in the draft editor and saved through `PUT /api/advising-schedules/:scheduleId`, by any advisor in the advising system or a coordinator. Removing a mandatory course returns 409. The separate `DELETE /api/schedules/advising/...` route was removed so a draft has one write path. Drafts reserve no seats.
+- A draft's courses are `selectedCourses` plus any course in `entries` (`draftOfferingIds` in `utils/schedule.js`). Extra-hours eligibility, options and reversal count them that way, and reversal removes the request's courses from both. Every draft write increments `__v`, which extra-hours requests record to detect a changed draft.
+- /api/extra-hours: advisor GET /options, POST /requests/preview, POST /requests; scoped staff GET /requests and GET /requests/:id; coordinator PUT /requests/:id/decision; requesting advisor POST /requests/:id/withdraw; own advising-student GET /requests/me, POST /requests/:id/settlement-choice and GET /financial-records/me.
+- Access (changed 2026-11-06): any advisor in the advising system may preview, submit and read extra-hours requests for any active advising student (Req 83 names the Advisor without limiting it; Reqs 50, 53). Only the submitting advisor may withdraw (Req 96). Approval no longer depends on the student's current advisor. An advisor's list without a `student` filter still shows only their own students' requests.
+- A requested course follows the Req 70 rule in `services/courseEligibility.js`, or is a repeated course (latest attempt failed or unattended), priced at EGP 1,000 per hour (Req 83).
+- Coordinator/admin GET /financial-records supports Cairo-inclusive dates, status, settlementOption, literal human studentId search and pagination. POST /financial-records/:id/reverse requires reason and current version. Atomic paid refunds credit wallet once; unpaid deferred cancellation changes the linked charge without wallet credit. Both revoke request allowance and only owned draft additions, retain audit, and require a transaction-capable database.
+- Approval and settlement choice alone create no active hours or financial charges. Members 8/9 must atomically write genuine settlement records, installment lines and activation/ownership. Larger graduation exceptions require a real trusted academic assessment; default evidence remains unverified. Do not infer success from semester number.
+- Screens live in `client/src/pages/extraHours/` (moved 2026-11-06); the student-record tab is `pages/students/StudentExtraHoursSection.jsx`.
+- Routes after the redesign: advisor/coordinator extra-hours lists, /new advisor editor, /:requestId record pages; own student requests at /student/extra-hours and financial history at /student/extra-hours/history; staff financial list at /staff/extra-hours-financials. Legacy ?tab=history links redirect. The student's Schedule tab shows the term named by `?academicTermId=` and offers advisors **Request extra hours** on an editable draft.
+- The redesigned UI keeps backend contracts, role/resource guards, snapshot/version checks and financial state meanings. The optional useListQuery pageKey extension resets page on filter/search changes without changing existing nonpaginated lists.
+
+
+### Advisor extra-hours navigation (2026-11-05)
+
+Advisor UI routes now live inside StudentWorkspace: /advisor/students/:studentId/extra-hours, /new and /:requestId. StudentExtraHoursSection passes workspace context into the existing form/detail components. The list sends the fixed Mongo student ID to GET /extra-hours/requests; existing assigned-advisor authorization remains authoritative. Details reject a request/student route mismatch before showing actions. AdvisorExtraHoursRedirect preserves old record/notification links by resolving their student through the authorized API. No backend routes or settlement semantics changed.
+
+
+### Extra-hours dashboard ordering (2026-11-05)
+
+GET /api/extra-hours/requests accepts optional sort=waiting (pending first, then newest; used by the coordinator's requests page), sort=updated (updatedAt descending, _id descending), or sort=created (the unchanged default creation order). Other values return 400. Existing role/assigned-student scope and pagination apply to both. ExtraHoursDashboard uses updated ordering for staff summaries, and server pagination.total for pending counts. No database model, settlement or authorization contract changed. Refresh uses abortable requests on mount, focus, visibility and a 30-second visible-page interval; no real-time socket delivery is claimed.

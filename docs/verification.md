@@ -4,6 +4,51 @@
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Extra-hours takeover checks (2026-11-06)
+
+Member 1 took over Member 6's Reqs 72, 83, 85, 87, 90, 96, 97, 100 and 102 on `feat/member-6-extra-hours`. These are the current evidence for them. Everything ran against a test API on port 5001 and a test client on port 5174, using the throwaway database `member1_draft_test`. That database was dropped and re-seeded before each run, and mail went only to an Ethereal test inbox. The development database was not touched. The scripts are outside the repository.
+
+**Extra-hours API: 134 of 134 passed.** The test courses had exact hours and were created through the admin API.
+- Access on all 11 routes for every role, including advisors outside the advising system.
+- **Req 83:**
+  - Options and preview: the allowance and the draft's 28 hours, with courses with no sessions counted. Courses already in the draft and unmet prerequisites are refused with their reasons. A repeated course is priced at EGP 1,000 and a new one at 800.
+  - Refusals: hours that don't match the overflow; more than 3 extra hours without a verified graduation; probation (explained before typing); a deactivated student; malformed IDs, which get plain messages.
+  - Submission: by a non-assigned advisor, read back from the database. A second unresolved request is refused. A draft edited after the preview, even with the same hours, gives exactly 409.
+- **Req 85:** partial student-ID search; "no match"; `sort=waiting`; an advisor's own list against a student's record list.
+- **Req 87:** a note is required; the action must be valid; an advisor can't decide; rejecting stores the note; a second decision gives 409; approval moves to Awaiting payment choice and leaves the draft unchanged. A draft edited after submission blocks approval.
+- **Req 96:** only the submitter withdraws; withdrawing twice, or a rejected request, gives 409.
+- **Req 90:** a bad choice; another student's request (404); Pay Now; retrying the same choice returns the same result; switching gives 409; next installment.
+- **Reqs 97, 100 and 102:**
+  - The student's own history.
+  - Staff filters by status, option, Cairo date range, an impossible date, start after end, and student ID, for both coordinator and administrator.
+  - A refund credits the wallet exactly once, with one refund transaction, and a repeat is replayed with no second credit.
+  - Cancelling a deferred charge credits nothing and cancels its installment charge.
+  - The refunded or cancelled course leaves the draft, and the history is kept.
+- **Notifications:** none of the extra-hours notifications contains a database ID.
+- **Simulated:** settlement used Member 6's `buildExtraHoursFinancialRecord` and `buildExtraHoursInstallmentCharge`, as Reqs 91 and 92 will. Activation added the course to the draft. A failed transcript was inserted directly.
+
+**Extra-hours browser journey: 68 of 68 passed** (Edge, axe-core).
+- **Advisor:** a non-assigned advisor starts a request from the Schedule tab. The student is shown read-only, the term label reads Draft, and the hours are filled in. Focus moves to the review after Preview. Double-click submits once.
+- **Coordinator:** the dashboard shows the pending count, with no refresh button. The requests page lists waiting requests first and searches by student ID through the address. Approving without a note shows a field error and moves focus. Rejecting asks first, and Escape closes it.
+- **Student:** the dashboard notice, a disabled confirm until an option is chosen, then Pay Now. The financial history's empty state, then the record dialog.
+- **Financial records:** a refund needs a reason, credits the wallet by EGP 1,600, and the row then reads Refunded.
+- **Failures, simulated:** the form, the financial list and the dashboard each fail, then retry and recover.
+- **Wrong roles:** refused on the screens.
+- **Accessibility and layout:** axe clean on every screen checked; one `<h1>`; no sideways scroll; app date format; buttons as wide as their labels; the shared back-link style. Screenshots at 1280 and 1920 were looked at.
+- **Earlier runs failed** because of four mistakes in the test scripts: checking before the page had updated, a filter left set, a date's special space character, and a check that accepted either of two answers. They were fixed and the suite rerun.
+
+**Problems found and fixed during these checks:**
+- faint text in the course table (axe);
+- full-width buttons and a plain back link (seen in screenshots);
+- keyboard focus lost after Preview;
+- `seed:evaluation` never cleared extra-hours requests, financial records or installment charges, so a "fresh" database kept old ones, half pointing at deleted students. `seed-courses.js` now clears them: 4, 2 and 1 records became 0, 0 and 0.
+
+**Regression for Member 1's drafts:** draft API 152 of 152, plus 3 of 3 (including the new mandatory refusal and version checks). Draft browser journey 68 of 68. Neighbouring screens 12 of 12 for advisor, coordinator and administrator. `npm run build` passes.
+
+**Not tested:** a screen reader, browser zoom, real payments (Reqs 91 and 92 aren't built), and more than 3 extra hours, which waits on Member 10's graduation assessment.
+
+**Still open:** secondary text on a hovered table row is below 4.5:1 contrast. That colour is in the shared `base.css`. Notifications and wallet transactions also survive `seed:evaluation`, which predates Member 6.
+
 ## Advising draft browser checks (2026-11-05)
 
 Scripted checks in the installed Edge (headless, through Playwright), plus axe-core, all installed outside the repository. They ran against a test client on port 5174 and the test API on port 5001, on the throwaway database `member1_draft_test`, freshly filled by `seed:evaluation`. Offerings were created and published through the admin API, and preferences submitted through the student API. Screenshots were looked at, at 1280, 1440 and 1920 wide.
@@ -328,3 +373,37 @@ These are previous team questions, not newly confirmed defects. In particular, o
 Other spec quirks: req 13's "Depends on" cell is a corrupted date; reqs 35-37 (swaps) are Sprint 2, only the read-only view (req 34) is Sprint 1.
 
 ---
+
+## 2026-11-05 - main redesign integrated on Member 6 feature branch
+
+> **Historical, from Member 6's branch.** The tests reported in this section and the three after it lived in `server/test/`, which that branch excluded from Git, so they can't be rerun from the repository. Current extra-hours evidence is under "Extra-hours takeover checks (2026-11-06)" near the top of this document.
+
+Scope: merge origin/main at f41dc3a into Feature/Extra-requests-and-financial-management and migrate FRs 72,83,85,87,90,96,97,100,102 to its shared UI. No backend contract/state changes were needed for the redesign. Main's base.css and tokens.css are retained; optional dark overrides preserve the user's prior instruction.
+
+Current checks:
+- Production Vite build passed.
+- 65 reported backend tests passed for draft removal, eligibility, request/settlement workflows and financial queries/standalone refusal.
+- 16 isolated replica-set financial tests passed: real wallet refund, unpaid cancellation, later-paid installment refund, idempotency/concurrency, ownership/state guards and transaction rollback.
+- Expanded 26-test browser suite passed on installed headless Chrome. The UI scenario used the built client and real API redirected to a unique test database with mocked email. It covers advisor preview/submission, coordinator automatic ID search and direct approval with response note, student action reminder/choice/history, financial filters/confirmation, advisor withdrawal and course removal through the legacy redirect into the new workspace.
+- Desktop request records at widths 1280,1440,1920 had one h1 and no document overflow, including a deliberately long student name. Initial editor checked at 1280x720; record checks used 900px height. Screenshots of records, financial confirmation and dark profile were visually inspected.
+- Simulated a failed preview: error displayed and reason/course selection retained; retry recovered. Simulated financial-list refresh failure: existing row stayed visible and Try again recovered. Wrong-role financial address showed no-access without changing the address. Escape closed the shared record dialog.
+- A new rapid double-click check initially FAILED (two POSTs). Fixed with synchronous in-flight guards; rerun verified exactly one submission and the full scenario passed. Earlier build/backend runs were not treated as proof of this behavior.
+- Tests remain ignored under server/test; browser screenshots/profiles are local. No application seed ran, no application/evaluation data was changed, no real email sent, and the application MongoDB service was not reconfigured.
+- User's pre-existing deletion of docs/ui-ux-rulebook-source.md is preserved outside the merge commit.
+
+Limits: this is not a new full Sprint 1 audit, an axe/screen-reader certification, fresh seed:evaluation run or a real payment/provider test. Financial mutations still need a transaction-capable application deployment and Members 8/9's real settlement writers. Larger graduation exceptions remain dependent on an academic assessment. Historic verification elsewhere in this document is not a claim that every page was retested today.
+
+
+### 2026-11-05: advisor student-workspace integration
+
+Client build passed. The ignored Chrome runner passed all 26 reported tests after adding the student-tab journey: empty scoped list, no separate advisor request sidebar link, creation/preview/submission, one POST on rapid double-click, return to student request history, and preservation of advisor=me. One h1 and no horizontal document overflow were checked at 1280 and 1920; screenshots were saved locally. Existing coordinator decisions, settlement choice, financial history/reversal dialog, legacy advisor detail redirect/withdrawal, schedule removal and wrong-role checks also passed. Initial expanded test attempts failed due to a malformed test selector and a button-only helper used on links; the harness was corrected. This is targeted workflow evidence, not a complete design-agreement audit. Tests remain ignored.
+
+
+### 2026-11-05: staff dashboard updates and charcoal theme
+
+Production client build passed. The local ignored browser/API runner passed all 26 reported tests. Added checks cover the coordinator dashboard pending count (two fixture requests), coordinator approval appearing on the advisor dashboard with zero pending requests for that advisor, manual refresh, updatedAt ordering of an older request, and 400 responses for invalid/array sort values. Coordinator dark screenshots were captured at 1280 and 1920 with overflow checks; advisor and student dark dashboards and the existing administrator dark profile were captured. Coordinator, advisor and student screenshots were visually inspected. An initial test expected one pending request despite two fixtures; corrected the expectation. Screenshot review found missing dashboard-card padding and stretched header controls; fixed and reran the build and browser checks. Existing multi-role submission/decision/settlement/reversal-dialog, failure/retry and wrong-role flows still passed. This does not establish complete WCAG/screen-reader compliance or test real financial providers. Automatic focus/visibility/30-second refresh is implemented; the timed refresh interval was not separately exercised end-to-end. No application database seed or production data migration was run.
+
+
+### 2026-11-05: compact Your work correction
+
+Replaced the standalone extra-hours card with a collapsed native disclosure inside coordinator Your work and a matching advisor Your work section. Client production build passed; local ignored browser/API runner passed all 26 reported tests. Added assertions verify collapsed defaults, coordinator containment within the existing work list, pending counts, keyboard expansion using Space, advisor expansion showing the latest approved status, and manual refresh. Collapsed coordinator screenshots at 1280/1920 and advisor collapsed/expanded screenshots were captured; the 1280 coordinator and advisor collapsed screenshots were visually inspected. Initial synthetic Enter activation failed to expand in the browser harness; the subsequent Space activation passed. Existing multi-role flows still pass. No backend behavior changed in this correction.

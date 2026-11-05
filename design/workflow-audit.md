@@ -101,6 +101,7 @@ What each screen was seen doing in a browser. Slow and failed loads were forced 
 |---|---|---|---|---|---|---|---|
 | Student list and record | Advisor, coordinator, administrator | Shows | Recovers | Real | Real, failure sim | Keeps filters | Refused |
 | Advising draft editor and Schedule tab (2026-11-05) | Advisor, coordinator; administrator reads | Shows | Recovers | Real | Real, failure sim | Back to schedule | Refused |
+| Extra-hours request form, record, lists and financial records (2026-11-06) | Advisor, coordinator, administrator, advising student | Shows | Recovers (sim) | Real | Real; payments sim | Back to requests | Refused |
 | My schedule | Students | Shows | Recovers | Real | Real, failure sim | Sidebar | Refused |
 | Preferences | Advising student | Shows | Recovers | Real | Real | Sidebar | Refused |
 | Academic history | Advising student, staff | Shows | Recovers | Real | Download real | Sidebar or record | Refused |
@@ -135,4 +136,25 @@ The team decided on 2026-11-04 not to extend override requests, restrict tutoria
 - Prerequisites are typed as course codes. A picker would prevent typos, which the API already rejects.
 - The back link on a student's page goes to the student list, even when they were opened from a schedule group.
 - The group list on a student's Overview shows group numbers only, so groups from different terms with the same number would look alike. The API returns only the term's ID there.
+- Secondary text on a hovered table row falls below 4.5:1 contrast. The hover colour is in the shared `base.css`, so it affects every table.
 - The student list always loads every student. Fine at today's size; large lists would need server pagination.
+
+## Extra hours (Reqs 72, 83, 85, 87, 90, 96, 97, 100, 102), 2026-11-06
+
+Built by Member 6 and taken over by Member 1 on 2026-11-06. History is in Git and [extra-hours-contract.md](../docs/extra-hours-contract.md).
+
+**Journey:**
+1. An advisor in the advising system opens an advising student's record and chooses **Request extra hours** on the Schedule tab, or **New request** on the Extra hours tab.
+2. The request form has its own page. It shows the allowance and the draft's hours, offers only courses that may be requested, and is explained in advance when no request is possible (probation, an unresolved request, no draft).
+3. A server-calculated preview shows the price, and **Submit request** sends it.
+4. The coordinator sees the pending count on the dashboard and opens the requests page, which lists waiting requests first. On the record, approving needs a response note and doesn't ask again. Rejecting asks first.
+5. The student sees a notice on their dashboard, then chooses Pay Now or the next university installment on the record. The choice is confirmed and can't be switched.
+6. Coordinators and administrators find payments and deferred charges under **Extra-hours financials**, filter them by date, option and status, and refund or cancel one in a dialog that names the action and requires a reason.
+
+**Decisions:**
+- Removing a course from a draft (Req 72) happens in the draft editor. A mandatory course can't be removed.
+- There is no refresh button or polling. Pages load fresh and update from what was saved.
+- Dates use the app's shared format. Status filters use the same labels as the badges.
+- The dark theme from Member 6's branch was not merged. The UI agreement's light-only rule stands.
+
+**Limits:** paying (Req 91) and confirming the installment (Req 92) are Members 9 and 8's and not built, so no request becomes paid or deferred yet, and financial records exist only in tests. Requests above three extra hours wait for a graduation assessment from Member 10.
