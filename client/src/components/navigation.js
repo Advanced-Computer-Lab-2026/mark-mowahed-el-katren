@@ -29,14 +29,14 @@ const NAV_BY_ROLE = {
     ],
     coordinator: [
         { path: "/coordinator", label: "Dashboard", icon: LayoutDashboard, end: true, match: ["/coordinator/extra-hours"] },
-        { path: "/staff/extra-hours-financials", label: "Extra-hours financials", icon: WalletCards },
         { path: "/staff/students", label: "Students", icon: Users },
+        { path: "/staff/extra-hours-financials", label: "Extra-hours financials", icon: WalletCards },
         { path: "/coordinator/advisors", label: "Advisors", icon: UserCog, match: ["/coordinator/advisor-assignments"] },
         { path: "/coordinator/schedule-groups", label: "Schedule groups", icon: LayoutGrid },
     ],
     administrator: [
-        { path: "/staff/extra-hours-financials", label: "Extra-hours financials", icon: WalletCards },
         { path: "/staff/students", label: "Students", icon: Users },
+        { path: "/staff/extra-hours-financials", label: "Extra-hours financials", icon: WalletCards },
         { path: "/admin/courses", label: "Course catalogue", icon: BookOpen },
         { path: "/admin/terms", label: "Academic terms", icon: CalendarDays },
         { path: "/admin/offerings", label: "Course offerings", icon: Layers },

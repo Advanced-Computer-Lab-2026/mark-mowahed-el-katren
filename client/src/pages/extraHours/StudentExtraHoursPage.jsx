@@ -20,7 +20,7 @@ function StudentExtraHoursList({ history }) {
     const [record, setRecord] = useState(null);
     const query = useListQuery({ filterKeys: ["page"], pageKey: "page", load: async (params, signal) => (await axiosClient.get(history ? "/extra-hours/financial-records/me" : "/extra-hours/requests/me", { params, signal })).data });
     const list = query.rows;
-    return <section className="extra-hours-page"><PageHeader title="My extra hours" back={{ to: "/student", label: "Back to my schedule" }} actions={<Link className="btn" to="/student/wallet">My wallet</Link>} />
+    return <section className="extra-hours-page"><PageHeader title="My extra hours" actions={<Link className="btn" to="/student/wallet">My wallet</Link>} />
         <SectionTabs label="Extra hours" items={[{ to: "/student/extra-hours", label: "Approved requests", end: true }, { to: "/student/extra-hours/history", label: "Financial history" }]} />
         {query.error && (list ? <Alert tone="error" action={<Button onClick={query.retry}>Try again</Button>}>{query.error} Results may be out of date.</Alert> : <ErrorState message={query.error} onRetry={query.retry} />)}
         {query.initialLoading ? <LoadingState label="Loading your extra-hours records..." /> : list && <section className="card">
