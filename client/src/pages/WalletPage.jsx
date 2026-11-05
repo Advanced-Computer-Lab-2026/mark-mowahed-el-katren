@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { ArrowDownLeft, ArrowUpRight, WalletCards } from "lucide-react";
 import axiosClient from "../api/axiosClient.js";
 import { Alert, Button, EmptyState, ErrorState, LoadingState, PageHeader } from "../components/ui";
@@ -45,7 +46,7 @@ export default function WalletPage() {
 
     return (
         <div>
-            <PageHeader title="My wallet" />
+            <PageHeader title="My wallet" actions={<Link className="btn" to="/student/extra-hours/history">Extra-hours financial history</Link>} />
             {loadError ? <ErrorState message={loadError} onRetry={retry} /> : !wallet ? <LoadingState label="Loading your wallet..." /> : (
                 <div className="wallet-sections">
                     <section className="card wallet-card" aria-labelledby="wallet-balance-heading">

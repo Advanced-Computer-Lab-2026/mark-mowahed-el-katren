@@ -1,0 +1,46 @@
+.extra-hours-page { display: grid; gap: var(--space-4); min-width: 0; }
+.extra-hours-page .eh-section { display: grid; gap: var(--space-4); padding: var(--space-5); }
+.extra-hours-page .extra-hours-table-wrap { overflow-x: auto; min-width: 0; }
+.extra-hours-page .table th, .extra-hours-page .table td { vertical-align: top; }
+.extra-hours-page .eh-cell-meta { display: block; color: var(--text-secondary); font-size: var(--text-sm); margin-top: var(--space-1); }
+.extra-hours-page .eh-reference { overflow-wrap: anywhere; max-width: 240px; }
+.extra-hours-page .eh-pagination { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-4); border-top: 1px solid var(--border-subtle); }
+.extra-hours-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.extra-hours-page .eh-request-summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-4); }
+.extra-hours-page .eh-dialog-content, .ui-dialog .eh-dialog-content { display: grid; gap: var(--space-4); min-width: 0; }
+.extra-hours-page .extra-hours-fieldset { border: 0; padding: 0; display: grid; gap: var(--space-4); min-width: 0; }
+.extra-hours-page .extra-hours-fieldset legend { font-weight: 600; margin-bottom: var(--space-3); }
+.extra-hours-page .eh-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.extra-hours-page .extra-hours-course-check { display: flex; gap: var(--space-2); align-items: start; }
+.extra-hours-page input[type="checkbox"], .extra-hours-page input[type="radio"] { width: auto; min-height: auto; flex-shrink: 0; }
+.extra-hours-page .extra-hours-total { text-align: right; margin-top: var(--space-3); }
+.extra-hours-page .extra-hours-facts, .ui-dialog .extra-hours-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); margin: var(--space-4) 0; }
+.extra-hours-page dt, .ui-dialog .extra-hours-facts dt { color: var(--text-secondary); font-size: var(--text-sm); }
+.extra-hours-page dd, .ui-dialog .extra-hours-facts dd { margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
+.extra-hours-page .extra-hours-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.extra-hours-page .eh-eligibility { padding: var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); }
+.extra-hours-page .eh-reason { padding: var(--space-4); background: var(--bg-surface); border: 1px solid var(--border-subtle); }
+.extra-hours-page .eh-steps, .extra-hours-page .eh-hour-strip { display: flex; flex-wrap: wrap; gap: var(--space-5); padding: var(--space-3); background: var(--bg-surface); list-style: none; }
+.extra-hours-page .eh-steps .is-current { color: var(--accent); font-weight: 600; }
+.extra-hours-page .eh-settlement-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.extra-hours-page .eh-settlement-option { display: flex; align-items: start; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--border-strong); border-radius: var(--radius-md); cursor: pointer; }
+.extra-hours-page .eh-settlement-option.is-selected { border-color: var(--accent); background: var(--accent-soft); }
+.extra-hours-page .eh-settlement-option span { display: grid; gap: var(--space-2); }
+.extra-hours-page .eh-settlement-option small { color: var(--text-secondary); font-size: var(--text-sm); }
+.extra-hours-page .extra-hours-history { display: grid; gap: var(--space-4); padding: var(--space-4) var(--space-5); }
+
+.extra-hours-dashboard { padding: var(--space-4); border-top: 1px solid var(--border-subtle); }
+.extra-hours-dashboard .eh-request-summary { align-items: flex-start; }
+.extra-hours-dashboard .extra-hours-actions { gap: var(--space-4); }
+.extra-hours-dashboard details ul { display: grid; gap: var(--space-3); padding: var(--space-4); }
+
+.extra-hours-work > h2 { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border-subtle); font-size: var(--text-base); }
+.extra-hours-work-row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); cursor: pointer; list-style: none; color: var(--text-primary); }
+.extra-hours-work-row::-webkit-details-marker { display: none; }
+.extra-hours-work-row:hover { background: var(--bg-hover); }
+.extra-hours-work-row:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.extra-hours-work-row svg { flex-shrink: 0; color: var(--text-secondary); }
+.extra-hours-work-label { flex: 1; min-width: 0; }
+.extra-hours-work-row strong { color: var(--text-secondary); font-size: var(--text-sm); white-space: nowrap; }
+.extra-hours-work-row strong.has-work { color: var(--warning); }
+.extra-hours-disclosure[open] > summary .extra-hours-work-chevron { transform: rotate(90deg); }

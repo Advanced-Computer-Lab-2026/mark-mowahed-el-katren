@@ -12,7 +12,7 @@ const SEARCH_DEBOUNCE_MS = 300;
  * `load(params, signal)` calls the API and returns the rows. `filterKeys` names the URL
  * parameters besides the text search.
  */
-export default function useListQuery({ filterKeys, load }) {
+export default function useListQuery({ filterKeys, load, pageKey = null }) {
     const [searchParams, setSearchParams] = useSearchParams();
     const urlSearch = searchParams.get(SEARCH_KEY) ?? "";
     const [searchText, setSearchText] = useState(urlSearch);
@@ -33,6 +33,7 @@ export default function useListQuery({ filterKeys, load }) {
         const text = searchText.trim();
         pushedSearch.current = changes[SEARCH_KEY] ?? text;
         const next = new URLSearchParams(searchParams);
+        if (pageKey && Object.keys(changes).some((key) => key !== pageKey)) next.delete(pageKey);
         // A filter change also applies any text still waiting on the pause, so only one request is sent.
         for (const [key, value] of Object.entries({ [SEARCH_KEY]: text, ...changes })) {
             if (value) next.set(key, value);

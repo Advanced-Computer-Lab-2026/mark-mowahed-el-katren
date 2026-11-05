@@ -19,6 +19,7 @@ import walletRoutes from "./routes/wallet.routes.js";
 import advisorsRoutes from "./routes/advisors.routes.js";
 import academicHistoryRoutes from "./routes/academicHistory.routes.js";
 import advisingSchedulesRoutes from "./routes/advisingSchedules.routes.js";
+import extraHoursRoutes from "./routes/extraHours.routes.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 
 const app = express();
@@ -52,6 +53,7 @@ app.use("/api/preferences", schedulingPreferencesRoutes);
 app.use("/api/wallet", walletRoutes);
 app.use("/api/academic-history", academicHistoryRoutes);
 app.use("/api/advising-schedules", advisingSchedulesRoutes);
+app.use("/api/extra-hours", extraHoursRoutes);
 
 // --- error handling (must be last) ---
 app.use(notFound);

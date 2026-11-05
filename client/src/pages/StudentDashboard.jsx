@@ -8,6 +8,7 @@ import { Alert, Button, Dialog, EmptyState, ErrorState, FormField, LoadingState,
 import { downloadScheduleCsv, printSchedule } from "../utils/scheduleExport.js";
 import { REQUEST_TYPE_LABELS, SCHEDULE_STATUS_LABELS, formatDateTime, formatTerm } from "./students/studentsShared.js";
 import "./StudentDashboard.css";
+import ExtraHoursActionNotice from "../components/ExtraHoursActionNotice.jsx";
 
 const REQUEST_STATUS = {
     pending: { label: "Waiting for your advisor", badge: "badge-warning" },
@@ -223,6 +224,7 @@ export default function StudentDashboard() {
                 </>}
             />
             {notice && <Alert tone="success" onDismiss={() => setNotice("")}>{notice}</Alert>}
+            {isAdvising && <ExtraHoursActionNotice />}
             {actionError && <Alert tone="error" onDismiss={() => setActionError("")}>{actionError}</Alert>}
             {conflicts.length > 0 && (
                 <Alert tone="warning">

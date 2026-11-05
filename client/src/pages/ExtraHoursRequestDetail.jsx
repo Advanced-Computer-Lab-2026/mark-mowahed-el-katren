@@ -1,0 +1,87 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useParams } from "react-router-dom";
+import axiosClient from "../api/axiosClient.js";
+import { useAuth } from "../auth/AuthContext.jsx";
+import { Alert, Button, EmptyState, ErrorState, FormField, LoadingState, PageHeader, useConfirm } from "../components/ui";
+import useUnsavedChanges from "../hooks/useUnsavedChanges.js";
+import useLocationNotice from "../hooks/useLocationNotice.js";
+import { ExtraHoursQuote, RequestStatus, dateTime, money } from "./extraHoursShared.jsx";
+import "./ExtraHours.css";
+
+export default function ExtraHoursRequestDetail({ workspace = null }) {
+    const { requestId } = useParams();
+    const { user } = useAuth();
+    const { search } = useLocation();
+    const confirm = useConfirm();
+    const [request, setRequest] = useState(null), [loading, setLoading] = useState(true), [error, setError] = useState("");
+    const [note, setNote] = useState(""), [choice, setChoice] = useState(""), [busy, setBusy] = useState(false), [fieldError, setFieldError] = useState("");
+    const [notice, clearNotice] = useLocationNotice();
+    const [success, setSuccess] = useState(""), [reload, setReload] = useState(0);
+    const current = useRef(requestId); current.current = requestId;
+    const inFlight = useRef(false);
+    const student = user.permissionRole === "advising_student";
+    const base = workspace ? `${workspace.root}/extra-hours` : student ? "/student/extra-hours" : user.permissionRole === "advisor" ? "/advisor/extra-hours" : "/coordinator/extra-hours";
+    useUnsavedChanges(!busy && Boolean(request?.canDecide && note.trim() || request?.canChooseSettlement && choice));
+    useEffect(() => {
+        const controller = new AbortController();
+        setLoading(true); setError(""); setRequest(null); setNote(""); setChoice(""); setSuccess("");
+        axiosClient.get(`/extra-hours/requests/${requestId}`, { signal: controller.signal })
+            .then(({ data }) => { if (!controller.signal.aborted) {
+                if (workspace && data.request.student?.id !== workspace.student._id) setError("This request belongs to a different student. Open it from that student record.");
+                else setRequest(data.request);
+            } })
+            .catch((failure) => { if (!controller.signal.aborted) setError(failure.response?.data?.message || "We could not load this request."); })
+            .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+        return () => controller.abort();
+    }, [requestId, reload]);
+    async function act(action) {
+        if (inFlight.current || busy || !request) return;
+        if (["approve", "reject"].includes(action) && !note.trim()) { setFieldError("Enter a response note explaining your decision."); document.getElementById("eh-decision-note")?.focus(); return; }
+        if (["reject", "withdraw", "settlement"].includes(action) && !await confirm({
+            title: action === "reject" ? `Reject extra hours for ${request.student?.fullName}?` : action === "withdraw" ? "Withdraw this extra-hours request?" : "Confirm settlement option?",
+            message: action === "settlement" ? `${choice === "pay_now" ? "Pay Now" : "Next University Installment"} · ${money(request.totalCost)}. This choice cannot be switched. No charge or hours are applied by choosing alone.` : "This action is final. A new request can be submitted afterward.",
+            confirmLabel: action === "reject" ? "Reject request" : action === "withdraw" ? "Withdraw request" : "Confirm choice", danger: action !== "settlement",
+        })) return;
+        if (inFlight.current) return;
+        inFlight.current = true;
+        const id = requestId; setBusy(true); setError(""); setSuccess(""); clearNotice();
+        try {
+            const { data } = action === "withdraw" ? await axiosClient.post(`/extra-hours/requests/${id}/withdraw`, { version: request.version })
+                : action === "settlement" ? await axiosClient.post(`/extra-hours/requests/${id}/settlement-choice`, { choice, version: request.version })
+                    : await axiosClient.put(`/extra-hours/requests/${id}/decision`, { action, responseNote: note, version: request.version });
+            if (current.current !== id) return;
+            setRequest(data.request); setNote(""); setChoice(""); setSuccess(data.message + (data.notificationWarning ? " Some notifications could not be delivered." : ""));
+            window.scrollTo({ top: 0, behavior: "instant" });
+        } catch (failure) {
+            if (current.current !== id) return;
+            setError(failure.response?.data?.message || "We could not save the action. Your entered values have been kept.");
+            try { const { data } = await axiosClient.get(`/extra-hours/requests/${id}`); if (current.current === id) setRequest(data.request); } catch { /* Keep the current context for retry. */ }
+        } finally { inFlight.current = false; if (current.current === id) setBusy(false); }
+    }
+    return <section className="extra-hours-page">
+        {workspace ? <header className="ui-page-header"><Link to={base + search}>Back to requests</Link><div className="ui-page-header-row"><h2>Extra-hours request</h2>{request && <RequestStatus status={request.status} />}</div></header> : <PageHeader title={request ? `Extra hours · ${request.student?.fullName || "Student"}` : "Extra-hours request"} back={{ to: base + search, label: student ? "Back to my extra hours" : "Back to requests" }} actions={request && <RequestStatus status={request.status} />} />}
+        {(success || notice) && <Alert tone="success">{success || notice}</Alert>}
+        {error && (request ? <Alert tone="error">{error}</Alert> : <ErrorState message={error} onRetry={() => setReload((value) => value + 1)} />)}
+        {loading ? <LoadingState label="Loading request..." /> : request && <>
+            <section className="card eh-section"><div className="eh-request-summary"><div><h2>{request.academicTerm?.season} {request.academicTerm?.academicYear}</h2><p className="muted">{request.student?.studentId} · Advisor: {request.advisor?.fullName} · Submitted {dateTime(request.createdAt)}</p></div><strong>{money(request.totalCost)} · +{request.totalExtraHours} hours</strong></div>
+                <h3>Advisor reason</h3><p className="extra-hours-note">{request.reason}</p><ExtraHoursQuote quote={request} compact />
+                {request.coordinatorDecision.decision && <Alert tone="info"><strong>Coordinator response</strong><p className="extra-hours-note">{request.coordinatorDecision.responseNote}</p><span>{request.coordinatorDecision.decidedBy?.fullName} · {dateTime(request.coordinatorDecision.decidedAt)}</span></Alert>}
+                {!student && <Link to={`${user.permissionRole === "advisor" ? "/advisor" : "/staff"}/students/${request.student?.id}/schedule?academicTermId=${request.academicTerm?.id}`}>Open term schedule</Link>}
+            </section>
+            {request.canDecide && <form className="card eh-section" noValidate onSubmit={(event) => { event.preventDefault(); act("approve"); }}><h2>Coordinator decision</h2>
+                <p className="muted">Approval rechecks eligibility and pricing. The student must settle the charge before hours activate.</p>
+                <FormField label="Response note" required error={fieldError}><textarea id="eh-decision-note" rows={3} maxLength={1000} value={note} disabled={busy} onChange={(event) => { setNote(event.target.value); setFieldError(""); }} /></FormField>
+                <div className="extra-hours-actions"><Button variant="primary" type="submit" loading={busy}>Approve request</Button><Button variant="danger" disabled={busy} onClick={() => act("reject")}>Reject request</Button></div>
+            </form>}
+            {request.canWithdraw && <section className="card eh-section"><h2>Pending request</h2><p>You may withdraw this request before the coordinator decides it.</p><Button loading={busy} onClick={() => act("withdraw")}>Withdraw request</Button></section>}
+            {request.canChooseSettlement && <section className="card eh-section"><h2>Choose settlement</h2><p>The confirmed choice cannot be switched. Choosing alone does not charge money or activate extra hours.</p>
+                <fieldset className="extra-hours-fieldset" disabled={busy}><legend>Settlement option</legend><div className="eh-settlement-options">
+                    {[ ["pay_now", "Pay Now", "Payment must succeed before hours activate."], ["deferred_installment", "Next University Installment", "The installment charge must be confirmed before hours activate."] ].map(([value, label, description]) => <label className={`eh-settlement-option ${choice === value ? "is-selected" : ""}`} key={value}><input type="radio" name="settlementChoice" value={value} checked={choice === value} onChange={() => setChoice(value)} /><span><strong>{label}</strong><small>{description}</small></span></label>)}
+                </div></fieldset><Button variant="primary" loading={busy} disabled={!choice} onClick={() => act("settlement")}>Confirm settlement option</Button>
+            </section>}
+            {request.settlementOption && <Alert tone="info">Selected: {request.settlementOption === "pay_now" ? "Pay Now" : "Next University Installment"} · {dateTime(request.settlementSelectedAt)}</Alert>}
+            {request.settlementNextStep && <Alert tone="warning">{request.settlementNextStep.message}</Alert>}
+            <details className="card eh-section"><summary>Request history</summary><ol className="extra-hours-history">{request.history.map((event) => <li key={event.id}><RequestStatus status={event.toStatus} /><p>{event.actor?.fullName || "System"} · {dateTime(event.at)}</p>{event.note && <p className="extra-hours-note">{event.note}</p>}</li>)}</ol></details>
+        </>}
+    </section>;
+}

@@ -154,3 +154,8 @@ vite.config.ts.timestamp-*
 __pycache__/
 *.py[cod]
 ~$*.xlsx
+
+# Local tests and design resources remain untracked by user preference.
+# Design instructions already tracked by main remain tracked.
+/server/test/
+/design/

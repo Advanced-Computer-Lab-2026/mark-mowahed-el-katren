@@ -134,6 +134,8 @@ From `components/patterns/SectionTabs.jsx`. Links between sibling routes of one 
 
 The search box, filters, result count and Clear all, with the agreed behavior built in. Usage and return values are in [lists and details](patterns/lists-and-details.md).
 
+Paginated lists may pass optional pageKey: "page" to useListQuery and include "page" in filterKeys. Changing text or another filter resets the page; changing the page itself preserves filters. Without pageKey, existing lists behave exactly as before. Member 6 lists return the full server records/pagination envelope from load rather than a bare rows array. They still pass the AbortSignal and retain current results while refreshing.
+
 ## useUnsavedChanges
 
 From `hooks/useUnsavedChanges.js`. Pass `true` while a form has unsaved work. Following a link asks first, and closing or refreshing the tab shows the browser's warning. The browser's Back button and Log out aren't covered. Navigating from code, such as after a save, isn't interrupted.
@@ -167,3 +169,11 @@ From `components/patterns/FormActions.jsx`. The save buttons of a long form, kep
 ## Where screens use them
 
 `GroupAssignmentCard` in `pages/students/StudentOverviewSection.jsx` for `FormField`, `Button`, `Alert` and `useConfirm` together; `StudentDashboard.jsx` for `Dialog` with a form; `pages/students/StudentListPage.jsx` for list states; `CoordinatorDashboard.jsx` for `ErrorState` and `LoadingState`.
+
+
+### Extra-hours dashboard integration (2026-11-05)
+
+ExtraHoursDashboard is a domain component in pages/, used by AdvisorDashboard and CoordinatorDashboard, not a generic UI control. Its coordinator prop selects the pending-decision summary plus recent changes; the advisor variant shows latest changes for assigned students. Existing IconButton is reused for the accessible theme action; Layout groups it with notifications. Navigation allows an end-matched destination to name additional match paths, so coordinator request pages keep Dashboard active without also activating it on Students/Advisors. No existing control props were changed.
+
+
+ExtraHoursDashboard now renders a native details/summary disclosure row, not a standalone card. Dashboard parents supply the Your work container. Its domain data fetching and coordinator prop are unchanged. Styles are scoped to extra-hours-work/disclosure classes and use the existing row spacing and semantic tokens.

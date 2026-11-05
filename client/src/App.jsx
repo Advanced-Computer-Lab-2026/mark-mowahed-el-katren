@@ -38,6 +38,13 @@ import StudentHistorySection from "./pages/students/StudentHistorySection.jsx";
 import StudentPreferencesSection from "./pages/students/StudentPreferencesSection.jsx";
 import StudentRecordRedirect from "./pages/students/StudentRecordRedirect.jsx";
 import DraftEditorPage from "./pages/advisingDrafts/DraftEditorPage.jsx";
+import AdvisorExtraHoursRedirect from "./pages/students/AdvisorExtraHoursRedirect.jsx";
+import StudentExtraHoursSection from "./pages/students/StudentExtraHoursSection.jsx";
+import ExtraHoursRequestsPage from "./pages/ExtraHoursRequestsPage.jsx";
+import StudentExtraHoursPage from "./pages/StudentExtraHoursPage.jsx";
+import ExtraHoursFinancialsPage from "./pages/ExtraHoursFinancialsPage.jsx";
+import { ThemeToggle } from "./theme/ThemeContext.jsx";
+import { useLocation } from "react-router-dom";
 
 const studentSections = (
     <>
@@ -54,7 +61,10 @@ function HomeRedirect() {
 }
 
 export default function App() {
+    const location = useLocation();
     return (
+        <>
+        {["/login", "/forgot-password", "/health"].includes(location.pathname) && <div className="public-theme-control"><ThemeToggle /></div>}
         <Routes>
             <Route element={<PublicOnlyRoute />}>
                 <Route path="/login" element={<LoginPage />} />
@@ -75,6 +85,9 @@ export default function App() {
                             <Route path="/student/wallet" element={<WalletPage />} />
                             <Route path="/student/advisor" element={<MyAdvisorPage />} />
                             <Route path="/student/history" element={<AcademicHistoryPage />} />
+                            <Route path="/student/extra-hours" element={<StudentExtraHoursPage />} />
+                            <Route path="/student/extra-hours/history" element={<StudentExtraHoursPage history />} />
+                            <Route path="/student/extra-hours/:requestId" element={<StudentExtraHoursPage />} />
                         </Route>
                         <Route path="/student/courses" element={<Navigate to="/student" replace />} />
                         <Route path="/student/overrides" element={<Navigate to="/student" replace />} />
@@ -82,13 +95,22 @@ export default function App() {
 
                     <Route element={<ProtectedRoute allowedRoles={["advisor"]} />}>
                         <Route path="/advisor" element={<AdvisorDashboard />} />
+                        <Route path="/advisor/extra-hours" element={<AdvisorExtraHoursRedirect />} />
+                        <Route path="/advisor/extra-hours/new" element={<AdvisorExtraHoursRedirect createMode />} />
+                        <Route path="/advisor/extra-hours/:requestId" element={<AdvisorExtraHoursRedirect />} />
                         <Route path="/advisor/students" element={<StudentListPage />} />
-                        <Route path="/advisor/students/:studentId" element={<StudentWorkspace />}>{studentSections}</Route>
+                        <Route path="/advisor/students/:studentId" element={<StudentWorkspace />}>{studentSections}
+                            <Route path="extra-hours" element={<StudentExtraHoursSection />} />
+                            <Route path="extra-hours/new" element={<StudentExtraHoursSection createMode />} />
+                            <Route path="extra-hours/:requestId" element={<StudentExtraHoursSection />} />
+                        </Route>
                         <Route path="/advisor/students/:studentId/schedule/drafts/:scheduleId" element={<DraftEditorPage />} />
                     </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={["coordinator"]} />}>
                         <Route path="/coordinator" element={<CoordinatorDashboard />} />
+                        <Route path="/coordinator/extra-hours" element={<ExtraHoursRequestsPage />} />
+                        <Route path="/coordinator/extra-hours/:requestId" element={<ExtraHoursRequestsPage />} />
                         <Route path="/coordinator/advisors" element={<ManageAdvisorsPage />} />
                         <Route path="/coordinator/advisor-assignments" element={<AssignAdvisorsPage />} />
                         <Route path="/coordinator/schedule-groups" element={<ScheduleGroupListPage />} />
@@ -99,6 +121,7 @@ export default function App() {
                     </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={["coordinator", "administrator"]} />}>
+                        <Route path="/staff/extra-hours-financials" element={<ExtraHoursFinancialsPage />} />
                         <Route path="/staff/students" element={<StudentListPage />} />
                         <Route path="/staff/students/:studentId" element={<StudentWorkspace />}>{studentSections}</Route>
                     </Route>
@@ -131,5 +154,6 @@ export default function App() {
                 </Route>
             </Route>
         </Routes>
+        </>
     );
 }

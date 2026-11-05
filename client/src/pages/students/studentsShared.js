@@ -25,6 +25,8 @@ export const WORKFLOW_STATUSES = [
     "Change Request Pending",
     "Pending Approval",
     "Awaiting Payment Choice",
+    "Awaiting Payment",
+    "Awaiting Installment Confirmation",
     "Deferred to Next Installment",
     "Ready to Process",
     "Processed",
@@ -39,6 +41,10 @@ const WORKFLOW_BADGE_CLASSES = {
     "Change Request Pending": "badge-warning",
     "Swap Request Open": "badge-warning",
     "Pending Approval": "badge-warning",
+    "Awaiting Payment Choice": "badge-warning",
+    "Awaiting Payment": "badge-warning",
+    "Awaiting Installment Confirmation": "badge-warning",
+    "Deferred to Next Installment": "badge-success",
     "Ready for Student Review": "badge-accent",
 };
 

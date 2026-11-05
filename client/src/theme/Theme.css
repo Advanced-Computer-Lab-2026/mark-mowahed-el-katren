@@ -1,0 +1,33 @@
+html { color-scheme: light; }
+html[data-theme="dark"] {
+    color-scheme: dark;
+    --c-canvas: #111315;
+    --c-surface: #191c20;
+    --c-elevated: #22262b;
+    --c-line: #30353b;
+    --c-line-strong: #505862;
+    --c-text: #f0f2f4;
+    --c-text-2: #bfc5ce;
+    --c-text-3: #a2aab5;
+    --c-accent: #8bbcff;
+    --c-success: #68d5b1;
+    --c-warning: #ffc17a;
+    --c-danger: #ff9595;
+    --c-lecture: #8bbcff;
+    --c-tutorial: #d4b1f3;
+    --c-lab: #68d5b1;
+    --bg-hover: rgba(177, 200, 231, 0.08);
+    --text-on-accent: #101820;
+    --accent-hover: #a7d0ff;
+    --accent-soft: rgba(131, 186, 255, 0.12);
+    --focus-ring: rgba(131, 186, 255, 0.65);
+    --success-soft: rgba(104, 213, 177, 0.12);
+    --warning-soft: rgba(255, 193, 122, 0.12);
+    --danger-soft: rgba(255, 149, 149, 0.12);
+    --overlay: rgba(3, 9, 19, 0.72);
+    --sidebar-shadow: rgba(0, 0, 0, 0.35);
+    --shadow-dialog: 0 24px 80px rgba(0, 0, 0, 0.5);
+    --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.public-theme-control { position: fixed; top: var(--space-4); right: var(--space-4); z-index: 20; }
