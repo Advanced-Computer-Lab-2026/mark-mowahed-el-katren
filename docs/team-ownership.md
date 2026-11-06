@@ -57,3 +57,7 @@ Practical integration also requires shared schemas, route contracts, validation 
 ## Historical Sprint 1 allocation
 
 The previous 1A-5B allocation applied to Sprint 1 and is superseded for Sprint 2. It is not a current file-ownership constraint. The original table and merge pipeline remain in Git history. It included 60 and 88 despite their Sprint 2 classification and omitted Sprint 1 items 61 and 89; those historical discrepancies do not override the active assignment above.
+
+## Extra-hours handoff documents (2026-11-06)
+
+The current [extra-hours integration agreement](extra-hours-contract.md) replaces the phase diary and contains a per-member handoff table. Members 1/2/3/5/8/9/10 have direct academic, schedule, notification, settlement or graduation integration work. Members 4/7 need the dashboard and schedule-edit boundaries. All frontend owners follow [the UI agreement](../design/ui-ux-agreement.md): light only, compact Your work disclosures, no duplicate navigation, and term-first advising schedules. This documentation update records dependencies; it does not change assignments or claim teammate sign-off.

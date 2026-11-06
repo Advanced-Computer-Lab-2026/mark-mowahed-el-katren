@@ -60,7 +60,7 @@ export default function CoordinatorDashboard() {
     }, [load]);
 
     return (
-        <div>
+        <div className="dashboard-reading">
             <PageHeader title="Dashboard" />
 
 
@@ -84,4 +84,10 @@ export default function CoordinatorDashboard() {
             )}
         </div>
     );
+}
+
+export function AdministratorDashboard() {
+    return <div className="dashboard-reading"><PageHeader title="Dashboard" /><section className="card coordinator-work" aria-labelledby="administrator-work-heading"><h2 id="administrator-work-heading">Your work</h2><ul>
+        <li><ExtraHoursDashboard /></li>
+    </ul></section></div>;
 }

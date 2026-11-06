@@ -1,7 +1,28 @@
 import mongoose from "mongoose";
 import Notification from "../models/Notification.js";
+import ExtraHoursRequest from "../models/ExtraHoursRequest.js";
 
 const LIST_LIMIT = 100;
+
+// Older notifications stored the request ObjectId in their prose. Resolve only
+// recipient-owned notifications, in one batch, without rewriting audit history.
+async function presentNotifications(notifications) {
+    const rows = notifications.map((notification) => notification.toJSON());
+    const legacyPattern = /\bExtra-hours request ([a-f0-9]{24})\b/i;
+    const legacy = rows.filter((row) => row.type.startsWith("extra_hours_") && legacyPattern.test(row.message));
+    if (!legacy.length) return rows;
+    const ids = [...new Set(legacy.map((row) => row.message.match(legacyPattern)[1]))];
+    const requests = await ExtraHoursRequest.find({ _id: { $in: ids } })
+        .select("student").populate("student", "studentId").lean();
+    const studentIds = new Map(requests.map((request) => [String(request._id), request.student?.studentId]));
+    for (const row of legacy) {
+        row.message = row.message.replace(legacyPattern, (_match, id) => {
+            const studentId = studentIds.get(id);
+            return studentId ? `Extra-hours request for student ${studentId}` : "Extra-hours request";
+        });
+    }
+    return rows;
+}
 
 export async function listNotifications(req, res, next) {
     try {
@@ -16,7 +37,7 @@ export async function listNotifications(req, res, next) {
             recipient: req.user._id,
             isRead: { $ne: true },
         });
-        return res.json({ notifications: notifications.map((notification) => notification.toJSON()), unreadCount });
+        return res.json({ notifications: await presentNotifications(notifications), unreadCount });
     } catch (error) {
         return next(error);
     }
@@ -47,7 +68,7 @@ export async function markNotificationRead(req, res, next) {
             notification.set({ isRead: true, readAt: new Date() });
             await notification.save();
         }
-        return res.json({ notification: notification.toJSON() });
+        return res.json({ notification: (await presentNotifications([notification]))[0] });
     } catch (error) {
         return next(error);
     }

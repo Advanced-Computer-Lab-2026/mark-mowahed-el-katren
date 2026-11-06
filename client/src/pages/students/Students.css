@@ -29,6 +29,7 @@
 }
 
 .student-card { padding: var(--space-4); }
+.student-schedule-term:not(:last-child) { margin-bottom: var(--space-4); }
 .student-card h2 { margin-bottom: var(--space-3); font-size: var(--text-base); }
 .student-card h3 { margin: var(--space-4) 0 var(--space-2); font-size: var(--text-sm); }
 .student-card .alert { margin-bottom: var(--space-3); }

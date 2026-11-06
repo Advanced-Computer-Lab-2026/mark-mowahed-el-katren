@@ -183,9 +183,8 @@ From `components/patterns/FormActions.jsx`. The save buttons of a long form, kep
 
 ## Extra-hours feature components
 
-These live in `pages/extraHours/` because only the extra-hours screens use them; they are not shared controls.
+Feature components live in pages/extraHours/. ExtraHoursDashboard is a collapsed details/summary row inside Your work, with a pending count, pending-first list of up to five requests and retry on failure. Coordinator mode adds recent updates and queue links; admin links to staff student records. There is no polling or refresh button.
 
-- `ExtraHoursDashboard`: a collapsed `<details>` row inside a dashboard's Your work list, with the pending count in its summary. Expanded, it lists up to five requests with links. With `coordinator`, it shows requests waiting for a decision and recent changes; otherwise, the latest requests for the advisor's own students. It loads when the dashboard opens and offers Try again if that fails. There is no refresh button.
-- `ExtraHoursActionNotice`: on the student dashboard, an alert linking to an approved request that needs a settlement choice.
+StudentExtraHoursSection is reused by advisor/coordinator/admin workspaces; only advisors create and only coordinators decide. Advisor override decisions/history share one Your work card. Admin has no duplicate financial/student review links. ExtraHoursActionNotice links students to an approved request requiring their settlement choice.
 
-In `navigation.js`, an item with `end` may also list `match` paths, so the coordinator's extra-hours pages keep Dashboard active.
+The Schedule term selector reuses FormField with description for accessible helper spacing. navigation.js remains the sidebar/title registry. ThemeProvider/ThemeToggle and dark styles were removed; the shared header contains navigation controls and notifications.

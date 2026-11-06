@@ -35,6 +35,7 @@ const NAV_BY_ROLE = {
         { path: "/coordinator/schedule-groups", label: "Schedule groups", icon: LayoutGrid },
     ],
     administrator: [
+        { path: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
         { path: "/staff/students", label: "Students", icon: Users },
         { path: "/staff/extra-hours-financials", label: "Extra-hours financials", icon: WalletCards },
         { path: "/admin/courses", label: "Course catalogue", icon: BookOpen },
@@ -65,6 +66,7 @@ const PAGE_TITLES = [
     ["/admin/courses", "Course catalogue"],
     ["/admin/terms", "Academic terms"],
     ["/admin/offerings", "Course offerings"],
+    ["/admin", "Dashboard"],
     ["/notifications", "Notifications"],
     ["/profile", "My profile"],
 ];

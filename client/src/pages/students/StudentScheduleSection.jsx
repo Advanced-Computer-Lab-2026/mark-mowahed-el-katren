@@ -4,7 +4,7 @@ import { Calendar, Plus } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import GucCalendar from "../../components/GucCalendar.jsx";
-import { Alert, Button, EmptyState, ErrorState, LoadingState } from "../../components/ui";
+import { Alert, Button, EmptyState, ErrorState, FormField, LoadingState } from "../../components/ui";
 import useLocationNotice from "../../hooks/useLocationNotice.js";
 import CreateDraftDialog from "../advisingDrafts/CreateDraftDialog.jsx";
 import DraftValidation from "../advisingDrafts/DraftValidation.jsx";
@@ -36,7 +36,7 @@ function DraftSummary({ draft }) {
 
 export default function StudentScheduleSection() {
     const { student, root, search } = useOutletContext();
-    const [searchParams] = useSearchParams();
+    const [searchParams, setSearchParams] = useSearchParams();
     // Links such as an extra-hours request's "Open term schedule" name the term to show.
     const academicTermId = searchParams.get("academicTermId") || "";
     const { user } = useAuth();
@@ -55,7 +55,7 @@ export default function StudentScheduleSection() {
         async function load() {
             try {
                 const [scheduleResponse, termsResponse] = await Promise.all([
-                    axiosClient.get(`/schedules/students/${student._id}`, { params: academicTermId ? { academicTermId } : {}, signal })
+                    canDraft && !academicTermId ? null : axiosClient.get(`/schedules/students/${student._id}`, { params: academicTermId ? { academicTermId } : {}, signal })
                         .catch((error) => (error.response?.status === 404 ? null : Promise.reject(error))),
                     canDraft ? axiosClient.get(`/advising-schedules/students/${student._id}/terms`, { signal }) : null,
                 ]);
@@ -63,7 +63,7 @@ export default function StudentScheduleSection() {
                 const draft = canDraft && schedule?.scheduleType === "advising"
                     ? (await axiosClient.get(`/advising-schedules/${schedule.id}`, { signal })).data.schedule
                     : null;
-                setState({ status: "ready", schedule, draft, terms: termsResponse?.data.terms ?? [] });
+                if (!signal.aborted) setState({ status: "ready", academicTermId, schedule, draft, terms: termsResponse?.data.terms ?? [] });
             } catch (error) {
                 if (signal.aborted) return;
                 setState({ status: "error", message: loadError(error, "We could not load this schedule.") });
@@ -74,32 +74,46 @@ export default function StudentScheduleSection() {
         return () => controller.abort();
     }, [academicTermId, canDraft, reloadKey, student._id]);
 
-    if (state.status === "loading") return <LoadingState label="Loading schedule..." />;
+    if (state.status === "loading" || (state.status === "ready" && state.academicTermId !== academicTermId)) return <LoadingState label="Loading schedule..." />;
     if (state.status === "error") return <div className="card"><ErrorState message={state.message} onRetry={() => setReloadKey((key) => key + 1)} /></div>;
 
     const { schedule, draft, terms } = state;
-    const openTerms = terms.filter((term) => term.isOpen && !term.schedule);
-    const otherSchedules = terms.filter((term) => term.schedule && term.schedule._id !== schedule?.id);
+    const openTerms = terms.filter((term) => term.isOpen && !term.schedule && term._id === academicTermId);
     const canCreate = canDraft && student.isActive && openTerms.length > 0;
 
     const createButton = (label) => <Button variant={schedule ? "secondary" : "primary"} icon={Plus} onClick={() => setCreating(true)}>{label}</Button>;
     const dialog = creating && <CreateDraftDialog student={student} basePath={basePath} terms={openTerms} onClose={() => setCreating(false)} />;
     const noticeAlert = notice && <Alert tone="success" onDismiss={clearNotice}>{notice}</Alert>;
+    const termPicker = canDraft && <div className="student-schedule-term"><FormField label="Academic term"
+        description={!academicTermId ? "Choose an academic term to view its courses, sessions and validation, or create its draft." : undefined}>
+        <select id="schedule-academic-term" value={academicTermId} onChange={(event) => {
+            const next = new URLSearchParams(searchParams);
+            if (event.target.value) next.set("academicTermId", event.target.value);
+            else next.delete("academicTermId");
+            setSearchParams(next);
+        }}>
+            <option value="">Choose a term to view its schedule</option>
+            {terms.map((term) => <option key={term._id} value={term._id}>{formatTerm(term)}{term.schedule ? ` - ${SCHEDULE_STATUS_LABELS[term.schedule.status] ?? term.schedule.status}` : " - No schedule"}</option>)}
+        </select>
+    </FormField></div>;
+
+    if (canDraft && !academicTermId) return <section className="card student-card">
+        {noticeAlert}{termPicker}
+    </section>;
 
     // Who acts next when no draft can be started.
     let createBlocked = "";
     if (canDraft && openTerms.length === 0) {
-        createBlocked = terms.some((term) => term.isOpen)
-            ? "Every term still open for advising already has a schedule for this student."
-            : "No term is open for advising: every term's advising deadline has passed. An administrator sets deadlines in Academic terms.";
+        createBlocked = "This term is not open for creating a draft. An administrator sets advising deadlines in Academic terms.";
     } else if (canDraft && !student.isActive) {
         createBlocked = "This student's account is deactivated, so a schedule can't be created.";
     }
 
     if (!schedule) {
         return (
-            <div className="card">
+            <div className="card student-card">
                 {noticeAlert}
+                {termPicker}
                 {canDraft ? (
                     <EmptyState
                         icon={Calendar}
@@ -119,6 +133,7 @@ export default function StudentScheduleSection() {
         <>
             {noticeAlert}
             <section className="card student-card" aria-labelledby="student-schedule-heading">
+                {termPicker}
                 <h2 id="student-schedule-heading">{formatTerm(schedule.academicTerm)}</h2>
                 <p className="student-card-note">
                     Status: {SCHEDULE_STATUS_LABELS[schedule.status] ?? schedule.status}
@@ -151,20 +166,6 @@ export default function StudentScheduleSection() {
                     ? <p className="student-card-note">No sessions assigned yet.</p>
                     : <GucCalendar sessions={schedule.sessions} />}
 
-                {canDraft && (otherSchedules.length > 0 || openTerms.length > 0) && <>
-                    <h3>Other terms</h3>
-                    {otherSchedules.length > 0 && (
-                        <ul className="student-list">
-                            {otherSchedules.map((term) => (
-                                <li key={term._id}>
-                                    <Link to={draftEditorPath(basePath, student._id, term.schedule._id)}>{formatTerm(term)}</Link>
-                                    <small className="muted">{SCHEDULE_STATUS_LABELS[term.schedule.status] ?? term.schedule.status}</small>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                    {canCreate && <div className="student-card-actions">{createButton("Create a draft for another term")}</div>}
-                </>}
             </section>
             {dialog}
         </>

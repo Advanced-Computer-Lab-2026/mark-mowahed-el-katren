@@ -6,7 +6,7 @@ These are the rules for every screen, and each section says how far it is implem
 
 Use values from `client/src/styles/tokens.css`. Do not add hex colors or new font sizes to page files.
 
-- **Theme:** light only for now. Dark mode may be added later by redefining the semantic tokens, which is another reason not to hard-code colors.
+
 - **One accent:** `--accent` marks primary actions, links and the active page.
 - **Text:** `--text-primary`, `--text-secondary`, `--text-muted`. All pass 4.5:1 on white and on `--bg-surface`.
 - **Status:** `--success`, `--warning`, `--danger`, each with a `-soft` background. Never use status color as the only signal; pair it with text or an icon.
@@ -23,7 +23,7 @@ Pages own their single `<h1>`. The top bar holds only app-level controls, so it 
 | Reading content | `max-width: var(--page-width-reading)` | Notifications, profile, preferences |
 | Short focused form | `max-width: var(--page-width-form)` | Assign student to group |
 
-Constrained pages stay left-aligned, so headings line up from page to page. Never add a page-specific `max-width` or `margin: 0 auto` to a page root. Use the shared `PageHeader` on new and migrated pages; do not add eyebrows above titles or introductions that only restate the title.
+Constrained pages are horizontally centered within the available content area through the shared Layout rule (user-requested correction, 2026-11-06). Lists and workspaces retain full width; text remains left-aligned. Never add a page-specific `max-width` or centering override to a page root. Use the shared `PageHeader` on new and migrated pages; do not add eyebrows above titles or introductions that only restate the title.
 
 ## Navigation and context (Implemented, except where noted)
 
