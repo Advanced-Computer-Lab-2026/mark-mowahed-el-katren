@@ -75,6 +75,8 @@ No address was removed. Old ones redirect.
 
 **After:** terms list every date in one table. Courses and offerings can be searched, filtered and linked to. Offerings open on the running term, and the form offers only courses that term can still add. New sessions start from the previous one. Actions a record can't take are hidden, with the reason shown.
 
+**Copying offerings (Req 24, 2026-11-06):** "Copy from another term" sits beside "Add offering" once there are two terms. A Dialog asks for the term to copy into (the one the list shows) and the term to copy from (the latest that starts earlier). A term with nothing earlier says so instead of offering a Copy button. The result stays in the dialog: what to check before publishing (clashes, instructors left off), what copied cleanly, and what wasn't copied with each reason. The list behind it refreshes at once, and "View copied offerings" switches it to the target term's unpublished offerings, where the administrator reviews and publishes each one as before.
+
 ## Advisors (Reqs 11-15)
 
 **Before:** both tabs split a list and a side panel. Removing an advisor meant filling in their email first, even from the list. Nothing showed how many students an advisor had until they were selected. Assigning meant leaving the student's record for a separate page, which then lost the student.

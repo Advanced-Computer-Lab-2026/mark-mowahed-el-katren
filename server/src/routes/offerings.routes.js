@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+    copyCourseOfferings,
     createCourseOffering,
     deleteCourseOffering,
     deleteCourseOfferingSlot,
@@ -17,6 +18,7 @@ router.use(authenticate, requireRole("administrator"));
 router.get("/", listCourseOfferings);
 router.get("/:id", getCourseOffering);
 router.post("/", createCourseOffering);
+router.post("/copy", copyCourseOfferings);
 router.put("/:id/publish", publishCourseOffering);
 router.put("/:id/unpublish", unpublishCourseOffering);
 router.put("/:id", updateCourseOffering);
