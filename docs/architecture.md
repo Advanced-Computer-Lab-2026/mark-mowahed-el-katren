@@ -150,6 +150,23 @@ Saving: a course new to the draft must be published, in the draft's term, and el
 - **Creation refused:** 409 when the student already has a schedule for that term (any status), 409 for a deactivated account, and 404 from advisor routes or 400 for coordinators when the student is a normal student.
 - **Deleted offerings and sessions (Req 26):** deletion is guarded only by `assignedCount`, and a draft holds no seats, so an administrator can delete an offering or session a draft references. Drafts must tolerate this: a missing offering or session is reported as no longer offered and dropped on the next save, never a server error.
 
+## Advising draft validation (Req 79; Member 1)
+
+Agreed and built on 2026-11-06. Read-only: nothing is stored, so the result always matches the saved schedule.
+
+- `GET /api/advising-schedules/:scheduleId/validation`, for coordinators and advisors in the advising system, on an advising schedule in any status. It returns 200 `{ issues: [{ code, blocking, message, offeringId, courseCode }], blockingCount, checkedAt, creditHours: { total, allowed, activeExtra } }`, and 404 for a malformed or unknown ID or a normal student's schedule.
+- **Shared function:** `validateAdvisingSchedule(schedule)` and `hasBlockingIssues(result)` in `services/draftValidation.js`. Member 3's Req 80 ("no blocking validation issue remains") and Member 8's Req 81 should call these, not repeat the checks.
+- **Checks**, all blocking except `mandatory_not_offered`:
+  - `unpublished`: unpublished, deleted, or in another term.
+  - `missing_mandatory`: a mandatory course offered this term but not in the draft. `mandatory_not_offered` (information only): a mandatory course not offered this term.
+  - `prerequisite`: every course, mandatory ones included; prerequisites must be passed as of the term.
+  - `credit_hours`: total credit hours above the Req 59 allowance plus settled (paid or deferred) extra hours, or an allowance that can't be calculated.
+  - `missing_session`: a lecture, tutorial or lab the course's hours require. `session_missing`: an assigned session that no longer exists.
+  - `clash`: every overlapping pair of assigned sessions, every-other-week sessions included.
+  - `capacity`: an assigned session with more students than seats. Assignment reserves the student's seat (Req 76).
+- An unresolved extra-hours request is not a Req 79 issue. Blocking processing for it belongs to Req 81.
+- `findAllScheduleClashes` in `utils/scheduleConflicts.js` lists every clash. `findScheduleClash`, which schedule groups use, is unchanged.
+
 ## Other shared feature boundaries
 
 - Workflow labels are derived in `utils/workflowStatus.js`; do not store a parallel manually editable status on User.

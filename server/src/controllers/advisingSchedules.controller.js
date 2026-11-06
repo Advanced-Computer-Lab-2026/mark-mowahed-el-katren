@@ -9,6 +9,7 @@ import {
     isMandatoryCandidate,
     loadEligibilityContext,
 } from "../services/courseEligibility.js";
+import { validateAdvisingSchedule } from "../services/draftValidation.js";
 import { getStudentSchedulingPreferenceSummary } from "../services/schedulingPreferenceLookup.js";
 import { buildSessions } from "../utils/schedule.js";
 
@@ -262,6 +263,20 @@ export async function getDraft(req, res, next) {
     try {
         const schedule = await findDraft(req.params.scheduleId);
         return res.status(200).json({ schedule: await serializeDraft(schedule) });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Req 79: validation issues                                           */
+/* ------------------------------------------------------------------ */
+
+// Any advising schedule can be checked, so a review-ready one can be checked before processing (Req 81).
+export async function getDraftValidation(req, res, next) {
+    try {
+        const schedule = await findDraft(req.params.scheduleId);
+        return res.status(200).json(await validateAdvisingSchedule(schedule));
     } catch (error) {
         return next(error);
     }

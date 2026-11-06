@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
     createDraft,
     getDraft,
+    getDraftValidation,
     getOfferingSessions,
     listDraftTerms,
     listEligibleCourses,
@@ -32,6 +33,7 @@ router.post("/students/:studentId", createDraft);
 router.get("/:scheduleId", getDraft);
 router.put("/:scheduleId", saveDraft);
 router.get("/:scheduleId/eligible-courses", listEligibleCourses);
+router.get("/:scheduleId/validation", getDraftValidation);
 router.get("/:scheduleId/offerings/:offeringId/sessions", getOfferingSessions);
 
 export default router;
