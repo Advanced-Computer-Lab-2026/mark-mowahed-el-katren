@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Layers, Plus } from "lucide-react";
+import { Copy, Layers, Plus } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import ListToolbar, { FilterSelect } from "../../components/patterns/ListToolbar.jsx";
 import { Alert, Button, EmptyState, ErrorState, LoadingState, PageHeader } from "../../components/ui";
 import useListQuery from "../../hooks/useListQuery.js";
 import useLocationNotice from "../../hooks/useLocationNotice.js";
 import { SEMESTERS, defaultTerm, formatEligibleGroup, formatTerm, sortTerms } from "./adminShared.js";
+import CopyOfferingsDialog from "./CopyOfferingsDialog.jsx";
 import "./Admin.css";
 
 const FILTER_KEYS = ["academicTermId", "status", "major", "semester"];
@@ -35,6 +36,7 @@ export default function CourseOfferingsPage() {
     const navigate = useNavigate();
     const [notice, clearNotice] = useLocationNotice();
     const [terms, setTerms] = useState(null);
+    const [copying, setCopying] = useState(false);
     const termsRequest = useRef(null);
 
     function loadTerms() {
@@ -74,6 +76,8 @@ export default function CourseOfferingsPage() {
     const selectedTermId = filters.academicTermId || (terms ? defaultTerm(terms)?._id : "") || "";
     const newLink = `/admin/offerings/new${selectedTermId ? `?academicTermId=${selectedTermId}` : ""}`;
     const addOffering = <Link className="btn btn-primary" to={newLink}><Plus size={16} aria-hidden="true" /> Add offering</Link>;
+    // Copying needs an earlier term to copy from, so it appears once there are two.
+    const copyOfferings = terms?.length > 1 && <Button icon={Copy} onClick={() => setCopying(true)}>Copy from another term</Button>;
     const count = rows?.length ?? 0;
     // The term chooses which list to show, so it alone doesn't count as narrowing it.
     const hasNarrowing = Object.entries(filters).some(([key, value]) => key !== "academicTermId" && value) || Boolean(query.searchText.trim());
@@ -81,7 +85,7 @@ export default function CourseOfferingsPage() {
 
     return (
         <div>
-            <PageHeader title="Course offerings" actions={terms?.length > 0 && addOffering} />
+            <PageHeader title="Course offerings" actions={terms?.length > 0 && <>{copyOfferings}{addOffering}</>} />
             {notice && <Alert tone="success" onDismiss={clearNotice}>{notice}</Alert>}
 
             <ListToolbar query={query} searchLabel="Search by course code or name" resultLabel={resultLabel}>
@@ -122,7 +126,7 @@ export default function CourseOfferingsPage() {
                 <div className="card">
                     {hasNarrowing
                         ? <EmptyState icon={Layers} title="No offerings match these filters" description="Clear a filter or change your search." action={<Button onClick={query.clear}>Clear all</Button>} />
-                        : <EmptyState icon={Layers} title="This term has no offerings yet" description="Add the courses this term will run." action={addOffering} />}
+                        : <EmptyState icon={Layers} title="This term has no offerings yet" description={copyOfferings ? "Add the courses this term will run, or copy them from an earlier term." : "Add the courses this term will run."} action={addOffering} />}
                 </div>
             ) : (
                 <div className={`card admin-list-wrap ${query.refreshing ? "is-refreshing" : ""}`} aria-busy={query.refreshing}>
@@ -155,6 +159,19 @@ export default function CourseOfferingsPage() {
                         </tbody>
                     </table>
                 </div>
+            )}
+
+            {copying && (
+                <CopyOfferingsDialog
+                    terms={terms}
+                    initialTargetId={selectedTermId}
+                    onClose={() => setCopying(false)}
+                    onCopied={query.retry}
+                    onViewCopies={(termId) => {
+                        setCopying(false);
+                        navigate(`/admin/offerings?academicTermId=${termId}&status=unpublished`, { replace: true });
+                    }}
+                />
             )}
         </div>
     );

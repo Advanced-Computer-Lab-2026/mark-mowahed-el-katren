@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import ExtraHoursRequest, { EXTRA_HOURS_STATUSES } from "../models/ExtraHoursRequest.js";
 import ExtraHoursFinancialRecord from "../models/ExtraHoursFinancialRecord.js";
 import { Student } from "../models/User.js";
@@ -16,7 +17,11 @@ function respond(handler) {
         catch (error) {
             if (error.code === 11000) return next(extraHoursError(409, "An unresolved request already exists for this student and term."));
             if (error.name === "VersionError" || error.name === "DocumentNotFoundError") return next(extraHoursError(409, "This request changed while saving. Reload it and try again."));
-            if (error.name === "ValidationError") return next(extraHoursError(400, error.message));
+            // Database validation text names fields, so log it and say something the reader can act on.
+            if (error.name === "ValidationError") {
+                console.error("[extra-hours validation]", error.message);
+                return next(extraHoursError(400, "Some of the request details are not valid. Reload the page and try again."));
+            }
             return next(error);
         }
     };
@@ -34,13 +39,16 @@ export const createExtraHours = respond(async (req, res) => {
 
 export const listExtraHours = respond(async (req, res) => {
     const { page, limit, status, term, student, studentId } = readExtraHoursListQuery(req.query);
-    if (req.query.sort !== undefined && !["created", "updated"].includes(req.query.sort)) throw extraHoursError(400, "Unknown request sort order.");
+    if (req.query.sort !== undefined && !["created", "updated", "waiting"].includes(req.query.sort)) throw extraHoursError(400, "Unknown request sort order.");
     const order = req.query.sort === "updated" ? { updatedAt: -1, _id: -1 } : { createdAt: -1, _id: -1 };
     const filter = {};
     if (status) filter.status = status;
-    if (term) filter.academicTerm = term;
+    // Cast here: the waiting-first aggregation below doesn't convert IDs the way find() does.
+    if (term) filter.academicTerm = new mongoose.Types.ObjectId(term);
     const studentFilter = {};
-    if (req.user.permissionRole === "advisor") studentFilter.advisor = req.user._id;
+    // An advisor's own list (the dashboard) covers their students; a student's record may
+    // show that student's requests to any advisor in the advising system.
+    if (req.user.permissionRole === "advisor" && !student) studentFilter.advisor = req.user._id;
     if (student) studentFilter._id = student;
     if (studentId) studentFilter.studentId = new RegExp(studentId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
     if (Object.keys(studentFilter).length) {
@@ -48,7 +56,17 @@ export const listExtraHours = respond(async (req, res) => {
         filter.student = { $in: students.map((item) => item._id) };
     }
     const [records, total] = await Promise.all([
-        ExtraHoursRequest.find(filter).sort(order).skip((page - 1) * limit).limit(limit),
+        // sort=waiting puts requests waiting for a decision first, then newest (requests-and-decisions.md).
+        req.query.sort === "waiting"
+            ? ExtraHoursRequest.aggregate([
+                { $match: filter },
+                { $addFields: { waitingOrder: { $cond: [{ $eq: ["$status", "pending"] }, 0, 1] } } },
+                { $sort: { waitingOrder: 1, createdAt: -1, _id: -1 } },
+                { $skip: (page - 1) * limit },
+                { $limit: limit },
+                { $project: { waitingOrder: 0 } },
+            ]).then((rows) => rows.map((row) => ExtraHoursRequest.hydrate(row)))
+            : ExtraHoursRequest.find(filter).sort(order).skip((page - 1) * limit).limit(limit),
         ExtraHoursRequest.countDocuments(filter),
     ]);
     res.json({ records: await Promise.all(records.map((request) => serializeExtraHoursRequest(request, req.user))),

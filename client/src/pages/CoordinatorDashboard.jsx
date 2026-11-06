@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, LayoutGrid, UserCheck, UserRoundX, Users } from "lucide-react";
-import ExtraHoursDashboard from "./ExtraHoursDashboard.jsx";
+import ExtraHoursDashboard from "./extraHours/ExtraHoursDashboard.jsx";
 import axiosClient from "../api/axiosClient.js";
 import { ErrorState, LoadingState, PageHeader } from "../components/ui";
 import "./CoordinatorDashboard.css";

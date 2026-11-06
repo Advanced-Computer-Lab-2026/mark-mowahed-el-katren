@@ -1,9 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { Alert, Button, FormField, LoadingState, PageHeader, useConfirm } from "../components/ui";
-import FormActions from "../components/patterns/FormActions.jsx";
-import useUnsavedChanges from "../hooks/useUnsavedChanges.js";
-import axiosClient from "../api/axiosClient.js";
+import { ArrowLeft } from "lucide-react";
+import { Alert, Button, FormField, LoadingState, PageHeader, useConfirm } from "../../components/ui";
+import FormActions from "../../components/patterns/FormActions.jsx";
+import useUnsavedChanges from "../../hooks/useUnsavedChanges.js";
+import axiosClient from "../../api/axiosClient.js";
+import { SCHEDULE_STATUS_LABELS } from "../students/studentsShared.js";
 import { ExtraHoursQuote, money } from "./extraHoursShared.jsx";
 import "./ExtraHours.css";
 
@@ -64,7 +66,7 @@ export default function ExtraHoursRequestForm({ workspace = null }) {
         event.preventDefault();
         if (inFlight.current || busy || !options?.canRequest) return;
         const errors = {};
-        if (!studentId) errors.student = "Select an assigned student.";
+        if (!studentId) errors.student = "Select a student.";
         if (!options?.selectedTerm) errors.term = "Select an academic term.";
         if (!reason.trim()) errors.reason = "Explain why extra hours are needed.";
         for (const [offeringId, value] of Object.entries(selected)) {
@@ -79,7 +81,11 @@ export default function ExtraHoursRequestForm({ workspace = null }) {
         setBusy("preview"); setError(""); setPreview(null);
         try {
             const { data } = await axiosClient.post("/extra-hours/requests/preview", payload());
-            if (currentView.current === view) setPreview(data);
+            if (currentView.current === view) {
+                setPreview(data);
+                // The preview button is replaced, so keep the keyboard on the review instead of the page's start.
+                requestAnimationFrame(() => document.getElementById(`${formId}-review`)?.focus());
+            }
         } catch (failure) {
             if (currentView.current === view) setError(failure.response?.data?.message || "Could not preview the request.");
         } finally { inFlight.current = false; if (currentView.current === view) setBusy(""); }
@@ -111,7 +117,7 @@ export default function ExtraHoursRequestForm({ workspace = null }) {
         : !reason.trim() ? "Enter a reason before previewing your request." : "Ready to check eligibility and calculate the charge.";
     const validAllocation = selectedOfferings.length > 0 && allocated === needed && needed > 0 && projected <= 34 && Boolean(reason.trim());
 
-    return <section className="extra-hours-page">{workspace ? <header className="ui-page-header"><Link to={back}>Back to requests</Link><h2>Request extra hours</h2></header> : <PageHeader title="Request extra hours" back={{ to: back, label: "Back to requests" }} />}
+    return <section className="extra-hours-page">{workspace ? <header className="ui-page-header"><Link className="ui-page-back" to={back}><ArrowLeft size={16} aria-hidden="true" /> Back to requests</Link><h2>Request extra hours</h2></header> : <PageHeader title="Request extra hours" back={{ to: back, label: "Back to requests" }} />}
 <div className="eh-dialog-content">
         <ol className="eh-steps" aria-label="Request progress"><li className={!preview ? "is-current" : ""}>1. Student & courses</li><li className={preview ? "is-current" : ""}>2. Review & submit</li></ol>
         {error && <Alert tone="error" action={!options && <Button onClick={() => setReload((value) => value + 1)}>Try again</Button>}>{error}</Alert>}
@@ -119,13 +125,15 @@ export default function ExtraHoursRequestForm({ workspace = null }) {
             <fieldset disabled={loading || Boolean(busy)} className="extra-hours-fieldset">
                 <legend>Student and term</legend>
                 <div className="eh-form-grid">
-                    <FormField label="Assigned student" required error={fieldErrors.student}><select value={studentId} disabled={Boolean(workspace)} onChange={(event) => { const value = event.target.value; leave(() => { setStudentId(value); setAcademicTermId(""); setReason(""); setFieldErrors({}); }); }}>
+                    {/* From a student's record the student is fixed, and may be anyone's advisee (Req 83). */}
+                    {workspace ? <FormField label="Student"><input readOnly value={[workspace.student.studentId, workspace.student.fullName].filter(Boolean).join(" · ")} /></FormField>
+                        : <FormField label="Student" required description="Your assigned students. To request for another advising student, start from their record." error={fieldErrors.student}><select value={studentId} onChange={(event) => { const value = event.target.value; leave(() => { setStudentId(value); setAcademicTermId(""); setReason(""); setFieldErrors({}); }); }}>
                         <option value="">Select a student</option>
                         {options?.students.map((student) => <option key={student.id} value={student.id}>{student.studentId} · {student.fullName}</option>)}
-                    </select></FormField>
+                    </select></FormField>}
                     <FormField label="Academic term" required error={fieldErrors.term}><select value={options?.selectedTerm?.id || ""} disabled={!studentId || !options?.terms.length} onChange={(event) => { const value = event.target.value; leave(() => { setAcademicTermId(value); setReason(""); setFieldErrors({}); }); }}>
                         <option value="">Select a term</option>
-                        {options?.terms.map((term) => <option key={term.id} value={term.id}>{term.season} {term.academicYear} · {term.status.replaceAll("_", " ")}</option>)}
+                        {options?.terms.map((term) => <option key={term.id} value={term.id}>{term.season} {term.academicYear} · {SCHEDULE_STATUS_LABELS[term.status] ?? term.status}</option>)}
                     </select></FormField>
                 </div>
             </fieldset>
@@ -144,7 +152,7 @@ export default function ExtraHoursRequestForm({ workspace = null }) {
                         return <tr key={course.offeringId}>
                             <td><label className="extra-hours-course-check"><input type="checkbox" checked={checked} onChange={(event) => editSelection(course.offeringId,
                                 event.target.checked ? String(Math.min(course.courseCreditHours, Math.max(1, options.currentSelectedHours + course.courseCreditHours - usable))) : null)} />
-                                <span><strong>{course.courseCode}</strong><br />{course.courseName}<br /><span className="muted">{course.isRepeated ? "Repeated" : "New"}</span></span></label></td>
+                                <span><strong>{course.courseCode}</strong><br />{course.courseName}<span className="eh-cell-meta">{course.isRepeated ? "Repeated" : "New"}</span></span></label></td>
                             <td>{course.courseCreditHours}</td><td>{money(course.ratePerHour)}</td>
                             <td><FormField label={`Extra hours for ${course.courseCode}`} error={fieldErrors[course.offeringId]}><input type="number" min="1" max={Math.min(34, course.courseCreditHours)} step="1" required={checked} disabled={!checked} value={selected[course.offeringId] ?? ""} onChange={(event) => editSelection(course.offeringId, event.target.value)} /></FormField></td>
                         </tr>;
@@ -156,7 +164,7 @@ export default function ExtraHoursRequestForm({ workspace = null }) {
             </fieldset>}
         </form>}
         {preview && <section className="eh-dialog-content" aria-label="Server-calculated preview">
-            <h3>Review and submit</h3><ExtraHoursQuote quote={preview.quote} compact />
+            <h3 id={`${formId}-review`} tabIndex={-1}>Review and submit</h3><ExtraHoursQuote quote={preview.quote} compact />
             <div className="eh-reason"><strong>Reason</strong><p className="extra-hours-note">{reason}</p></div>
             <p>Submitting requests approval only. Hours and courses remain inactive until the approved request is settled.</p>
         </section>}

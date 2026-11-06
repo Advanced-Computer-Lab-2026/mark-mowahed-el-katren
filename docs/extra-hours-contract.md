@@ -1,5 +1,18 @@
 # Extra-hours integration contract — Member 6
 
+## Current state (2026-11-06)
+
+Member 1 took over Member 6's requirements on `feat/member-6-extra-hours`. Where this document's numbered sections disagree with the list below, the list and [architecture.md](architecture.md) are current; the sections are kept as Member 6's design history.
+
+- **Req 72:** removing a course is part of the draft editor's save (`PUT /api/advising-schedules/:scheduleId`). A mandatory course can't be removed. The `DELETE /api/schedules/advising/...` route in section 11 no longer exists.
+- **A draft's courses** are `selectedCourses` plus any course in `entries`, not `entries` alone. Every draft write increments `__v`. This replaces the D10 handling.
+- **Access:** any advisor in the advising system may preview, submit and read requests for any active advising student. Only the submitting advisor may withdraw. Approval no longer depends on the student's current advisor. This replaces D7 and the "assigned advisor" rows in section 13.
+- **Requested courses** follow the Req 70 rule, or are repeated courses (latest attempt failed or unattended). The exact-semester `eligibleGroups` check is gone.
+- **Messages and notifications** name the student, term and courses, never database IDs or field names.
+- **Screens** live in `client/src/pages/extraHours/`. The coordinator's requests page accepts `sort=waiting` (pending first). Dashboards load once, with no refresh button or polling.
+- **Not merged:** the dark theme (sections 14 and 17), the `/design/` and `server/test/` ignore rules, and the branch notes in CLAUDE.md.
+- **Tests:** the `server/test/` suites named in sections 12-17 were never committed, so they can't be rerun from the repository, and their `npm run test:...` scripts were removed from `server/package.json`. Current evidence is in [verification.md](verification.md).
+
 Date: 2026-11-02. Status: Phases 1–3 implemented and tested, including browser verification of Phase 3. Real graduation assessment and settlement/payment/activation remain pending. See sections 11–13 for implemented interfaces.
 
 The user approved preparing this contract, then explicitly directed Member 6 to implement first without waiting for teammate confirmation. No teammate acceptance is claimed and no messages have been sent. Rules labelled **Requirement** come from `project-requirements.xlsx`, sheet `Functional Requirements`. Rules labelled **Proposal** remain design candidates; Member 6 may choose and document implementation decisions within the authorized phase. Teammate review is a later integration activity, not an approval gate.

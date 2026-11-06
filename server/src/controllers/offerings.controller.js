@@ -138,6 +138,18 @@ async function assertNoCrossOfferingClashes(slots, academicTermId, instructorIds
         .select("course instructors slots")
         .populate("course", "canonicalCode");
 
+    const conflicts = findCrossOfferingClashes(slots, instructorIds, otherOfferings);
+    if (conflicts.length === 0) {
+        return;
+    }
+
+    throw validationError(`Timetable conflict: ${conflicts.join("; ")}.`);
+}
+
+// The comparison behind assertNoCrossOfferingClashes. Req 24 copies offerings despite
+// clashes and only reports them, so it calls this directly. otherOfferings need
+// course populated with canonicalCode.
+function findCrossOfferingClashes(slots, instructorIds, otherOfferings) {
     const instructorIdSet = new Set((instructorIds || []).map((id) => id.toString()));
     const conflicts = [];
 
@@ -169,11 +181,7 @@ async function assertNoCrossOfferingClashes(slots, academicTermId, instructorIds
         }
     }
 
-    if (conflicts.length === 0) {
-        return;
-    }
-
-    throw validationError(`Timetable conflict: ${conflicts.join("; ")}.`);
+    return conflicts;
 }
 
 function parseEligibleGroups(rawEligibleGroups) {
@@ -714,6 +722,150 @@ export async function unpublishCourseOffering(req, res, next) {
             message: "Course offering unpublished successfully.",
             offering,
         });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+function termLabel(term) {
+    return `${term.season} ${term.academicYear}`;
+}
+
+async function findTermForCopy(rawId, missingMessage, notFoundMessage) {
+    if (typeof rawId !== "string" || !mongoose.isValidObjectId(rawId.trim())) {
+        throw validationError(missingMessage);
+    }
+
+    const term = await AcademicTerm.findById(rawId.trim());
+    if (!term) {
+        throw notFoundError(notFoundMessage);
+    }
+    return term;
+}
+
+// Why a published source offering can't be copied into targetTerm, or null when it can.
+function copySkipReason(offering, targetTerm, takenCourseIds) {
+    const course = offering.course;
+    if (!course) {
+        return "This course no longer exists.";
+    }
+    if (!course.isActive) {
+        return "This course is no longer active.";
+    }
+    if (course.offeringSeason !== "Any" && course.offeringSeason !== targetTerm.season) {
+        return `Only offered in ${course.offeringSeason}.`;
+    }
+    if (takenCourseIds.has(course._id.toString())) {
+        return `Already offered in ${termLabel(targetTerm)}.`;
+    }
+    try {
+        assertEligibleGroupsMatchMajorScope(course, offering.eligibleGroups);
+    } catch {
+        return "Its eligible groups no longer match the course's major.";
+    }
+    return null;
+}
+
+// Req 24: copy a previous term's published offerings into a later term as unpublished
+// drafts. Students, counts, schedules, requests and publication are never copied:
+// each copy gets new slots with assignedCount 0. Existing offerings in the target are
+// skipped, never overwritten. Clashes are reported rather than blocking, because the
+// copies stay unpublished until an administrator reviews them. Each copy is saved on
+// its own, so a run that fails partway can simply be repeated.
+export async function copyCourseOfferings(req, res, next) {
+    try {
+        const { sourceTermId, targetTermId } = req.body ?? {};
+
+        const sourceTerm = await findTermForCopy(sourceTermId, "Choose the term to copy from.", "The term to copy from wasn't found.");
+        const targetTerm = await findTermForCopy(targetTermId, "Choose the term to copy into.", "The term to copy into wasn't found.");
+
+        if (sourceTerm._id.equals(targetTerm._id)) {
+            throw validationError("Choose two different terms.");
+        }
+
+        if (sourceTerm.termStartDate >= targetTerm.termStartDate) {
+            throw validationError(`You can only copy from a term that starts before ${termLabel(targetTerm)}.`);
+        }
+
+        const sourceOfferings = await CourseOffering.find({ academicTerm: sourceTerm._id, isPublished: true })
+            .populate("course")
+            .populate("instructors", "fullName role isActive");
+        sourceOfferings.sort((a, b) => (a.course?.canonicalCode ?? "").localeCompare(b.course?.canonicalCode ?? ""));
+
+        const targetOfferings = await CourseOffering.find({ academicTerm: targetTerm._id })
+            .select("course instructors slots")
+            .populate("course", "canonicalCode");
+        const takenCourseIds = new Set(targetOfferings.map((offering) => offering.course?._id.toString()));
+
+        const copied = [];
+        const skipped = [];
+        const staffRoles = ["advisor", "coordinator", "administrator"];
+
+        for (const source of sourceOfferings) {
+            const course = source.course;
+            const label = { courseCode: course?.canonicalCode ?? "Unknown course", title: course?.title ?? "" };
+
+            const reason = copySkipReason(source, targetTerm, takenCourseIds);
+            if (reason) {
+                skipped.push({ ...label, reason });
+                continue;
+            }
+
+            const keptInstructors = source.instructors.filter((user) => user.isActive && staffRoles.includes(user.role));
+            const removedInstructors = source.instructors
+                .filter((user) => !keptInstructors.includes(user))
+                .map((user) => user.fullName);
+            const instructorIds = keptInstructors.map((user) => user._id);
+
+            const slots = source.slots.map((slot) => ({
+                type: slot.type,
+                groupNumber: slot.groupNumber,
+                day: slot.day,
+                startTime: slot.startTime,
+                endTime: slot.endTime,
+                room: slot.room,
+                maxCapacity: slot.maxCapacity,
+                isBiweekly: slot.isBiweekly,
+            }));
+
+            const conflicts = findCrossOfferingClashes(slots, instructorIds, targetOfferings);
+
+            let offering;
+            try {
+                offering = await CourseOffering.create({
+                    course: course._id,
+                    academicTerm: targetTerm._id,
+                    instructors: instructorIds,
+                    eligibleGroups: source.eligibleGroups.map(({ major, semester }) => ({ major, semester })),
+                    slots,
+                    createdBy: req.user?._id ?? null,
+                });
+            } catch (error) {
+                // Another copy or edit created this course's offering since we looked.
+                if (error?.code === 11000) {
+                    skipped.push({ ...label, reason: `Already offered in ${termLabel(targetTerm)}.` });
+                    continue;
+                }
+                throw error;
+            }
+
+            takenCourseIds.add(course._id.toString());
+            offering.course = course;
+            targetOfferings.push(offering);
+            copied.push({ offeringId: offering._id, ...label, conflicts, removedInstructors });
+        }
+
+        let message;
+        if (sourceOfferings.length === 0) {
+            message = `${termLabel(sourceTerm)} has no published offerings to copy.`;
+        } else if (copied.length === 0) {
+            message = `Nothing was copied into ${termLabel(targetTerm)}.`;
+        } else {
+            const count = `${copied.length} ${copied.length === 1 ? "offering" : "offerings"}`;
+            message = `Copied ${count} into ${termLabel(targetTerm)} as unpublished drafts. Review and publish them before scheduling can use them.`;
+        }
+
+        return res.json({ message, copied, skipped });
     } catch (error) {
         return next(error);
     }

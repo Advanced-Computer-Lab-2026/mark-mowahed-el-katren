@@ -4,11 +4,11 @@ import axiosClient from "../../api/axiosClient.js";
 import { Alert, Button, EmptyState, ErrorState, LoadingState } from "../../components/ui";
 import { FilterSelect } from "../../components/patterns/ListToolbar.jsx";
 import useListQuery from "../../hooks/useListQuery.js";
-import ExtraHoursRequestForm from "../ExtraHoursRequestForm.jsx";
-import ExtraHoursRequestDetail from "../ExtraHoursRequestDetail.jsx";
-import { EXTRA_HOURS_LABELS, RequestStatus, dateTime, money } from "../extraHoursShared.jsx";
-import { ExtraHoursPagination } from "../extraHoursListShared.jsx";
-import "../ExtraHours.css";
+import ExtraHoursRequestForm from "../extraHours/ExtraHoursRequestForm.jsx";
+import ExtraHoursRequestDetail from "../extraHours/ExtraHoursRequestDetail.jsx";
+import { EXTRA_HOURS_LABELS, RequestStatus, dateTime, money } from "../extraHours/extraHoursShared.jsx";
+import { ExtraHoursPagination } from "../extraHours/extraHoursListShared.jsx";
+import "../extraHours/ExtraHours.css";
 
 export default function StudentExtraHoursSection({ createMode = false }) {
     const workspace = useOutletContext();

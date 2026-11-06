@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
-import axiosClient from "../api/axiosClient.js";
-import { Alert, Button, Dialog, EmptyState, ErrorState, LoadingState, PageHeader } from "../components/ui";
-import SectionTabs from "../components/patterns/SectionTabs.jsx";
-import useListQuery from "../hooks/useListQuery.js";
+import axiosClient from "../../api/axiosClient.js";
+import { Alert, Button, Dialog, EmptyState, ErrorState, LoadingState, PageHeader } from "../../components/ui";
+import SectionTabs from "../../components/patterns/SectionTabs.jsx";
+import useListQuery from "../../hooks/useListQuery.js";
 import ExtraHoursRequestDetail from "./ExtraHoursRequestDetail.jsx";
 import { ExtraHoursPagination } from "./extraHoursListShared.jsx";
 import { RequestStatus, dateTime, money } from "./extraHoursShared.jsx";

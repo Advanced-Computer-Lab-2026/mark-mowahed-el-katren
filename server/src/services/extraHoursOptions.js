@@ -6,7 +6,8 @@ import ExtraHoursRequest, { UNRESOLVED_EXTRA_HOURS_STATUSES } from "../models/Ex
 import { getAdvisingAllowance } from "./advisingAllowance.js";
 import { latestOutcomeByCourse } from "./academicOutcomes.js";
 import { extraHoursCourseIneligibility } from "./extraHoursCourseEligibility.js";
-import { extraHoursError, requireAssignedExtraHoursStudent, requireExtraHoursId } from "./extraHoursWorkflow.js";
+import { extraHoursError, requireExtraHoursStudent, requireExtraHoursId } from "./extraHoursWorkflow.js";
+import { draftOfferingIds } from "../utils/schedule.js";
 
 export async function getExtraHoursOptions(viewer, query) {
     const students = await Student.find({ advisor: viewer._id, studentType: "advising", isActive: true })
@@ -16,7 +17,7 @@ export async function getExtraHoursOptions(viewer, query) {
         terms: [], selectedTerm: null, offerings: [], allowance: null, currentSelectedHours: 0,
         existingActiveExtraHours: 0, unresolvedRequestId: null, canRequest: false, blockingReason: "Select a student and academic term." };
     if (query.studentId === undefined || query.studentId === "") return result;
-    const student = await requireAssignedExtraHoursStudent(viewer, query.studentId);
+    const student = await requireExtraHoursStudent(viewer, query.studentId);
     if (query.academicTermId !== undefined && query.academicTermId !== "") requireExtraHoursId(query.academicTermId, "academicTermId");
     const schedules = await StudentSchedule.find({ student: student._id, scheduleType: "advising" })
         .sort({ updatedAt: -1, _id: -1 }).populate("academicTerm", "academicYear season");
@@ -38,11 +39,16 @@ export async function getExtraHoursOptions(viewer, query) {
     }
     if (result.allowance.isProbation) return { ...result, blockingReason: "Probation students cannot receive extra credit hours." };
     if (schedule.status !== "draft") return { ...result, blockingReason: "Extra hours can only be requested for an advising draft." };
-    await schedule.populate({ path: "entries.offering", populate: { path: "course" } });
+    // Every course in the draft counts, including those with no sessions assigned yet.
+    const draftIds = draftOfferingIds(schedule);
+    const draftOfferings = await CourseOffering.find({ _id: { $in: draftIds } }).populate("course");
+    if (draftOfferings.length !== draftIds.length) {
+        return { ...result, blockingReason: "The draft contains a course that is no longer offered. Save the draft again to remove it." };
+    }
     const selectedCourseIds = new Set();
-    for (const entry of schedule.entries) {
-        const course = entry.offering?.course;
-        if (!course || selectedCourseIds.has(String(course._id)) || String(entry.offering.academicTerm) !== String(schedule.academicTerm._id)) {
+    for (const offering of draftOfferings) {
+        const course = offering.course;
+        if (!course || selectedCourseIds.has(String(course._id)) || String(offering.academicTerm) !== String(schedule.academicTerm._id)) {
             return { ...result, blockingReason: "The draft contains an invalid or duplicated course. Correct the draft first." };
         }
         selectedCourseIds.add(String(course._id));

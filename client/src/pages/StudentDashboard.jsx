@@ -8,7 +8,7 @@ import { Alert, Button, Dialog, EmptyState, ErrorState, FormField, LoadingState,
 import { downloadScheduleCsv, printSchedule } from "../utils/scheduleExport.js";
 import { REQUEST_TYPE_LABELS, SCHEDULE_STATUS_LABELS, formatDateTime, formatTerm } from "./students/studentsShared.js";
 import "./StudentDashboard.css";
-import ExtraHoursActionNotice from "../components/ExtraHoursActionNotice.jsx";
+import ExtraHoursActionNotice from "./extraHours/ExtraHoursActionNotice.jsx";
 
 const REQUEST_STATUS = {
     pending: { label: "Waiting for your advisor", badge: "badge-warning" },

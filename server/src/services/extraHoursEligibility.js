@@ -9,13 +9,15 @@ import { getAdvisingAllowance } from "./advisingAllowance.js";
 import { latestOutcomeByCourse } from "./academicOutcomes.js";
 import { getGraduationWindow } from "./graduationEligibility.js";
 import { extraHoursCourseIneligibility } from "./extraHoursCourseEligibility.js";
+import { draftOfferingIds } from "../utils/schedule.js";
 
 function fail(statusCode, message) {
     throw Object.assign(new Error(message), { statusCode });
 }
+const ID_LABELS = { studentId: "student", student: "student", academicTermId: "academic term", term: "academic term", requestId: "request", excludeRequestId: "request", financialRecordId: "financial record", offeringId: "course" };
 function requireId(value, label) {
     if (!(typeof value === "string" || value instanceof mongoose.Types.ObjectId)
-        || !mongoose.isValidObjectId(value)) fail(400, `${label} must be a valid database id.`);
+        || !mongoose.isValidObjectId(value)) fail(400, `The selected ${ID_LABELS[label] ?? "record"} is not valid.`);
     return String(value);
 }
 
@@ -40,7 +42,7 @@ export function createExtraHoursCalculator({ assessGraduation = getGraduationWin
             if (seen.has(offeringId)) fail(400, "A course offering cannot be requested twice.");
             seen.add(offeringId);
             if (!Number.isInteger(item.requestedExtraHours) || item.requestedExtraHours < 1 || item.requestedExtraHours > 34) {
-                fail(400, "Each requestedExtraHours must be a whole number from 1 to 34.");
+                fail(400, "Each course's extra hours must be a whole number from 1 to 34.");
             }
             return { offeringId, requestedExtraHours: item.requestedExtraHours };
         });
@@ -73,10 +75,15 @@ export function createExtraHoursCalculator({ assessGraduation = getGraduationWin
                 return sum + request.totalExtraHours;
             }, 0);
 
+        // Every course in the draft counts, including those with no sessions assigned yet.
+        const draftIds = draftOfferingIds(schedule);
+        const draftOfferings = await CourseOffering.find({ _id: { $in: draftIds } }).populate("course").session(session);
+        if (draftOfferings.length !== draftIds.length) {
+            fail(409, "The draft contains a course that is no longer offered. Save the draft again to remove it.");
+        }
         const selectedCourseIds = new Set();
         let currentSelectedHours = 0;
-        for (const entry of schedule.entries) {
-            const offering = entry.offering;
+        for (const offering of draftOfferings) {
             const course = offering?.course;
             if (!course || String(offering.academicTerm) !== String(academicTerm._id)
                 || !Number.isInteger(course.creditHours) || course.creditHours < 1) {

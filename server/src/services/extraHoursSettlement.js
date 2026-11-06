@@ -13,9 +13,9 @@ function isConfirmedChoice(request, choice) {
 export async function chooseExtraHoursSettlement(viewer, id, body) {
     if (viewer.permissionRole !== "advising_student") throw extraHoursError(403, "Only an advising student can choose their settlement option.");
     requireExtraHoursId(id, "requestId");
-    if (!SETTLEMENT_OPTIONS.includes(body?.choice)) throw extraHoursError(400, "choice must be pay_now or deferred_installment.");
+    if (!SETTLEMENT_OPTIONS.includes(body?.choice)) throw extraHoursError(400, "Choose Pay Now or the next university installment.");
     if (body.version !== undefined && (!Number.isSafeInteger(body.version) || body.version < 0)) {
-        throw extraHoursError(400, "version must be a non-negative integer.");
+        throw extraHoursError(400, "Reload the request and try again.");
     }
     const filter = { _id: id, student: viewer._id };
     const request = await ExtraHoursRequest.findOne(filter);
@@ -91,7 +91,7 @@ export function readStudentPagination(query) {
         if (query[name] === undefined) return fallback;
         if (typeof query[name] !== "string" || !/^\d+$/.test(query[name])
             || !Number.isSafeInteger(Number(query[name])) || Number(query[name]) < 1 || Number(query[name]) > max) {
-            throw extraHoursError(400, `${name} must be a whole number from 1 to ${max}.`);
+            throw extraHoursError(400, `The ${name === "page" ? "page number" : "page size"} must be a whole number from 1 to ${max}.`);
         }
         return Number(query[name]);
     };

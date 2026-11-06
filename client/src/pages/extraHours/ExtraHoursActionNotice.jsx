@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Button } from "./ui";
-import axiosClient from "../api/axiosClient.js";
+import { Alert, Button } from "../../components/ui";
+import axiosClient from "../../api/axiosClient.js";
 
 export default function ExtraHoursActionNotice() {
     const [data, setData] = useState(null);

@@ -1,5 +1,7 @@
 .extra-hours-page { display: grid; gap: var(--space-4); min-width: 0; }
 .extra-hours-page .eh-section { display: grid; gap: var(--space-4); padding: var(--space-5); }
+/* Buttons stay as wide as their label, as on every other screen, not the card's width. */
+.extra-hours-page .eh-section > .btn { justify-self: start; }
 .extra-hours-page .extra-hours-table-wrap { overflow-x: auto; min-width: 0; }
 .extra-hours-page .table th, .extra-hours-page .table td { vertical-align: top; }
 .extra-hours-page .eh-cell-meta { display: block; color: var(--text-secondary); font-size: var(--text-sm); margin-top: var(--space-1); }
@@ -19,6 +21,7 @@
 .extra-hours-page dd, .ui-dialog .extra-hours-facts dd { margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
 .extra-hours-page .extra-hours-note { white-space: pre-wrap; overflow-wrap: anywhere; }
 .extra-hours-page .eh-eligibility { padding: var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); }
+.extra-hours-page h3[tabindex="-1"]:focus { outline: none; }
 .extra-hours-page .eh-reason { padding: var(--space-4); background: var(--bg-surface); border: 1px solid var(--border-subtle); }
 .extra-hours-page .eh-steps, .extra-hours-page .eh-hour-strip { display: flex; flex-wrap: wrap; gap: var(--space-5); padding: var(--space-3); background: var(--bg-surface); list-style: none; }
 .extra-hours-page .eh-steps .is-current { color: var(--accent); font-weight: 600; }

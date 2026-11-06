@@ -4,6 +4,162 @@
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Offering copy checks, Req 24 (2026-11-06)
+
+Everything ran against test APIs on ports 5055 and 5056 and a test client on port 5181, using the throwaway database `offering_copy_test` seeded with `seed:evaluation`. The development database was not touched. The scripts are outside the repository.
+
+**API: 43 of 43 passed** (on a re-seeded database; see the first-run note below).
+- **Access:** 401 without a token; 403 for a coordinator.
+- **Validation:** empty body, missing target, malformed or non-string ID, the same term twice, and a source that starts after the target give 400 with readable messages. Unknown terms give 404, and malformed JSON gives 400.
+- **Copying:** only published offerings were copied. Skipped with reasons: an inactive course, a course already in the target, eligible groups that no longer fit the course's major, and Winter-only courses into a Spring term.
+- **Flags:** a room clash and a shared-instructor clash were listed. A deactivated instructor was left off and named.
+- **Read back:** each copy is unpublished in the target term, created by the administrator, with new slot IDs, `assignedCount` 0 (the source had 12) and remaining capacity equal to maximum capacity. Slot fields and eligible groups match. The source and the existing target offering were unchanged.
+- **Repeats and timing:** a repeat run copied nothing. Two runs at once left 3 offerings and no duplicates, but the result can't show whether the second run actually overlapped.
+- **Existing endpoints:** create still blocks a clash with its old message; editing a clashing copy is blocked until the clash is fixed; a copy can be published; the list works.
+- **First run, 42 of 43:** the test picked advisors by database order and mislabelled one; the code had named the right person. The test now looks advisors up by email.
+
+**Browser: 17 of 18 passed** (headless Edge through puppeteer-core, at 1280×720 and 1920×1080). Screenshots were looked at.
+- **Journey:** the header button; defaults (the shown term, and the latest earlier term); copy; a result with one item to check, two clean copies and two skipped; the list behind refreshed at once; "View copied offerings" filtered to the term and Unpublished; a repeat run says nothing was copied and offers no View button.
+- **Blocks and errors:** the earliest term explains there's nothing earlier and has no Copy button; an empty source shows an inline message without sending a request; a simulated 500 shows the API message and keeps both selections; a double-click sends one request.
+- **Keyboard:** opening with Enter focuses "Copy into", Escape closes it, and Close returns focus to the button.
+- **Wrong role:** a coordinator sees "You don't have access to this page" and no copy button.
+- **The one failure:** the console logged `favicon.ico` 404s from the Vite dev server, which this feature doesn't cause.
+- **Three expectations were wrong on the first browser runs,** not the app: the seed has a term earlier than Winter 2026/2027; the simulated 500 lacked a CORS header, so the dialog correctly showed "We could not reach the server."; and an aborted run had already copied into the target. Each run now uses its own new target term.
+
+`npm run build` passes.
+
+**Not tested:** axe or a screen reader, browser zoom, the offering detail and editor screens in a browser (their API paths were tested), and a deleted course in the source, which the API's delete guard prevents.
+
+## Draft validation checks, Req 79 (2026-11-06)
+
+Everything ran against a test API on port 5001 and a test client on port 5174. The throwaway database `member1_draft_test` was dropped and re-seeded before each run, and mail was off. The development database was not touched. The scripts are outside the repository.
+
+**API: 37 of 37 passed.** The test courses had exact hours and were created, unpublished and deleted through the admin API.
+- **Access:** 401 without a token; 403 for students, administrators and advisors outside the advising system; 404 for malformed and unknown IDs.
+- **Each check:**
+  - unpublished and deleted offerings;
+  - mandatory courses: offered but missing is blocking, not offered this term is information, and one already in the draft isn't reported;
+  - a prerequisite on a mandatory course;
+  - credit hours: 32 over 30 with the numbers; 3 settled extra hours make it fit; an approved but unpaid request doesn't count; semester 2 has no allowance;
+  - sessions: missing tutorial; an offering with none; 0 tutorial hours need none; a course missing both; an assigned session that no longer exists; a deleted course not double-reported;
+  - exactly one real clash, with both times named;
+  - a lab over capacity (3 of 2).
+- **The whole result:** the blocking count, blocking issues first, no database IDs, and the database is unchanged.
+- **Other cases:** a complete draft has no issues; an empty draft reports only real mandatory courses; a ready-for-review schedule can be checked; a coordinator can check.
+- **The first run passed 37 of 37,** so every check was reread. Two were weaker than their names: one would pass with no issues, and one checked half its name. Both were tightened and rerun.
+- **Simulated with direct writes:** assigned sessions (Member 3's Reqs 76 and 77 aren't built), failed transcripts, a settled extra-hours request, a semester-2 student, and a ready-for-review status.
+
+**Browser: 26 of 26 passed** (Edge, axe-core).
+- **Schedule tab:** the summary counts; groups appear in fixing order; Blocking and Information are written as text; issues name courses and sessions.
+- **Editor:** the validation card; no stale note before a change and the stale note after one; beside the courses at 1920. Saving rechecks: 19 issues dropped to 15 after removing a course, and the save message confirms the deleted course was dropped too.
+- **States, simulated:** a failed check offers Try again and leaves the tab usable; retry recovers; a slow check shows "Checking the draft...".
+- **Other screens:** a complete draft shows "No issues found"; a coordinator sees validation; an administrator sees neither the section nor an error.
+- **Accessibility and layout:** axe clean on both screens; one `<h1>`; no sideways scroll at 1280 and 1920. Screenshots were looked at.
+- **One expectation was wrong,** not the app: a save also drops a deleted offering, so 4 issues went, not 3. The check now reads the save message.
+
+**Defect found and fixed:** a saved course removed in the editor was offered back with semester "—" and prerequisites "None", because the draft view didn't send them. It now sends `recommendedSemester` and `prerequisites`, and the browser checks confirm semester 5.
+
+**Regression:** draft API 152 of 152, plus 3 of 3; draft browser 68 of 68; extra-hours API 134 of 134; neighbouring screens 12 of 12. One outdated layout check (preferences level with the courses) was updated, because validation now sits above preferences. `npm run build` passes.
+
+**Not tested:** a screen reader, browser zoom, and real session assignment.
+
+## Extra-hours takeover checks (2026-11-06)
+
+Member 1 took over Member 6's Reqs 72, 83, 85, 87, 90, 96, 97, 100 and 102 on `feat/member-6-extra-hours`. These are the current evidence for them. Everything ran against a test API on port 5001 and a test client on port 5174, using the throwaway database `member1_draft_test`. That database was dropped and re-seeded before each run, and mail went only to an Ethereal test inbox. The development database was not touched. The scripts are outside the repository.
+
+**Extra-hours API: 134 of 134 passed.** The test courses had exact hours and were created through the admin API.
+- Access on all 11 routes for every role, including advisors outside the advising system.
+- **Req 83:**
+  - Options and preview: the allowance and the draft's 28 hours, with courses with no sessions counted. Courses already in the draft and unmet prerequisites are refused with their reasons. A repeated course is priced at EGP 1,000 and a new one at 800.
+  - Refusals: hours that don't match the overflow; more than 3 extra hours without a verified graduation; probation (explained before typing); a deactivated student; malformed IDs, which get plain messages.
+  - Submission: by a non-assigned advisor, read back from the database. A second unresolved request is refused. A draft edited after the preview, even with the same hours, gives exactly 409.
+- **Req 85:** partial student-ID search; "no match"; `sort=waiting`; an advisor's own list against a student's record list.
+- **Req 87:** a note is required; the action must be valid; an advisor can't decide; rejecting stores the note; a second decision gives 409; approval moves to Awaiting payment choice and leaves the draft unchanged. A draft edited after submission blocks approval.
+- **Req 96:** only the submitter withdraws; withdrawing twice, or a rejected request, gives 409.
+- **Req 90:** a bad choice; another student's request (404); Pay Now; retrying the same choice returns the same result; switching gives 409; next installment.
+- **Reqs 97, 100 and 102:**
+  - The student's own history.
+  - Staff filters by status, option, Cairo date range, an impossible date, start after end, and student ID, for both coordinator and administrator.
+  - A refund credits the wallet exactly once, with one refund transaction, and a repeat is replayed with no second credit.
+  - Cancelling a deferred charge credits nothing and cancels its installment charge.
+  - The refunded or cancelled course leaves the draft, and the history is kept.
+- **Notifications:** none of the extra-hours notifications contains a database ID.
+- **Simulated:** settlement used Member 6's `buildExtraHoursFinancialRecord` and `buildExtraHoursInstallmentCharge`, as Reqs 91 and 92 will. Activation added the course to the draft. A failed transcript was inserted directly.
+
+**Extra-hours browser journey: 68 of 68 passed** (Edge, axe-core).
+- **Advisor:** a non-assigned advisor starts a request from the Schedule tab. The student is shown read-only, the term label reads Draft, and the hours are filled in. Focus moves to the review after Preview. Double-click submits once.
+- **Coordinator:** the dashboard shows the pending count, with no refresh button. The requests page lists waiting requests first and searches by student ID through the address. Approving without a note shows a field error and moves focus. Rejecting asks first, and Escape closes it.
+- **Student:** the dashboard notice, a disabled confirm until an option is chosen, then Pay Now. The financial history's empty state, then the record dialog.
+- **Financial records:** a refund needs a reason, credits the wallet by EGP 1,600, and the row then reads Refunded.
+- **Failures, simulated:** the form, the financial list and the dashboard each fail, then retry and recover.
+- **Wrong roles:** refused on the screens.
+- **Accessibility and layout:** axe clean on every screen checked; one `<h1>`; no sideways scroll; app date format; buttons as wide as their labels; the shared back-link style. Screenshots at 1280 and 1920 were looked at.
+- **Earlier runs failed** because of four mistakes in the test scripts: checking before the page had updated, a filter left set, a date's special space character, and a check that accepted either of two answers. They were fixed and the suite rerun.
+
+**Problems found and fixed during these checks:**
+- faint text in the course table (axe);
+- full-width buttons and a plain back link (seen in screenshots);
+- keyboard focus lost after Preview;
+- `seed:evaluation` never cleared extra-hours requests, financial records or installment charges, so a "fresh" database kept old ones, half pointing at deleted students. `seed-courses.js` now clears them: 4, 2 and 1 records became 0, 0 and 0.
+
+**Regression for Member 1's drafts:** draft API 152 of 152, plus 3 of 3 (including the new mandatory refusal and version checks). Draft browser journey 68 of 68. Neighbouring screens 12 of 12 for advisor, coordinator and administrator. `npm run build` passes.
+
+**Not tested:** a screen reader, browser zoom, real payments (Reqs 91 and 92 aren't built), and more than 3 extra hours, which waits on Member 10's graduation assessment.
+
+**Still open:** secondary text on a hovered table row is below 4.5:1 contrast. That colour is in the shared `base.css`. Notifications and wallet transactions also survive `seed:evaluation`, which predates Member 6.
+
+## Advising draft browser checks (2026-11-05)
+
+Scripted checks in the installed Edge (headless, through Playwright), plus axe-core, all installed outside the repository. They ran against a test client on port 5174 and the test API on port 5001, on the throwaway database `member1_draft_test`, freshly filled by `seed:evaluation`. Offerings were created and published through the admin API, and preferences submitted through the student API. Screenshots were looked at, at 1280, 1440 and 1920 wide.
+
+**Result: 68 of 68 journey checks, and 12 of 12 neighbouring-screen checks, passed.** The first runs had failures, all of them in the test script and none in the app:
+- checks that ran before the page finished updating;
+- the wrong course chosen after re-seeding changed the list order;
+- a "no open term" check run while Spring was still open.
+
+Each was fixed and the whole run repeated on a fresh database.
+
+- **Journey:** a non-assigned advisor creates the draft from the Schedule tab. The dialog offers only open terms with no schedule, refuses an empty choice, and creates only once on double-click. The editor shows preferences in priority order with the note. Two courses are added (one by keyboard). Sessions show remaining seats (33 of 120), a Full label, a biweekly lab and the instructor. Leaving with unsaved changes asks first. Saving only once on double-click returns to "Draft saved.", and the tab lists the courses and who saved them. Editing again, a course is removed and saved. The assigned advisor and a coordinator then see the same draft and can edit it.
+- **Two editors:** the second, stale save is refused, and **Reload draft** shows the other person's courses.
+- **States, simulated:** a failed save keeps the choices. A failed editor load and a failed sessions load each retry and recover. A slow load shows the loading message.
+- **Empty states, real:** no eligible courses (a Spring draft with no Spring offerings), no preferences, and an unknown draft or one opened under another student's record ("Draft schedule not found.", no retry).
+- **Locked, simulated:** a deadline in the past gives "View draft" with the reason, and a read-only editor in which sessions can still be viewed. With every term closed, the tab explains who acts next and offers no Create button.
+- **Roles:** an administrator reads the schedule with no Edit or Create, sees "No sessions assigned yet" instead of a week of Free, and gets "You don't have access" at the editor address. So does a student. The student's own page doesn't show the draft. Signing in as another advisor in the same browser lands on that advisor's home.
+- **Keyboard and accessibility:** the dialog focuses the term, Escape closes it and returns focus, Show sessions sets `aria-expanded`, and Remove moves focus to the Chosen courses heading. axe found no WCAG A or AA issue on the Schedule tab (empty and with a draft), the dialog, and the editor (empty, sessions open, locked).
+- **Layout:** one `<h1>`, the tab title names the student, Students stays active in the sidebar, and there is no sideways scroll at 1280, 1440 and 1920 or with a 52-character name. Preferences sit beside the courses at 1440 and above.
+- **Neighbouring screens:** Overview, Academic history, Preferences and the student list still work for advisor, coordinator and administrator. Normal students' Schedule tab is unchanged. `npm run build` passes.
+- **Existing defects found, not changed:**
+  - creating an offering through the admin API ignores `isBiweekly`, so the test set it directly;
+  - a refused preference submission says "preferences[1] requires…", which shows a field path to users.
+- **Not tested:** a screen reader, browser zoom, and real session assignment (Member 3).
+
+## Advising draft API tests (2026-11-05)
+
+Member 1's Reqs 62, 70, 74 and 75, and the Req 31 fix, tested with real HTTP requests against a test API on port 5001 using a throwaway database, `member1_draft_test`, filled by `seed:evaluation`. The development database was not touched. Test data went in through the admin and student APIs where they allow it. The test scripts are outside the repository.
+
+**Result: 151 of 151 passed** (148 in the main run, and 3 in a follow-up).
+
+- **Access, on all six routes:** no token gives 401. Advising students, normal students, administrators and advisors outside the advising system get 403. An advisor who isn't the student's assigned advisor can create, open and save drafts.
+- **Req 62:** the terms list shows which terms are open and which already have a schedule. Creating a draft rejects missing, malformed and unknown terms; unknown, malformed and normal students (404 for advisors, 400 for coordinators); deactivated students; a term past its deadline; and a second schedule in a term, whose 409 includes the existing `scheduleId`. Two creates sent at once give one 201 and one 409, and only one schedule is stored. The response carries preferences in priority order. A student with none gets `null` and isn't blocked. The stored record was read back. Workflow status goes from Not Started to Draft, and the student's own `/schedules/me` still hides the draft.
+- **Req 70:** two eligible courses are listed. These are left out: an unmet prerequisite, a semester 5 course, a passed course, a DMET-only course, a mandatory candidate, an unpublished offering, another term's offering, a Spring-season course and an elective. The last two were inserted directly, because the admin API already refuses them.
+  - The first mandatory-candidate check was weak, because that course also had unmet prerequisites. The follow-up used a course whose only problem was an unattended latest attempt. It was listed, then left out once that attempt was recorded, and it could still be saved.
+- **Req 75:** remaining capacity is calculated (100 − 37 = 63). A full session is shown with 0 remaining and `isFull`. Sessions are sorted, and labs are included. A mandatory course's sessions are viewable. An unpublished offering gives 409, and another term's, malformed and unknown offerings give 404. Seat counts were unchanged afterwards.
+- **Req 74:** invalid bodies give 400 (missing, not a list, malformed, non-string, duplicate, unknown, missing or bad `expectedUpdatedAt`). Each eligibility rule is refused with its reason, and refused saves stored nothing.
+  - Saves work across sessions and people: adding, removing, saving an empty draft, and saving by an assigned advisor, another advisor and a coordinator. The stored list was read back, and no seats changed.
+  - A stale timestamp gives 409. Two saves at once give one 200 and one 409.
+  - A course unpublished after it was saved is kept. A deleted offering shows `available: false`, and the next save drops it and says so.
+- **Simulated with direct database changes, because the features that cause them don't exist yet:**
+  - assigned sessions, which block removing their course (409) and appear in `sessions`;
+  - a ready-for-review status, which can't be edited (409);
+  - the advising deadline passing, which blocks create and save (409) and then was restored;
+  - an advisor outside the advising system;
+  - a full session;
+  - a standard schedule for a normal student.
+- **Req 31 fix:** a non-assigned advisor in the advising system can now view an advising student's schedule. The assigned advisor, coordinator and administrator still can. An advisor outside the advising system and an advisor viewing a normal student get 403. A normal student still sees their own processed schedule.
+- **Existing behaviour unaffected:** unpublishing an offering that a draft has selected is still allowed, and academic history still loads.
+- **Not tested here:** the screens (see the browser checks above), and Member 3's real session assignment.
+- **Still open:** offering and session deletion (Req 26) checks only `assignedCount`, so it doesn't protect drafts, which hold no seats. Drafts tolerate this, as tested above.
+
 ## Sign-in redirect fix (2026-11-04)
 
 **Found by hand in the browser:** signing out as an administrator on `/admin/courses`, then signing in as a student, opened `/admin/courses`. The page refused access and showed no administrator data, so nothing was exposed. It affected any role.
@@ -279,6 +435,8 @@ Other spec quirks: req 13's "Depends on" cell is a corrupted date; reqs 35-37 (s
 
 ## 2026-11-05 - main redesign integrated on Member 6 feature branch
 
+> **Historical, from Member 6's branch.** The tests reported in this section and the three after it lived in `server/test/`, which that branch excluded from Git, so they can't be rerun from the repository. Current extra-hours evidence is under "Extra-hours takeover checks (2026-11-06)" near the top of this document.
+
 Scope: merge origin/main at f41dc3a into Feature/Extra-requests-and-financial-management and migrate FRs 72,83,85,87,90,96,97,100,102 to its shared UI. No backend contract/state changes were needed for the redesign. Main's base.css and tokens.css are retained; optional dark overrides preserve the user's prior instruction.
 
 Current checks:
@@ -325,3 +483,5 @@ Replaced the separate demo with one ignored seed-member6.local.js, running the u
 Client build passed. Expanded browser/API runner passed all 26 reported tests, including coordinator student extra-hours tab, absence of staff request-creation controls, administrator compact dashboard, administrator student detail with no approval action, and existing financial workflows. The administrator dashboard, coordinator student tab and administrator request detail screenshots were visually inspected. Workflow and financial integration suites passed all 30 reported tests; new assertions require the advisor notification to contain the human student ID and no 24-character ObjectId. Standalone financial refusal remains protected. Application database configuration was not changed and old stored notifications were not migrated.
 
 2026-11-06: Centered constrained page roots through shared Layout CSS and moved the coordinator/admin reading-width constraint to the dashboard root so its heading and work card align. Client production build passed; workflow integration run passed (26 reported tests), including legacy notification student-ID presentation, unchanged stored text and recipient isolation. Browser runner passed (27 reported tests). No database migration or reseed performed.
+
+2026-11-06 merge resolution: resolved nine conflicted paths while retaining the incoming pages/extraHours folder move, draft editor integration and expanded notification context. Preserved administrator dashboard/student review, human-ID legacy notification presentation, centered layouts, optional dark mode and ignored local seed/tests. Client production build passed (2081 modules; bundle-size warning). Eligibility/workflow/financial integration command failed: legacy assertions include assigned-advisor-only access and previous validation wording, whereas incoming code explicitly permits any in-system advisor. This merge is not recorded as a fully passing backend regression run. No seed or application-data migration ran.

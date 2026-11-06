@@ -9,7 +9,7 @@ Reviewed against selected current source on 2026-11-03. Source models/controller
 - MongoDB connection uses `MONGO_URI`; never hard-code a developer database into utilities.
 - Frontend foundations: `styles/tokens.css`, `base.css`, `motion.css`, `components/Layout.jsx`, `Sidebar.jsx`, `navigation.js`, `GucCalendar.jsx`, and the shared controls in `components/ui/`. Rules and usage are in [design/README.md](../design/README.md).
 - Client routing contract: `ProtectedRoute` renders a no-access page in place for a wrong role, and the catch-all route renders a not-found page, so the address is kept. Signed-out visitors go to `/login`. These are conveniences; authorization remains on the backend. Consolidated routes must redirect their old addresses.
-- Student records: `/staff/students` (coordinator, administrator) and `/advisor/students` (advisor) share `pages/students/`. Each has `/:studentId` plus `/schedule`, `/history` and `/preferences` sections. `getStudentArea` in `studentsShared.js` picks `/api/students` or `/api/advising-students`. The old `/staff/student-preferences`, `/staff/student-schedules` and `/staff/academic-history` addresses redirect there by role.
+- Student records: `/staff/students` (coordinator, administrator) and `/advisor/students` (advisor) share `pages/students/`. Each has `/:studentId` plus `/schedule`, `/history` and `/preferences` sections. `getStudentArea` in `studentsShared.js` picks `/api/students` or `/api/advising-students`. The old `/staff/student-preferences`, `/staff/student-schedules` and `/staff/academic-history` addresses redirect there by role. The advising draft editor is a separate page at `/advisor/students/:studentId/schedule/drafts/:scheduleId` (advisor) and `/staff/students/:studentId/schedule/drafts/:scheduleId` (coordinator only), in `pages/advisingDrafts/`.
 
 ## Identity and academic decisions
 
@@ -39,6 +39,16 @@ Reviewed against selected current source on 2026-11-03. Source models/controller
 - `GET /api/advisors` returns `assignedStudentCount` for each advisor.
 - `PUT /api/overrides/:id/resolve` returns 409 once a request has been decided: decisions are final.
 - A course cannot be deleted while a course offering uses it (409), as well as while it is a prerequisite of another course.
+
+### Copying offerings into a later term (Req 24)
+
+`POST /api/offerings/copy`, administrators only, body `{ sourceTermId, targetTermId }`. It returns 200 `{ message, copied: [{ offeringId, courseCode, title, conflicts: [string], removedInstructors: [string] }], skipped: [{ courseCode, title, reason }] }`, also when nothing was copied. Errors: 400 for a missing or malformed term ID, the same term twice, or a source that doesn't start (`termStartDate`) before the target; 404 for an unknown term.
+
+- Only **published** offerings in the source are copied. Each copy is a new unpublished `CourseOffering` with `createdBy` set to the administrator. It carries the course, eligible groups and each slot's type, group number, day, times, room, maximum capacity and biweekly flag. Slots get new IDs and `assignedCount: 0`, so remaining capacity equals maximum capacity. Students, counts, schedules, requests, publication and history are never copied.
+- Skipped with a reason: an inactive course, a course whose `offeringSeason` excludes the target season, eligible groups that no longer match the course's `majorScope`, and a course already offered in the target term. Existing target offerings are never overwritten; the `{course, academicTerm}` unique index settles two copies running at once.
+- Deactivated or non-staff instructors are left off and named in `removedInstructors`.
+- Room and shared-instructor clashes against the target term, including copies made earlier in the same run, are listed in `conflicts` and don't stop the copy. The normal clash check still applies when the copy is edited.
+- Each offering is saved separately, without a transaction. A run that fails partway can be repeated: it skips what was already copied.
 
 ## Scheduling contract (consolidated team agreement)
 
@@ -82,13 +92,14 @@ the error message.
 One per `{ student, academicTerm }`. `scheduleType`: `standard` | `advising`;
 `status`: `draft` | `ready_for_student_review` | `processed`. Assigning a student to a
 group (Req 30) copies the group's `entries`, sets `status: "processed"`, and updates
-each slot's `assignedCount` (blocked when a slot is full).
+each slot's `assignedCount` (blocked when a slot is full). Advising drafts will add
+`selectedCourses`; see "Advising draft schedules" below.
 
 ## 3B endpoints (all under `/api/schedules`)
 | Req | Method + path | Roles |
 |---|---|---|
 | 30 | `PUT /students/:studentId/standard-group` body `{ scheduleGroupId }` | coordinator |
-| 31 | `GET /me`, `GET /students/:studentId` (`?academicTermId=`) | students (own), advisor (own advisees), coordinator, administrator |
+| 31 | `GET /me`, `GET /students/:studentId` (`?academicTermId=`) | students (own), advisors in the advising system (any advising student, as Req 31 states; not normal students), coordinator, administrator |
 | 32 | `GET /me/courses` | normal / advising student |
 | 33 | `GET /me/courses/:offeringId` | normal / advising student |
 | 34 | `GET /me/swap-options` | normal student |
@@ -120,6 +131,52 @@ StudentSchedule references the offering.
 
 
 
+## Advising draft schedules (Reqs 62, 70, 74, 75; Member 1)
+
+Agreed on 2026-11-05. The API and screens are built and tested (see [verification.md](verification.md)). Members 3 (Reqs 76, 77, 80) and 8 (Req 73) build on this contract. Eligibility lives in `services/courseEligibility.js` for reuse by Req 79.
+
+Routes under `/api/advising-schedules`, for coordinators and advisors in the advising system:
+
+| Req | Method + path | Body | Success |
+|---|---|---|---|
+| 62 | `GET /students/:studentId/terms` | | 200 `{ terms: [{ _id, academicYear, season, advisingDeadline, isOpen, schedule: { _id, status } \| null }] }` |
+| 62 | `POST /students/:studentId` | `{ academicTermId }` | 201 `{ message, schedule }` |
+| 62, 74 | `GET /:scheduleId` | | 200 `{ schedule }` |
+| 74 | `PUT /:scheduleId` | `{ selectedCourses: [offeringId], expectedUpdatedAt }` | 200 `{ message, schedule }` |
+| 70 | `GET /:scheduleId/eligible-courses` | | 200 `{ courses: [{ offeringId, courseId, canonicalCode, title, creditHours, courseType, recommendedSemester, prerequisites, sessionCounts }] }` |
+| 75 | `GET /:scheduleId/offerings/:offeringId/sessions` | | 200 `{ offering, lectures, tutorials, labs }`, each session with `slotId`, `groupNumber`, `day`, `startTime`, `endTime`, `room`, `maxCapacity`, `remainingCapacity`, `isFull`, `isBiweekly` |
+
+The draft view `schedule` has `_id`, `status`, `updatedAt`, `updatedBy`, `student`, `academicTerm`, `schedulingPreferences` (or null), `selectedCourses` (each with `available: false` when its offering was deleted), `sessions` (assigned sessions from `entries`), `canEdit` and `editBlockedReason`.
+
+Errors: 400 for invalid bodies or a course that may not be added (the message says why), 403 for other roles, 404 for unknown or malformed path IDs and for normal students on advisor routes, 409 for a second schedule in a term (with `scheduleId`), a deactivated student, the advising deadline, a non-draft schedule, a stale `expectedUpdatedAt`, removing a course that has assigned sessions, and an unpublished offering's sessions.
+
+Saving: a course new to the draft must be published, in the draft's term, and eligible or a mandatory candidate. A course saved earlier stays even if it has since become invalid, for Req 79 to report. A mandatory course can't be removed (409). `expectedUpdatedAt` is matched atomically, so of two simultaneous saves one gets 409, and each save increments `__v`. Each selected course in the draft view carries `isMandatory`, `recommendedSemester` and `prerequisites`. Passed and mandatory courses come from `getMandatoryCourseDecisions` in `services/mandatoryCourses.js`, as of the draft's term.
+
+- **Who:** coordinators, and any advisor in the advising system, may create and edit any advising student's draft, as Reqs 50, 53 and 62 state. The draft is not limited to the student's assigned advisor.
+- **Deadline:** creating or editing a draft after the term's `advisingDeadline` returns 409, and the screen explains this before the user starts.
+- **What a draft stores:** a new additive field `StudentSchedule.selectedCourses` (CourseOffering IDs, default `[]`) holds the courses chosen so far. Session choices stay in the existing `entries`, written by Member 3's slot assignment (Reqs 76, 77), which owns atomic seat reservation. Choosing a course for a draft does not reserve seats. The shared `scheduleEntrySchema` is unchanged, so schedule groups and existing schedules keep working.
+- **Eligible other courses (Req 70):** active, not elective, with a published offering in the selected term, open to the student's major (`BOTH` only when the major is undeclared), offered in the term's season or `Any`, not passed (latest transcript outcome), every prerequisite passed on a transcript, recommended semester for the student's major at or below `currentSemester`, and not already a mandatory candidate (Member 2, Req 63) or in the draft. Electives are left to Member 8's elective feature.
+- **Sessions (Req 75):** every session of the chosen offering, with derived remaining capacity. Full sessions are shown and labelled, not hidden.
+- **Creation refused:** 409 when the student already has a schedule for that term (any status), 409 for a deactivated account, and 404 from advisor routes or 400 for coordinators when the student is a normal student.
+- **Deleted offerings and sessions (Req 26):** deletion is guarded only by `assignedCount`, and a draft holds no seats, so an administrator can delete an offering or session a draft references. Drafts must tolerate this: a missing offering or session is reported as no longer offered and dropped on the next save, never a server error.
+
+## Advising draft validation (Req 79; Member 1)
+
+Agreed and built on 2026-11-06, API and screens. Read-only: nothing is stored, so the result always matches the saved schedule. Shown by `pages/advisingDrafts/DraftValidation.jsx` in the draft editor and on the student's Schedule tab, for advisors and coordinators.
+
+- `GET /api/advising-schedules/:scheduleId/validation`, for coordinators and advisors in the advising system, on an advising schedule in any status. It returns 200 `{ issues: [{ code, blocking, message, offeringId, courseCode }], blockingCount, checkedAt, creditHours: { total, allowed, activeExtra } }`, and 404 for a malformed or unknown ID or a normal student's schedule.
+- **Shared function:** `validateAdvisingSchedule(schedule)` and `hasBlockingIssues(result)` in `services/draftValidation.js`. Member 3's Req 80 ("no blocking validation issue remains") and Member 8's Req 81 should call these, not repeat the checks.
+- **Checks**, all blocking except `mandatory_not_offered`:
+  - `unpublished`: unpublished, deleted, or in another term.
+  - `missing_mandatory`: a mandatory course offered this term but not in the draft. `mandatory_not_offered` (information only): a mandatory course not offered this term.
+  - `prerequisite`: every course, mandatory ones included; prerequisites must be passed as of the term.
+  - `credit_hours`: total credit hours above the Req 59 allowance plus settled (paid or deferred) extra hours, or an allowance that can't be calculated.
+  - `missing_session`: a lecture, tutorial or lab the course's hours require. `session_missing`: an assigned session that no longer exists.
+  - `clash`: every overlapping pair of assigned sessions, every-other-week sessions included.
+  - `capacity`: an assigned session with more students than seats. Assignment reserves the student's seat (Req 76).
+- An unresolved extra-hours request is not a Req 79 issue. Blocking processing for it belongs to Req 81.
+- `findAllScheduleClashes` in `utils/scheduleConflicts.js` lists every clash. `findScheduleClash`, which schedule groups use, is unchanged.
+
 ## Other shared feature boundaries
 
 - Workflow labels are derived in `utils/workflowStatus.js`; do not store a parallel manually editable status on User.
@@ -138,11 +195,15 @@ See the historical questions in [verification.md](verification.md) before changi
 Implemented contracts are detailed in [extra-hours-contract.md](extra-hours-contract.md), sections 11-16. The original Phase 0 proposals in that document are historical where later implementation sections supersede them.
 
 - Models: ExtraHoursRequest (immutable course/hour/price/eligibility snapshot, optimistic version, one unresolved request per student/term), ExtraHoursFinancialRecord (one settlement record per request with original confirmation date and reversal provenance), ExtraHoursInstallmentCharge (real installment-linked line ledger). StudentSchedule entries optionally carry extraHoursRequest ownership; templates remain unchanged.
-- Req 72: DELETE /api/schedules/advising/:studentId/courses/:offeringId requires academicTermId and accepts version. Only assigned in-system advisor/coordinator may remove a nonmandatory draft course. Drafts currently reserve no seats.
-- /api/extra-hours: advisor GET /options, POST /requests/preview, POST /requests; scoped staff GET /requests and GET /requests/:id; coordinator PUT /requests/:id/decision; requesting assigned advisor POST /requests/:id/withdraw; own advising-student GET /requests/me, POST /requests/:id/settlement-choice and GET /financial-records/me.
+- Req 72 (changed 2026-11-06): a non-mandatory course is removed in the draft editor and saved through `PUT /api/advising-schedules/:scheduleId`, by any advisor in the advising system or a coordinator. Removing a mandatory course returns 409. The separate `DELETE /api/schedules/advising/...` route was removed so a draft has one write path. Drafts reserve no seats.
+- A draft's courses are `selectedCourses` plus any course in `entries` (`draftOfferingIds` in `utils/schedule.js`). Extra-hours eligibility, options and reversal count them that way, and reversal removes the request's courses from both. Every draft write increments `__v`, which extra-hours requests record to detect a changed draft.
+- /api/extra-hours: advisor GET /options, POST /requests/preview, POST /requests; scoped staff GET /requests and GET /requests/:id; coordinator PUT /requests/:id/decision; requesting advisor POST /requests/:id/withdraw; own advising-student GET /requests/me, POST /requests/:id/settlement-choice and GET /financial-records/me.
+- Access (changed 2026-11-06): any advisor in the advising system may preview, submit and read extra-hours requests for any active advising student (Req 83 names the Advisor without limiting it; Reqs 50, 53). Only the submitting advisor may withdraw (Req 96). Approval no longer depends on the student's current advisor. An advisor's list without a `student` filter still shows only their own students' requests.
+- A requested course follows the Req 70 rule in `services/courseEligibility.js`, or is a repeated course (latest attempt failed or unattended), priced at EGP 1,000 per hour (Req 83).
 - Coordinator/admin GET /financial-records supports Cairo-inclusive dates, status, settlementOption, literal human studentId search and pagination. POST /financial-records/:id/reverse requires reason and current version. Atomic paid refunds credit wallet once; unpaid deferred cancellation changes the linked charge without wallet credit. Both revoke request allowance and only owned draft additions, retain audit, and require a transaction-capable database.
 - Approval and settlement choice alone create no active hours or financial charges. Members 8/9 must atomically write genuine settlement records, installment lines and activation/ownership. Larger graduation exceptions require a real trusted academic assessment; default evidence remains unverified. Do not infer success from semester number.
-- Routes after the redesign: advisor/coordinator extra-hours lists, /new advisor editor, /:requestId record pages; own student requests at /student/extra-hours and financial history at /student/extra-hours/history; staff financial list at /staff/extra-hours-financials. Legacy ?tab=history links redirect. Req 72 now lives in the shared student's Schedule section; legacy staff schedule addresses redirect with term context intact.
+- Screens live in `client/src/pages/extraHours/` (moved 2026-11-06); the student-record tab is `pages/students/StudentExtraHoursSection.jsx`.
+- Routes after the redesign: advisor/coordinator extra-hours lists, /new advisor editor, /:requestId record pages; own student requests at /student/extra-hours and financial history at /student/extra-hours/history; staff financial list at /staff/extra-hours-financials. Legacy ?tab=history links redirect. The student's Schedule tab shows the term named by `?academicTermId=` and offers advisors **Request extra hours** on an editable draft.
 - The redesigned UI keeps backend contracts, role/resource guards, snapshot/version checks and financial state meanings. The optional useListQuery pageKey extension resets page on filter/search changes without changing existing nonpaginated lists.
 
 
@@ -153,8 +214,7 @@ Advisor UI routes now live inside StudentWorkspace: /advisor/students/:studentId
 
 ### Extra-hours dashboard ordering (2026-11-05)
 
-GET /api/extra-hours/requests accepts optional sort=updated (updatedAt descending, _id descending), or sort=created (the unchanged default creation order). Other values return 400. Existing role/assigned-student scope and pagination apply to both. ExtraHoursDashboard uses updated ordering for staff summaries, and server pagination.total for pending counts. No database model, settlement or authorization contract changed. Refresh uses abortable requests on mount, focus, visibility and a 30-second visible-page interval; no real-time socket delivery is claimed.
-
+GET /api/extra-hours/requests accepts optional sort=waiting (pending first, then newest; used by the coordinator's requests page), sort=updated (updatedAt descending, _id descending), or sort=created (the unchanged default creation order). Other values return 400. Existing role/assigned-student scope and pagination apply to both. ExtraHoursDashboard uses updated ordering for staff summaries, and server pagination.total for pending counts. No database model, settlement or authorization contract changed. The dashboard uses abortable requests on mount and retry after failure; no polling or real-time socket delivery is claimed.
 
 ### 2026-11-06: staff navigation and notification wording
 

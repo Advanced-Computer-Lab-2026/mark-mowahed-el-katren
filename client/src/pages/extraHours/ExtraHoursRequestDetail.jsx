@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
-import axiosClient from "../api/axiosClient.js";
-import { useAuth } from "../auth/AuthContext.jsx";
-import { Alert, Button, EmptyState, ErrorState, FormField, LoadingState, PageHeader, useConfirm } from "../components/ui";
-import useUnsavedChanges from "../hooks/useUnsavedChanges.js";
-import useLocationNotice from "../hooks/useLocationNotice.js";
+import { ArrowLeft } from "lucide-react";
+import axiosClient from "../../api/axiosClient.js";
+import { useAuth } from "../../auth/AuthContext.jsx";
+import { Alert, Button, EmptyState, ErrorState, FormField, LoadingState, PageHeader, useConfirm } from "../../components/ui";
+import useUnsavedChanges from "../../hooks/useUnsavedChanges.js";
+import useLocationNotice from "../../hooks/useLocationNotice.js";
 import { ExtraHoursQuote, RequestStatus, dateTime, money } from "./extraHoursShared.jsx";
 import "./ExtraHours.css";
 
@@ -59,7 +60,7 @@ export default function ExtraHoursRequestDetail({ workspace = null }) {
         } finally { inFlight.current = false; if (current.current === id) setBusy(false); }
     }
     return <section className="extra-hours-page">
-        {workspace ? <header className="ui-page-header"><Link to={base + search}>Back to requests</Link><div className="ui-page-header-row"><h2>Extra-hours request</h2>{request && <RequestStatus status={request.status} />}</div></header> : <PageHeader title={request ? `Extra hours · ${request.student?.fullName || "Student"}` : "Extra-hours request"} back={{ to: base + search, label: student ? "Back to my extra hours" : "Back to requests" }} actions={request && <RequestStatus status={request.status} />} />}
+        {workspace ? <header className="ui-page-header"><Link className="ui-page-back" to={base + search}><ArrowLeft size={16} aria-hidden="true" /> Back to requests</Link><div className="ui-page-header-row"><h2>Extra-hours request</h2>{request && <RequestStatus status={request.status} />}</div></header> : <PageHeader title={request ? `Extra hours · ${request.student?.fullName || "Student"}` : "Extra-hours request"} back={{ to: base + search, label: student ? "Back to my extra hours" : "Back to requests" }} actions={request && <RequestStatus status={request.status} />} />}
         {(success || notice) && <Alert tone="success">{success || notice}</Alert>}
         {error && (request ? <Alert tone="error">{error}</Alert> : <ErrorState message={error} onRetry={() => setReload((value) => value + 1)} />)}
         {loading ? <LoadingState label="Loading request..." /> : request && <>

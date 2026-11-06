@@ -8,7 +8,6 @@ import {
     getMySwapOptions,
     getStudentSchedule,
     listScheduleGroups,
-    removeNonMandatoryCourse,
 } from "../controllers/schedules.controller.js";
 import { authenticate, requireRole } from "../middleware/auth.js";
 
@@ -28,9 +27,6 @@ router.get("/me/swap-options", requireRole("normal_student"), getMySwapOptions);
 
 // Req 31: staff viewing a student's schedule.
 router.get("/students/:studentId", requireRole("advisor", "coordinator", "administrator"), getStudentSchedule);
-
-// Req 72: only an assigned in-system advisor or coordinator may edit an advising draft.
-router.delete("/advising/:studentId/courses/:offeringId", requireRole("advisor", "coordinator"), removeNonMandatoryCourse);
 
 router.get("/groups", requireRole("coordinator"), listScheduleGroups);
 

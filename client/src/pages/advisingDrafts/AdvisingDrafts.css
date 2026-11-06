@@ -1,0 +1,93 @@
+/* ---------- Advising draft editor (Reqs 62, 70, 74, 75) ---------- */
+.draft-editor > .alert { margin-bottom: var(--space-4); }
+
+.draft-columns { display: grid; gap: var(--space-4); }
+.draft-main { display: grid; gap: var(--space-4); min-width: 0; }
+
+.draft-card { display: grid; gap: var(--space-3); min-width: 0; padding: var(--space-4); align-content: start; }
+.draft-card h2 { font-size: var(--text-lg); }
+.draft-card h2:focus { outline: none; }
+.draft-card h3 { font-size: var(--text-sm); }
+.draft-note { color: var(--text-secondary); font-size: var(--text-sm); }
+
+.draft-table-wrap { overflow-x: auto; }
+.draft-table { min-width: 640px; font-size: var(--text-sm); }
+.draft-table th { padding: var(--space-2) var(--space-3); }
+.draft-table td { padding: var(--space-2) var(--space-3); vertical-align: middle; }
+.draft-table td .field-error { margin-top: var(--space-1); }
+.draft-mandatory { display: block; margin-top: var(--space-1); color: var(--text-secondary); font-size: var(--text-xs); }
+.draft-row-remove,
+.draft-row-action { width: 1%; text-align: right; white-space: nowrap; }
+
+.draft-sessions-row > td { background: var(--bg-surface); }
+
+.draft-sessions { display: grid; gap: var(--space-3); }
+
+.draft-session-groups {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4);
+}
+
+.draft-session-groups h4 { margin-bottom: var(--space-2); font-size: var(--text-sm); }
+
+.draft-session-list {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.draft-session-list li { display: grid; gap: 2px; }
+.draft-session-list small { color: var(--text-secondary); font-size: var(--text-xs); }
+
+/* ---------- Preferences ---------- */
+.draft-ranked {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    font-size: var(--text-sm);
+    list-style: none;
+}
+
+.draft-ranked li { display: flex; align-items: center; gap: var(--space-3); }
+
+.draft-rank {
+    display: inline-flex;
+    flex: 0 0 auto;
+    width: 26px;
+    height: 26px;
+    align-items: center;
+    justify-content: center;
+    color: var(--accent);
+    border-radius: 50%;
+    background: var(--accent-soft);
+    font-size: var(--text-xs);
+    font-weight: 600;
+}
+
+.draft-student-note { font-size: var(--text-sm); }
+.draft-student-note h3 { margin-bottom: var(--space-1); }
+.draft-student-note p { white-space: pre-line; overflow-wrap: anywhere; }
+
+/* ---------- Validation (Req 79) ---------- */
+.draft-side { display: grid; gap: var(--space-4); min-width: 0; align-content: start; }
+.draft-validation { display: grid; gap: var(--space-3); min-width: 0; }
+.draft-validation-summary { font-size: var(--text-sm); font-weight: 600; }
+.draft-validation-summary.has-blocking { color: var(--danger); }
+.draft-issue-group h3,
+.draft-issue-group h4 { margin: 0 0 var(--space-2); font-size: var(--text-sm); }
+.draft-issues { display: grid; gap: var(--space-2); margin: 0; padding: 0; font-size: var(--text-sm); list-style: none; }
+.draft-issues li { display: flex; align-items: flex-start; gap: var(--space-2); }
+.draft-issues li > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.draft-issues .badge { flex: 0 0 auto; }
+
+/* ---------- Create dialog ---------- */
+.draft-dialog { display: grid; gap: var(--space-3); }
+
+/* Preferences stay beside the courses, so they're in view while choosing. */
+@media (min-width: 1440px) {
+    .draft-columns { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
+}
