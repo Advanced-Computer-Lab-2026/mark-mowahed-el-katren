@@ -10,6 +10,7 @@ import useLocationNotice from "../../hooks/useLocationNotice.js";
 import useUnsavedChanges from "../../hooks/useUnsavedChanges.js";
 import { formatDateTime, formatPreference, formatTerm, getStudentArea } from "../students/studentsShared.js";
 import DraftCourseSessions from "./DraftCourseSessions.jsx";
+import DraftValidation from "./DraftValidation.jsx";
 import { courseLabel, formatCredits, requestError } from "./advisingDraftsShared.js";
 import "./AdvisingDrafts.css";
 
@@ -325,7 +326,13 @@ export default function DraftEditorPage() {
                     )}
                 </div>
 
-                <PreferencesCard preferences={draft.schedulingPreferences} />
+                <div className="draft-side">
+                    {/* Req 79: issues in the saved draft, beside the courses while editing. */}
+                    <div className="card draft-card">
+                        <DraftValidation scheduleId={scheduleId} savedAt={draft.updatedAt} stale={hasChanges} />
+                    </div>
+                    <PreferencesCard preferences={draft.schedulingPreferences} />
+                </div>
             </div>
 
             {draft.canEdit && (

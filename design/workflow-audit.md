@@ -49,7 +49,9 @@ No address was removed. Old ones redirect.
 - When two people edit at once, the second save is refused and offers **Reload draft**.
 - Other terms' schedules are linked from the Schedule tab, so a second draft is never out of reach.
 
-**Limits:** sessions are assigned by Member 3's Reqs 76 and 77, which don't exist yet, so the editor shows sessions but can't assign them.
+**Validation (Req 79, 2026-11-06):** the Schedule tab and the editor's side column list every issue in the saved draft. Issues are grouped in the order a person would fix them (offerings, mandatory courses, prerequisites, credit hours, sessions, clashes, capacity, then information), and each is labelled Blocking or Information in text. With unsaved changes, the editor says the list is for the saved draft. A draft with no issues says so. A failed check has its own Try again and doesn't block the page. Administrators, who read schedules only, don't see validation.
+
+**Limits:** sessions are assigned by Member 3's Reqs 76 and 77, which don't exist yet, so the editor shows sessions but can't assign them. The week view doesn't mark a clash yet; validation names it.
 
 ## Schedule groups (Reqs 28-30)
 
@@ -101,6 +103,7 @@ What each screen was seen doing in a browser. Slow and failed loads were forced 
 |---|---|---|---|---|---|---|---|
 | Student list and record | Advisor, coordinator, administrator | Shows | Recovers | Real | Real, failure sim | Keeps filters | Refused |
 | Advising draft editor and Schedule tab (2026-11-05) | Advisor, coordinator; administrator reads | Shows | Recovers | Real | Real, failure sim | Back to schedule | Refused |
+| Draft validation in the editor and on the Schedule tab (2026-11-06) | Advisor, coordinator; hidden for administrator | Shows | Recovers (sim) | Real (no issues) | Read only | Not applicable | Refused (API) |
 | Extra-hours request form, record, lists and financial records (2026-11-06) | Advisor, coordinator, administrator, advising student | Shows | Recovers (sim) | Real | Real; payments sim | Back to requests | Refused |
 | My schedule | Students | Shows | Recovers | Real | Real, failure sim | Sidebar | Refused |
 | Preferences | Advising student | Shows | Recovers | Real | Real | Sidebar | Refused |

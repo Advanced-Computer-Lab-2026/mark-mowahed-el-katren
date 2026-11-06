@@ -4,6 +4,39 @@
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Draft validation checks, Req 79 (2026-11-06)
+
+Everything ran against a test API on port 5001 and a test client on port 5174. The throwaway database `member1_draft_test` was dropped and re-seeded before each run, and mail was off. The development database was not touched. The scripts are outside the repository.
+
+**API: 37 of 37 passed.** The test courses had exact hours and were created, unpublished and deleted through the admin API.
+- **Access:** 401 without a token; 403 for students, administrators and advisors outside the advising system; 404 for malformed and unknown IDs.
+- **Each check:**
+  - unpublished and deleted offerings;
+  - mandatory courses: offered but missing is blocking, not offered this term is information, and one already in the draft isn't reported;
+  - a prerequisite on a mandatory course;
+  - credit hours: 32 over 30 with the numbers; 3 settled extra hours make it fit; an approved but unpaid request doesn't count; semester 2 has no allowance;
+  - sessions: missing tutorial; an offering with none; 0 tutorial hours need none; a course missing both; an assigned session that no longer exists; a deleted course not double-reported;
+  - exactly one real clash, with both times named;
+  - a lab over capacity (3 of 2).
+- **The whole result:** the blocking count, blocking issues first, no database IDs, and the database is unchanged.
+- **Other cases:** a complete draft has no issues; an empty draft reports only real mandatory courses; a ready-for-review schedule can be checked; a coordinator can check.
+- **The first run passed 37 of 37,** so every check was reread. Two were weaker than their names: one would pass with no issues, and one checked half its name. Both were tightened and rerun.
+- **Simulated with direct writes:** assigned sessions (Member 3's Reqs 76 and 77 aren't built), failed transcripts, a settled extra-hours request, a semester-2 student, and a ready-for-review status.
+
+**Browser: 26 of 26 passed** (Edge, axe-core).
+- **Schedule tab:** the summary counts; groups appear in fixing order; Blocking and Information are written as text; issues name courses and sessions.
+- **Editor:** the validation card; no stale note before a change and the stale note after one; beside the courses at 1920. Saving rechecks: 19 issues dropped to 15 after removing a course, and the save message confirms the deleted course was dropped too.
+- **States, simulated:** a failed check offers Try again and leaves the tab usable; retry recovers; a slow check shows "Checking the draft...".
+- **Other screens:** a complete draft shows "No issues found"; a coordinator sees validation; an administrator sees neither the section nor an error.
+- **Accessibility and layout:** axe clean on both screens; one `<h1>`; no sideways scroll at 1280 and 1920. Screenshots were looked at.
+- **One expectation was wrong,** not the app: a save also drops a deleted offering, so 4 issues went, not 3. The check now reads the save message.
+
+**Defect found and fixed:** a saved course removed in the editor was offered back with semester "—" and prerequisites "None", because the draft view didn't send them. It now sends `recommendedSemester` and `prerequisites`, and the browser checks confirm semester 5.
+
+**Regression:** draft API 152 of 152, plus 3 of 3; draft browser 68 of 68; extra-hours API 134 of 134; neighbouring screens 12 of 12. One outdated layout check (preferences level with the courses) was updated, because validation now sits above preferences. `npm run build` passes.
+
+**Not tested:** a screen reader, browser zoom, and real session assignment.
+
 ## Extra-hours takeover checks (2026-11-06)
 
 Member 1 took over Member 6's Reqs 72, 83, 85, 87, 90, 96, 97, 100 and 102 on `feat/member-6-extra-hours`. These are the current evidence for them. Everything ran against a test API on port 5001 and a test client on port 5174, using the throwaway database `member1_draft_test`. That database was dropped and re-seeded before each run, and mail went only to an Ethereal test inbox. The development database was not touched. The scripts are outside the repository.

@@ -1,0 +1,181 @@
+import CourseOffering from "../models/CourseOffering.js";
+import ExtraHoursRequest from "../models/ExtraHoursRequest.js";
+import { getAdvisingAllowance } from "./advisingAllowance.js";
+import { getMandatoryCourseDecisions } from "./mandatoryCourses.js";
+import { findAllScheduleClashes } from "../utils/scheduleConflicts.js";
+import { draftOfferingIds } from "../utils/schedule.js";
+
+/**
+ * Req 79: every validation issue in an advising schedule, read from what is saved.
+ * Member 3's Req 80 (mark ready for student review) and Member 8's Req 81 (process)
+ * call validateAdvisingSchedule and refuse while hasBlockingIssues is true.
+ *
+ * `schedule` needs `student` and `academicTerm` populated; `entries` and
+ * `selectedCourses` may be IDs or populated. The rule is recorded in
+ * docs/architecture.md under "Advising draft validation".
+ */
+
+// Extra hours count once the request is settled (paid or deferred), as in extraHoursOptions.js.
+const ACTIVE_EXTRA_HOURS_STATUSES = ["paid", "deferred"];
+
+const SESSION_TYPES = [
+    { type: "lecture", field: "lectureSlot", hours: "lectureHours" },
+    { type: "tutorial", field: "tutorialSlot", hours: "tutorialHours" },
+    { type: "lab", field: "labSlot", hours: "labHours" },
+];
+
+// Blocking issues first, in the order a person would fix them.
+const CODE_ORDER = [
+    "unpublished", "missing_mandatory", "prerequisite", "credit_hours", "missing_session",
+    "session_missing", "clash", "capacity", "mandatory_not_offered",
+];
+
+function idKey(id) {
+    return (id?._id ?? id)?.toString?.() ?? "";
+}
+
+function issue(code, message, { blocking = true, offering = null, courseCode = null } = {}) {
+    return { code, blocking, message, offeringId: offering ? offering._id : null, courseCode };
+}
+
+function termLabel(term) {
+    return `${term.season} ${term.academicYear}`;
+}
+
+function sessionLabel(session) {
+    return `${session.courseCode} ${session.type}`;
+}
+
+export async function validateAdvisingSchedule(schedule) {
+    const { student, academicTerm: term } = schedule;
+    const ids = draftOfferingIds(schedule);
+
+    const [offerings, decisions, activeRequests, termOfferings] = await Promise.all([
+        CourseOffering.find({ _id: { $in: ids } }).populate("course"),
+        getMandatoryCourseDecisions(student._id, term),
+        ExtraHoursRequest.find({ student: student._id, academicTerm: term._id, status: { $in: ACTIVE_EXTRA_HOURS_STATUSES } })
+            .select("totalExtraHours"),
+        CourseOffering.find({ academicTerm: term._id, isPublished: true }).select("course"),
+    ]);
+    const offeringsById = new Map(offerings.map((offering) => [idKey(offering._id), offering]));
+    const issues = [];
+
+    // Unpublished or deleted offerings. Courses that still exist in this term are checked further.
+    const courses = [];
+    for (const id of ids) {
+        const offering = offeringsById.get(id);
+        if (!offering?.course) {
+            issues.push(issue("unpublished", "A chosen course is no longer offered. Remove it from the draft."));
+            continue;
+        }
+        const code = offering.course.canonicalCode;
+        if (!offering.academicTerm.equals(term._id)) {
+            issues.push(issue("unpublished", `${code} isn't offered in ${termLabel(term)}.`, { offering, courseCode: code }));
+            continue;
+        }
+        if (!offering.isPublished) {
+            issues.push(issue("unpublished", `${code} isn't published for ${termLabel(term)}.`, { offering, courseCode: code }));
+        }
+        courses.push(offering);
+    }
+
+    // Mandatory courses: failed or unattended, and never passed since.
+    const passedCodes = new Set();
+    const draftCourseIds = new Set(courses.map((offering) => idKey(offering.course._id)));
+    const offeredCourseIds = new Set(termOfferings.map((offering) => idKey(offering.course)));
+    for (const [courseId, decision] of decisions) {
+        if (decision.basis === "passed" && decision.canonicalCode) {
+            passedCodes.add(decision.canonicalCode);
+        }
+        if (!decision.isMandatory || draftCourseIds.has(courseId)) {
+            continue;
+        }
+        const code = decision.canonicalCode ?? "A mandatory course";
+        if (offeredCourseIds.has(courseId)) {
+            issues.push(issue("missing_mandatory", `${code} is mandatory and isn't in the draft.`, { courseCode: code }));
+        } else {
+            issues.push(issue("mandatory_not_offered", `${code} is mandatory but isn't offered in ${termLabel(term)}.`, {
+                blocking: false, courseCode: code,
+            }));
+        }
+    }
+
+    // Prerequisites, for every course including mandatory ones: passed on a transcript.
+    for (const offering of courses) {
+        const missing = offering.course.prerequisites.filter((code) => !passedCodes.has(code));
+        if (missing.length > 0) {
+            const code = offering.course.canonicalCode;
+            issues.push(issue("prerequisite", `${code} needs ${missing.join(", ")} passed first.`, { offering, courseCode: code }));
+        }
+    }
+
+    // Credit hours: the Req 59 allowance plus settled extra hours.
+    const total = courses.reduce((sum, offering) => sum + offering.course.creditHours, 0);
+    const activeExtra = activeRequests.reduce((sum, request) => sum + request.totalExtraHours, 0);
+    let allowed = null;
+    try {
+        allowed = getAdvisingAllowance(student).standardAllowance;
+    } catch (error) {
+        issues.push(issue("credit_hours", `The credit-hour allowance can't be calculated: ${error.message}`));
+    }
+    if (allowed !== null && total > allowed + activeExtra) {
+        issues.push(issue("credit_hours", `The draft has ${total} credit hours; the allowance is ${allowed} plus ${activeExtra} approved extra ${activeExtra === 1 ? "hour" : "hours"}.`));
+    }
+
+    // Sessions: each course needs a session of every type its hours call for (Reqs 76, 77).
+    const entriesByOffering = new Map((schedule.entries ?? []).map((entry) => [idKey(entry.offering), entry]));
+    const assigned = [];
+    for (const offering of courses) {
+        const code = offering.course.canonicalCode;
+        const entry = entriesByOffering.get(idKey(offering._id));
+        for (const { type, field, hours } of SESSION_TYPES) {
+            const slotId = entry?.[field];
+            if (!slotId) {
+                if (offering.course[hours] > 0) {
+                    const offered = offering.slots.some((slot) => slot.type === type);
+                    issues.push(issue("missing_session", `${code} needs a ${type} session.${offered ? "" : ` Its offering has no ${type} sessions. An administrator needs to add one.`}`, { offering, courseCode: code }));
+                }
+                continue;
+            }
+            const slot = offering.slots.id(slotId);
+            if (!slot || slot.type !== type) {
+                issues.push(issue("session_missing", `${code}'s assigned ${type} session no longer exists.`, { offering, courseCode: code }));
+                continue;
+            }
+            assigned.push({ offering, courseCode: code, type, slot, day: slot.day, startTime: slot.startTime, endTime: slot.endTime });
+        }
+    }
+
+    // Timetable clashes: every overlapping pair, so all of them can be fixed at once.
+    for (const { first, second } of findAllScheduleClashes(assigned)) {
+        issues.push(issue("clash", `${sessionLabel(first)} and ${sessionLabel(second)} overlap on ${first.day} (${first.startTime}–${first.endTime} and ${second.startTime}–${second.endTime}).`, {
+            offering: first.offering, courseCode: first.courseCode,
+        }));
+    }
+
+    // Capacity: an assigned session reserves the student's seat (Req 76), so only more than full is a problem.
+    for (const session of assigned) {
+        if (session.slot.assignedCount > session.slot.maxCapacity) {
+            issues.push(issue("capacity", `${sessionLabel(session)} group ${session.slot.groupNumber} has more students than seats (${session.slot.assignedCount} of ${session.slot.maxCapacity}).`, {
+                offering: session.offering, courseCode: session.courseCode,
+            }));
+        }
+    }
+
+    issues.sort((left, right) =>
+        Number(right.blocking) - Number(left.blocking)
+        || CODE_ORDER.indexOf(left.code) - CODE_ORDER.indexOf(right.code)
+        || (left.courseCode ?? "").localeCompare(right.courseCode ?? "")
+    );
+
+    return {
+        issues,
+        blockingCount: issues.filter((item) => item.blocking).length,
+        checkedAt: new Date(),
+        creditHours: { total, allowed, activeExtra },
+    };
+}
+
+export function hasBlockingIssues(result) {
+    return result.blockingCount > 0;
+}

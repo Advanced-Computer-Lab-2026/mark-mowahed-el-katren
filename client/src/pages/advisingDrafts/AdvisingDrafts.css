@@ -72,6 +72,18 @@
 .draft-student-note h3 { margin-bottom: var(--space-1); }
 .draft-student-note p { white-space: pre-line; overflow-wrap: anywhere; }
 
+/* ---------- Validation (Req 79) ---------- */
+.draft-side { display: grid; gap: var(--space-4); min-width: 0; align-content: start; }
+.draft-validation { display: grid; gap: var(--space-3); min-width: 0; }
+.draft-validation-summary { font-size: var(--text-sm); font-weight: 600; }
+.draft-validation-summary.has-blocking { color: var(--danger); }
+.draft-issue-group h3,
+.draft-issue-group h4 { margin: 0 0 var(--space-2); font-size: var(--text-sm); }
+.draft-issues { display: grid; gap: var(--space-2); margin: 0; padding: 0; font-size: var(--text-sm); list-style: none; }
+.draft-issues li { display: flex; align-items: flex-start; gap: var(--space-2); }
+.draft-issues li > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.draft-issues .badge { flex: 0 0 auto; }
+
 /* ---------- Create dialog ---------- */
 .draft-dialog { display: grid; gap: var(--space-3); }
 
