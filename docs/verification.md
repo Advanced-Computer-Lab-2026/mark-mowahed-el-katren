@@ -4,6 +4,32 @@
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Offering copy checks, Req 24 (2026-11-06)
+
+Everything ran against test APIs on ports 5055 and 5056 and a test client on port 5181, using the throwaway database `offering_copy_test` seeded with `seed:evaluation`. The development database was not touched. The scripts are outside the repository.
+
+**API: 43 of 43 passed** (on a re-seeded database; see the first-run note below).
+- **Access:** 401 without a token; 403 for a coordinator.
+- **Validation:** empty body, missing target, malformed or non-string ID, the same term twice, and a source that starts after the target give 400 with readable messages. Unknown terms give 404, and malformed JSON gives 400.
+- **Copying:** only published offerings were copied. Skipped with reasons: an inactive course, a course already in the target, eligible groups that no longer fit the course's major, and Winter-only courses into a Spring term.
+- **Flags:** a room clash and a shared-instructor clash were listed. A deactivated instructor was left off and named.
+- **Read back:** each copy is unpublished in the target term, created by the administrator, with new slot IDs, `assignedCount` 0 (the source had 12) and remaining capacity equal to maximum capacity. Slot fields and eligible groups match. The source and the existing target offering were unchanged.
+- **Repeats and timing:** a repeat run copied nothing. Two runs at once left 3 offerings and no duplicates, but the result can't show whether the second run actually overlapped.
+- **Existing endpoints:** create still blocks a clash with its old message; editing a clashing copy is blocked until the clash is fixed; a copy can be published; the list works.
+- **First run, 42 of 43:** the test picked advisors by database order and mislabelled one; the code had named the right person. The test now looks advisors up by email.
+
+**Browser: 17 of 18 passed** (headless Edge through puppeteer-core, at 1280×720 and 1920×1080). Screenshots were looked at.
+- **Journey:** the header button; defaults (the shown term, and the latest earlier term); copy; a result with one item to check, two clean copies and two skipped; the list behind refreshed at once; "View copied offerings" filtered to the term and Unpublished; a repeat run says nothing was copied and offers no View button.
+- **Blocks and errors:** the earliest term explains there's nothing earlier and has no Copy button; an empty source shows an inline message without sending a request; a simulated 500 shows the API message and keeps both selections; a double-click sends one request.
+- **Keyboard:** opening with Enter focuses "Copy into", Escape closes it, and Close returns focus to the button.
+- **Wrong role:** a coordinator sees "You don't have access to this page" and no copy button.
+- **The one failure:** the console logged `favicon.ico` 404s from the Vite dev server, which this feature doesn't cause.
+- **Three expectations were wrong on the first browser runs,** not the app: the seed has a term earlier than Winter 2026/2027; the simulated 500 lacked a CORS header, so the dialog correctly showed "We could not reach the server."; and an aborted run had already copied into the target. Each run now uses its own new target term.
+
+`npm run build` passes.
+
+**Not tested:** axe or a screen reader, browser zoom, the offering detail and editor screens in a browser (their API paths were tested), and a deleted course in the source, which the API's delete guard prevents.
+
 ## Draft validation checks, Req 79 (2026-11-06)
 
 Everything ran against a test API on port 5001 and a test client on port 5174. The throwaway database `member1_draft_test` was dropped and re-seeded before each run, and mail was off. The development database was not touched. The scripts are outside the repository.

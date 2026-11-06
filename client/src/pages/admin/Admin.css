@@ -53,3 +53,11 @@
 /* ---------- CSV import ---------- */
 .admin-import-file { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
 .admin-import-result p { margin-top: var(--space-1); overflow-wrap: anywhere; }
+
+/* ---------- Copy offerings (Req 24) ---------- */
+.admin-copy { display: grid; gap: var(--space-3); }
+.admin-copy .alert { margin: 0; }
+.admin-copy h3 { margin-bottom: var(--space-2); font-size: var(--text-sm); }
+.admin-copy-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); }
+.admin-copy-list small { display: block; color: var(--text-secondary); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.admin-copy-codes { font-size: var(--text-sm); overflow-wrap: anywhere; }

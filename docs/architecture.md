@@ -40,6 +40,16 @@ Reviewed against selected current source on 2026-11-03. Source models/controller
 - `PUT /api/overrides/:id/resolve` returns 409 once a request has been decided: decisions are final.
 - A course cannot be deleted while a course offering uses it (409), as well as while it is a prerequisite of another course.
 
+### Copying offerings into a later term (Req 24)
+
+`POST /api/offerings/copy`, administrators only, body `{ sourceTermId, targetTermId }`. It returns 200 `{ message, copied: [{ offeringId, courseCode, title, conflicts: [string], removedInstructors: [string] }], skipped: [{ courseCode, title, reason }] }`, also when nothing was copied. Errors: 400 for a missing or malformed term ID, the same term twice, or a source that doesn't start (`termStartDate`) before the target; 404 for an unknown term.
+
+- Only **published** offerings in the source are copied. Each copy is a new unpublished `CourseOffering` with `createdBy` set to the administrator. It carries the course, eligible groups and each slot's type, group number, day, times, room, maximum capacity and biweekly flag. Slots get new IDs and `assignedCount: 0`, so remaining capacity equals maximum capacity. Students, counts, schedules, requests, publication and history are never copied.
+- Skipped with a reason: an inactive course, a course whose `offeringSeason` excludes the target season, eligible groups that no longer match the course's `majorScope`, and a course already offered in the target term. Existing target offerings are never overwritten; the `{course, academicTerm}` unique index settles two copies running at once.
+- Deactivated or non-staff instructors are left off and named in `removedInstructors`.
+- Room and shared-instructor clashes against the target term, including copies made earlier in the same run, are listed in `conflicts` and don't stop the copy. The normal clash check still applies when the copy is edited.
+- Each offering is saved separately, without a transaction. A run that fails partway can be repeated: it skips what was already copied.
+
 ## Scheduling contract (consolidated team agreement)
 
 # Schema Agreement - ScheduleGroup (3B → 3A)
