@@ -144,46 +144,15 @@ The team decided on 2026-11-04 not to extend override requests, restrict tutoria
 - Secondary text on a hovered table row falls below 4.5:1 contrast. The hover colour is in the shared `base.css`, so it affects every table.
 - The student list always loads every student. Fine at today's size; large lists would need server pagination.
 
-## Extra hours (Reqs 72, 83, 85, 87, 90, 96, 97, 100, 102), 2026-11-06
+## Extra hours and staff dashboards (current, 2026-11-06)
 
-Built by Member 6 and taken over by Member 1 on 2026-11-06. History is in Git and [extra-hours-contract.md](../docs/extra-hours-contract.md).
+Implemented interfaces and integration owners are in [extra-hours-contract.md](../docs/extra-hours-contract.md); test evidence is in [verification.md](../docs/verification.md).
 
-**Journey:**
-1. An advisor in the advising system opens an advising student's record and chooses **Request extra hours** on the Schedule tab, or **New request** on the Extra hours tab.
-2. The request form has its own page. It shows the allowance and the draft's hours, offers only courses that may be requested, and is explained in advance when no request is possible (probation, an unresolved request, no draft).
-3. A server-calculated preview shows the price, and **Submit request** sends it.
-4. The coordinator sees the pending count on the dashboard and opens the requests page, which lists waiting requests first. On the record, approving needs a response note and doesn't ask again. Rejecting asks first.
-5. The student sees a notice on their dashboard, then chooses Pay Now or the next university installment on the record. The choice is confirmed and can't be switched.
-6. Coordinators and administrators find payments and deferred charges under **Extra-hours financials**, filter them by date, option and status, and refund or cancel one in a dialog that names the action and requires a reason.
-
-**Decisions:**
-- Removing a course from a draft (Req 72) happens in the draft editor. A mandatory course can't be removed.
-- There is no refresh button or polling. Pages load fresh and update from what was saved.
-- Dates use the app's shared format. Status filters use the same labels as the badges.
-- This feature branch retains the user-requested optional dark theme.
-
-**Limits:** paying (Req 91) and confirming the installment (Req 92) are Members 9 and 8's and not built, so no request becomes paid or deferred yet, and financial records exist only in tests. Requests above three extra hours wait for a graduation assessment from Member 10.
-
-### Advisor extra hours inside the student record (2026-11-05)
-
-The advisor sidebar now leads to Students, with Extra hours as a section of each assigned student record. The section lists only that student's requests, provides New request, and keeps creation and details under /advisor/students/:studentId/extra-hours. The workspace retains its single student heading and tabs. The form fixes the student from the record; backend eligibility still decides whether a draft can receive extra hours. Request status and pagination use ehStatus/ehPage to avoid colliding with student-list filters. Old advisor extra-hours links redirect to the student workspace (or Students when no student is supplied). Coordinator and financial navigation are outside this change.
-
-
-### Coordinator dashboard and advisor updates (2026-11-05)
-
-Removed the coordinator request sidebar entry. Pending requests are now summarized first on the dashboard, with real counts, five review links at most, a link to the full pending queue and request history. Detailed decisions retain their existing record pages so the full quote/reason is available. Financials remains a separate ledger destination, also reachable from the dashboard; recent request/settlement changes include reversal statuses. Advisor recent updates link into assigned student records, after existing advisor decisions. Summaries load on mount and offer Try again on failure; the incoming design removes polling and manual refresh.
-
-
-### Correction: compact dashboard work rows (2026-11-05)
-
-The standalone expanded extra-hours dashboard card is superseded. Coordinator extra hours is a collapsed-by-default disclosure row inside the existing Your work list. Advisor extra hours uses the same disclosure in a Your work section. The row shows an icon, descriptive label, pending count and expansion chevron; the table, empty/loading/error messages, retry control and links appear only when expanded. Native details/summary supports keyboard expansion. Counts load when the dashboard opens. Existing coordinator rows keep their original navigation behavior.
-
-
-### Administrator and advising-student audit (2026-11-05)
-
-Financials retains the shared ListToolbar/useListQuery ledger pattern with a focused reversal Dialog. The reversal now identifies student ID, term, original reference and confirmation date before authorization; status options reuse readable domain labels. Student extra hours retains SectionTabs for requests/history, the shared settlement confirmation and read-only history dialog. Financial history returns to Wallet, and related-request links preserve the history pagination context. Full staff financial-record detail navigation is FR101 (another member), not silently implemented here. No new always-open form or dashboard card was introduced.
-
-
-### 2026-11-06: staff student extra-hours review and administrator home
-
-Coordinator and administrator advising-student records now expose Extra hours alongside the existing sections. Coordinators can review/decide; administrators read the same request and open financial records filtered by the human student ID. Normal-student records do not show this tab. Administrator /admin is now the default home with a sidebar Dashboard and compact Your work disclosure, plus financial/student record links. No approval permission was added to administrators. Existing advisor behavior remains.
+- Advisor Your work combines pending override decisions, decision history and extra-hours updates in collapsed disclosures. No duplicate Recent notifications card; use the header bell.
+- Coordinator sees pending extra-hours work first and has full request/history links. Admin defaults to Dashboard and shows extra-hours updates only in Your work; Students and Financials remain sidebar destinations.
+- Requests are embedded in advising-student workspaces for advisor/coordinator/admin. Only coordinator decides; only advisor creates; authorization remains server-side.
+- Schedule starts with term selection for advisors/coordinators. Explicit academicTermId links open that term. No automatic latest-term data dump. FormField descriptions and token spacing prevent helper overlap.
+- Dashboard rows use pending-first sorting; counts and five visible rows have distinct meanings. No polling/manual refresh; failed loads have retry.
+- Shared controls preserve failed-form values, confirmation behavior and single-page headings. Financial reversals are short dialogs; request creation is a dedicated contextual page.
+- Light theme only: dark mode removed on user instruction. Center constrained page roots; retain full-width workspaces.
+- Real payment/installment confirmation and graduation evidence remain external; synthetic seed records do not close those dependencies.

@@ -6,7 +6,7 @@ These are the rules for every screen, and each section says how far it is implem
 
 Use values from `client/src/styles/tokens.css`. Do not add hex colors or new font sizes to page files.
 
-- **Theme:** light is the default; this branch retains the user-requested optional dark mode through semantic tokens in theme/Theme.css. Do not hard-code page colors.
+
 - **One accent:** `--accent` marks primary actions, links and the active page.
 - **Text:** `--text-primary`, `--text-secondary`, `--text-muted`. All pass 4.5:1 on white and on `--bg-surface`.
 - **Status:** `--success`, `--warning`, `--danger`, each with a `-soft` background. Never use status color as the only signal; pair it with text or an icon.

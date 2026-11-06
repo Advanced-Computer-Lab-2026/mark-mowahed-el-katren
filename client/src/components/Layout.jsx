@@ -7,7 +7,6 @@ import Sidebar from "./Sidebar";
 import { ConfirmProvider } from "./ui";
 import { getDocumentTitle } from "./navigation.js";
 import "./Layout.css";
-import { ThemeToggle } from "../theme/ThemeContext.jsx";
 
 // Must match the drawer breakpoint in Layout.css.
 const MOBILE_QUERY = "(max-width: 860px)";
@@ -88,7 +87,7 @@ export default function Layout() {
                     >
                         <ToggleIcon size={18} />
                     </button>
-                    <div className="layout-header-actions"><ThemeToggle /><NotificationBell /></div>
+                    <NotificationBell />
                 </header>
                 <main className="layout-content" ref={mainRef} tabIndex={-1}>
                     <ConfirmProvider>

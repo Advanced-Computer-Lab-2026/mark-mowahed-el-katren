@@ -38,9 +38,25 @@ Retain React/Vite, CSS tokens and Lucide. Follow design/ui-ux-agreement.md and r
 
 The redesign is complete; [design/final-report.md](design/final-report.md) summarizes it. Copy the reference screens listed in design/README.md for new work. The external design skill collection has been removed; do not reinstall it. Do not introduce framework migrations or conflicting aesthetic rules by default.
 
-## Verification and maintenance
+## Current Member 6 implementation and handoff
 
-There is no automated client test suite: the team chose browser checks for now (Vitest was deferred on 2026-11-03). Run `npm run build` in `client/` and check changed behavior in a browser, using the checklist in design/ui-ux-agreement.md. State what was actually verified and distinguish historical tests from current evidence. Do not claim the entire sprint passes based on old notes.
+FRs 72, 83, 85, 87, 90, 96, 97, 100 and 102 are implemented. Read [extra-hours-contract.md](docs/extra-hours-contract.md) for the current lifecycle, APIs, permissions, shared models and remaining integrations. It supersedes earlier phase proposals; do not rebuild those models. Team ownership and the recorded Member 1 handover remain in team-ownership.md; do not infer teammate acceptance from implementation.
+
+- Frontend feature files live in `client/src/pages/extraHours/`. Requests are embedded in advising-student workspaces. Coordinator decides; administrator reviews and manages financials. Advisor creation is allowed for any active advising student when the advisor is in the advising system; only the submitting advisor may withdraw pending requests.
+- Advisor Dashboard has one Your work card with collapsed pending decisions, decision history and extra-hours updates; notifications are accessed through the header bell. Admin Dashboard has only extra-hours updates in Your work, without duplicating sidebar links. Dashboard requests use pending-first server ordering.
+- Advisor/coordinator Schedule starts with academic-term selection, stored as `academicTermId` in the URL. Explicit term links open directly. Reuse FormField.description for helper spacing; do not apply negative-margin heading notes beneath controls. Constrained page roots are centered through Layout; workspaces remain full width.
+- Light theme only, per the latest user instruction. Do not restore the removed dark-theme provider, toggle or styles.
+- Req 72 now saves `selectedCourses` through the advising-draft PUT endpoint, not the retired course DELETE route. Mandatory courses and courses with assigned sessions cannot be removed. Inactive/non-advising students, non-draft states, closed deadlines and stale writes are refused.
+- Standard allowance comes from FR59; pricing/eligibility are calculated on the server. Approval and settlement choice alone do not activate hours. Payment, installment-confirmation and graduation-evidence integrations remain external; do not substitute seeded settlement for production processing.
+- Financial reversals require transactions, ownership-marked course additions and matching settlement/ledger data. Refund to wallet once; unpaid cancellation never credits the wallet. Preserve audit and original confirmation dates.
+- Local tests stay ignored under `server/test/`; the local `server/src/seed/seed-member6.local.js` stays ignored. New untracked design resources are ignored; existing tracked design agreements remain tracked. Do not create duplicate guides or seed files. README contains the existing evaluation-account test scenario; verification.md contains dated results.
+- Keep integration work on the current feature branch; never modify/push main for this work. Preserve unrelated changes. Explain code changes, verification and integration limits after tasks.
+
+The 2026-11-06 regression exam passed 64 backend, 16 replica and 27 browser/workflow reported tests (overlapping runs, not unique totals). These are dated evidence, not a promise that future changes pass. Existing ignored test suites were updated to the merged contracts.
+
+## Verification commands and evidence
+
+There is no committed client unit-test suite (local ignored Chrome regression checks exist): the team chose browser checks for now (Vitest was deferred on 2026-11-03). Run `npm run build` in `client/` and check changed behavior in a browser, using the checklist in design/ui-ux-agreement.md. State what was actually verified and distinguish historical tests from current evidence. Do not claim the entire sprint passes based on old notes.
 
 Keep this guide concise. Historical layouts and superseded implementation diaries remain available through Git history.
 

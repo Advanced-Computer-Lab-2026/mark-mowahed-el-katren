@@ -58,6 +58,12 @@ function deadlineMessage(term) {
 
 // Why the draft can't be edited right now, or null when it can.
 function editBlockedReason(schedule) {
+    if (schedule.student.studentType !== "advising") {
+        return "Only an advising student's draft can be edited.";
+    }
+    if (!schedule.student.isActive) {
+        return "This student's account is deactivated, so the draft can't be changed.";
+    }
     if (schedule.status !== "draft") {
         return `Only a draft can be edited. This schedule is ${STATUS_PHRASES[schedule.status] ?? schedule.status}.`;
     }

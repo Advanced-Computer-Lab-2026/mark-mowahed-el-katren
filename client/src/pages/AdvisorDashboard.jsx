@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { CheckCircle2, ExternalLink, Inbox, XCircle } from "lucide-react";
+import { CheckCircle2, ChevronRight, Inbox, XCircle } from "lucide-react";
 import ExtraHoursDashboard from "./extraHours/ExtraHoursDashboard.jsx";
 import axiosClient from "../api/axiosClient.js";
 import { Alert, Button, EmptyState, ErrorState, LoadingState, PageHeader, useConfirm } from "../components/ui";
@@ -22,7 +22,6 @@ function StudentLink({ student }) {
 export default function AdvisorDashboard() {
     const confirm = useConfirm();
     const [requests, setRequests] = useState(null);
-    const [notifications, setNotifications] = useState([]);
     const [loadError, setLoadError] = useState("");
     const [reloadKey, setReloadKey] = useState(0);
     const [savingId, setSavingId] = useState("");
@@ -38,10 +37,6 @@ export default function AdvisorDashboard() {
                 if (controller.signal.aborted) return;
                 setLoadError(error.response?.data?.message || (error.response ? "We could not load your requests." : "We could not reach the server."));
             });
-        // Requests are the page's job, so failing to load these only hides them.
-        axiosClient.get("/notifications", { params: { limit: 5 }, signal: controller.signal })
-            .then(({ data }) => setNotifications(data.notifications))
-            .catch(() => {});
         return () => controller.abort();
     }, [reloadKey]);
 
@@ -86,97 +81,76 @@ export default function AdvisorDashboard() {
                 <LoadingState label="Loading your requests..." />
             ) : (
                 <div className="advisor-home-sections">
-                    <section className="card advisor-home-card" aria-labelledby="advisor-pending-heading">
-                        <h2 id="advisor-pending-heading">Waiting for your decision ({pending.length})</h2>
-                        {pending.length === 0 ? (
-                            <EmptyState icon={CheckCircle2} title="You're all caught up" description="New override requests from your students appear here." />
-                        ) : (
-                            <ul className="advisor-home-requests">
-                                {pending.map((request) => (
-                                    <li key={request._id}>
-                                        <div className="advisor-home-request-head">
-                                            <div>
-                                                <StudentLink student={request.student} />
-                                                <small>{[request.student?.studentId, request.student?.email].filter(Boolean).join(" · ")}</small>
-                                            </div>
-                                            <small>{formatDateTime(request.createdAt)}</small>
-                                        </div>
-                                        <p className="advisor-home-course">
-                                            <strong>{request.course ? `${request.course.canonicalCode} · ${request.course.title}` : "Course unavailable"}</strong>
-                                            <span className="badge badge-warning">{REQUEST_TYPE_LABELS[request.type] ?? request.type}</span>
-                                        </p>
-                                        <p className="advisor-home-reason">{request.reason}</p>
-                                        <div className="advisor-home-actions">
-                                            <Button className="btn-outline-danger" icon={XCircle} disabled={Boolean(savingId)} onClick={() => reject(request)} aria-label={`Reject ${requestLabel(request)}`}>Reject</Button>
-                                            <Button variant="primary" icon={CheckCircle2} loading={savingId === request._id} disabled={Boolean(savingId)} onClick={() => resolve(request, "approve")} aria-label={`Approve ${requestLabel(request)}`}>Approve</Button>
-                                        </div>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </section>
-
-                    <section className="card extra-hours-work" aria-labelledby="advisor-work-heading">
+                    <section className="card advisor-work" aria-labelledby="advisor-work-heading">
                         <h2 id="advisor-work-heading">Your work</h2>
+                        <details className="advisor-work-disclosure">
+                            <summary className="advisor-work-row"><CheckCircle2 size={18} aria-hidden="true" /><span>Waiting for your decision</span><strong className={pending.length ? "has-work" : ""}>{pending.length} pending</strong><ChevronRight className="advisor-work-chevron" size={16} aria-hidden="true" /></summary>
+                            <div className="advisor-home-card">
+                                {pending.length === 0 ? (
+                                    <EmptyState icon={CheckCircle2} title="You're all caught up" description="New override requests from your students appear here." />
+                                ) : (
+                                    <ul className="advisor-home-requests">
+                                        {pending.map((request) => (
+                                            <li key={request._id}>
+                                                <div className="advisor-home-request-head">
+                                                    <div>
+                                                        <StudentLink student={request.student} />
+                                                        <small>{[request.student?.studentId, request.student?.email].filter(Boolean).join(" · ")}</small>
+                                                    </div>
+                                                <small>{formatDateTime(request.createdAt)}</small>
+                                            </div>
+                                            <p className="advisor-home-course">
+                                                <strong>{request.course ? `${request.course.canonicalCode} · ${request.course.title}` : "Course unavailable"}</strong>
+                                                <span className="badge badge-warning">{REQUEST_TYPE_LABELS[request.type] ?? request.type}</span>
+                                            </p>
+                                            <p className="advisor-home-reason">{request.reason}</p>
+                                            <div className="advisor-home-actions">
+                                                <Button className="btn-outline-danger" icon={XCircle} disabled={Boolean(savingId)} onClick={() => reject(request)} aria-label={`Reject ${requestLabel(request)}`}>Reject</Button>
+                                                <Button variant="primary" icon={CheckCircle2} loading={savingId === request._id} disabled={Boolean(savingId)} onClick={() => resolve(request, "approve")} aria-label={`Approve ${requestLabel(request)}`}>Approve</Button>
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                            </div>
+                        </details>
+                        <details className="advisor-work-disclosure">
+                            <summary className="advisor-work-row"><Inbox size={18} aria-hidden="true" /><span>Decision history</span><strong>{resolved.length} decided</strong><ChevronRight className="advisor-work-chevron" size={16} aria-hidden="true" /></summary>
+                            <div className="advisor-home-card">
+                                {resolved.length === 0 ? (
+                                    <EmptyState icon={Inbox} title="No decisions yet" description="Requests you approve or reject are listed here." />
+                                ) : (
+                                    <div className="advisor-home-table-wrap">
+                                        <table className="table advisor-home-table">
+                                            <thead>
+                                                <tr>
+                                                    <th scope="col">Student</th>
+                                                    <th scope="col">Course</th>
+                                                    <th scope="col">Type</th>
+                                                    <th scope="col">Decision</th>
+                                                    <th scope="col">Decided</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {resolved.map((request) => (
+                                                    <tr key={request._id}>
+                                                        <td><StudentLink student={request.student} /></td>
+                                                        <td>{request.course?.canonicalCode ?? "Course unavailable"}</td>
+                                                        <td>{REQUEST_TYPE_LABELS[request.type] ?? request.type}</td>
+                                                        <td><span className={`badge ${STATUS_BADGES[request.status] ?? ""}`}>{STATUS_LABELS[request.status] ?? request.status}</span></td>
+                                                        <td>{formatDateTime(request.updatedAt)}</td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                            )}
+                            </div>
+                        </details>
                         <ExtraHoursDashboard />
                     </section>
 
-                    {notifications.length > 0 && (
-                        <section className="card advisor-home-card" aria-labelledby="advisor-notifications-heading">
-                            <div className="advisor-home-card-head">
-                                <h2 id="advisor-notifications-heading">Recent notifications</h2>
-                                <Link to="/notifications">View all</Link>
-                            </div>
-                            <ul className="advisor-home-notifications">
-                                {notifications.map((item) => (
-                                    <li key={item._id}>
-                                        <div className="advisor-home-request-head">
-                                            <strong>{item.title}</strong>
-                                            <small>{formatDateTime(item.createdAt)}</small>
-                                        </div>
-                                        <p>{item.message}</p>
-                                        {item.emailPreviewUrl && (
-                                            <a className="advisor-home-email" href={item.emailPreviewUrl} target="_blank" rel="noopener noreferrer">
-                                                View the email <ExternalLink size={13} aria-hidden="true" />
-                                            </a>
-                                        )}
-                                    </li>
-                                ))}
-                            </ul>
-                        </section>
-                    )}
 
-                    <section className="card advisor-home-card" aria-labelledby="advisor-resolved-heading">
-                        <h2 id="advisor-resolved-heading">Decided requests</h2>
-                        {resolved.length === 0 ? (
-                            <EmptyState icon={Inbox} title="No decisions yet" description="Requests you approve or reject are listed here." />
-                        ) : (
-                            <div className="advisor-home-table-wrap">
-                                <table className="table advisor-home-table">
-                                    <thead>
-                                        <tr>
-                                            <th scope="col">Student</th>
-                                            <th scope="col">Course</th>
-                                            <th scope="col">Type</th>
-                                            <th scope="col">Decision</th>
-                                            <th scope="col">Decided</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {resolved.map((request) => (
-                                            <tr key={request._id}>
-                                                <td><StudentLink student={request.student} /></td>
-                                                <td>{request.course?.canonicalCode ?? "Course unavailable"}</td>
-                                                <td>{REQUEST_TYPE_LABELS[request.type] ?? request.type}</td>
-                                                <td><span className={`badge ${STATUS_BADGES[request.status] ?? ""}`}>{STATUS_LABELS[request.status] ?? request.status}</span></td>
-                                                <td>{formatDateTime(request.updatedAt)}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        )}
-                    </section>
                 </div>
             )}
         </div>

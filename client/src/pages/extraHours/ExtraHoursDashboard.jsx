@@ -20,7 +20,7 @@ export default function ExtraHoursDashboard({ coordinator = false }) {
         async function load() {
             try {
                 const [latest, pending, changes] = await Promise.all([
-                    axiosClient.get("/extra-hours/requests", { params: { limit: 5, sort: "updated", ...(coordinator && { status: "pending" }) }, signal }),
+                    axiosClient.get("/extra-hours/requests", { params: { limit: 5, sort: "waiting", ...(coordinator && { status: "pending" }) }, signal }),
                     axiosClient.get("/extra-hours/requests", { params: { limit: 1, status: "pending" }, signal }),
                     coordinator ? axiosClient.get("/extra-hours/requests", { params: { limit: 5, sort: "updated" }, signal }) : Promise.resolve(null),
                 ]);
@@ -41,7 +41,7 @@ export default function ExtraHoursDashboard({ coordinator = false }) {
         </summary>
         <div className="extra-hours-page extra-hours-dashboard" aria-label="Extra-hours updates">
         <div className="eh-request-summary"><div>
-            <p className="muted">{coordinator ? "Review the quote and reason before deciding. Showing up to five waiting requests." : administrator ? "Recent extra-hours updates across students. Pending decisions belong to the coordinator." : "Latest changes for your assigned students. Pending requests are waiting for the coordinator."}</p></div>
+            <p className="muted">{coordinator ? "Review the quote and reason before deciding. Showing up to five waiting requests." : "Pending requests appear first, followed by request history. Showing up to five requests; pending decisions belong to the coordinator."}</p></div>
             </div>
         {error && <Alert tone="error" action={<Button onClick={() => setRetryKey((key) => key + 1)}>Try again</Button>}>{error}{data && " Displayed results may be out of date."}</Alert>}
         {!data && !error && <LoadingState label="Loading extra-hours updates..." />}
