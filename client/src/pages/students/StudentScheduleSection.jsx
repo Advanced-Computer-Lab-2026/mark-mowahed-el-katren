@@ -7,6 +7,7 @@ import GucCalendar from "../../components/GucCalendar.jsx";
 import { Alert, Button, EmptyState, ErrorState, LoadingState } from "../../components/ui";
 import useLocationNotice from "../../hooks/useLocationNotice.js";
 import CreateDraftDialog from "../advisingDrafts/CreateDraftDialog.jsx";
+import DraftValidation from "../advisingDrafts/DraftValidation.jsx";
 import { canBuildDrafts, draftEditorPath, formatCredits } from "../advisingDrafts/advisingDraftsShared.js";
 import { SCHEDULE_STATUS_LABELS, formatDateTime, formatTerm, getStudentArea } from "./studentsShared.js";
 
@@ -142,6 +143,7 @@ export default function StudentScheduleSection() {
                             </Link>
                         )}
                     </div>
+                    <DraftValidation scheduleId={draft._id} savedAt={draft.updatedAt} headingLevel={3} />
                     <h3>Week</h3>
                 </>}
 

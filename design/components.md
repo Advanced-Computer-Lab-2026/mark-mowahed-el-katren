@@ -170,6 +170,17 @@ From `components/patterns/FormActions.jsx`. The save buttons of a long form, kep
 
 `GroupAssignmentCard` in `pages/students/StudentOverviewSection.jsx` for `FormField`, `Button`, `Alert` and `useConfirm` together; `StudentDashboard.jsx` for `Dialog` with a form; `pages/students/StudentListPage.jsx` for list states; `CoordinatorDashboard.jsx` for `ErrorState` and `LoadingState`.
 
+## Advising draft feature components
+
+`DraftValidation` in `pages/advisingDrafts/` (Req 79) shows every validation issue in a saved advising schedule, grouped and labelled Blocking or Information. It loads its own data and has its own retry, so a failure doesn't block the page. The draft editor and the student's Schedule tab both use it.
+
+| Prop | Notes |
+|---|---|
+| `scheduleId` | Required |
+| `savedAt` | The schedule's `updatedAt`; the check reloads when it changes |
+| `stale` | `true` while the page has unsaved changes, so it says the issues are for the saved draft |
+| `headingLevel` | `2` (default) on its own card, `3` inside another card |
+
 ## Extra-hours feature components
 
 These live in `pages/extraHours/` because only the extra-hours screens use them; they are not shared controls.

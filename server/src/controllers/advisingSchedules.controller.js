@@ -124,6 +124,9 @@ function selectedCourseView(offeringId, offering, academicTermId, context) {
         canonicalCode: course.canonicalCode,
         title: course.title,
         creditHours: course.creditHours,
+        // Same fields as the eligible list, so a course removed in the editor reads the same when offered back.
+        recommendedSemester: context.major ? course.recommendedSemesterFor(context.major) : course.recommendedSemester,
+        prerequisites: course.prerequisites,
         isPublished: offering.isPublished,
         isMandatory: isMandatoryCandidate(course, context),
         available: true,
