@@ -23,7 +23,7 @@ Pages own their single `<h1>`. The top bar holds only app-level controls, so it 
 | Reading content | `max-width: var(--page-width-reading)` | Notifications, profile, preferences |
 | Short focused form | `max-width: var(--page-width-form)` | Assign student to group |
 
-Constrained pages stay left-aligned, so headings line up from page to page. Never add a page-specific `max-width` or `margin: 0 auto` to a page root. Use the shared `PageHeader` on new and migrated pages; do not add eyebrows above titles or introductions that only restate the title.
+Constrained pages are horizontally centered within the available content area through the shared Layout rule (user-requested correction, 2026-11-06). Lists and workspaces retain full width; text remains left-aligned. Never add a page-specific `max-width` or centering override to a page root. Use the shared `PageHeader` on new and migrated pages; do not add eyebrows above titles or introductions that only restate the title.
 
 ## Navigation and context (Implemented, except where noted)
 

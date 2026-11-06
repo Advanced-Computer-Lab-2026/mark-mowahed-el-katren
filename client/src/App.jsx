@@ -5,7 +5,7 @@ import { getRoleHome } from "./auth/roleHome.js";
 import { ProtectedRoute, PublicOnlyRoute } from "./auth/ProtectedRoute.jsx";
 import StudentDashboard from "./pages/StudentDashboard";
 import AdvisorDashboard from "./pages/AdvisorDashboard";
-import CoordinatorDashboard from "./pages/CoordinatorDashboard";
+import CoordinatorDashboard, { AdministratorDashboard } from "./pages/CoordinatorDashboard";
 import ScheduleGroupDetailPage from "./pages/scheduleGroups/ScheduleGroupDetailPage.jsx";
 import ScheduleGroupEditorPage from "./pages/scheduleGroups/ScheduleGroupEditorPage.jsx";
 import ScheduleGroupListPage from "./pages/scheduleGroups/ScheduleGroupListPage.jsx";
@@ -120,10 +120,14 @@ export default function App() {
                     <Route element={<ProtectedRoute allowedRoles={["coordinator", "administrator"]} />}>
                         <Route path="/staff/extra-hours-financials" element={<ExtraHoursFinancialsPage />} />
                         <Route path="/staff/students" element={<StudentListPage />} />
-                        <Route path="/staff/students/:studentId" element={<StudentWorkspace />}>{studentSections}</Route>
+                        <Route path="/staff/students/:studentId" element={<StudentWorkspace />}>{studentSections}
+                            <Route path="extra-hours" element={<StudentExtraHoursSection />} />
+                            <Route path="extra-hours/:requestId" element={<StudentExtraHoursSection />} />
+                        </Route>
                     </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={["administrator"]} />}>
+                        <Route path="/admin" element={<AdministratorDashboard />} />
                         <Route path="/admin/terms" element={<AcademicTermsPage />} />
                         <Route path="/admin/terms/new" element={<TermEditorPage />} />
                         <Route path="/admin/terms/:termId/edit" element={<TermEditorPage />} />

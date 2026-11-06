@@ -238,12 +238,16 @@
     background: var(--bg-elevated);
 }
 
-/* Width policy: pages fill this area. Reading pages and focused forms cap themselves
-   with --page-width-reading / --page-width-form, and stay left-aligned so headings line up. */
+/* Pages retain their width policy; constrained page roots are centered in the
+   available content area, including when navigation is collapsed. */
 .layout-content {
     flex: 1;
     min-width: 0;
     padding: var(--page-gutter);
+}
+
+.layout-content > * {
+    margin-inline: auto;
 }
 
 /* "Page not found" and "No access": shown in place, so the address stays visible. */

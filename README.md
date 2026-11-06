@@ -86,3 +86,28 @@ The maintained helper `node src/seed/seed-advising-schedules.js` creates/updates
 The old hard-coded update_student.js/create_swap_group.js and personal-path extract.py scripts were removed during cleanup. Their source remains in Git history. Use maintained models, documented seeds and configurable development utilities for future fixtures.
 
 Advisor notification mail may use Ethereal in development through config/mailer.js, separately from the password-reset JSON transport described above. Neither proves delivery to a real GUC inbox.
+
+
+### Local Member 6 evaluation seed
+
+The ignored `server/src/seed/seed-member6.local.js` runs the same three scripts as `seed:evaluation`, then adds Member 6 fixtures. It uses the same `MONGO_URI` from `server/.env`. **Like evaluation, this resets users, courses, terms, schedules and transcripts**, and also replaces extra-hours records. Check the target development database first.
+
+From `server/`:
+
+```powershell
+node src/seed/seed-member6.local.js --reset
+```
+
+Use the usual accounts and **Password123!**. No new users, passwords, catalogue courses, MongoDB processes or generated files. Mina Coordinator and Nadia Administrator use the existing request/financial pages.
+
+| Student / assigned advisor | Winter term | Scenario |
+|---|---|---|
+| Yassin Adel / Salma | 2026/2027 | Pending request: search 65-22342, approve/reject with a note, or withdraw before a decision (FR85/87/96). Rerun to try another decision. |
+| Adam Fady / Ahmed | 2026/2027 | Approved request: sign in as adam.fady@student.guc.edu.eg and choose Pay Now or Next Installment (FR90). |
+| Yassin / Salma | 2027/2028 | Paid EGP1,600 fixture: history, filters and wallet refund once (FR97/100/102). |
+| Adam / Ahmed | 2027/2028 | Deferred EGP1,600 fixture: history, filters and cancellation without wallet credit (FR97/100/102). |
+| Yassin / Salma | 2028/2029 | 28-hour draft: remove optional CHEMT 102; ELCT 201 is mandatory. Before removal, request MATH 501 with 2 extra hours for EGP1,600 (FR72/83). |
+| Adam / Ahmed | 2028/2029 | Request repeated CSEN 605 with 2 extra hours for EGP2,000 (FR83). |
+| Karim / Mariam | 2028/2029 | Existing GPA3.71 blocks extra hours (FR83). |
+
+Select the indicated term in the advisor student workspace. The latest term holds clean drafts. The baseline evaluation accounts, assignments, GPA values, catalogue and transcripts remain intact; additions are two future test terms, offerings, drafts, extra transcripts for Yassin/Adam and Member 6 records. Paid/deferred rows simulate confirmed settlement, not a payment-provider integration. Refund/cancellation success requires your normal MongoDB to run as a replica set. Graduation verification remains an external dependency. The local seed is intentionally ignored and will not exist in a fresh clone.

@@ -150,3 +150,13 @@ Removed the coordinator request sidebar entry. Pending requests are now summariz
 ### Correction: compact dashboard work rows (2026-11-05)
 
 The standalone expanded extra-hours dashboard card is superseded. Coordinator extra hours is a collapsed-by-default disclosure row inside the existing Your work list. Advisor extra hours uses the same disclosure in a Your work section. The row shows an icon, descriptive label, pending count and expansion chevron; the table, empty/loading/error messages, refresh control and links appear only when expanded. Native details/summary supports keyboard expansion. Counts keep refreshing while collapsed. Existing coordinator rows keep their original navigation behavior.
+
+
+### Administrator and advising-student audit (2026-11-05)
+
+Financials retains the shared ListToolbar/useListQuery ledger pattern with a focused reversal Dialog. The reversal now identifies student ID, term, original reference and confirmation date before authorization; status options reuse readable domain labels. Student extra hours retains SectionTabs for requests/history, the shared settlement confirmation and read-only history dialog. Financial history returns to Wallet, and related-request links preserve the history pagination context. Full staff financial-record detail navigation is FR101 (another member), not silently implemented here. No new always-open form or dashboard card was introduced.
+
+
+### 2026-11-06: staff student extra-hours review and administrator home
+
+Coordinator and administrator advising-student records now expose Extra hours alongside the existing sections. Coordinators can review/decide; administrators read the same request and open financial records filtered by the human student ID. Normal-student records do not show this tab. Administrator /admin is now the default home with a sidebar Dashboard and compact Your work disclosure, plus financial/student record links. No approval permission was added to administrators. Existing advisor behavior remains.

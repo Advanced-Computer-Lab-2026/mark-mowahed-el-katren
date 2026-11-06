@@ -185,7 +185,7 @@ export async function reverseFinancialRecord(viewer, id, body) {
         return result;
     } catch (error) {
         if (error.code === 20 || error.codeName === "IllegalOperation" || /Transaction numbers are only allowed|transactions are not supported/i.test(error.message)) {
-            throw extraHoursError(503, "Financial reversal requires a MongoDB replica set or sharded cluster. No reversal was applied.");
+            throw extraHoursError(503, "Refunds and cancellations are temporarily unavailable. No money, charges or course selections were changed. Contact the system administrator to enable financial processing.");
         }
         if (["VersionError", "DocumentNotFoundError"].includes(error.name)) throw extraHoursError(409, "Settlement changed during reversal. Reload and retry.");
         throw error;

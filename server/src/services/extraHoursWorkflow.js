@@ -201,10 +201,12 @@ export async function notifyExtraHoursChange(request, actor, action) {
         const recipients = ["submitted", "withdrawn"].includes(action)
             ? await User.find({ role: "coordinator", isActive: true })
             : await User.find({ _id: { $in: [request.student, request.advisor] }, isActive: true });
+        const student = await Student.findById(request.student).select("studentId fullName");
+        const studentLabel = student?.studentId ? `student ${student.studentId} (${student.fullName})` : "the student";
         const title = action === "settlement_choice" ? "Extra-hours settlement option confirmed" : `Extra-hours request ${action}`;
         const message = action === "settlement_choice"
-            ? `The student selected ${request.settlementOption === "pay_now" ? "Pay Now" : "Next University Installment"} for request ${request._id}. Settlement is still pending; hours have not been activated.`
-            : `Extra-hours request ${request._id} was ${action}. ${action === "approved" ? "The student must choose a settlement option before hours can be activated." : "Open extra-hours requests to view the details."}`;
+            ? `The settlement option selected for ${studentLabel} is ${request.settlementOption === "pay_now" ? "Pay Now" : "Next University Installment"}. Settlement is still pending; hours have not been activated.`
+            : `The extra-hours request for ${studentLabel} was ${action}. ${action === "approved" ? "The student must choose a settlement option before hours can be activated." : "Open extra-hours requests to view the details."}`;
         const results = await Promise.allSettled(recipients.map((recipient) => notifyUser(recipient, {
             type: `extra_hours_${action}`, title, message, sender: actor,
         })));

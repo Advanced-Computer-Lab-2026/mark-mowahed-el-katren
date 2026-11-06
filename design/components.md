@@ -177,3 +177,6 @@ ExtraHoursDashboard is a domain component in pages/, used by AdvisorDashboard an
 
 
 ExtraHoursDashboard now renders a native details/summary disclosure row, not a standalone card. Dashboard parents supply the Your work container. Its domain data fetching and coordinator prop are unchanged. Styles are scoped to extra-hours-work/disclosure classes and use the existing row spacing and semantic tokens.
+
+
+ExtraHoursDashboard also supports the administrator role using existing auth context: cross-student updates link into staff student records, with no coordinator decision actions. AdministratorDashboard reuses the compact work-list styles in CoordinatorDashboard.jsx. StudentExtraHoursSection is reused by advisor/coordinator/administrator routes; only advisors see creation.

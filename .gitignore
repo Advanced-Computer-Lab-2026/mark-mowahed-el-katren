@@ -158,4 +158,5 @@ __pycache__/
 # Local tests and design resources remain untracked by user preference.
 # Design instructions already tracked by main remain tracked.
 /server/test/
+/server/src/seed/seed-member6.local.js
 /design/

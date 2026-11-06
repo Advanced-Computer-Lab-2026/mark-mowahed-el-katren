@@ -154,3 +154,10 @@ Advisor UI routes now live inside StudentWorkspace: /advisor/students/:studentId
 ### Extra-hours dashboard ordering (2026-11-05)
 
 GET /api/extra-hours/requests accepts optional sort=updated (updatedAt descending, _id descending), or sort=created (the unchanged default creation order). Other values return 400. Existing role/assigned-student scope and pagination apply to both. ExtraHoursDashboard uses updated ordering for staff summaries, and server pagination.total for pending counts. No database model, settlement or authorization contract changed. Refresh uses abortable requests on mount, focus, visibility and a 30-second visible-page interval; no real-time socket delivery is claimed.
+
+
+### 2026-11-06: staff navigation and notification wording
+
+Added UI routes /staff/students/:studentId/extra-hours and /:requestId inside existing staff guards. /admin now hosts the administrator dashboard and is the administrator role home. The existing list/detail APIs continue to enforce roles. New extra-hours notification text resolves the human studentId and name rather than displaying request ObjectIds; saved notifications are not rewritten. Standalone transaction refusal remains HTTP503 without mutations, with a user-oriented message instead of database deployment terminology.
+
+Notification presentation correction (2026-11-06): list and mark-read responses resolve legacy extra_hours notification request IDs to human student IDs in a batched lookup. Recipient filtering remains unchanged; stored history and previously delivered emails are not rewritten. Missing linked records use generic request wording.

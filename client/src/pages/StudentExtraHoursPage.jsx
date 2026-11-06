@@ -20,7 +20,7 @@ function StudentExtraHoursList({ history }) {
     const [record, setRecord] = useState(null);
     const query = useListQuery({ filterKeys: ["page"], pageKey: "page", load: async (params, signal) => (await axiosClient.get(history ? "/extra-hours/financial-records/me" : "/extra-hours/requests/me", { params, signal })).data });
     const list = query.rows;
-    return <section className="extra-hours-page"><PageHeader title="My extra hours" back={{ to: "/student", label: "Back to my schedule" }} actions={<Link className="btn" to="/student/wallet">My wallet</Link>} />
+    return <section className="extra-hours-page"><PageHeader title="My extra hours" back={{ to: history ? "/student/wallet" : "/student", label: history ? "Back to my wallet" : "Back to my schedule" }} actions={<Link className="btn" to="/student/wallet">My wallet</Link>} />
         <SectionTabs label="Extra hours" items={[{ to: "/student/extra-hours", label: "Approved requests", end: true }, { to: "/student/extra-hours/history", label: "Financial history" }]} />
         {query.error && (list ? <Alert tone="error" action={<Button onClick={query.retry}>Try again</Button>}>{query.error} Results may be out of date.</Alert> : <ErrorState message={query.error} onRetry={query.retry} />)}
         {query.initialLoading ? <LoadingState label="Loading your extra-hours records..." /> : list && <section className="card">
@@ -38,7 +38,7 @@ function StudentExtraHoursList({ history }) {
                 <div><dt>Original confirmation</dt><dd>{dateTime(record.recordedAt)}</dd></div><div><dt>Paid date</dt><dd>{dateTime(record.paidAt)}</dd></div><div><dt>Reference</dt><dd className="eh-reference">{record.transactionReference || record.deferredChargeReference}</dd></div>
                 {record.installment && <><div><dt>Installment</dt><dd>{record.installment.reference}</dd></div><div><dt>Due date</dt><dd>{dateTime(record.installment.dueDate)}</dd></div></>}
             </dl>{record.status === "deferred" && <Alert tone="info">This outstanding deferred charge is not a paid receipt.</Alert>}{record.reversal && <Alert tone="info">Reversed {dateTime(record.reversal.at)}: {record.reversal.reason}</Alert>}
-                <Link to={`/student/extra-hours/${record.requestId}?tab=history`}>View related request</Link></div>}
+                <Link to={`/student/extra-hours/${record.requestId}?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(query.search)), tab: "history" })}`}>View related request</Link></div>}
         </Dialog>
     </section>;
 }
