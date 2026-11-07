@@ -2,6 +2,11 @@
 
 **Status: proposal, not yet agreed (2026-11-06).** Nothing here is built. Once Member 4 agrees, the agreed parts move into [architecture.md](architecture.md) and this note records the decisions.
 
+> **Update, 2026-11-07.** Member 4 accepts every proposal below unchanged, and the shared
+> foundation is built: see [Agreed decisions and what was built](#agreed-decisions-and-what-was-built-2026-11-07)
+> at the end. That section also records three points this proposal did not cover, which
+> Member 1 has not yet acknowledged.
+
 Member 4's Req 35 creates swap requests and Req 37 completes them. Member 1's Reqs 38 and 39 list a student's own requests and withdraw an open one. Member 5's Req 36 lists the requests a student can complete, and Reqs 117 and 122 notify and count them. All of these need one model. Member 4 owns it; Member 1 builds against it.
 
 ## What exists today
@@ -81,3 +86,72 @@ Routes with a fixed path (`/mine`, `/eligible`) are registered before `/:id` rou
 ## Next step
 
 Member 4 replies with any changes to the model, statuses or route names. Once agreed, the quickest path is a small first pull request from Member 4 with `SwapRequest.js`, the `utils/swapRequests.js` helper and the route file, plus a short section in [architecture.md](architecture.md). Then Req 35 and Reqs 38 and 39 can be built at the same time. Member 1 can open that first pull request for Member 4's review instead, but only with Member 4's agreement.
+
+---
+
+## Agreed decisions and what was built (2026-11-07)
+
+Member 4's reply. **All six questions above are accepted as proposed, with no changes to the
+model, statuses or route names.** The shared foundation is built on
+`feat/member-4-swap-requests` so Reqs 38 and 39 no longer wait on Req 35.
+
+### Answers to the six questions
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Snapshot or read live? | **Snapshot, as proposed.** Copies are display-only; every decision rechecks the live schedule. |
+| 2 | Does the requester see who completed the swap? | **No, as proposed.** Only the group they moved into. Privacy is symmetric with Req 36. |
+| 3 | What does Req 37 check? | **As proposed.** Completer's current group in `desiredGroups`, still published, exact `courseCodes` match, same term, both schedules processed, deadline not passed, all inside the transaction. |
+| 4 | Where do the screens go? | **As proposed.** My schedule, no new sidebar item. Member 4 extends the existing "See other groups" dialog in `StudentDashboard.jsx`. |
+| 5 | Who updates `workflowStatus.js`? | **Member 4, under Req 122**, not in this slice, so the shared file is touched once. |
+| 6 | Which notifications? | **As proposed.** Completion notifies both students through `notifyUser`; submitting and withdrawing notify nobody. `Notification.type` is a free string, so no model change. |
+
+### Three points the proposal did not cover
+
+Member 1 should read these: the first one changes what Req 38 displays.
+
+1. **The completer's own open request.** If a student with an open request completes
+   someone else's, their group changes and their own request can never be fulfilled.
+   It is **closed in the same transaction** as `withdrawn`, with a new additive field
+   `withdrawnReason: "completed_other_swap"` (Req 39 sets `"student"`). This reuses a final
+   status Member 1 already handles. Req 38 may use the reason to explain a withdrawal the
+   student did not perform. A separate `superseded` status was rejected as a fourth state
+   for Members 1 and 5 to handle for little gain.
+2. **Req 30 can invalidate an open request.** A coordinator may reassign a normal student at
+   any time, leaving `currentGroup` stale and the course set possibly wrong. **Req 37
+   compares the requester's live group against the snapshot and returns 409 when they
+   differ.** Req 30 itself is not changed, since it belongs to another member.
+3. **Capacity is conserved, so no seat arithmetic runs.** A completion exchanges the two
+   students' `entries` and `scheduleGroup` **wholesale** rather than rebuilding each from a
+   group template. Every slot's `assignedCount` is therefore unchanged by construction, and
+   "no partial swap" and "neither student's subjects change" become structural instead of
+   checked.
+
+### What is on the branch
+
+| File | Contents |
+|---|---|
+| `server/src/models/SwapRequest.js` | The model exactly as proposed, plus `withdrawnReason`. Exports `SWAP_REQUEST_STATUSES` and `SWAP_WITHDRAWAL_REASONS`. |
+| `server/src/utils/swapRequests.js` | `effectiveSwapStatus`, `isSwapDeadlinePassed`, `swapStatusLabel`, `isSwapRequestActionable`, `swapRequestConflictMessage`, `SWAP_STATUS_LABELS`. |
+| `server/src/routes/swapRequests.routes.js` | Router mounted at `/api/swap-requests` with `authenticate` + `requireRole("normal_student")` applied once. No handler yet. |
+| `server/src/app.js` | One mount line, so no one else needs to edit it. |
+
+**Indexes created:** partial unique `{requester, academicTerm}` where `status: "open"`;
+`{academicTerm, status}` and `{"desiredGroups.scheduleGroup", status}` for Req 36;
+`{requester, createdAt: -1}` for Req 38.
+
+### Notes for Member 1 building Reqs 38 and 39
+
+- **Read status through the helper, never `request.status`.** `effectiveSwapStatus(request, term)`
+  needs the request's `AcademicTerm` populated or loaded; without it, it returns the stored
+  status and will never report `expired`.
+- `swapRequestConflictMessage(effectiveStatus)` returns the exact 409 sentences this
+  proposal specified for Req 39, so withdrawing and completing refuse a stale tab in the
+  same words. It returns `null` while the request is still actionable.
+- Withdrawal should be **one conditional update** on `{_id, requester, status: "open"}` after
+  checking the deadline, so a withdrawal racing a completion loses cleanly with a 409.
+- Set `withdrawnReason: "student"` for Req 39.
+- The route file has a marked place for fixed paths: register `/mine` **above** the `/:id`
+  marker, or Express will match `mine` as an id.
+- Returning another student's request as 404 rather than 403, as this proposal specifies,
+  keeps other students' requests undiscoverable. The `requester` filter belongs in the query.

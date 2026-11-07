@@ -4,6 +4,32 @@
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Swap-request shared foundation, Reqs 35-39 (2026-11-07)
+
+Member 4's unblocking change for Member 1: the `SwapRequest` model, the `utils/swapRequests.js`
+helper and the mounted-but-empty router. **No requirement is implemented, so nothing here is
+evidence that Reqs 35-39 work.** No database was seeded, written to, or connected to.
+
+**What was actually checked**, with the API imported in process and served on spare port 5099:
+
+- `node --check` passes on the three new files and on `app.js`.
+- `app.js` imports cleanly with the new router mounted, and the `SwapRequest` model registers.
+- The schema declares the four intended indexes, including the partial unique index on
+  `{requester, academicTerm}` with `partialFilterExpression {status: "open"}`.
+- `effectiveSwapStatus` returns `open` before the deadline, `expired` for an `open` request
+  past it, and leaves `completed` and `withdrawn` unchanged regardless of the deadline. With
+  no term passed it returns the stored status, as documented.
+- `swapRequestConflictMessage` returns the three specified 409 sentences, and `null` while a
+  request is still actionable.
+- Over HTTP: `/api/swap-requests` returns 401 without a token and 401 for a malformed token,
+  on both GET and POST, so the role guard runs before anything else. An unknown route still
+  returns the standard 404, so mounting did not disturb existing routing.
+
+**Not checked:** the partial unique index was read from the schema, not built on a server, so
+it is not proven to reject a second open request in practice. No seeded data, no browser, and
+no client build, because no client file changed. MongoDB creates the index when it first syncs
+it, which has not happened yet.
+
 ## Offering copy checks, Req 24 (2026-11-06)
 
 Everything ran against test APIs on ports 5055 and 5056 and a test client on port 5181, using the throwaway database `offering_copy_test` seeded with `seed:evaluation`. The development database was not touched. The scripts are outside the repository.
