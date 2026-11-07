@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { completeSwapRequest, submitSwapRequest } from "../controllers/swapRequests.controller.js";
 import { authenticate, requireRole } from "../middleware/auth.js";
 
 /**
@@ -8,9 +9,8 @@ import { authenticate, requireRole } from "../middleware/auth.js";
  * here for every route. Authorization that depends on the record (a student reaching
  * only their own request) belongs in each controller, not in this file.
  *
- * No handler is mounted yet: Req 35 and Req 37 are being built, and Reqs 38, 39 and 36
- * belong to other members. Until a route is added below, /api/swap-requests/* returns
- * the standard 404 through notFound.
+ * Reqs 35 and 37 are mounted below. Reqs 38, 39 and 36 belong to other members; until their
+ * routes are added, those paths return the standard 404 through notFound.
  *
  * Route plan and owners:
  *   POST /                Req 35  Member 4  Submit a request for one or more desired groups.
@@ -28,6 +28,12 @@ router.use(authenticate, requireRole("normal_student"));
 
 // --- fixed paths: add above the marker ---
 
+// Req 35: submit a request for one or more desired groups.
+router.post("/", submitSwapRequest);
+
 // --- /:id paths below ---
+
+// Req 37: complete an eligible open request, swapping both students atomically.
+router.post("/:id/complete", completeSwapRequest);
 
 export default router;

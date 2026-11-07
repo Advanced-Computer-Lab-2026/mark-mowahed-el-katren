@@ -73,7 +73,12 @@ export default function StudentDashboard() {
 
     const [courseDetails, setCourseDetails] = useState(null);
     const [swapOptions, setSwapOptions] = useState(null);
+    const [swapTerm, setSwapTerm] = useState(null);
     const [loadingSwaps, setLoadingSwaps] = useState(false);
+    const [swapSelection, setSwapSelection] = useState([]);
+    const [swapFailure, setSwapFailure] = useState("");
+    const [showSwapSelectionError, setShowSwapSelectionError] = useState(false);
+    const [submittingSwap, setSubmittingSwap] = useState(false);
 
     const [requestOpen, setRequestOpen] = useState(false);
     const [requestForm, setRequestForm] = useState(EMPTY_REQUEST);
@@ -153,10 +158,42 @@ export default function StudentDashboard() {
         try {
             const { data: swaps } = await axiosClient.get("/schedules/me/swap-options");
             setSwapOptions(swaps.options);
+            setSwapTerm(swaps.academicTerm);
+            setSwapSelection([]);
+            setSwapFailure("");
+            setShowSwapSelectionError(false);
         } catch (error) {
             setActionError(requestError(error, "We could not load the other groups."));
         } finally {
             setLoadingSwaps(false);
+        }
+    }
+
+    function toggleSwapGroup(groupId) {
+        setSwapSelection((current) =>
+            current.includes(groupId) ? current.filter((id) => id !== groupId) : [...current, groupId]
+        );
+    }
+
+    async function submitSwap(event) {
+        event.preventDefault();
+        setSwapFailure("");
+        if (swapSelection.length === 0) {
+            setShowSwapSelectionError(true);
+            return;
+        }
+        setSubmittingSwap(true);
+        try {
+            await axiosClient.post("/swap-requests", {
+                desiredGroupIds: swapSelection,
+                academicTermId: swapTerm?._id ?? swapTerm,
+            });
+            setSwapOptions(null);
+            setNotice("Your swap request was submitted.");
+        } catch (error) {
+            setSwapFailure(requestError(error, "We could not submit your swap request."));
+        } finally {
+            setSubmittingSwap(false);
         }
     }
 
@@ -337,22 +374,61 @@ export default function StudentDashboard() {
                 </Dialog>
             )}
 
-            {swapOptions && (
-                <Dialog open onClose={() => setSwapOptions(null)} title="Other groups with your courses" size="lg">
-                    {swapOptions.length === 0 ? (
-                        <EmptyState title="No other groups" description="No other group this term has exactly the same courses as your schedule." />
-                    ) : (
-                        <div className="my-schedule-swaps">
-                            {swapOptions.map((option) => (
-                                <section key={option.scheduleGroupId} aria-label={`Group ${option.groupNumber}`}>
-                                    <h3>Group {option.groupNumber}</h3>
-                                    <GucCalendar sessions={option.sessions.map(toSwapSession)} />
-                                </section>
-                            ))}
-                        </div>
-                    )}
-                </Dialog>
-            )}
+            {swapOptions && (() => {
+                const deadlinePassed = swapTerm?.swapDeadline && new Date(swapTerm.swapDeadline).getTime() < Date.now();
+                const canSubmit = swapOptions.length > 0 && !deadlinePassed;
+                return (
+                    <Dialog
+                        open
+                        onClose={() => setSwapOptions(null)}
+                        title="Other groups with your courses"
+                        size="lg"
+                        busy={submittingSwap}
+                        footer={canSubmit && <>
+                            <Button onClick={() => setSwapOptions(null)} disabled={submittingSwap}>Cancel</Button>
+                            <Button variant="primary" type="submit" form="swap-request-form" loading={submittingSwap}>Request a swap</Button>
+                        </>}
+                    >
+                        {swapOptions.length === 0 ? (
+                            <EmptyState title="No other groups" description="No other group this term has exactly the same courses as your schedule." />
+                        ) : deadlinePassed ? (
+                            <Alert tone="warning">
+                                The swap deadline for {formatTerm(swapTerm)} was {formatDateTime(swapTerm.swapDeadline)}, so you can no longer submit a swap request.
+                            </Alert>
+                        ) : (
+                            <form id="swap-request-form" className="my-schedule-form" noValidate onSubmit={submitSwap}>
+                                {swapFailure && <Alert tone="error">{swapFailure}</Alert>}
+                                <p className="muted">Choose one or more groups you would like to move into. A coordinator or another student completes the swap once you submit it.</p>
+                                <div className="my-schedule-swaps">
+                                    {swapOptions.map((option, index) => {
+                                        const checked = swapSelection.includes(option.scheduleGroupId);
+                                        return (
+                                            <section key={option.scheduleGroupId} aria-label={`Group ${option.groupNumber}`}>
+                                                <label className="my-schedule-swap-check">
+                                                    <input
+                                                        data-autofocus={index === 0 ? true : undefined}
+                                                        type="checkbox"
+                                                        checked={checked}
+                                                        onChange={() => {
+                                                            setShowSwapSelectionError(false);
+                                                            toggleSwapGroup(option.scheduleGroupId);
+                                                        }}
+                                                    />
+                                                    <h3>Group {option.groupNumber}</h3>
+                                                </label>
+                                                <GucCalendar sessions={option.sessions.map(toSwapSession)} />
+                                            </section>
+                                        );
+                                    })}
+                                </div>
+                                <p className={showSwapSelectionError ? "field-error" : "muted"} role="status">
+                                    {showSwapSelectionError ? "Choose at least one group." : `${swapSelection.length} selected`}
+                                </p>
+                            </form>
+                        )}
+                    </Dialog>
+                );
+            })()}
         </div>
     );
 }
