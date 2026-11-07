@@ -55,6 +55,41 @@ export function isSwapRequestActionable(request, term, now = new Date()) {
 }
 
 /**
+ * The shared response shape for one swap request, used by Reqs 35, 36, 37 and 38 so every
+ * screen shows the same fields and no route can leak an identity by accident.
+ *
+ * It deliberately never emits `requester` or `completedBy`: the two students in a swap stay
+ * anonymous to each other, so the only safe place to enforce that is here, once.
+ *
+ * `term` must be the request's AcademicTerm, or the status cannot report "expired" and
+ * `swapDeadline` is null. `viewer` decides `canWithdraw`, which is true only for the
+ * requester's own still-open request (Req 39).
+ */
+export function serializeSwapRequest(request, term, { viewer } = {}) {
+    const status = effectiveSwapStatus(request, term);
+    const requesterId = request.requester?._id ?? request.requester;
+    const isRequester = Boolean(viewer && requesterId && String(requesterId) === String(viewer._id));
+
+    return {
+        _id: request._id,
+        status,
+        statusLabel: swapStatusLabel(status),
+        academicTerm: request.academicTerm,
+        swapDeadline: term?.swapDeadline ?? null,
+        currentGroup: request.currentGroup,
+        courseCodes: request.courseCodes,
+        currentSessions: request.currentSessions,
+        desiredGroups: request.desiredGroups,
+        createdAt: request.createdAt,
+        completedAt: request.completedAt,
+        completedIntoGroup: request.completedIntoGroup,
+        withdrawnAt: request.withdrawnAt,
+        withdrawnReason: request.withdrawnReason,
+        canWithdraw: isRequester && status === "open",
+    };
+}
+
+/**
  * The sentence to return with a 409 when a request can no longer change, so withdrawing
  * (Req 39) and completing (Req 37) refuse a stale tab with identical wording.
  * Returns null while the request is still actionable.

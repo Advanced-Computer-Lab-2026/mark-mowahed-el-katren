@@ -180,10 +180,10 @@ Agreed and built on 2026-11-06, API and screens. Read-only: nothing is stored, s
 ## Whole-schedule swap requests (Reqs 35-39; Member 4 owns the model)
 
 Shared foundation added 2026-11-07: `models/SwapRequest.js`, `utils/swapRequests.js` and
-`routes/swapRequests.routes.js`, mounted at `/api/swap-requests`. No handler exists yet, so
-the base path currently returns the standard 404. Member 4 builds Reqs 35 and 37, Member 1
-Reqs 38 and 39, Member 5 Req 36. The full decision record is in
-[swap-request-contract.md](swap-request-contract.md).
+`routes/swapRequests.routes.js`, mounted at `/api/swap-requests`. Reqs 35 and 37 (Member 4)
+are implemented in `controllers/swapRequests.controller.js`; Reqs 38 and 39 (Member 1) and
+Req 36 (Member 5) are not built, so those paths still return the standard 404. The full
+decision record is in [swap-request-contract.md](swap-request-contract.md).
 
 - **One document per request.** `requester`, `academicTerm`, `requesterSchedule`, plus
   snapshots `currentGroup`, `courseCodes`, `currentSessions` and `desiredGroups`.
@@ -213,6 +213,43 @@ Reqs 38 and 39, Member 5 Req 36. The full decision record is in
   requester's live group against the snapshot and refuses with 409 when they differ.
 - `workflowStatus.js` has no swap branch yet; Member 4 adds it under Req 122. The four labels
   already exist in `students.controller.js` and `pages/students/studentsShared.js`.
+
+### Endpoints (Reqs 35 and 37, added 2026-11-07)
+
+Both are `authenticate` + `requireRole("normal_student")`, applied once in the router.
+
+- **`POST /api/swap-requests`** (Req 35). Body `{ desiredGroupIds: [id], academicTermId? }`;
+  everything else is derived from the processed record, because the requirement forbids the
+  student editing their own group or schedule. 201 `{ message, request }`. Refuses with 400
+  (shape, malformed ids, duplicates, a non-standard schedule), 404 (no processed schedule) or
+  409 (deadline passed, an existing open request, a chosen group that is no longer eligible).
+  The 409 for a second open request comes both from a pre-check and from the partial unique
+  index's duplicate-key error, so a race reads the same as a normal refusal.
+- **`POST /api/swap-requests/:id/complete`** (Req 37). No body. 200 `{ message, request }`.
+  A malformed and an unknown id both answer 404 with the same sentence, so requests stay
+  undiscoverable. Everything else refuses with 409 and a sentence that tells the student to
+  reload: already completed/withdrawn/expired, the completer's group not among the desired
+  groups, the requester reassigned since submission, the requester's schedule no longer
+  processed, the course sets no longer identical, a group no longer published, or a losing
+  conditional update. 503 when the deployment cannot run transactions, with nothing changed.
+- **Order inside the transaction.** The request is claimed first with a conditional update on
+  `{_id, status: "open"}`, then the two schedules are exchanged, each with an update filtered
+  on the `scheduleGroup` and `__v` just read, then the completer's own open request closes.
+  Both students are notified only after the commit, through `notifyUser`, which never throws.
+- **`serializeSwapRequest(request, term, { viewer })`** in `utils/swapRequests.js` is the one
+  response shape for Reqs 35, 36, 37 and 38. It never emits `requester` or `completedBy`, so
+  the agreed two-way anonymity holds in one place rather than in four routes.
+- **Entries owned by an extra-hours request refuse the swap** rather than carrying financial
+  provenance to the other student. A normal student never has one, so this cannot fire in
+  practice; it exists so a wholesale exchange can never silently drop the link.
+- **The eligibility rule is duplicated on purpose.** `getMySwapOptions` (Req 34) and
+  `swapRequests.controller.js` each hold their own copy of "published, same term, every
+  offering published, exactly equal course-code set", a decision taken so this slice did not
+  modify Req 34's merged handler. Member 5's Req 36 will be a third copy. **Changing the rule
+  means changing every copy.** Eligibility is course-set based with no major or semester
+  check, inherited from Req 34 and kept so Reqs 36 and 37 cannot disagree about who is
+  eligible; a swap between two identical-course-set groups of different majors would
+  therefore leave the group disagreeing with `Student.major`.
 
 ## Other shared feature boundaries
 
