@@ -177,6 +177,43 @@ Agreed and built on 2026-11-06, API and screens. Read-only: nothing is stored, s
 - An unresolved extra-hours request is not a Req 79 issue. Blocking processing for it belongs to Req 81.
 - `findAllScheduleClashes` in `utils/scheduleConflicts.js` lists every clash. `findScheduleClash`, which schedule groups use, is unchanged.
 
+## Whole-schedule swap requests (Reqs 35-39; Member 4 owns the model)
+
+Shared foundation added 2026-11-07: `models/SwapRequest.js`, `utils/swapRequests.js` and
+`routes/swapRequests.routes.js`, mounted at `/api/swap-requests`. No handler exists yet, so
+the base path currently returns the standard 404. Member 4 builds Reqs 35 and 37, Member 1
+Reqs 38 and 39, Member 5 Req 36. The full decision record is in
+[swap-request-contract.md](swap-request-contract.md).
+
+- **One document per request.** `requester`, `academicTerm`, `requesterSchedule`, plus
+  snapshots `currentGroup`, `courseCodes`, `currentSessions` and `desiredGroups`.
+- **Snapshots are display-only.** The current group and schedule are copied at submission so
+  Req 38's history still shows what was offered after a completed swap changes the live
+  schedule. `currentSessions` deliberately carries no offering or slot IDs, so it cannot be
+  used to decide anything. Every decision rechecks the live `StudentSchedule`.
+- **Stored statuses are `open`, `completed`, `withdrawn`.** Expired is derived, never stored:
+  `effectiveSwapStatus(request, term)` in `utils/swapRequests.js` reports `expired` for an
+  `open` request past its term's `swapDeadline`. Every route, the coordinator dashboard and
+  `workflowStatus.js` must read status through that helper. `swapRequestConflictMessage`
+  gives the shared 409 wording so withdrawing and completing refuse a stale tab identically.
+- **One open request per student per term**, enforced by a partial unique index on
+  `{requester, academicTerm}` where `status: "open"`, so two simultaneous submissions cannot
+  both succeed. Completed and withdrawn requests accumulate as history.
+- **Every status change is one conditional update** on `{_id, status: "open"}` after checking
+  the deadline, so a racing completion and withdrawal cannot both win; the loser gets 409.
+- **`withdrawnReason`** is `student` (Req 39) or `completed_other_swap`, the latter set when a
+  requester completes someone else's swap: their own group changes, so their open request is
+  closed in the same transaction rather than left advertising an impossible swap.
+- **Capacity is conserved.** A completion exchanges the two students' `entries` and
+  `scheduleGroup` wholesale, so every slot's `assignedCount` is unchanged and no seat
+  arithmetic runs. This also makes "no partial swap" and "neither student's subjects change"
+  structural rather than checked.
+- **Req 30 can invalidate an open request.** A coordinator may reassign a normal student at
+  any time, leaving the request's `currentGroup` snapshot stale. Req 37 compares the
+  requester's live group against the snapshot and refuses with 409 when they differ.
+- `workflowStatus.js` has no swap branch yet; Member 4 adds it under Req 122. The four labels
+  already exist in `students.controller.js` and `pages/students/studentsShared.js`.
+
 ## Other shared feature boundaries
 
 - Workflow labels are derived in `utils/workflowStatus.js`; do not store a parallel manually editable status on User.
