@@ -9,6 +9,7 @@ import { downloadScheduleCsv, printSchedule } from "../utils/scheduleExport.js";
 import { REQUEST_TYPE_LABELS, SCHEDULE_STATUS_LABELS, formatDateTime, formatTerm } from "./students/studentsShared.js";
 import "./StudentDashboard.css";
 import ExtraHoursActionNotice from "./extraHours/ExtraHoursActionNotice.jsx";
+import CalendarSyncCard from "./calendar/CalendarSyncCard.jsx";
 
 const REQUEST_STATUS = {
     pending: { label: "Waiting for your advisor", badge: "badge-warning" },
@@ -298,6 +299,8 @@ export default function StudentDashboard() {
                             )}
                         </section>
                     )}
+
+                    <CalendarSyncCard schedule={schedule} onNotice={setNotice} />
 
                     {showRequests && (
                         <section className="card my-schedule-card" aria-labelledby="my-requests-heading">

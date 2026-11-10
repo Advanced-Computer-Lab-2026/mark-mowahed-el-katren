@@ -4,6 +4,23 @@
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Google Calendar synchronization, Req 116 (2026-11-10)
+
+Member 10's independent slice. The API adds encrypted Google OAuth connections and idempotent processed-schedule synchronization under `/api/calendar`; the existing My schedule page adds the connection/sync card. No graduation-plan or exit-exam code owned by Member 8 was added.
+
+**Backend: 27 of 27 HTTP checks passed.** A throwaway in-memory MongoDB 7.0.14 database and deterministic Google OAuth/Calendar substitute were started only for this run and torn down afterward. Neither `server/.env` nor the development/Atlas database was connected to. The outside-repository harness covered:
+
+- no token (`401`), advisor role (`403`), disconnected and connected status, responses containing no refresh-token material, and the saved credential being encrypted rather than plaintext;
+- narrow `calendar.app.created` scope, offline access, one-time expiring state, successful callback redirect, state replay refusal and denied consent;
+- unknown body fields and malformed term IDs (`400`), a student without a connection (`409`), and a schedule not yet processed (`409`);
+- creation of two weekly/biweekly events with course code/name, slot type, Cairo timezone, room and instructor; retry updated the same two provider IDs without duplication;
+- deletion of a stale event, provider failure (`502`) followed by a successful retry, and two concurrent syncs producing exactly one success and one lock conflict (`409`);
+- recreation of a deleted app-owned calendar, revoked access persisting `needsReconnect`, local disconnect and repeated-disconnect refusal; disconnect left existing provider events intact as the UI promises.
+
+**Frontend:** `npm run build` passed. Vite reported only its existing chunk-size warning. Browser-tested on the real React/Express application with long course, instructor, student, room and group names at 1280x720 and 1920x1080. The connected card, disconnected card, successful two-event synchronization, last-sync refresh and wrong-role page all displayed correctly with no horizontal clipping or console errors. A double-click emitted one sync request. Keyboard testing showed visible focus, the destructive confirmation focused Cancel, Escape closed it and focus returned to Disconnect.
+
+**Not claimed:** no real Google account was connected because this checkout has no Google OAuth client ID/secret or registered callback. The provider substitute exercised the same HTTP contracts and failure statuses but is not evidence of Google's consent-screen configuration or real event delivery. The advising-student happy path still needs Member 8's Req 81 schedule-processing implementation; the same API/UI already accepts that role once its schedule is `processed`. A screen reader and browser zoom were not tested in this slice.
+
 ## Swap-request shared foundation, Reqs 35-39 (2026-11-07)
 
 Member 4's unblocking change for Member 1: the `SwapRequest` model, the `utils/swapRequests.js`
@@ -537,7 +554,7 @@ Client build passed. Expanded browser/API runner passed all 26 reported tests, i
 
 2026-11-06 schedule term spacing: moved selector helper copy into shared FormField.description, removing student-card-note's negative margin that caused overlap. Added token-based separation before selected-term content and consistent padding for no-schedule cards. Client build passed; no fresh browser audit.
 
-### Member 6 regression exam — 2026-11-06
+### Member 6 regression exam â€” 2026-11-06
 
 Scope: FR72/83/85/87/90/96/97/100/102, the advisor override dashboard, staff/student navigation, theme, term selection and helper-text spacing. All API tests used explicitly named isolated databases; financial transaction tests started/stopped their own temporary replica set. Application data was not reseeded. Local tests, run logs and screenshots remain ignored.
 

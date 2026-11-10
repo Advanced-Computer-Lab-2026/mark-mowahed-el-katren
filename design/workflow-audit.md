@@ -91,6 +91,14 @@ No address was removed. Old ones redirect.
 
 **After:** students see their week, courses and requests, or an explanation of who acts next. Requests are only offered when they can succeed. The advisor sees waiting requests first, with everything needed to decide. Rejecting asks first, approving does not, and decisions are final. Other groups now show their whole week.
 
+## Google Calendar synchronization (Req 116, 2026-11-10)
+
+**Journey:** a normal or advising student opens **My schedule**. The Google Calendar card shows connection status in that existing destination. Connecting transfers the browser to Google's OAuth consent page; on return, the student sees a success message and remains on My schedule. A processed schedule can then be synchronized. The card names the separate GUC Schedule calendar, the last synchronized term and time. Repeating the action updates the same events rather than duplicating them.
+
+**Boundaries:** a schedule that is not processed explains who must act next and does not offer synchronization. Expired Google access offers reconnection. Disconnecting confirms that the stored credential will be removed and that existing Google events will remain. Staff cannot open the student page or call the calendar API. No sidebar item was added because synchronization is an action on My schedule, not a separate destination.
+
+**External limit:** the complete UI/API journey was tested against a deterministic Google API substitute. A real Google consent and calendar test still needs the team's OAuth client ID, client secret and registered callback URL.
+
 ## Remaining pages
 
 **Before:** each page had its own heading, messages and colors, and several had real problems. Changing the year on academic history replaced the page and lost keyboard focus. Moving a preference lost keyboard focus too. Switching notification filters quickly could show the wrong list. The profile straight after sign-in left out schedule details until Refresh was pressed. Forgot password had an emoji developer banner and a link to `#`, and `/health` used developer wording. The profile claimed "Verified by GUC", which nothing backed.

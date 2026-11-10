@@ -21,6 +21,7 @@ import academicHistoryRoutes from "./routes/academicHistory.routes.js";
 import advisingSchedulesRoutes from "./routes/advisingSchedules.routes.js";
 import extraHoursRoutes from "./routes/extraHours.routes.js";
 import swapRequestsRoutes from "./routes/swapRequests.routes.js";
+import calendarRoutes from "./routes/calendar.routes.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 
 const app = express();
@@ -56,6 +57,7 @@ app.use("/api/academic-history", academicHistoryRoutes);
 app.use("/api/advising-schedules", advisingSchedulesRoutes);
 app.use("/api/extra-hours", extraHoursRoutes);
 app.use("/api/swap-requests", swapRequestsRoutes);
+app.use("/api/calendar", calendarRoutes);
 
 // --- error handling (must be last) ---
 app.use(notFound);

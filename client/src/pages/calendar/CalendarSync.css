@@ -1,0 +1,45 @@
+.calendar-sync-card {
+    display: grid;
+    align-content: start;
+    gap: var(--space-3);
+    min-width: 0;
+    padding: var(--space-4);
+}
+
+.calendar-sync-card h2 { font-size: var(--text-lg); }
+
+.calendar-sync-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.calendar-sync-card-head p,
+.calendar-sync-note {
+    margin: var(--space-1) 0 0;
+    color: var(--text-secondary);
+    font-size: var(--text-sm);
+}
+
+.calendar-sync-details {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    font-size: var(--text-sm);
+}
+
+.calendar-sync-details > div {
+    display: grid;
+    grid-template-columns: 128px 1fr;
+    gap: var(--space-3);
+}
+
+.calendar-sync-details dt { color: var(--text-secondary); }
+.calendar-sync-details dd { margin: 0; }
+
+.calendar-sync-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
