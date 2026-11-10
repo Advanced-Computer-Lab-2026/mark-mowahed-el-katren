@@ -251,6 +251,37 @@ Both are `authenticate` + `requireRole("normal_student")`, applied once in the r
   eligible; a swap between two identical-course-set groups of different majors would
   therefore leave the group disagreeing with `Student.major`.
 
+## Google Calendar synchronization (Req 116; Member 10)
+
+Implemented on 2026-11-10 under `/api/calendar`. Normal and advising students may connect only their own account and synchronize only their own `processed` schedule. Staff roles are refused. The browser never receives a Google client secret or refresh token.
+
+### Persistence and security
+
+- `CalendarConnection` is unique by user. It stores provider `google`, connection state, the app-created calendar ID/name, granted scopes, synchronization history and event mappings. The Google refresh token is encrypted with AES-256-GCM using `CALENDAR_TOKEN_ENCRYPTION_KEY`, with the user ID as authenticated additional data, and is excluded from ordinary queries and JSON. Disconnect removes the token but retains the calendar ID/event mappings so reconnecting the same Google account updates the existing events instead of duplicating them.
+- `CalendarOAuthState` stores only a SHA-256 hash of a random 32-byte state, the initiating user and a ten-minute expiry. The callback consumes it atomically, so it is one-time and binds the unauthenticated Google redirect to the student who started it.
+- Google authorization uses the server-side authorization-code flow, `access_type=offline`, explicit consent and the narrow `https://www.googleapis.com/auth/calendar.app.created` scope. Google receives the student's GUC email only as a login hint. The platform never requests or stores a Google password.
+- A five-minute conditional lock permits one synchronization per connection. Disconnect atomically removes the local credential only when no synchronization holds that lock. A crashed request can be retried after the lock expires; every normal failure clears it immediately.
+
+### HTTP contract
+
+| Method + path | Body | Success |
+|---|---|---|
+| `GET /api/calendar/status` | | `200 { calendar: { provider, configured, connected, needsReconnect, calendarName, connectedAt, lastSyncedAt, lastSyncSummary, lastSyncError, lastSyncedTerm } }` |
+| `POST /api/calendar/google/authorize` | `{}` | `200 { authorizationUrl }`; creates a one-time OAuth state |
+| `GET /api/calendar/google/callback` | Google query `state`, `code` or `error` | `303` to `/student?calendar=connected`, or a fixed safe error reason |
+| `POST /api/calendar/sync` | `{ academicTermId? }` and no other fields | `200 { message, summary: { created, updated, deleted, total }, academicTerm, calendarName }` |
+| `DELETE /api/calendar/connection` | | `200 { message }`; revokes when possible, always removes the local credential, and deliberately leaves existing Google events |
+
+Errors are `400` for an invalid body or term ID, `401` without authentication, `403` for staff, `404` when a requested schedule/connection does not exist, `409` for an unprocessed/empty schedule, missing/expired connection, concurrent synchronization or disconnecting during a synchronization, `502` for a Google failure and `503` when OAuth or token encryption is not configured. Provider errors and credentials are never returned to the browser.
+
+### Event synchronization
+
+- The API creates or reuses a secondary calendar named **GUC Schedule** in timezone `Africa/Cairo`; it never edits unrelated personal-calendar events.
+- Event data comes from the authoritative populated `StudentSchedule`, offering and academic term. One recurring event is created per embedded offering slot. It includes course code and name, slot type, group, time, room and every available instructor name.
+- Recurrence begins on the first matching weekday on or after `teachingStartDate` and uses a weekly or biweekly `COUNT` ending within `teachingEndDate`. Google expands it in `Africa/Cairo`, avoiding a browser-timezone dependency.
+- Provider event IDs are deterministic hashes of schedule, offering and slot IDs. Repeating a sync updates instead of duplicating events, including after a database-save retry. Events removed from the same term's schedule are deleted; synchronized events from other terms remain.
+- If the app-created Google calendar was deleted, the next sync creates a replacement. A revoked refresh token marks the connection as needing reconnection and never falls back to a client-supplied token.
+
 ## Other shared feature boundaries
 
 - Workflow labels are derived in `utils/workflowStatus.js`; do not store a parallel manually editable status on User.

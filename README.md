@@ -16,7 +16,7 @@ Local MongoDB is recommended: reads took about 2ms, against about 300ms for Atla
 
 3. In `server/.env`, set `MONGO_URI=mongodb://127.0.0.1:27017/university_scheduling?replicaSet=rs0`.
 4. From the `server` directory, run `npm install`, then `npm run db:init` once to start the replica set. It is safe to run again.
-5. Run `npm run seed:evaluation` to fill the database. **This deletes existing data in the database `MONGO_URI` points to**, so check that address first. It clears users, terms, courses, offerings, schedule groups, schedules, override and extra-hours requests, extra-hours financial records and transcripts. Notifications, preferences and wallet transactions are left in place.
+5. Run `npm run seed:evaluation` to fill the database. **This deletes existing data in the database `MONGO_URI` points to**, so check that address first. It clears users, terms, courses, offerings, schedule groups, schedules, override and extra-hours requests, extra-hours financial records, transcripts and calendar connections. Notifications, preferences and wallet transactions are left in place.
 
 If the API can't connect, check that the MongoDB service is running. It stops if the disk fills up.
 
@@ -60,6 +60,22 @@ Authentication endpoints are:
 For real email delivery, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, and optionally `MAIL_FROM`. Without SMTP settings, development mode uses Nodemailer's JSON transport and prints the reset code to the server console. Production refuses to create an email transport when SMTP is not configured.
 
 The health endpoint is `GET /api/health`.
+
+## Google Calendar synchronization
+
+Req 116 uses a server-side Google OAuth flow and creates a separate **GUC Schedule** calendar. The application requests only the `calendar.app.created` scope, never requests or stores a Google password, and encrypts the reusable refresh token before saving it.
+
+1. In a Google Cloud project, enable the Google Calendar API and configure the OAuth consent screen.
+2. Create an OAuth 2.0 **Web application** client.
+3. Add `http://localhost:5000/api/calendar/google/callback` as an authorized redirect URI. Google requires an exact match, including scheme, host, port and path.
+4. Copy `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET` and `GOOGLE_CALENDAR_REDIRECT_URI` into `server/.env`.
+5. Generate a separate 32-byte token-encryption key and set `CALENDAR_TOKEN_ENCRYPTION_KEY`:
+
+   ```bash
+   node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+   ```
+
+Do not commit any of these values. The client secret and encryption key belong only on the API server. Production must use an HTTPS client origin and the corresponding HTTPS callback registered with Google.
 
 ## Development accounts
 
