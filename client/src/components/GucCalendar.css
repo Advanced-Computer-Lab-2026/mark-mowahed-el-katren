@@ -98,9 +98,6 @@
 .guc-session-course br { display: none; }
 .guc-session-course strong { display: block; }
 
-.guc-session-group:empty { display: none; }
-
-.guc-session-group,
 .guc-session-room {
     color: var(--text-secondary);
     font-size: 0.8rem;

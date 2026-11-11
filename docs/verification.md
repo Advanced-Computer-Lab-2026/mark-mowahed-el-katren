@@ -4,6 +4,19 @@
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Interface review against the UI/UX workshop notes (2026-11-11)
+
+**Method:** a browser script outside the repository, on Edge at 1280x720, with sample API responses because the local database holds only users. `npm run build` passes in `client/`.
+
+- **Extra-hours request page, 11 of 11 checks** for a coordinator, an advising student and an advisor:
+  - layout: one surface in the right section order, with the next-step notice above it;
+  - actions: Reject quiet and before Approve, and Withdraw quiet, with the settlement button keeping its own width;
+  - unchanged behavior: an empty note still blocks approval, and Reject still asks first.
+
+  No request was approved, rejected, withdrawn or settled. The client ran on port 5175 with the browser's cross-origin check relaxed, because the API accepts only 5173.
+- **Weekly calendar:** on a student's schedule with sample sessions, the blocks read "Lecture L1", "Tutorial T3" and "Lab LB2", and so do their screen-reader labels. Checked on Member 3's branch, and again on this branch.
+- **Calendar sync card:** the new button order was reviewed in code only.
+
 ## Reqs 38 and 39: view and withdraw my swap requests (2026-11-11)
 
 Member 1's slice, on top of Member 4's Reqs 35 and 37. Everything ran against a test API on port 5056 and a test client on port 5181, using the throwaway database `swap38_test` seeded with `seed:evaluation`. The development database `university_scheduling` was not used by any test. The scripts are outside the repository. The seed has no groups or schedules, so a script inserted three published groups with the same two courses (3CS1-3CS3) into `swap38_test`, gave Nora Normal, Hassan Normal and an extra student, Omar Normal, processed standard schedules, and every request was then created and completed through the real Req 35 and 37 routes.

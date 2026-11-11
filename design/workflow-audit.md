@@ -160,6 +160,14 @@ The team decided on 2026-11-04 not to extend override requests, restrict tutoria
 - Secondary text on a hovered table row falls below 4.5:1 contrast. The hover colour is in the shared `base.css`, so it affects every table.
 - The student list always loads every student. Fine at today's size; large lists would need server pagination.
 
+## Interface review against the UI/UX workshop notes (2026-11-11)
+
+**Extra-hours request page:** one request was split across up to five cards, and a solid red Reject sat after Approve. It is now one surface, with what happens next shown above it, Reject quiet and first, and Withdraw quiet. Every action, confirmation and check is unchanged.
+
+**Calendar sync card:** Disconnect now comes before the main action.
+
+**Weekly calendar:** each session shows its group with its type, as "Lecture L1", "Tutorial T3" or "Lab LB2", instead of a bare number on its own line. Students' own schedules now receive the group number, so they show it too.
+
 ## Extra hours and staff dashboards (current, 2026-11-06)
 
 Implemented interfaces and integration owners are in [extra-hours-contract.md](../docs/extra-hours-contract.md); test evidence is in [verification.md](../docs/verification.md).

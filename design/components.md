@@ -79,6 +79,17 @@ Renders the page's single `<h1>`, and sets the browser tab title from `title`.
 <PageHeader title={student.fullName} back={{ to: `/staff/students${search}`, label: "Back to students" }} actions={<Button>Edit</Button>} />
 ```
 
+## Sheet and SheetSection
+
+One surface for the related parts of a single record, split by headings and dividers, instead of a card per part. Keep `.card` for independent items such as tables, lists and separate tools. Each `SheetSection` renders its `title` as an `<h2>`. A button placed directly in a section keeps its own width. Used by the extra-hours request page.
+
+```jsx
+<Sheet>
+    <SheetSection title="Details">...</SheetSection>
+    <SheetSection title="Decision">...</SheetSection>
+</Sheet>
+```
+
 ## Dialog
 
 Built on the browser's `<dialog>`, which keeps focus inside and returns it on close. Render it conditionally or control it with `open`.

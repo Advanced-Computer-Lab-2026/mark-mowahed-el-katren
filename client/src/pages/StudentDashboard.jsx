@@ -32,6 +32,7 @@ function toCalendarSession(session, index) {
         course: session.courseCode,
         title: session.courseName,
         type: session.type.charAt(0).toUpperCase() + session.type.slice(1),
+        groupNumber: session.groupNumber,
         day: session.day,
         start: session.startTime,
         end: session.endTime,

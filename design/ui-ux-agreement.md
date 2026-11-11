@@ -40,6 +40,10 @@ Constrained pages are horizontally centered within the available content area th
 - A new page starts at the top, with the keyboard in its content. Back returns to the earlier place in a long list. `Layout` handles this through `useNavigationFocus`, so pages do nothing.
 - `PageHeader` also sets the browser tab title, so tabs show the record's name.
 
+## Cards, sections and actions (Partly implemented)
+
+A card is for independent items people may compare, select or open, and for separate tools such as a table. The related parts of one record share one `Sheet`, split by `SheetSection` headings and dividers. Each area has at most one primary action. Where a destructive action sits beside it, the destructive one comes first and uses the quiet `btn-outline-danger`; solid danger is for the confirmation that follows. Applied to the extra-hours request page and the calendar sync card. Other pages move over when they are next changed.
+
 ## Forms and validation (Implemented)
 
 - Use `FormField` for persistent labels, required marks, descriptions and errors linked to the input. Placeholders are not labels.

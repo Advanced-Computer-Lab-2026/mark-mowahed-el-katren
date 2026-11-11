@@ -8,6 +8,9 @@
 .extra-hours-page .eh-reference { overflow-wrap: anywhere; max-width: 240px; }
 .extra-hours-page .eh-pagination { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-4); border-top: 1px solid var(--border-subtle); }
 .extra-hours-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.extra-hours-page .eh-section-form { display: grid; gap: var(--space-3); }
+.extra-hours-page .eh-history summary { font-weight: 600; cursor: pointer; }
+.extra-hours-page .eh-history .extra-hours-history { padding: var(--space-3) 0 0; margin: 0; }
 .extra-hours-page .eh-request-summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-4); }
 .extra-hours-page .eh-dialog-content, .ui-dialog .eh-dialog-content { display: grid; gap: var(--space-4); min-width: 0; }
 .extra-hours-page .extra-hours-fieldset { border: 0; padding: 0; display: grid; gap: var(--space-4); min-width: 0; }

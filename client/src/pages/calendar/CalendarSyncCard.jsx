@@ -163,8 +163,8 @@ export default function CalendarSyncCard({ schedule, onNotice }) {
                 <>
                     <Alert tone="warning">Google Calendar access expired. Connect again before synchronizing.</Alert>
                     <div className="calendar-sync-actions">
-                        {calendar.configured && <Button variant="primary" icon={Link2} loading={action === "connect"} disabled={busy && action !== "connect"} onClick={connect}>Reconnect Google Calendar</Button>}
                         <Button icon={Unlink} loading={action === "disconnect"} disabled={busy && action !== "disconnect"} onClick={disconnect}>Disconnect</Button>
+                        {calendar.configured && <Button variant="primary" icon={Link2} loading={action === "connect"} disabled={busy && action !== "connect"} onClick={connect}>Reconnect Google Calendar</Button>}
                     </div>
                 </>
             ) : (
@@ -179,14 +179,14 @@ export default function CalendarSyncCard({ schedule, onNotice }) {
                     )}
                     {!calendar.configured && <Alert tone="warning">Google Calendar configuration is unavailable. Disconnect this connection or ask an administrator to restore the configuration.</Alert>}
                     <div className="calendar-sync-actions">
+                        <Button icon={Unlink} loading={action === "disconnect"} disabled={busy && action !== "disconnect"} onClick={disconnect}>
+                            Disconnect
+                        </Button>
                         {processed && calendar.configured && (
                             <Button variant="primary" icon={CalendarSync} loading={action === "sync"} disabled={busy && action !== "sync"} onClick={synchronize}>
                                 Synchronize schedule
                             </Button>
                         )}
-                        <Button icon={Unlink} loading={action === "disconnect"} disabled={busy && action !== "disconnect"} onClick={disconnect}>
-                            Disconnect
-                        </Button>
                     </div>
                 </>
             )}
