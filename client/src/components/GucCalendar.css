@@ -75,6 +75,9 @@
     padding: 0.25rem;
     overflow-wrap: anywhere;
     border-bottom: 1px solid var(--border-subtle);
+    /* Sessions read as blue blocks against the white free cells. */
+    border-left: 3px solid var(--accent);
+    background-color: var(--accent-soft);
 }
 
 .guc-session-block:last-child {
@@ -82,7 +85,8 @@
 }
 
 .guc-session-block:hover {
-    background-color: var(--bg-hover);
+    /* 12% keeps the grey group/room text at 4.5:1 or better. */
+    background-color: color-mix(in srgb, var(--accent) 12%, var(--bg-elevated));
 }
 
 .guc-session-block.has-conflict {
@@ -98,9 +102,6 @@
 .guc-session-course br { display: none; }
 .guc-session-course strong { display: block; }
 
-.guc-session-group:empty { display: none; }
-
-.guc-session-group,
 .guc-session-room {
     color: var(--text-secondary);
     font-size: 0.8rem;

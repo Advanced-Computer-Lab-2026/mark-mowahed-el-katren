@@ -3,6 +3,14 @@ import './GucCalendar.css';
 
 const DAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
 const PERIODS = ["First Period", "Second Period", "Third Period", "Fourth Period", "Fifth Period"];
+const GROUP_PREFIXES = { lecture: "L", tutorial: "T", lab: "LB" };
+
+// "Lecture L1", "Tutorial T3", "Lab LB2". Pages pass the type in either case.
+function sessionLabel(type, group) {
+    const name = type ? type.charAt(0).toUpperCase() + type.slice(1).toLowerCase() : "";
+    const prefix = GROUP_PREFIXES[type.toLowerCase()];
+    return [name, group && `${prefix ?? ""}${group}`].filter(Boolean).join(" ");
+}
 
 export default function GucCalendar({ sessions, onSessionClick }) {
     // Map sessions to day and period
@@ -65,6 +73,7 @@ export default function GucCalendar({ sessions, onSessionClick }) {
                                                         const room = session.location || session.room || "";
                                                         const code = session.course || session.courseCode || "";
                                                         const type = session.type || "";
+                                                        const label = sessionLabel(type, group);
                                                         const isConflict = session.conflict;
                                                         
                                                         return (
@@ -80,13 +89,12 @@ export default function GucCalendar({ sessions, onSessionClick }) {
                                                                 } : undefined}
                                                                 role={onSessionClick ? "button" : undefined}
                                                                 tabIndex={onSessionClick ? 0 : undefined}
-                                                                aria-label={onSessionClick ? `${code} ${type}, ${day}, room ${room}. Open course details` : undefined}
+                                                                aria-label={onSessionClick ? `${code} ${label}, ${day}, room ${room}. Open course details` : undefined}
                                                             >
-                                                                <div className="guc-session-group">{group}</div>
                                                                 <div className="guc-session-room">{room}</div>
                                                                 <div className="guc-session-course">
                                                                     <strong>{code}</strong><br/>
-                                                                    <span>{type}</span>
+                                                                    <span>{label}</span>
                                                                     {session.isBiweekly && <div className="guc-session-biweekly">Bi-weekly</div>}
                                                                     {isConflict && <div className="guc-session-clash">Clash</div>}
                                                                 </div>

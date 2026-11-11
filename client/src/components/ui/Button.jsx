@@ -5,6 +5,7 @@ const VARIANT_CLASSES = {
     primary: "btn-primary",
     outline: "btn-outline-primary",
     danger: "btn-danger",
+    success: "btn-success",
 };
 
 export default function Button({ variant = "secondary", loading = false, icon: Icon, type = "button", disabled = false, className = "", children, ...props }) {
