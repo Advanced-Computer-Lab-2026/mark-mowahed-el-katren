@@ -57,7 +57,7 @@ function deadlineMessage(term) {
 }
 
 // Why the draft can't be edited right now, or null when it can.
-function editBlockedReason(schedule) {
+export function editBlockedReason(schedule) {
     if (schedule.student.studentType !== "advising") {
         return "Only an advising student's draft can be edited.";
     }
@@ -93,7 +93,7 @@ async function findAdvisingStudent(req, studentId) {
     return student;
 }
 
-async function findDraft(scheduleId) {
+export async function findDraft(scheduleId) {
     if (!mongoose.isValidObjectId(scheduleId)) {
         throw httpError(404, DRAFT_NOT_FOUND);
     }
@@ -102,6 +102,8 @@ async function findDraft(scheduleId) {
         .populate("student")
         .populate("academicTerm")
         .populate("updatedBy", "fullName")
+        .populate("readyForReviewBy", "fullName")
+        .populate("reopenedBy", "fullName")
         .populate({ path: "entries.offering", populate: { path: "course" } });
     if (!schedule || !schedule.student || !schedule.academicTerm) {
         throw httpError(404, DRAFT_NOT_FOUND);
@@ -139,7 +141,7 @@ function selectedCourseView(offeringId, offering, academicTermId, context) {
     };
 }
 
-async function serializeDraft(schedule) {
+export async function serializeDraft(schedule) {
     const term = schedule.academicTerm;
     const [offerings, context] = await Promise.all([
         loadSelectedOfferings(schedule.selectedCourses),
@@ -153,6 +155,13 @@ async function serializeDraft(schedule) {
         status: schedule.status,
         updatedAt: schedule.updatedAt,
         updatedBy: schedule.updatedBy ? { _id: schedule.updatedBy._id, fullName: schedule.updatedBy.fullName } : null,
+        // Req 80 (Member 3): when and by whom the schedule was marked ready for student review.
+        readyForReviewAt: schedule.readyForReviewAt ?? null,
+        readyForReviewBy: schedule.readyForReviewBy ? { _id: schedule.readyForReviewBy._id, fullName: schedule.readyForReviewBy.fullName } : null,
+        // Req 82 (Member 3): the latest reopening, or null if never reopened.
+        reopened: schedule.reopenedAt
+            ? { at: schedule.reopenedAt, by: schedule.reopenedBy ? { _id: schedule.reopenedBy._id, fullName: schedule.reopenedBy.fullName } : null, reason: schedule.reopenReason }
+            : null,
         student: {
             _id: schedule.student._id,
             fullName: schedule.student.fullName,

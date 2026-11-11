@@ -275,7 +275,13 @@ export default function StudentDashboard() {
             />
             {notice && <Alert tone="success" onDismiss={() => setNotice("")}>{notice}</Alert>}
             {isAdvising && <ExtraHoursActionNotice />}
-            {actionError && <Alert tone="error" onDismiss={() => setActionError("")}>{actionError}</Alert>}
+            {/* Req 80: the advisor marked this schedule ready; the student reviews it, read-only. */}
+            {schedule?.status === "ready_for_student_review" && (
+                <Alert tone="info">
+                    Your advisor has prepared this schedule for you to review. You can't change it here. If a session doesn't work for you, contact your advisor before the schedule is processed.
+                </Alert>
+            )}
+            {actionError &&<Alert tone="error" onDismiss={() => setActionError("")}>{actionError}</Alert>}
             {conflicts.length > 0 && (
                 <Alert tone="warning">
                     These sessions overlap: {conflicts.map((session) => `${session.course} ${session.type.toLowerCase()} (${session.day.slice(0, 3)} ${session.start}–${session.end})`).join(", ")}. Ask your advisor or coordinator to fix this.

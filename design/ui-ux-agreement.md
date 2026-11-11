@@ -7,7 +7,8 @@ These are the rules for every screen, and each section says how far it is implem
 Use values from `client/src/styles/tokens.css`. Do not add hex colors or new font sizes to page files.
 
 
-- **One accent:** `--accent` marks primary actions, links and the active page.
+- **One accent:** `--accent` marks primary actions, links and the active page. Exception (decided 2026-11-11): an action that completes a stage of a record may use the green `success` button variant, so it stands apart from ordinary saving. Only **Mark ready for student review** uses it so far. Its label always says what it does, so the color is never the only signal.
+- **Weekly calendar (2026-11-11):** `GucCalendar` session blocks have an `--accent-soft` background and an `--accent` left edge on every screen, so sessions stand out from free periods. Clashes keep the dashed `--danger` style, which overrides the blue.
 - **Text:** `--text-primary`, `--text-secondary`, `--text-muted`. All pass 4.5:1 on white and on `--bg-surface`.
 - **Status:** `--success`, `--warning`, `--danger`, each with a `-soft` background. Never use status color as the only signal; pair it with text or an icon.
 - **Sizes:** `--control-height` (36px) for buttons, inputs and icon controls; `--page-gutter` for page padding; `--space-*` for gaps.

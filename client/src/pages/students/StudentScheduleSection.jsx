@@ -4,10 +4,11 @@ import { Calendar, Plus } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import GucCalendar from "../../components/GucCalendar.jsx";
-import { Alert, Button, EmptyState, ErrorState, FormField, LoadingState } from "../../components/ui";
+import { Alert, Button, EmptyState, ErrorState, FormField, LoadingState, useConfirm } from "../../components/ui";
 import useLocationNotice from "../../hooks/useLocationNotice.js";
 import CreateDraftDialog from "../advisingDrafts/CreateDraftDialog.jsx";
 import DraftValidation from "../advisingDrafts/DraftValidation.jsx";
+import ReopenScheduleDialog from "../advisingDrafts/ReopenScheduleDialog.jsx";
 import { canBuildDrafts, draftEditorPath, formatCredits } from "../advisingDrafts/advisingDraftsShared.js";
 import { SCHEDULE_STATUS_LABELS, formatDateTime, formatTerm, getStudentArea } from "./studentsShared.js";
 
@@ -46,6 +47,13 @@ export default function StudentScheduleSection() {
     const [state, setState] = useState({ status: "loading" });
     const [reloadKey, setReloadKey] = useState(0);
     const [creating, setCreating] = useState(false);
+    // Req 80: the latest validation result decides whether the schedule can be marked ready.
+    const confirm = useConfirm();
+    const [validation, setValidation] = useState(null);
+    const [marking, setMarking] = useState(false);
+    const [markResult, setMarkResult] = useState({ tone: "", message: "" });
+    // Req 82: reopen dialog.
+    const [reopening, setReopening] = useState(false);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -129,6 +137,55 @@ export default function StudentScheduleSection() {
 
     const editorPath = draft ? draftEditorPath(basePath, student._id, draft._id) : null;
 
+    // Req 80: only offered while the draft can still be edited; explains why when it can't succeed.
+    const canOfferReady = draft?.status === "draft" && draft.canEdit;
+    let readyBlocked = "";
+    if (canOfferReady) {
+        if (draft.selectedCourses.length === 0) readyBlocked = "Add the student's courses and assign their sessions first.";
+        else if (!validation) readyBlocked = "Checking the draft...";
+        else if (validation.blockingCount > 0) {
+            readyBlocked = `Fix the ${validation.blockingCount} blocking ${validation.blockingCount === 1 ? "issue" : "issues"} under Validation first.`;
+        }
+    }
+
+    // Req 82: offered for a processed advising schedule; explains up front when it can't succeed.
+    const canOfferReopen = draft?.status === "processed";
+    let reopenBlocked = "";
+    if (canOfferReopen) {
+        if (!student.isActive) reopenBlocked = "This student's account is deactivated, so the schedule can't be reopened.";
+        else if (Date.now() > new Date(draft.academicTerm.advisingDeadline).getTime()) {
+            reopenBlocked = `The advising deadline for ${formatTerm(draft.academicTerm)} has passed, so a reopened schedule couldn't be edited. An administrator sets advising deadlines in Academic terms.`;
+        }
+    }
+
+    function scheduleReopened(message) {
+        setReopening(false);
+        setMarkResult({ tone: "success", message });
+        setReloadKey((key) => key + 1);
+    }
+
+    async function markReady() {
+        const confirmed = await confirm({
+            title: `Mark ${student.fullName}'s schedule ready for review?`,
+            message: `${student.fullName} will be able to see this ${formatTerm(draft.academicTerm)} schedule, read-only, and is notified. It can't be edited while it is under review.`,
+            confirmLabel: "Mark ready for review",
+        });
+        if (!confirmed) return;
+        setMarking(true);
+        setMarkResult({ tone: "", message: "" });
+        try {
+            const { data } = await axiosClient.post(`/advising-schedules/${draft._id}/ready-for-review`, { expectedUpdatedAt: draft.updatedAt });
+            setMarkResult({ tone: "success", message: data.message });
+            setReloadKey((key) => key + 1);
+        } catch (error) {
+            setMarkResult({ tone: "error", message: loadError(error, "We could not mark this schedule ready for review.") });
+            // Blocking issues or someone else's save: show the latest draft and validation.
+            if (error.response?.status === 409) setReloadKey((key) => key + 1);
+        } finally {
+            setMarking(false);
+        }
+    }
+
     return (
         <>
             {noticeAlert}
@@ -144,6 +201,22 @@ export default function StudentScheduleSection() {
                     <h3>Chosen courses</h3>
                     <DraftSummary draft={draft} />
                     {draft.status === "draft" && !draft.canEdit && <Alert tone="warning">{draft.editBlockedReason}</Alert>}
+                    {draft.status === "ready_for_student_review" && (
+                        <Alert tone="info">
+                            {draft.readyForReviewBy
+                                ? `Marked ready for student review ${formatDateTime(draft.readyForReviewAt)} by ${draft.readyForReviewBy.fullName}. `
+                                : "Ready for student review. "}
+                            {student.fullName} can see it, read-only. It can't be edited while it is under review.
+                        </Alert>
+                    )}
+                    {draft.status === "draft" && draft.reopened && (
+                        <Alert tone="info">
+                            Reopened {formatDateTime(draft.reopened.at)}{draft.reopened.by ? ` by ${draft.reopened.by.fullName}` : ""}. Reason: {draft.reopened.reason} {student.fullName} can't see it until it is marked ready for review again.
+                        </Alert>
+                    )}
+                    {markResult.message && (
+                        <Alert tone={markResult.tone} onDismiss={() => setMarkResult({ tone: "", message: "" })}>{markResult.message}</Alert>
+                    )}
                     <div className="student-card-actions">
                         <Link className={`btn ${draft.canEdit ? "btn-primary" : "btn-outline-primary"}`} to={editorPath}>
                             {draft.canEdit ? "Edit draft" : "View draft"}
@@ -157,8 +230,21 @@ export default function StudentScheduleSection() {
                                 Request extra hours
                             </Link>
                         )}
+                        {canOfferReady && (
+                            <Button variant="success" disabled={Boolean(readyBlocked)} loading={marking} onClick={markReady}>
+                                Mark ready for student review
+                            </Button>
+                        )}
+                        {canOfferReopen && (
+                            <Button disabled={Boolean(reopenBlocked)} onClick={() => setReopening(true)}>Reopen schedule</Button>
+                        )}
                     </div>
-                    <DraftValidation scheduleId={draft._id} savedAt={draft.updatedAt} headingLevel={3} />
+                    {canOfferReady && readyBlocked && <p className="student-card-note">{readyBlocked}</p>}
+                    {canOfferReopen && reopenBlocked && <p className="student-card-note">{reopenBlocked}</p>}
+                    {reopening && (
+                        <ReopenScheduleDialog draft={draft} studentName={student.fullName} onClose={() => setReopening(false)} onReopened={scheduleReopened} />
+                    )}
+                    <DraftValidation scheduleId={draft._id} savedAt={draft.updatedAt} headingLevel={3} onChecked={setValidation} />
                     <h3>Week</h3>
                 </>}
 

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ChevronDown, ChevronUp, Plus, X } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
@@ -11,11 +11,16 @@ import useUnsavedChanges from "../../hooks/useUnsavedChanges.js";
 import { formatDateTime, formatPreference, formatTerm, getStudentArea } from "../students/studentsShared.js";
 import DraftCourseSessions from "./DraftCourseSessions.jsx";
 import DraftValidation from "./DraftValidation.jsx";
-import { courseLabel, formatCredits, requestError } from "./advisingDraftsShared.js";
+import { SESSION_GROUPS, STALE_STATUS, STALE_TEXT, courseLabel, formatCredits, requestError } from "./advisingDraftsShared.js";
 import "./AdvisingDrafts.css";
 
-const STALE_STATUS = 409;
-const STALE_TEXT = "Someone else saved this draft";
+// Req 76: what a course has assigned, read in its row without opening the sessions.
+function assignedSummary(sessions, offeringId) {
+    const assigned = sessions.filter((session) => session.offeringId === offeringId);
+    if (assigned.length === 0) return "No sessions assigned";
+    const ordered = SESSION_GROUPS.flatMap(({ type }) => assigned.filter((session) => session.type === type));
+    return `Assigned: ${ordered.map((session) => `${session.type} group ${session.groupNumber}`).join(", ")}`;
+}
 
 function PreferencesCard({ preferences }) {
     return (
@@ -61,6 +66,28 @@ export default function DraftEditorPage() {
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState("");
     const [stale, setStale] = useState(false);
+    // Courses with a session choice that hasn't been assigned yet (Req 76).
+    const [pendingSessions, setPendingSessions] = useState(() => new Set());
+
+    const markSessionsPending = useCallback((offeringId, pending) => {
+        setPendingSessions((current) => {
+            if (current.has(offeringId) === pending) return current;
+            const next = new Set(current);
+            if (pending) next.add(offeringId);
+            else next.delete(offeringId);
+            return next;
+        });
+    }, []);
+
+    // An assignment writes the draft, so the page takes the returned draft as its new saved state.
+    const sessionsAssigned = useCallback((schedule) => {
+        const ids = schedule.selectedCourses.map((course) => course.offeringId);
+        setForm(ids);
+        setSavedForm(ids);
+        setStale(false);
+        setSaveError("");
+        setState((current) => (current.status === "ready" ? { ...current, draft: schedule } : current));
+    }, []);
 
     const backTo = `${basePath}/${studentId}/schedule`;
     const back = { to: backTo, label: "Back to schedule" };
@@ -113,7 +140,7 @@ export default function DraftEditorPage() {
     }, [draft, state.eligible]);
 
     const hasChanges = ready && JSON.stringify(form) !== JSON.stringify(savedForm);
-    useUnsavedChanges(hasChanges && !saving);
+    useUnsavedChanges((hasChanges && !saving) || pendingSessions.size > 0);
 
     if (!ready) {
         return (
@@ -238,6 +265,7 @@ export default function DraftEditorPage() {
                                                             {unavailable && <span className="field-error">Its offering was deleted. It will be removed when you save.</span>}
                                                             {!unavailable && !course.isPublished && <span className="field-error">No longer published for this term.</span>}
                                                             {course?.isMandatory && <small className="draft-mandatory">Mandatory. It stays unless a mandatory-course removal request is approved.</small>}
+                                                            {!unavailable && course.saved && <small className="draft-mandatory">{assignedSummary(draft.sessions, offeringId)}</small>}
                                                         </td>
                                                         <td>{unavailable ? "—" : course.creditHours}</td>
                                                         <td>
@@ -264,7 +292,21 @@ export default function DraftEditorPage() {
                                                     {open && (
                                                         <tr className="draft-sessions-row">
                                                             <td colSpan={draft.canEdit ? 4 : 3} id={`draft-sessions-${offeringId}`}>
-                                                                <DraftCourseSessions scheduleId={scheduleId} offeringId={offeringId} courseCode={code} />
+                                                                <DraftCourseSessions
+                                                                    scheduleId={scheduleId}
+                                                                    offeringId={offeringId}
+                                                                    courseCode={code}
+                                                                    draft={draft}
+                                                                    canAssign={draft.canEdit && Boolean(course?.saved) && !hasChanges}
+                                                                    assignHint={draft.canEdit
+                                                                        ? (course?.saved
+                                                                            ? "Save your course changes before assigning sessions."
+                                                                            : "Save the draft with this course before assigning its sessions.")
+                                                                        : ""}
+                                                                    onAssigned={sessionsAssigned}
+                                                                    onReload={reloadDraft}
+                                                                    onDirtyChange={markSessionsPending}
+                                                                />
                                                             </td>
                                                         </tr>
                                                     )}

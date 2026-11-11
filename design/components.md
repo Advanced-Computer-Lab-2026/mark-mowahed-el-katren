@@ -10,7 +10,7 @@ import { Alert, Button, Dialog, EmptyState, ErrorState, FormField, IconButton, L
 
 | Prop | Values | Notes |
 |---|---|---|
-| `variant` | `secondary` (default), `primary`, `outline`, `danger` | One `primary` per area |
+| `variant` | `secondary` (default), `primary`, `outline`, `danger`, `success` | One `primary` per area. `success` (green, `--success`) is only for an action that completes a stage of a record, currently **Mark ready for student review** (Req 80) |
 | `loading` | boolean | Shows a spinner, disables the button and blocks repeat clicks |
 | `icon` | Lucide component | Hidden from screen readers |
 | `type` | defaults to `button` | Set `type="submit"` in forms |
@@ -191,6 +191,19 @@ From `components/patterns/FormActions.jsx`. The save buttons of a long form, kep
 | `savedAt` | The schedule's `updatedAt`; the check reloads when it changes |
 | `stale` | `true` while the page has unsaved changes, so it says the issues are for the saved draft |
 | `headingLevel` | `2` (default) on its own card, `3` inside another card |
+| `onChecked(result)` | Optional. Receives each finished result, or `null` while checking or after a failure. The Schedule tab uses it to enable Req 80's **Mark ready for student review** |
+
+`DraftCourseSessions` (Reqs 75–78) lists one chosen course's sessions with remaining seats and, when `canAssign`, lets the user assign, change and remove them. Every save that leaves a type without a session asks first through `useConfirm`. It loads its own sessions and reloads them whenever `draft.updatedAt` changes.
+
+| Prop | Notes |
+|---|---|
+| `scheduleId`, `offeringId`, `courseCode` | Required |
+| `draft` | The draft view; its `sessions` and `updatedAt` are used |
+| `canAssign` | Shows choices and **Assign sessions**; otherwise read-only |
+| `assignHint` | Shown instead of the button when it can't assign |
+| `onAssigned(schedule)` | Receives the updated draft view |
+| `onReload` | Offered as **Reload draft** after a stale refusal |
+| `onDirtyChange(offeringId, pending)` | Reports an unassigned choice, for the unsaved-changes warning |
 
 ## Extra-hours feature components
 

@@ -160,6 +160,69 @@ Saving: a course new to the draft must be published, in the draft's term, and el
 - **Creation refused:** 409 when the student already has a schedule for that term (any status), 409 for a deactivated account, and 404 from advisor routes or 400 for coordinators when the student is a normal student.
 - **Deleted offerings and sessions (Req 26):** deletion is guarded only by `assignedCount`, and a draft holds no seats, so an administrator can delete an offering or session a draft references. Drafts must tolerate this: a missing offering or session is reported as no longer offered and dropped on the next save, never a server error.
 
+## Advising session assignment, changes and removal (Reqs 76, 77, 78; Member 3)
+
+Reqs 76, 77 and 78 added 2026-11-11. Builds on the draft contract above; `controllers/advisingSessions.controller.js`, mounted in `routes/advisingSchedules.routes.js` with the same guard (coordinators and any advisor in the advising system). The seat-moving core is `applyCourseSessions` in `services/sessionAssignment.js`.
+
+| Req | Method + path | Body | Success |
+|---|---|---|---|
+| 76, 77, 78 | `PUT /api/advising-schedules/:scheduleId/offerings/:offeringId/sessions` | `{ lectureSlot, tutorialSlot, labSlot, expectedUpdatedAt }`; each slot is an embedded slot ID, or `null`/absent for none | 200 `{ message, changed, changes, schedule }` (`schedule` is the draft view above) |
+
+- **What the body means:** the course's whole session choice. Sessions newly chosen reserve a seat (Req 76); a type moved to another session releases the old seat and takes the new one in the same transaction (Req 77); unchanged types are left alone; a type set to `null` releases its seat (Req 78), and all-`null` removes the course's entry. A removal is refused like any other write when the draft is locked or stale (409), and all-`null` with nothing assigned is 400. Removal never takes a count below 0. A seat released here can be taken by another student at once; a removal racing a take for the same seat leaves the count within capacity either way. Saving the draft (Req 74) refuses to drop a course with assigned sessions, so its sessions are removed here first.
+- **`changes`:** one item per session type that differs, `{ type, from, to }`, where `from`/`to` are `{ slotId, groupNumber }` or null (`groupNumber` is null for a session deleted since it was assigned). `message` describes them, for example "CSEN 102: lecture moved from group 1 to group 2. Seats were updated."
+- **For Member 7 (Req 48):** approving a slot change on a ready-for-review schedule needs the same atomic move. Call `applyCourseSessions({ schedule, offering, choice, actorId, dbSession })` inside your own transaction after your own status and permission checks; it filters the write on the schedule's current `status` and `updatedAt`, so it works for any status you allow. Don't repeat the seat logic.
+- **Rules:** the schedule must be an editable advising draft (status draft, student active, before the term's `advisingDeadline`, else 409 with `editBlockedReason`). The offering must be in the draft's saved `selectedCourses` (409), published (409) and in the draft's term (404). Each slot must exist on that offering with the field's type (400). Chosen sessions may not overlap each other or the student's other assigned sessions on the same day (400, naming both sessions); clashes already between other courses are left to Req 79. A stale `expectedUpdatedAt` is 409 with the same "Someone else saved this draft" wording as saving. Choosing what is already assigned returns 200 with `changed: false` and writes nothing.
+- **Atomic seats:** one MongoDB transaction re-reads the draft and offering, reserves each new seat with a conditional `$inc` that matches only while `assignedCount < maxCapacity` (and `maxCapacity` is unchanged), releases replaced seats, then writes `entries` filtered on the draft's `updatedAt` and increments `__v`. Two people taking the last seat at once cause a write conflict; the retry finds the session full and gets 409 "has no seats left", and nothing partial is kept. A database without transactions gets 503 and no change.
+- `entries[].extraHoursRequest` is carried over when a course's sessions change. Saving the draft (Req 74) still refuses to drop a course with assigned sessions, so seats are released here first.
+
+## Ready for student review (Req 80; Member 3)
+
+Added 2026-11-11. `controllers/advisingReview.controller.js`, mounted in `routes/advisingSchedules.routes.js` with the same guard.
+
+| Req | Method + path | Body | Success |
+|---|---|---|---|
+| 80 | `POST /api/advising-schedules/:scheduleId/ready-for-review` | `{ expectedUpdatedAt }` | 200 `{ message, schedule }` (the draft view, now with `status: "ready_for_student_review"` and `canEdit: false`) |
+
+- **Allowed only when:** the draft is editable (draft status, student active, before the advising deadline; else 409 with `editBlockedReason`), it has at least one course (409), `expectedUpdatedAt` matches (409, the shared stale wording), and `validateAdvisingSchedule` finds no blocking issue. Blocking issues return 409 `{ status, message, issues }` with only the blocking issues. Missing mandatory courses and missing or deleted sessions are blocking in Req 79, which is how "every required course and slot is assigned" is enforced; Req 80 does not repeat those checks.
+- **Atomic:** the write is filtered on `status: "draft"` and the validated `updatedAt`, so a session or course change after validation refuses the mark instead (and the reverse). Of two staff marking at once, one gets 409, and the student is notified once.
+- **Stored:** `status`, `readyForReviewAt`, `readyForReviewBy`, `updatedBy`, and `__v` incremented. The draft view now also returns `readyForReviewAt` and `readyForReviewBy` (`{ _id, fullName }` or null), for every status.
+- **Student access (read-only):** Req 31's `GET /api/schedules/me` already shows `ready_for_student_review` to the advising student; students have no write route, and staff edits are refused from this status on (`editBlockedReason` allows only draft). The workflow status reads "Ready for Student Review" (`utils/workflowStatus.js`).
+- **Notification:** the student gets `notifyUser` type `advising_schedule_ready_for_review`, after the change is saved (Member 5's Req 117 lists this event).
+- **For slot-change requests (Member 8's Req 40, Member 7's Reqs 41–48):** a pre-processing slot-change request may be created only while the schedule's status is `ready_for_student_review`. Check the status on the live `StudentSchedule` when creating and deciding a request, and use `applyCourseSessions` for an approved change.
+- **Open question:** nothing returns a ready-for-review schedule to draft. Req 82 reopens only a processed schedule. If an advisor marks a schedule ready by mistake, it can be corrected only after processing and reopening, or through an approved slot change. Confirm with the team whether a "return to draft" is wanted.
+
+## Reopen a processed schedule (Req 82; Member 3)
+
+Added 2026-11-11. `reopenSchedule` in `controllers/advisingReview.controller.js`, mounted in `routes/advisingSchedules.routes.js` with the same guard.
+
+| Req | Method + path | Body | Success |
+|---|---|---|---|
+| 82 | `POST /api/advising-schedules/:scheduleId/reopen` | `{ reason, expectedUpdatedAt }` | 200 `{ message, schedule }` (the draft view, now `status: "draft"`, `canEdit: true`) |
+
+- **Allowed only when:** the advising schedule is `processed` (409 otherwise, naming its status), the student is active (409), the term's advising deadline hasn't passed (409), and `expectedUpdatedAt` matches (409). `reason` is required text, trimmed, 1–1000 characters (400). Standard schedules and malformed or unknown IDs are 404.
+- **Deadline (team decision, 2026-11-11):** reopening after the advising deadline is refused, because Req 74 locks draft editing then and a reopened schedule would be stuck as an uneditable draft. Revisit with Member 1 if reopening late is needed.
+- **Effect:** `status` becomes `draft`; `readyForReviewAt`/`readyForReviewBy` are cleared; `reopenedAt`, `reopenedBy`, `reopenReason`, `updatedBy` are set; `__v` is incremented. Assigned sessions and their seats are kept. The student can't see a draft (Req 31), so the schedule is hidden until Req 80 marks it ready again. The draft view returns `reopened: { at, by: { _id, fullName }, reason }` or null. The workflow status reads **Reopened** (`utils/workflowStatus.js`) until the schedule is marked ready again.
+- **Atomic:** the schedule update (filtered on `status: "processed"` and the read `updatedAt`) and the history entry are written in one transaction, so of two reopenings at once one gets 409 and only one entry exists. Without transactions: 503 and no change.
+- **Notification:** the student gets `notifyUser` type `advising_schedule_reopened`, without the reason, which is internal.
+- Not changed by reopening: extra-hours requests and financial records, and calendar events synced from the processed schedule (Member 10). Those owners should decide whether a reopening affects them.
+
+## Schedule activity history (shared; Reqs 81, 82, 123–126)
+
+Model `models/ScheduleActivity.js`, created 2026-11-11 for Req 82 and agreed as the shared history for processing and reopening. Append-only: entries are never edited or deleted, and there is no write route; each action writes its own entry in the same transaction as the schedule change.
+
+| Field | Notes |
+|---|---|
+| `schedule`, `student`, `academicTerm` | References |
+| `studentId` | Human student ID copied at the time (e.g. `64-12345`), for search and export |
+| `action` | `processed` or `reopened` |
+| `scheduleVersion` | The processed version concerned, from 1 |
+| `actor`, `actorName`, `actorEmail`, `actorRole` | Staff reference plus name, GUC email and role (`advisor`, `coordinator`) copied at the time |
+| `reason` | Required for `reopened`, up to 1000 characters; null otherwise |
+| `occurredAt` | Indexed with `student` and `action` |
+
+- **Versions:** `StudentSchedule.processedVersion` (default 0) counts processings. **Member 8's Req 81** should increment it when processing and write a `processed` entry with the new value, in the same transaction. Req 82 records the version it reopens; a schedule processed before versions were counted is recorded as version 1.
+- **Readers:** Member 5's Req 123 lists entries per student and globally; Member 4's Reqs 124–126 filter by `action` and `occurredAt`, search by `studentId`, `actorName` and `actorEmail`, and export. Every field Req 123 lists is stored on the entry, so no joins are needed for display.
+
 ## Advising draft validation (Req 79; Member 1)
 
 Agreed and built on 2026-11-06, API and screens. Read-only: nothing is stored, so the result always matches the saved schedule. Shown by `pages/advisingDrafts/DraftValidation.jsx` in the draft editor and on the student's Schedule tab, for advisors and coordinators.
