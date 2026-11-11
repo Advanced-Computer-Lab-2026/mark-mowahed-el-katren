@@ -12,7 +12,11 @@ Use values from `client/src/styles/tokens.css`. Do not add hex colors or new fon
 - **Text:** `--text-primary`, `--text-secondary`, `--text-muted`. All pass 4.5:1 on white and on `--bg-surface`.
 - **Status:** `--success`, `--warning`, `--danger`, each with a `-soft` background. Never use status color as the only signal; pair it with text or an icon.
 - **Sizes:** `--control-height` (36px) for buttons, inputs and icon controls; `--page-gutter` for page padding; `--space-*` for gaps.
-- **Motion:** color and focus transitions only. No entrance animation or hover movement. A loading spinner is the only movement allowed.
+- **Themes (2026-11-12):** light is the default; dark is opt-in from the sidebar's **Dark mode** switch and remembered per browser. Dark values live in `tokens.css` under `:root[data-theme="dark"]`, so pages never set theme colors themselves. Every text pairing in both themes is checked at 4.5:1, and controls at 3:1. In dark, filled buttons use dark text (`--text-on-accent`), because a blue light enough to read on dark surfaces is too light for white text. `index.html` applies the saved theme before first paint, so it never flashes.
+- **Motion (changed 2026-11-12):** purposeful motion only, all in `styles/motion.css`, using its shared curves and durations. Ask, in order: how often will people see it (anything used dozens of times a day, or from the keyboard, stays instant); what is it for (feedback, showing a state change, tying new content to what opened it); then use ease-out, under 250ms, and animate only `transform` and `opacity`. Hover stays color-only.
+  - **Animated:** button and icon-button press (`scale(0.97)`; wide sidebar rows `0.98`); dialogs and confirmations enter with fade and `scale(0.96 → 1)` and close instantly; success and error messages rise in 4px (warnings and notes don't, as they are usually part of the page); opened dashboard disclosures and the draft editor's sessions panel rise in; the sidebar's active highlight slides to the clicked page; desktop sidebar hide/show slides with its contents fading; the hide/show icon cross-fades; the mobile drawer and its backdrop; the dark-mode switch knob.
+  - **Never animated:** table rows, tabs, page changes, search and filter results, calendar data, keyboard actions, hover movement, and anything on first page load.
+  - **Reduced motion:** movement (scale, slide, rotate, blur) is removed and short fades stay.
 
 ## Page structure and width (Implemented)
 
@@ -40,6 +44,10 @@ Constrained pages are horizontally centered within the available content area th
 - One record has one page, with a route per section, rather than a separate search page per feature. See [lists and details](patterns/lists-and-details.md).
 - A new page starts at the top, with the keyboard in its content. Back returns to the earlier place in a long list. `Layout` handles this through `useNavigationFocus`, so pages do nothing.
 - `PageHeader` also sets the browser tab title, so tabs show the record's name.
+
+## Cards, sections and actions (Partly implemented)
+
+A card is for independent items people may compare, select or open, and for separate tools such as a table. The related parts of one record share one `Sheet`, split by `SheetSection` headings and dividers. Each area has at most one primary action. Where a destructive action sits beside it, the destructive one comes first and uses the quiet `btn-outline-danger`; solid danger is for the confirmation that follows. Applied to the extra-hours request page and the calendar sync card. Other pages move over when they are next changed.
 
 ## Forms and validation (Implemented)
 

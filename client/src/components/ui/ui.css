@@ -115,6 +115,23 @@
     gap: var(--space-2);
 }
 
+/* ---------- Sheet ---------- */
+.ui-sheet { min-width: 0; }
+
+.ui-sheet-section {
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+    padding: var(--space-4);
+}
+
+.ui-sheet-section + .ui-sheet-section { border-top: 1px solid var(--border-subtle); }
+.ui-sheet-section h2 { font-size: var(--text-lg); }
+.ui-sheet-section h3 { font-size: var(--text-sm); }
+.ui-sheet-section .alert { margin-bottom: 0; }
+/* A button placed straight in a section keeps its own width instead of stretching. */
+.ui-sheet-section > .btn { justify-self: start; }
+
 /* ---------- Dialog ---------- */
 .ui-dialog {
     width: min(92vw, 480px);

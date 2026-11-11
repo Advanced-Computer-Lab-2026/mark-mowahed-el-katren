@@ -79,6 +79,17 @@ Renders the page's single `<h1>`, and sets the browser tab title from `title`.
 <PageHeader title={student.fullName} back={{ to: `/staff/students${search}`, label: "Back to students" }} actions={<Button>Edit</Button>} />
 ```
 
+## Sheet and SheetSection
+
+One surface for the related parts of a single record, split by headings and dividers, instead of a card per part. Keep `.card` for independent items such as tables, lists and separate tools. Each `SheetSection` renders its `title` as an `<h2>`. A button placed directly in a section keeps its own width. Used by the extra-hours request page.
+
+```jsx
+<Sheet>
+    <SheetSection title="Details">...</SheetSection>
+    <SheetSection title="Decision">...</SheetSection>
+</Sheet>
+```
+
 ## Dialog
 
 Built on the browser's `<dialog>`, which keeps focus inside and returns it on close. Render it conditionally or control it with `open`.
@@ -200,4 +211,11 @@ Feature components live in pages/extraHours/. ExtraHoursDashboard is a collapsed
 
 StudentExtraHoursSection is reused by advisor/coordinator/admin workspaces; only advisors create and only coordinators decide. Advisor override decisions/history share one Your work card. Admin has no duplicate financial/student review links. ExtraHoursActionNotice links students to an approved request requiring their settlement choice.
 
-The Schedule term selector reuses FormField with description for accessible helper spacing. navigation.js remains the sidebar/title registry. ThemeProvider/ThemeToggle and dark styles were removed; the shared header contains navigation controls and notifications.
+The Schedule term selector reuses FormField with description for accessible helper spacing. navigation.js remains the sidebar/title registry. The old ThemeProvider/ThemeToggle stay removed; the shared header contains navigation controls and notifications.
+
+## Sidebar: sliding highlight and dark-mode switch (2026-11-12)
+
+Both live in `components/`, not `components/ui/`, because only the sidebar uses them.
+
+- **Sliding highlight** (`Sidebar.jsx`): one `.nav-indicator` behind the links carries the active page's background and bar, and moves to the active link with `transform`. It is placed before paint, appears in place on first load and when returning from a page with no sidebar link, and only slides between pages. A `ResizeObserver` keeps it aligned. Until it is placed, `.nav-item.active` keeps its own background, so nothing depends on it.
+- **`ThemeSwitch`** (`ThemeSwitch.jsx`): a sidebar row that is itself a `role="switch"` button with `aria-checked`, labelled "Dark mode". It sets `data-theme` on `<html>`, stores the choice in `localStorage` under `theme` (ignored where storage is unavailable), and briefly adds `theme-switching` so every color swaps at once. Switch colors are tokens: `--switch-track-off`, `--switch-track-on`, `--switch-knob`, `--switch-knob-shadow`.

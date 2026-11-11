@@ -22,7 +22,7 @@ Start here before building or changing a screen. Rules live in one place each, s
 |---|---|
 | `client/src/styles/tokens.css` | Colors, type sizes, spacing, control height and page-width values |
 | `client/src/styles/base.css` | Global classes (`.btn`, `.card`, `.badge`, `.alert`, `.form-field`, `.table`) |
-| `client/src/styles/motion.css` | Color and focus transitions only |
+| `client/src/styles/motion.css` | All motion: shared curves and durations, press feedback, entrances, sidebar and switch motion, reduced-motion rules (see the Motion rule in the UI/UX agreement) |
 | `client/src/components/ui/` | Generic controls with no API calls or business rules |
 | `client/src/components/patterns/` | Reusable page patterns (`SectionTabs`, `ListToolbar`, `FormActions`) |
 | `client/src/hooks/useListQuery.js` | Search, filter and loading behavior for lists |

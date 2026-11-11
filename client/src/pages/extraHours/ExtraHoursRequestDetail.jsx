@@ -3,7 +3,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
-import { Alert, Button, EmptyState, ErrorState, FormField, LoadingState, PageHeader, useConfirm } from "../../components/ui";
+import { Alert, Button, EmptyState, ErrorState, FormField, LoadingState, PageHeader, Sheet, SheetSection, useConfirm } from "../../components/ui";
 import useUnsavedChanges from "../../hooks/useUnsavedChanges.js";
 import useLocationNotice from "../../hooks/useLocationNotice.js";
 import { ExtraHoursQuote, RequestStatus, dateTime, money } from "./extraHoursShared.jsx";
@@ -64,25 +64,31 @@ export default function ExtraHoursRequestDetail({ workspace = null }) {
         {(success || notice) && <Alert tone="success">{success || notice}</Alert>}
         {error && (request ? <Alert tone="error">{error}</Alert> : <ErrorState message={error} onRetry={() => setReload((value) => value + 1)} />)}
         {loading ? <LoadingState label="Loading request..." /> : request && <>
-            <section className="card eh-section"><div className="eh-request-summary"><div><h2>{request.academicTerm?.season} {request.academicTerm?.academicYear}</h2><p className="muted">{request.student?.studentId} · Advisor: {request.advisor?.fullName} · Submitted {dateTime(request.createdAt)}</p></div><strong>{money(request.totalCost)} · +{request.totalExtraHours} hours</strong></div>
-                <h3>Advisor reason</h3><p className="extra-hours-note">{request.reason}</p><ExtraHoursQuote quote={request} compact />
-                {request.coordinatorDecision.decision && <Alert tone="info"><strong>Coordinator response</strong><p className="extra-hours-note">{request.coordinatorDecision.responseNote}</p><span>{request.coordinatorDecision.decidedBy?.fullName} · {dateTime(request.coordinatorDecision.decidedAt)}</span></Alert>}
-                {!student && <Link to={`${user.permissionRole === "advisor" ? "/advisor" : "/staff"}/students/${request.student?.id}/schedule?academicTermId=${request.academicTerm?.id}`}>Open term schedule</Link>}
-            </section>
-            {request.canDecide && <form className="card eh-section" noValidate onSubmit={(event) => { event.preventDefault(); act("approve"); }}><h2>Coordinator decision</h2>
-                <p className="muted">Approval rechecks eligibility and pricing. The student must settle the charge before hours activate.</p>
-                <FormField label="Response note" required error={fieldError}><textarea id="eh-decision-note" rows={3} maxLength={1000} value={note} disabled={busy} onChange={(event) => { setNote(event.target.value); setFieldError(""); }} /></FormField>
-                <div className="extra-hours-actions"><Button variant="primary" type="submit" loading={busy}>Approve request</Button><Button variant="danger" disabled={busy} onClick={() => act("reject")}>Reject request</Button></div>
-            </form>}
-            {request.canWithdraw && <section className="card eh-section"><h2>Pending request</h2><p>You may withdraw this request before the coordinator decides it.</p><Button loading={busy} onClick={() => act("withdraw")}>Withdraw request</Button></section>}
-            {request.canChooseSettlement && <section className="card eh-section"><h2>Choose settlement</h2><p>The confirmed choice cannot be switched. Choosing alone does not charge money or activate extra hours.</p>
-                <fieldset className="extra-hours-fieldset" disabled={busy}><legend>Settlement option</legend><div className="eh-settlement-options">
-                    {[ ["pay_now", "Pay Now", "Payment must succeed before hours activate."], ["deferred_installment", "Next University Installment", "The installment charge must be confirmed before hours activate."] ].map(([value, label, description]) => <label className={`eh-settlement-option ${choice === value ? "is-selected" : ""}`} key={value}><input type="radio" name="settlementChoice" value={value} checked={choice === value} onChange={() => setChoice(value)} /><span><strong>{label}</strong><small>{description}</small></span></label>)}
-                </div></fieldset><Button variant="primary" loading={busy} disabled={!choice} onClick={() => act("settlement")}>Confirm settlement option</Button>
-            </section>}
-            {request.settlementOption && <Alert tone="info">Selected: {request.settlementOption === "pay_now" ? "Pay Now" : "Next University Installment"} · {dateTime(request.settlementSelectedAt)}</Alert>}
+            {/* What happens next comes first, above the record. */}
             {request.settlementNextStep && <Alert tone="warning">{request.settlementNextStep.message}</Alert>}
-            <details className="card eh-section"><summary>Request history</summary><ol className="extra-hours-history">{request.history.map((event) => <li key={event.id}><RequestStatus status={event.toStatus} /><p>{event.actor?.fullName || "System"} · {dateTime(event.at)}</p>{event.note && <p className="extra-hours-note">{event.note}</p>}</li>)}</ol></details>
+            {request.settlementOption && <Alert tone="info">Selected: {request.settlementOption === "pay_now" ? "Pay Now" : "Next University Installment"} · {dateTime(request.settlementSelectedAt)}</Alert>}
+            {/* One request, so one surface: its parts are sections, not separate cards. */}
+            <Sheet>
+                <SheetSection title={`${request.academicTerm?.season ?? ""} ${request.academicTerm?.academicYear ?? ""}`.trim() || "Request"}>
+                    <div className="eh-request-summary"><p className="muted">{request.student?.studentId} · Advisor: {request.advisor?.fullName} · Submitted {dateTime(request.createdAt)}</p><strong>{money(request.totalCost)} · +{request.totalExtraHours} hours</strong></div>
+                    <h3>Advisor reason</h3><p className="extra-hours-note">{request.reason}</p><ExtraHoursQuote quote={request} compact />
+                    {request.coordinatorDecision.decision && <Alert tone="info"><strong>Coordinator response</strong><p className="extra-hours-note">{request.coordinatorDecision.responseNote}</p><span>{request.coordinatorDecision.decidedBy?.fullName} · {dateTime(request.coordinatorDecision.decidedAt)}</span></Alert>}
+                    {!student && <p><Link to={`${user.permissionRole === "advisor" ? "/advisor" : "/staff"}/students/${request.student?.id}/schedule?academicTermId=${request.academicTerm?.id}`}>Open term schedule</Link></p>}
+                </SheetSection>
+                {request.canDecide && <SheetSection title="Coordinator decision"><form className="eh-section-form" noValidate onSubmit={(event) => { event.preventDefault(); act("approve"); }}>
+                    <p className="muted">Approval rechecks eligibility and pricing. The student must settle the charge before hours activate.</p>
+                    <FormField label="Response note" required error={fieldError}><textarea id="eh-decision-note" rows={3} maxLength={1000} value={note} disabled={busy} onChange={(event) => { setNote(event.target.value); setFieldError(""); }} /></FormField>
+                    {/* Reject is quiet and first, approve is the main action and last. Rejecting still asks first. */}
+                    <div className="extra-hours-actions"><Button className="btn-outline-danger" disabled={busy} onClick={() => act("reject")}>Reject request</Button><Button variant="primary" type="submit" loading={busy}>Approve request</Button></div>
+                </form></SheetSection>}
+                {request.canWithdraw && <SheetSection title="Pending request"><p>You may withdraw this request before the coordinator decides it.</p><Button className="btn-outline-danger" loading={busy} onClick={() => act("withdraw")}>Withdraw request</Button></SheetSection>}
+                {request.canChooseSettlement && <SheetSection title="Choose settlement"><p>The confirmed choice cannot be switched. Choosing alone does not charge money or activate extra hours.</p>
+                    <fieldset className="extra-hours-fieldset" disabled={busy}><legend>Settlement option</legend><div className="eh-settlement-options">
+                        {[ ["pay_now", "Pay Now", "Payment must succeed before hours activate."], ["deferred_installment", "Next University Installment", "The installment charge must be confirmed before hours activate."] ].map(([value, label, description]) => <label className={`eh-settlement-option ${choice === value ? "is-selected" : ""}`} key={value}><input type="radio" name="settlementChoice" value={value} checked={choice === value} onChange={() => setChoice(value)} /><span><strong>{label}</strong><small>{description}</small></span></label>)}
+                    </div></fieldset><Button variant="primary" loading={busy} disabled={!choice} onClick={() => act("settlement")}>Confirm settlement option</Button>
+                </SheetSection>}
+                <details className="ui-sheet-section eh-history"><summary>Request history</summary><ol className="extra-hours-history">{request.history.map((event) => <li key={event.id}><RequestStatus status={event.toStatus} /><p>{event.actor?.fullName || "System"} · {dateTime(event.at)}</p>{event.note && <p className="extra-hours-note">{event.note}</p>}</li>)}</ol></details>
+            </Sheet>
         </>}
     </section>;
 }

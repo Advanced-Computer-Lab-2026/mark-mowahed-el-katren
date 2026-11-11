@@ -4,6 +4,25 @@
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Motion, sliding sidebar highlight and dark mode (2026-11-12)
+
+- **Checked:** `npm run build` in `client/` passes. `motion.css` uses no `transition: all` and no `ease-in`, and its animations change only `transform` and `opacity` (the knob's press stretch changes `width` on a 16px element, and the existing desktop sidebar slide still changes `margin-left`). Every dialog, including confirmations, uses the shared `Dialog`, so all get the entrance.
+- **Contrast, calculated (WCAG formula, not measured in a browser):** in light mode, grey text on a calendar session block is 4.70:1 and on its hover 4.57:1; white on the green button is 5.60:1. In dark mode, all text pairings are 4.72:1 or better (lowest: secondary text on a hovered session); blue and red badge text on their tints are 5.18:1; dark button text on the blue, green and red buttons is 7.35:1, 8.02:1 and 7.36:1. The switch's tracks and knob are 3:1 or better against their surroundings. Three first-draft pairings failed (4.39:1, 4.36:1 and 4.33:1), and the first switch track was 1.63:1; all were corrected before this entry.
+- **Shared database observed:** on 2026-11-11 the team's Atlas database had users but no academic terms or courses, so schedule screens were empty there. Browser testing used a throwaway local database instead. Restoring the shared data is a team decision, because the seed scripts delete data.
+- **Not verified:** the animations, the sliding highlight and dark mode haven't been watched in a browser and recorded; that, a walk through every page in dark mode, keyboard use of the switch, and Windows' "Animation effects" off are still to do.
+
+## Interface review against the UI/UX workshop notes (2026-11-11)
+
+**Method:** a browser script outside the repository, on Edge at 1280x720, with sample API responses because the local database holds only users. `npm run build` passes in `client/`.
+
+- **Extra-hours request page, 11 of 11 checks** for a coordinator, an advising student and an advisor:
+  - layout: one surface in the right section order, with the next-step notice above it;
+  - actions: Reject quiet and before Approve, and Withdraw quiet, with the settlement button keeping its own width;
+  - unchanged behavior: an empty note still blocks approval, and Reject still asks first.
+
+  No request was approved, rejected, withdrawn or settled. The client ran on port 5175 with the browser's cross-origin check relaxed, because the API accepts only 5173.
+- **Weekly calendar:** on a student's schedule with sample sessions, the blocks read "Lecture L1", "Tutorial T3" and "Lab LB2", and so do their screen-reader labels. Checked on Member 3's branch, and again on this branch.
+- **Calendar sync card:** the new button order was reviewed in code only.
 ## Req 82: reopen a processed advising schedule (2026-11-11)
 
 - **Setup:** as for Req 80 below: a throwaway in-memory replica set, `seed:evaluation`, real HTTP requests, mail pointed at an unreachable local port. Schedules were built through the Req 76 and Req 80 APIs, then set to `processed` with a direct write, because processing (Member 8's Req 81) isn't built.

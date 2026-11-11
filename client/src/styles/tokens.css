@@ -74,6 +74,13 @@
     --shadow-card: 0 1px 2px rgba(15, 15, 15, 0.05);
     --shadow-dialog: 0 12px 40px rgba(15, 15, 15, 0.18);
 
+    /* iOS-style switch (sidebar dark-mode row) */
+    /* Track and knob each stay at 3:1 or better against what surrounds them. */
+    --switch-track-off: #8a8a86;
+    --switch-track-on: var(--success);
+    --switch-knob: #ffffff;
+    --switch-knob-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+
     --session-lecture: var(--c-lecture);
     --session-tutorial: var(--c-tutorial);
     --session-lab: var(--c-lab);
@@ -110,7 +117,48 @@
     --transition: 100ms ease-in-out;
 }
 
-/* Base styles enforcing the light theme */
+/* Base styles: light by default */
 html {
     color-scheme: light;
+}
+
+/* ==========================================================================
+   DARK THEME (opt-in from the sidebar switch; light above stays the default)
+   Every text pairing below was checked at 4.5:1 or better. Filled buttons use dark
+   text, because a blue light enough to read on dark surfaces is too light for white.
+   ========================================================================== */
+:root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --c-canvas: #191919;
+    --c-surface: #202020;
+    --c-elevated: #262626;
+    --c-line: #303030;
+    --c-line-strong: #424242;
+
+    --c-text: #e8e8e6;
+    --c-text-2: #a8a8a4;
+    --c-text-3: #a0a09c;
+
+    --c-accent: #68aeee;
+    --c-success: #4cc3a9;
+    --c-warning: #e5a352;
+    --c-danger: #f58a8a;
+
+    --bg-hover: rgba(255, 255, 255, 0.08);
+    --text-on-accent: #0d1b2a;
+
+    --accent-soft: rgba(104, 174, 238, 0.12);
+    --success-soft: rgba(76, 195, 169, 0.12);
+    --warning-soft: rgba(229, 163, 82, 0.12);
+    --danger-soft: rgba(245, 138, 138, 0.12);
+
+    --overlay: rgba(0, 0, 0, 0.55);
+    --sidebar-shadow: rgba(0, 0, 0, 0.45);
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-dialog: 0 12px 40px rgba(0, 0, 0, 0.6);
+
+    --switch-track-off: #807f7b;
+    --switch-track-on: #1a8c75;
+    --switch-knob-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
