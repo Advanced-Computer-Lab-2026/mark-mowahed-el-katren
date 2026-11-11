@@ -8,11 +8,13 @@ import {
     listEligibleCourses,
     saveDraft,
 } from "../controllers/advisingSchedules.controller.js";
+import { markReadyForReview, reopenSchedule } from "../controllers/advisingReview.controller.js";
+import { assignCourseSessions } from "../controllers/advisingSessions.controller.js";
 import { authenticate, requireAdvisorInSystem } from "../middleware/auth.js";
 
 const router = Router();
 
-// Reqs 62, 70, 74, 75: Advisors in the advising system and Coordinators.
+// Reqs 62, 70, 74, 75, 76, 77, 78, 80, 82: Advisors in the advising system and Coordinators.
 function requireDraftStaff(req, res, next) {
     const role = req.user?.permissionRole;
     if (role === "coordinator") {
@@ -35,5 +37,11 @@ router.put("/:scheduleId", saveDraft);
 router.get("/:scheduleId/eligible-courses", listEligibleCourses);
 router.get("/:scheduleId/validation", getDraftValidation);
 router.get("/:scheduleId/offerings/:offeringId/sessions", getOfferingSessions);
+// Reqs 76, 77, 78 (Member 3): assign, change or remove a course's sessions, moving seats atomically.
+router.put("/:scheduleId/offerings/:offeringId/sessions", assignCourseSessions);
+// Req 80 (Member 3): mark a complete, valid draft ready for the student to review.
+router.post("/:scheduleId/ready-for-review", markReadyForReview);
+// Req 82 (Member 3): reopen a processed schedule with a reason; it returns to draft.
+router.post("/:scheduleId/reopen", reopenSchedule);
 
 export default router;

@@ -69,6 +69,13 @@ export function deriveWorkflowStatus({ schedule, pendingOverrides = [], studentT
 
     switch (schedule.status) {
         case "draft":
+            // Req 82: a processed schedule reopened for changes, until it is marked ready again.
+            if (schedule.reopenedAt) {
+                return {
+                    workflowStatus: "Reopened",
+                    blockingStep: "Advisor must finish the reopened schedule and mark it ready for student review again",
+                };
+            }
             return {
                 workflowStatus: "Draft",
                 blockingStep: "Advisor must finish the draft and mark it ready for student review",

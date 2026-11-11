@@ -141,6 +141,18 @@ th { position: relative; }
     border-color: color-mix(in srgb, var(--danger) 85%, black);
 }
 
+/* A completing action that moves a record forward, e.g. "Mark ready for student review". */
+.btn-success {
+    background: var(--success);
+    border-color: var(--success);
+    color: var(--text-on-accent);
+}
+
+.btn-success:hover {
+    background: color-mix(in srgb, var(--success) 85%, black);
+    border-color: color-mix(in srgb, var(--success) 85%, black);
+}
+
 .btn-outline-danger {
     background: transparent;
     border-color: var(--border-strong);

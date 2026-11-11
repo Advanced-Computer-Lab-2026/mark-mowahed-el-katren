@@ -29,8 +29,10 @@ function summary(result) {
 /**
  * Req 79: every validation issue in the saved advising schedule. Reloads when `savedAt`
  * changes. `stale` says the page has unsaved changes the result doesn't cover yet.
+ * `onChecked(result | null)` reports each result (null while checking or after a failure), so
+ * Req 80's "Mark ready for student review" can explain why it isn't available.
  */
-export default function DraftValidation({ scheduleId, savedAt, stale = false, headingLevel = 2 }) {
+export default function DraftValidation({ scheduleId, savedAt, stale = false, headingLevel = 2, onChecked }) {
     const [state, setState] = useState({ status: "loading" });
     const [retryKey, setRetryKey] = useState(0);
     const Heading = `h${headingLevel}`;
@@ -49,6 +51,10 @@ export default function DraftValidation({ scheduleId, savedAt, stale = false, he
             });
         return () => controller.abort();
     }, [retryKey, savedAt, scheduleId]);
+
+    useEffect(() => {
+        onChecked?.(state.status === "ready" && !state.refreshing ? state.result : null);
+    }, [onChecked, state]);
 
     return (
         <section className="draft-validation" aria-labelledby={headingId}>
