@@ -181,8 +181,9 @@ Agreed and built on 2026-11-06, API and screens. Read-only: nothing is stored, s
 
 Shared foundation added 2026-11-07: `models/SwapRequest.js`, `utils/swapRequests.js` and
 `routes/swapRequests.routes.js`, mounted at `/api/swap-requests`. Reqs 35 and 37 (Member 4)
-are implemented in `controllers/swapRequests.controller.js`; Reqs 38 and 39 (Member 1) and
-Req 36 (Member 5) are not built, so those paths still return the standard 404. The full
+and Reqs 38 and 39 (Member 1, 2026-11-11) are implemented in
+`controllers/swapRequests.controller.js`. Req 36 (Member 5) is not built, so its path still
+returns the standard 404. The full
 decision record is in [swap-request-contract.md](swap-request-contract.md).
 
 - **One document per request.** `requester`, `academicTerm`, `requesterSchedule`, plus
@@ -250,6 +251,27 @@ Both are `authenticate` + `requireRole("normal_student")`, applied once in the r
   check, inherited from Req 34 and kept so Reqs 36 and 37 cannot disagree about who is
   eligible; a swap between two identical-course-set groups of different majors would
   therefore leave the group disagreeing with `Student.major`.
+
+### Endpoints (Reqs 38 and 39, added 2026-11-11)
+
+Same router and guard. `GET /mine` is registered above the `/:id` routes.
+
+- **`GET /api/swap-requests/mine`** (Req 38). 200 `{ requests, completedByMe }`. `requests` is
+  every request the student submitted, in every term, newest first. `completedByMe` is the
+  requests they completed for someone else (`completedBy` = me, `status: "completed"`), newest
+  completion first; there, `currentGroup` is the group the viewer moved into and
+  `completedIntoGroup` the group they left. Each item is `serializeSwapRequest` output with
+  `academicTerm` populated as `{ _id, season, academicYear, swapDeadline }`, so Expired is
+  derived and the term can be named. No requests is two empty lists, not 404. There is no
+  index on `completedBy`; add one to the model (Member 4) if the collection grows.
+- **`PUT /api/swap-requests/:id/withdraw`** (Req 39). No body; anything sent is ignored.
+  200 `{ message: "Your swap request was withdrawn.", request }`. A malformed id, an unknown
+  id and another student's request all answer 404 "This swap request is no longer available.",
+  because the lookup filters on `requester`. Completed, withdrawn (including
+  `completed_other_swap`) and expired requests answer 409 with `swapRequestConflictMessage`.
+  The change is one conditional update on `{_id, requester, status: "open"}` setting
+  `withdrawn`, `withdrawnAt` and `withdrawnReason: "student"`; if a completion wins the race,
+  the request is re-read and its own 409 returned. No notification is sent.
 
 ## Google Calendar synchronization (Req 116; Member 10)
 

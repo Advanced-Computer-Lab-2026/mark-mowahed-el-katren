@@ -4,6 +4,35 @@
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Reqs 38 and 39: view and withdraw my swap requests (2026-11-11)
+
+Member 1's slice, on top of Member 4's Reqs 35 and 37. Everything ran against a test API on port 5056 and a test client on port 5181, using the throwaway database `swap38_test` seeded with `seed:evaluation`. The development database `university_scheduling` was not used by any test. The scripts are outside the repository. The seed has no groups or schedules, so a script inserted three published groups with the same two courses (3CS1-3CS3) into `swap38_test`, gave Nora Normal, Hassan Normal and an extra student, Omar Normal, processed standard schedules, and every request was then created and completed through the real Req 35 and 37 routes.
+
+**API: 41 of 41 passed.**
+- **Access:** 401 without a token and 403 for an advising student and a coordinator, on both routes.
+- **`GET /mine`:** two empty lists, not 404, when there are no requests. An open request is listed with the effective status, label, term name and deadline, both group snapshots and the four stored sessions, and `canWithdraw: true`. No `requester`, `completedBy` or `requesterSchedule` field is sent, and another student's list does not include it. Newest first. A completed request shows the group moved into; the completing student sees it in `completedByMe` with the groups the right way round and no identities. A request closed by `completed_other_swap` shows that reason.
+- **Withdraw:** a malformed id, an unknown id and another student's request all answer 404 with the same sentence, and the other student's request stays open. Success returns the agreed message; reading the document back showed `withdrawn`, `withdrawnAt` and `withdrawnReason: "student"` even though the body tried to set other values. No notification was created. Withdrawing again, a completed request and an auto-closed request each gave the shared 409 sentence. A new request could be submitted after withdrawing.
+- **Expired:** with the term's swap deadline moved into the past, the request read as Expired with no Withdraw, withdrawing gave the expired 409, and the stored status stayed `open`; restoring the deadline made it Open again.
+- **Race:** withdraw and complete sent together, 1 run in the suite plus 20 staggered runs: exactly one 200 and one 409 every time (3 withdrawals and 18 completions won), with the stored status and both schedules matching the winner.
+- **Neighbours:** Req 34's swap options still answer 200, and `/api/swap-requests/eligible` (Req 36, not built) still answers 404 rather than being matched by the new routes.
+
+**Frontend:** `npm run build` passed, with only Vite's existing chunk-size warning. Browser-tested in headless Microsoft Edge driven by puppeteer-core (Claude in Chrome was not connected), **13 of 13 journey checks passed** on the final run, and the screenshots were inspected:
+- empty card with the next step; submitting through See other groups adds an Open row without a reload; reopening See other groups explains the open request and offers no submit;
+- Details shows the saved weekly schedule, Escape closes it and focus returns to Details;
+- Withdraw asks first with focus on Cancel; Escape cancels with nothing changed; confirming shows Withdrawn;
+- an out-of-date page (request completed through the API) shows "This swap request was already completed." and reloads to Completed;
+- the completing student sees "Swaps you completed" without the other student's name; an auto-closed request is explained; Expired offers no Withdraw;
+- a simulated 500 on `/swap-requests/mine` only (request interception) shows the card's error with Try again while the schedule stays usable, and retrying recovers;
+- no horizontal overflow at 1280x720 or 1920x1080; an advising student sees no card and makes no swap-request calls.
+
+**Defects found and fixed during testing:** after a withdrawal, keyboard focus fell to the top of the page because the Withdraw button disappears; it now moves to the card heading, re-checked by keyboard. The list's Withdraw was a solid red button; it is now secondary, like Disconnect on the calendar card, with the danger style on the confirmation's "Withdraw request" only.
+
+**Resolved from the Req 35/37 notes:** the See other groups dialog no longer relies on Req 35's 409 for a student with an open request.
+
+**Not claimed:** no screen reader or browser zoom test. Double-clicking Withdraw was not tested separately; the button is disabled while saving and the confirmation stands in front of it. The deadline displays as 02:00 because the seed stores midnight UTC and the page shows Cairo time; Member 4's dialog formats it the same way. Req 36's screen, where another student completes a request, does not exist yet, so completion in these checks came through the API.
+
+**Incident during testing:** drive C: ran out of space mid-run, and the local MongoDB service stopped itself (WiredTiger error 28). After the user freed space and restarted it, MongoDB recovered from its journal, and `validate` passed on every collection of `university_scheduling` and `swap38_test`. The browser checks above were all run after the restart.
+
 ## Google Calendar synchronization, Req 116 (2026-11-10)
 
 Member 10's independent slice. The API adds encrypted Google OAuth connections and idempotent processed-schedule synchronization under `/api/calendar`; the existing My schedule page adds the connection/sync card. No graduation-plan or exit-exam code owned by Member 8 was added.

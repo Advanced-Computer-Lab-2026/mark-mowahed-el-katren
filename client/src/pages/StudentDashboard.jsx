@@ -10,6 +10,7 @@ import { REQUEST_TYPE_LABELS, SCHEDULE_STATUS_LABELS, formatDateTime, formatTerm
 import "./StudentDashboard.css";
 import ExtraHoursActionNotice from "./extraHours/ExtraHoursActionNotice.jsx";
 import CalendarSyncCard from "./calendar/CalendarSyncCard.jsx";
+import SwapRequestsCard from "./swapRequests/SwapRequestsCard.jsx";
 
 const REQUEST_STATUS = {
     pending: { label: "Waiting for your advisor", badge: "badge-warning" },
@@ -80,6 +81,8 @@ export default function StudentDashboard() {
     const [swapFailure, setSwapFailure] = useState("");
     const [showSwapSelectionError, setShowSwapSelectionError] = useState(false);
     const [submittingSwap, setSubmittingSwap] = useState(false);
+    const [openSwapRequest, setOpenSwapRequest] = useState(null);
+    const [swapReloadKey, setSwapReloadKey] = useState(0);
 
     const [requestOpen, setRequestOpen] = useState(false);
     const [requestForm, setRequestForm] = useState(EMPTY_REQUEST);
@@ -157,7 +160,14 @@ export default function StudentDashboard() {
         setLoadingSwaps(true);
         setActionError("");
         try {
-            const { data: swaps } = await axiosClient.get("/schedules/me/swap-options");
+            // A student may have only one open request (Req 35), so the dialog checks first
+            // rather than offering a submit that can only be refused.
+            const [{ data: swaps }, { data: mine }] = await Promise.all([
+                axiosClient.get("/schedules/me/swap-options"),
+                axiosClient.get("/swap-requests/mine"),
+            ]);
+            const termId = swaps.academicTerm?._id ?? swaps.academicTerm;
+            setOpenSwapRequest(mine.requests.find((request) => request.status === "open" && request.academicTerm?._id === termId) ?? null);
             setSwapOptions(swaps.options);
             setSwapTerm(swaps.academicTerm);
             setSwapSelection([]);
@@ -191,6 +201,7 @@ export default function StudentDashboard() {
             });
             setSwapOptions(null);
             setNotice("Your swap request was submitted.");
+            setSwapReloadKey((key) => key + 1);
         } catch (error) {
             setSwapFailure(requestError(error, "We could not submit your swap request."));
         } finally {
@@ -302,6 +313,8 @@ export default function StudentDashboard() {
 
                     <CalendarSyncCard schedule={schedule} onNotice={setNotice} />
 
+                    {!isAdvising && <SwapRequestsCard hasSchedule={Boolean(schedule)} reloadKey={reloadKey + swapReloadKey} onNotice={setNotice} />}
+
                     {showRequests && (
                         <section className="card my-schedule-card" aria-labelledby="my-requests-heading">
                             <div className="my-schedule-card-head">
@@ -379,7 +392,7 @@ export default function StudentDashboard() {
 
             {swapOptions && (() => {
                 const deadlinePassed = swapTerm?.swapDeadline && new Date(swapTerm.swapDeadline).getTime() < Date.now();
-                const canSubmit = swapOptions.length > 0 && !deadlinePassed;
+                const canSubmit = swapOptions.length > 0 && !deadlinePassed && !openSwapRequest;
                 return (
                     <Dialog
                         open
@@ -397,6 +410,10 @@ export default function StudentDashboard() {
                         ) : deadlinePassed ? (
                             <Alert tone="warning">
                                 The swap deadline for {formatTerm(swapTerm)} was {formatDateTime(swapTerm.swapDeadline)}, so you can no longer submit a swap request.
+                            </Alert>
+                        ) : openSwapRequest ? (
+                            <Alert tone="info">
+                                You already have an open swap request for {formatTerm(swapTerm)}, asking to move into {openSwapRequest.desiredGroups.length === 1 ? "group" : "groups"} {openSwapRequest.desiredGroups.map((group) => group.groupNumber).join(", ")}. Withdraw it under Swap requests before submitting another.
                             </Alert>
                         ) : (
                             <form id="swap-request-form" className="my-schedule-form" noValidate onSubmit={submitSwap}>

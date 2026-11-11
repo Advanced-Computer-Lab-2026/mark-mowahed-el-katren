@@ -91,6 +91,14 @@ No address was removed. Old ones redirect.
 
 **After:** students see their week, courses and requests, or an explanation of who acts next. Requests are only offered when they can succeed. The advisor sees waiting requests first, with everything needed to decide. Rejecting asks first, approving does not, and decisions are final. Other groups now show their whole week.
 
+## Whole-schedule swap requests (Reqs 35, 37, 38, 39; 2026-11-11)
+
+**Journey:** a normal student opens **My schedule**, chooses **See other groups**, selects one or more groups and submits (Req 35). The new **Swap requests** card on the same page lists every request they sent, newest first, with the term, the groups asked for, the date and a status of Open, Completed, Withdrawn or Expired, plus one sentence saying what happened. **Details** shows the weekly schedule saved when the request was sent. An open request offers **Withdraw**, which asks first. Swaps the student completed for someone else are listed under "Swaps you completed", never naming the other student.
+
+**Boundaries:** while a request is open, See other groups explains that it must be withdrawn first instead of offering a submit that can only be refused. A request closed because the student completed someone else's swap says so, so it does not read as something they did. Expired and final requests offer no Withdraw. A Withdraw from an out-of-date page shows the server's reason and reloads the list. After withdrawing, keyboard focus moves to the card heading because the button is gone. Advising students do not see the card. No sidebar item was added, as agreed in the contract.
+
+**Not built yet:** Member 5's Req 36 screen, from which another student completes a request (Req 37).
+
 ## Google Calendar synchronization (Req 116, 2026-11-10)
 
 **Journey:** a normal or advising student opens **My schedule**. The Google Calendar card shows connection status in that existing destination. Connecting transfers the browser to Google's OAuth consent page; on return, the student sees a success message and remains on My schedule. A processed schedule can then be synchronized. The card names the separate GUC Schedule calendar, the last synchronized term and time. Repeating the action updates the same events rather than duplicating them.

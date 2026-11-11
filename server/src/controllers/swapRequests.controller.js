@@ -427,3 +427,84 @@ export async function completeSwapRequest(req, res, next) {
         return next(error);
     }
 }
+
+/* ------------------------------------------------------------------ */
+/* Req 38: view my swap requests                                       */
+/* ------------------------------------------------------------------ */
+
+// The term is loaded with each request so the status can report "expired" and the list can
+// name the term. Only display fields are selected.
+const TERM_POPULATE = { path: "academicTerm", select: "season academicYear swapDeadline" };
+
+/**
+ * The signed-in student's own requests, from every term, newest first, and the requests they
+ * completed for other students. Neither list names the other student: serializeSwapRequest
+ * never emits requester or completedBy.
+ */
+export async function getMySwapRequests(req, res, next) {
+    try {
+        const [submitted, completed] = await Promise.all([
+            SwapRequest.find({ requester: req.user._id })
+                .sort({ createdAt: -1 })
+                .populate(TERM_POPULATE),
+            SwapRequest.find({ completedBy: req.user._id, status: "completed" })
+                .sort({ completedAt: -1 })
+                .populate(TERM_POPULATE),
+        ]);
+
+        const serialize = (request) => serializeSwapRequest(request, request.academicTerm, { viewer: req.user });
+        return res.json({
+            requests: submitted.map(serialize),
+            completedByMe: completed.map(serialize),
+        });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Req 39: withdraw my own open swap request                           */
+/* ------------------------------------------------------------------ */
+
+export async function withdrawSwapRequest(req, res, next) {
+    try {
+        const { id } = req.params;
+        // Another student's request answers exactly like an unknown one, so no student can
+        // discover someone else's requests by probing.
+        if (!mongoose.isValidObjectId(id)) {
+            throw notFoundError("This swap request is no longer available.");
+        }
+        const request = await SwapRequest.findOne({ _id: id, requester: req.user._id }).populate(TERM_POPULATE);
+        if (!request) {
+            throw notFoundError("This swap request is no longer available.");
+        }
+
+        const conflict = swapRequestConflictMessage(effectiveSwapStatus(request, request.academicTerm));
+        if (conflict) {
+            throw conflictError(conflict);
+        }
+
+        // One conditional update, so a withdrawal racing a completion (Req 37) leaves exactly
+        // one winner. The loser re-reads the request and gets that request's own 409.
+        const now = new Date();
+        const withdrawn = await SwapRequest.findOneAndUpdate(
+            { _id: request._id, requester: req.user._id, status: "open" },
+            { $set: { status: "withdrawn", withdrawnAt: now, withdrawnReason: "student" } },
+            { new: true }
+        ).populate(TERM_POPULATE);
+        if (!withdrawn) {
+            const latest = await SwapRequest.findById(request._id).populate(TERM_POPULATE);
+            throw conflictError(
+                swapRequestConflictMessage(effectiveSwapStatus(latest, latest?.academicTerm))
+                ?? "This swap request can no longer be withdrawn. Reload the page to see its status."
+            );
+        }
+
+        return res.json({
+            message: "Your swap request was withdrawn.",
+            request: serializeSwapRequest(withdrawn, withdrawn.academicTerm, { viewer: req.user }),
+        });
+    } catch (error) {
+        return next(error);
+    }
+}
