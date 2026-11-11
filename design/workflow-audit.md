@@ -178,5 +178,13 @@ Implemented interfaces and integration owners are in [extra-hours-contract.md](.
 - Schedule starts with term selection for advisors/coordinators. Explicit academicTermId links open that term. No automatic latest-term data dump. FormField descriptions and token spacing prevent helper overlap.
 - Dashboard rows use pending-first sorting; counts and five visible rows have distinct meanings. No polling/manual refresh; failed loads have retry.
 - Shared controls preserve failed-form values, confirmation behavior and single-page headings. Financial reversals are short dialogs; request creation is a dedicated contextual page.
-- Light theme only: dark mode removed on user instruction. Center constrained page roots; retain full-width workspaces.
+- Light is the default; dark mode returned on 2026-11-12 as an opt-in sidebar switch (see the motion and sidebar section below). Center constrained page roots; retain full-width workspaces.
 - Real payment/installment confirmation and graduation evidence remain external; synthetic seed records do not close those dependencies.
+
+## Motion and sidebar (2026-11-12)
+
+- **Sidebar navigation:** the blue highlight slides from the previous page to the clicked one as soon as it is clicked, without waiting for the page to load. It doesn't move on first load, and it fades away on pages with no sidebar link (such as Profile), then reappears in place.
+- **Hiding and showing the sidebar (desktop):** the panel slides on a drawer curve while its links fade, and the header icon cross-fades between "hide" and "show". On narrow windows the drawer slides in over a backdrop that fades with it.
+- **Dark mode:** a "Dark mode" row above Log out; the whole row is the switch, and the choice is remembered per browser. Light stays the default. The sign-in page uses the shared colors too, so it appears dark after signing out in dark mode, apart from its own brand panel.
+- **Feedback:** buttons and sidebar rows press slightly; dialogs grow in and close instantly; success and error messages after an action slide in; opened dashboard cards and the draft editor's sessions panel settle in.
+- **Limits:** a browser walkthrough of every page in dark mode hasn't been recorded yet (see verification.md).

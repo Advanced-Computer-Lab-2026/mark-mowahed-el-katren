@@ -19,7 +19,22 @@
     overflow: hidden;
     background: var(--bg-surface);
     border-right: 1px solid var(--border-subtle);
-    transition: margin-left 180ms ease, visibility 180ms ease;
+    /* Drawer curve from motion.css. visibility switches at the end when hiding, at once when showing. */
+    transition: margin-left 220ms var(--ease-drawer), visibility 220ms var(--ease-drawer);
+}
+
+/* Desktop hide/show: the panel slides as a solid surface while its contents fade, quickly
+   on the way out and just after the panel starts arriving on the way in. Desktop only:
+   on narrow windows the drawer opens even when the desktop setting is "hidden". */
+@media (min-width: 861px) {
+    .sidebar > * {
+        transition: opacity 180ms var(--ease-out) 60ms;
+    }
+
+    .layout-root.sidebar-collapsed .sidebar > * {
+        opacity: 0;
+        transition: opacity 100ms ease-out;
+    }
 }
 
 /* Desktop collapse (toggled from the header button). */
@@ -121,6 +136,7 @@
 /* The nav takes the remaining height; on very short screens only the nav
    scrolls, so the account link and "Log out" stay in view. */
 .sidebar-nav {
+    position: relative;
     flex: 1;
     min-height: 0;
     display: flex;
@@ -171,6 +187,67 @@
     border-radius: 0 3px 3px 0;
     background: var(--accent);
 }
+
+/* The sliding highlight (Sidebar.jsx): one surface behind the links that moves to the active
+   page. Once it is placed it carries the background and bar, so the link keeps only its color. */
+.nav-item { z-index: 1; }
+
+.nav-indicator {
+    position: absolute;
+    top: 0;
+    right: var(--space-2);
+    left: var(--space-2);
+    border-radius: var(--radius-md);
+    background: var(--accent-soft);
+    opacity: 0;
+    pointer-events: none;
+}
+
+.nav-indicator::before {
+    content: "";
+    position: absolute;
+    top: 6px;
+    bottom: 6px;
+    left: 0;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--accent);
+}
+
+.nav-indicator.is-visible { opacity: 1; }
+
+/* ---------- Dark-mode row with an iOS-style switch (ThemeSwitch.jsx) ---------- */
+.theme-switch {
+    position: relative;
+    flex: 0 0 auto;
+    width: 36px;
+    height: 20px;
+    margin-left: auto;
+    border-radius: 999px;
+    background: var(--switch-track-off);
+}
+
+.theme-switch.is-on { background: var(--switch-track-on); }
+
+.theme-switch-knob {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    background: var(--switch-knob);
+    box-shadow: var(--switch-knob-shadow);
+}
+
+.theme-switch.is-on .theme-switch-knob { transform: translateX(16px); }
+
+/* Like iOS, the knob stretches toward its destination while pressed; the right edge stays put when on. */
+.theme-row:active .theme-switch-knob { width: 20px; }
+.theme-row:active .theme-switch.is-on .theme-switch-knob { transform: translateX(12px); }
+
+.nav-indicator.is-visible ~ .nav-item.active { background: transparent; }
+.nav-indicator.is-visible ~ .nav-item.active::before { display: none; }
 
 .sidebar-footer {
     display: grid;
@@ -291,11 +368,14 @@
         margin-left: 0;
         visibility: visible;
         transform: translateX(-102%);
-        transition: transform 180ms ease;
+        /* Drawer curve from motion.css: quick start, soft settle. */
+        transition: transform var(--motion-drawer) var(--ease-drawer);
     }
     .sidebar.sidebar-open { transform: translateX(0); box-shadow: 12px 0 36px var(--sidebar-shadow); }
     .sidebar-close { display: inline-flex; }
     .sidebar-overlay { display: block; position: fixed; inset: 0; z-index: 25; padding: 0; border: 0; background: var(--overlay); }
+    /* The backdrop fades in with the drawer instead of flashing on. Closing stays instant. */
+    .sidebar-overlay { animation: motion-fade-in var(--motion-drawer) var(--ease-out); }
 }
 
 @media (prefers-reduced-motion: reduce) {

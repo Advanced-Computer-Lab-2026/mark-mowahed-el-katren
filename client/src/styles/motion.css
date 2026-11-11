@@ -1,23 +1,47 @@
 /*
- * Site-wide motion: quick color and focus feedback only, with no movement or
- * entrance animation. Loaded after base.css (see index.css). Everything here is
- * switched off for users who prefer reduced motion by the rule at the end of base.css.
+ * Site-wide motion. Loaded after base.css (see index.css), so these rules win.
+ *
+ * Only purposeful motion, and only transform and opacity:
+ *  - press feedback on buttons;
+ *  - entrances for things that appear in response to an action: dialogs, the result
+ *    message of an action, opened dashboard cards and the draft editor's sessions panel.
+ * Anything people use dozens of times a day (navigation, tabs, table rows, search
+ * results, keyboard actions) stays instant. Hover stays color-only.
+ *
+ * Reduced motion (end of file): movement is removed, short fades stay.
  */
 
 :root {
-    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    /* Strong ease-out: starts fast, so the response feels immediate. */
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    /* For something moving across the screen. */
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    /* iOS-like drawer curve. */
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+    --motion-press: 160ms;
     --motion-fast: 140ms;
-    --motion-base: 220ms;
+    --motion-base: 200ms;
+    --motion-drawer: 260ms;
+
+    --press-scale: 0.97;
 }
 
-.btn,
-.nav-item,
-.sidebar-account,
-.sidebar-toggle,
-.sidebar-close,
-.header-icon-link {
-    transition: background var(--motion-fast) ease, border-color var(--motion-fast) ease, color var(--motion-fast) ease;
+@keyframes motion-fade-in {
+    from { opacity: 0; }
 }
+
+/* Appears just above its place and settles: ties new content to what opened it. */
+@keyframes motion-rise-in {
+    from { opacity: 0; transform: translateY(-4px); }
+}
+
+/* Dialogs grow slightly from the centre, never from nothing. */
+@keyframes motion-dialog-in {
+    from { opacity: 0; transform: scale(0.96); }
+}
+
+/* ---------- Color and focus feedback ---------- */
 
 .table tbody tr {
     transition: background var(--motion-fast) ease;
@@ -43,4 +67,191 @@ textarea {
 .catalog-search:focus-within {
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* ---------- Press feedback: the click registers before the request returns ---------- */
+
+.btn,
+.ui-icon-button {
+    transition:
+        background var(--motion-fast) ease,
+        border-color var(--motion-fast) ease,
+        color var(--motion-fast) ease,
+        transform var(--motion-press) var(--ease-out);
+}
+
+.btn:active:not(:disabled),
+.ui-icon-button:active:not(:disabled) {
+    transform: scale(var(--press-scale));
+}
+
+/* Navigation rows are wide, so they press a little less than buttons. Hover stays color-only. */
+.nav-item,
+.sidebar-account,
+.sidebar-toggle,
+.sidebar-close,
+.header-icon-link {
+    transition:
+        background var(--motion-fast) ease,
+        border-color var(--motion-fast) ease,
+        color var(--motion-fast) ease,
+        transform 120ms var(--ease-out);
+}
+
+.nav-item:active:not(:disabled),
+.sidebar-account:active {
+    transform: scale(0.98);
+}
+
+.sidebar-toggle:active,
+.sidebar-close:active,
+.header-icon-link:active {
+    transform: scale(var(--press-scale));
+}
+
+/* ---------- Sidebar: sliding highlight ---------- */
+/* Moves on click, before the next page has loaded, so it never feels behind. */
+
+.nav-indicator.is-sliding {
+    transition:
+        transform 220ms var(--ease-out),
+        height 220ms var(--ease-out),
+        opacity var(--motion-fast) ease;
+}
+
+/* ---------- Dark-mode switch ---------- */
+/* The knob slides on the drawer curve (quick start, soft settle, close to iOS); the track
+   color follows. The knob's stretch on press uses the same timing. */
+
+.theme-switch {
+    transition: background 200ms ease;
+}
+
+.theme-switch-knob {
+    transition:
+        transform 260ms var(--ease-drawer),
+        width 160ms var(--ease-out);
+}
+
+/* While the theme swaps, every other color changes at once instead of some elements fading.
+   The switch keeps its motion. */
+:root.theme-switching *:not(.theme-switch, .theme-switch-knob),
+:root.theme-switching *::before,
+:root.theme-switching *::after {
+    transition: none !important;
+}
+
+/* ---------- Sidebar hide/show icon ---------- */
+/* The two panel icons cross-fade; the blur hides the moment both are half visible. */
+
+.sidebar-toggle-icons {
+    display: grid;
+}
+
+.sidebar-toggle-icon {
+    grid-area: 1 / 1;
+    opacity: 0;
+    transform: scale(0.85);
+    filter: blur(2px);
+    transition:
+        opacity 150ms var(--ease-out),
+        transform 150ms var(--ease-out),
+        filter 150ms var(--ease-out);
+}
+
+.sidebar-toggle-icon.is-shown {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+}
+
+/* ---------- Dialogs and confirmations ---------- */
+/* Closing stays instant: the person has already decided. */
+
+.ui-dialog[open] {
+    animation: motion-dialog-in var(--motion-base) var(--ease-out);
+}
+
+.ui-dialog[open]::backdrop {
+    animation: motion-fade-in var(--motion-base) var(--ease-out);
+}
+
+/* ---------- The result of an action ---------- */
+/* Success and error messages answer something the person just did. Warnings and notes
+   are usually part of the page itself, so they appear without motion. */
+
+.ui-alert.alert-success,
+.ui-alert.alert-error {
+    animation: motion-rise-in var(--motion-base) var(--ease-out);
+}
+
+/* ---------- Opened panels ---------- */
+
+.advisor-work-chevron,
+.extra-hours-work-chevron {
+    transition: transform var(--motion-base) var(--ease-out);
+}
+
+.advisor-work-disclosure[open] > :not(summary),
+.extra-hours-disclosure[open] > :not(summary) {
+    animation: motion-rise-in var(--motion-base) var(--ease-out);
+}
+
+/* The draft editor's "Show sessions" panel, under the course that opened it. */
+.draft-sessions-row > td > * {
+    animation: motion-rise-in 180ms var(--ease-out);
+}
+
+/* ---------- Reduced motion: remove movement, keep short fades ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+    .btn,
+    .ui-icon-button {
+        transition: background var(--motion-fast) ease, border-color var(--motion-fast) ease, color var(--motion-fast) ease;
+    }
+
+    .btn:active:not(:disabled),
+    .ui-icon-button:active:not(:disabled),
+    .nav-item:active:not(:disabled),
+    .sidebar-account:active,
+    .sidebar-toggle:active,
+    .sidebar-close:active,
+    .header-icon-link:active {
+        transform: none;
+    }
+
+    /* The switch knob jumps; the track color still fades. */
+    .theme-switch-knob {
+        transition: none;
+    }
+
+    /* The highlight jumps to the new page instead of sliding. */
+    .nav-indicator.is-sliding {
+        transition: opacity var(--motion-fast) ease;
+    }
+
+    /* The hide/show icon swaps with a plain fade. */
+    .sidebar-toggle-icon,
+    .sidebar-toggle-icon.is-shown {
+        transform: none;
+        filter: none;
+    }
+
+    .ui-dialog[open],
+    .ui-alert.alert-success,
+    .ui-alert.alert-error,
+    .advisor-work-disclosure[open] > :not(summary),
+    .extra-hours-disclosure[open] > :not(summary),
+    .draft-sessions-row > td > * {
+        animation-name: motion-fade-in;
+    }
+
+    .advisor-work-chevron,
+    .extra-hours-work-chevron {
+        transition: none;
+    }
+
+    .btn-spinner {
+        animation: none;
+    }
 }

@@ -295,9 +295,5 @@ th { position: relative; }
     background: var(--bg-hover);
 }
 
-@media (prefers-reduced-motion: reduce) {
-    * {
-        transition: none !important;
-        animation: none !important;
-    }
-}
+/* Reduced motion is handled where the motion is defined: styles/motion.css removes movement
+   and keeps short fades, and Layout.css stops the sidebar drawer sliding. */

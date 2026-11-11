@@ -67,7 +67,6 @@ export default function Layout() {
         });
     }
 
-    const ToggleIcon = sidebarVisible ? PanelLeftClose : PanelLeftOpen;
     const toggleLabel = sidebarVisible ? "Hide navigation" : "Show navigation";
 
     return (
@@ -85,7 +84,11 @@ export default function Layout() {
                         title={toggleLabel}
                         onClick={toggleSidebar}
                     >
-                        <ToggleIcon size={18} />
+                        {/* Both icons stay rendered so they can cross-fade (motion.css). */}
+                        <span className="sidebar-toggle-icons" aria-hidden="true">
+                            <PanelLeftClose size={18} className={`sidebar-toggle-icon${sidebarVisible ? " is-shown" : ""}`} />
+                            <PanelLeftOpen size={18} className={`sidebar-toggle-icon${sidebarVisible ? "" : " is-shown"}`} />
+                        </span>
                     </button>
                     <NotificationBell />
                 </header>
