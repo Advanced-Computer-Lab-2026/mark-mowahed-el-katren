@@ -1,5 +1,10 @@
 import { Router } from "express";
-import { completeSwapRequest, submitSwapRequest } from "../controllers/swapRequests.controller.js";
+import {
+    completeSwapRequest,
+    getMySwapRequests,
+    submitSwapRequest,
+    withdrawSwapRequest,
+} from "../controllers/swapRequests.controller.js";
 import { authenticate, requireRole } from "../middleware/auth.js";
 
 /**
@@ -9,8 +14,8 @@ import { authenticate, requireRole } from "../middleware/auth.js";
  * here for every route. Authorization that depends on the record (a student reaching
  * only their own request) belongs in each controller, not in this file.
  *
- * Reqs 35 and 37 are mounted below. Reqs 38, 39 and 36 belong to other members; until their
- * routes are added, those paths return the standard 404 through notFound.
+ * Reqs 35, 37, 38 and 39 are mounted below. Req 36 belongs to Member 5; until its route is
+ * added, that path returns the standard 404 through notFound.
  *
  * Route plan and owners:
  *   POST /                Req 35  Member 4  Submit a request for one or more desired groups.
@@ -26,6 +31,9 @@ const router = Router();
 
 router.use(authenticate, requireRole("normal_student"));
 
+// Req 38: the signed-in student's own requests, and the ones they completed for others.
+router.get("/mine", getMySwapRequests);
+
 // --- fixed paths: add above the marker ---
 
 // Req 35: submit a request for one or more desired groups.
@@ -35,5 +43,8 @@ router.post("/", submitSwapRequest);
 
 // Req 37: complete an eligible open request, swapping both students atomically.
 router.post("/:id/complete", completeSwapRequest);
+
+// Req 39: withdraw the student's own open request.
+router.put("/:id/withdraw", withdrawSwapRequest);
 
 export default router;

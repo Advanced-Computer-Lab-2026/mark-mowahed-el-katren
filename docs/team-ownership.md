@@ -8,7 +8,7 @@ Validated against functional-requirements.csv: all 82 Sprint 2 requirements are 
 
 **Handover, 2026-11-06:** Member 1 took over the remaining work on Member 6's requirements (72, 83, 85, 87, 90, 96, 97, 100, 102), starting from Member 6's branch `Feature/Extra-requests-and-financial-management` merged into `feat/member-6-extra-hours`. The table below still shows the original allocation.
 
-**Swap requests, 2026-11-06:** Member 1's Reqs 38 and 39 wait on Member 4's Req 35. The shared model and route split are proposed in [swap-request-contract.md](swap-request-contract.md), not yet agreed.
+**Swap requests:** the shared model and route split in [swap-request-contract.md](swap-request-contract.md) were agreed with Member 4 on 2026-11-07. Member 4's Reqs 35 and 37 and Member 1's Reqs 38 and 39 (2026-11-11) are built against it; Member 5's Req 36 is not built yet.
 
 | Member | Main responsibility | Requirements | Count | Marks |
 |---|---|---|---|---|

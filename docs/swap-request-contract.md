@@ -4,8 +4,8 @@
 
 > **Update, 2026-11-07.** Member 4 accepts every proposal below unchanged, and the shared
 > foundation is built: see [Agreed decisions and what was built](#agreed-decisions-and-what-was-built-2026-11-07)
-> at the end. That section also records three points this proposal did not cover, which
-> Member 1 has not yet acknowledged.
+> at the end. That section also records three points this proposal did not cover; Member 1
+> acknowledged them on 2026-11-11 (see [Member 1's acknowledgment](#member-1s-acknowledgment-and-what-was-built-2026-11-11)).
 
 Member 4's Req 35 creates swap requests and Req 37 completes them. Member 1's Reqs 38 and 39 list a student's own requests and withdraw an open one. Member 5's Req 36 lists the requests a student can complete, and Reqs 117 and 122 notify and count them. All of these need one model. Member 4 owns it; Member 1 builds against it.
 
@@ -155,3 +155,29 @@ Member 1 should read these: the first one changes what Req 38 displays.
   marker, or Express will match `mine` as an id.
 - Returning another student's request as 404 rather than 403, as this proposal specifies,
   keeps other students' requests undiscoverable. The `requester` filter belongs in the query.
+
+
+---
+
+## Member 1's acknowledgment and what was built (2026-11-11)
+
+Member 1 accepts Member 4's three additional points without changes, and has built Reqs 38 and 39
+against the merged model. The contract is in [architecture.md](architecture.md).
+
+- **`completed_other_swap`:** Req 38 shows it as "Closed automatically when you completed another
+  student's swap", so it does not read as a withdrawal the student made.
+- **Req 30 staleness and wholesale exchange:** no effect on Reqs 38 or 39.
+
+**One addition to the agreed `GET /mine` shape.** Req 38's text says "submitted *or completed*"
+requests, so the response is `{ requests, completedByMe }`. `requests` is unchanged from the
+proposal. `completedByMe` lists the requests the student completed for someone else, through the
+same `serializeSwapRequest`, so neither student's identity is sent. There, `currentGroup` is the
+group the viewer moved into and `completedIntoGroup` the group they left.
+
+**One change in Member 4's dialog**, agreed with the user: "See other groups" now also loads
+`/mine`, and while the student has an open request in that term it explains that it must be
+withdrawn instead of offering a submit that Req 35 would refuse. A successful submit refreshes
+the new Swap requests card. Nothing else in the dialog changed.
+
+**For Member 4:** `/mine` queries `completedBy`, which has no index. That is fine at today's size;
+add `{ completedBy: 1, status: 1 }` to the model if the collection grows.
