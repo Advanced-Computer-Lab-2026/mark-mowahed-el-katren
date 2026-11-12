@@ -1,0 +1,42 @@
+/* Slot-change requests (reqs 43-45). Mirrors AcademicHistory.css / StaffStudentSchedulePage.css pattern. */
+
+.scr-page { display: grid; gap: var(--space-4); max-width: 1100px; }
+
+.scr-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
+.scr-heading > div { display: grid; gap: var(--space-2); }
+.scr-heading h1 { margin: 0; }
+.scr-heading p { color: var(--text-secondary); margin: 0; }
+.scr-eyebrow { color: var(--accent); font-size: var(--text-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+
+.scr-message { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); }
+.scr-error { color: var(--danger); background: var(--danger-soft); }
+
+/* ---------- Search (matches academic-history-search) ---------- */
+.scr-search { display: grid; gap: var(--space-2); }
+.scr-search > label { color: var(--text-secondary); font-size: var(--text-sm); }
+.scr-search > div { display: flex; gap: var(--space-2); }
+.scr-search input { flex: 1; min-width: 0; min-height: 40px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--bg-elevated); color: var(--text-primary); font: inherit; }
+
+/* ---------- Filters ---------- */
+.scr-filters { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.scr-field { display: grid; gap: var(--space-1); color: var(--text-secondary); font-size: var(--text-sm); }
+.scr-field select { min-height: 40px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--bg-elevated); color: var(--text-primary); font: inherit; }
+
+/* ---------- Results list (matches academic-history-list / staff-student-list) ---------- */
+.scr-list { overflow: hidden; }
+.scr-row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); color: var(--text-primary); border-bottom: 1px solid var(--border-subtle); cursor: pointer; }
+.scr-row:last-child { border-bottom: 0; }
+.scr-row:hover { background: var(--bg-hover); }
+.scr-avatar { display: grid; width: 36px; height: 36px; flex: 0 0 36px; place-items: center; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: var(--text-xs); font-weight: 600; }
+.scr-copy { display: grid; flex: 1; min-width: 0; gap: var(--space-1); }
+.scr-copy small { color: var(--text-secondary); overflow-wrap: anywhere; }
+.scr-meta { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.scr-date { white-space: nowrap; color: var(--text-secondary); font-size: var(--text-sm); }
+
+.scr-empty { display: flex; align-items: center; justify-content: center; gap: var(--space-2); padding: var(--space-5); color: var(--text-secondary); text-align: center; }
+
+@media (max-width: 700px) {
+    .scr-heading { flex-direction: column; align-items: stretch; }
+    .scr-row { flex-wrap: wrap; }
+    .scr-filters { flex-direction: column; }
+}

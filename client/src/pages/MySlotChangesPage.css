@@ -1,0 +1,30 @@
+.slot-changes-page { display: grid; gap: var(--space-5); max-width: 900px; }
+.slot-changes-heading > div { display: grid; gap: var(--space-2); }
+.slot-changes-heading p { color: var(--text-secondary); }
+.slot-changes-eyebrow { color: var(--accent); font-size: var(--text-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+
+.slot-changes-message { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); }
+.slot-changes-error { color: var(--danger); background: var(--danger-soft); }
+.slot-changes-success { color: var(--success); background: var(--success-soft); }
+
+.slot-changes-empty { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-6); color: var(--text-secondary); text-align: center; }
+
+.slot-changes-list { display: grid; gap: var(--space-4); }
+
+.slot-changes-card { overflow: hidden; }
+.slot-changes-card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); padding: var(--space-4); border-bottom: 1px solid var(--border-subtle); }
+.slot-changes-card-title { display: grid; gap: var(--space-2); }
+.slot-changes-card-title strong { font-size: var(--text-base); }
+.slot-changes-card-badges { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.slot-changes-term { color: var(--text-secondary); font-size: var(--text-sm); white-space: nowrap; }
+
+.slot-changes-card-body { padding: var(--space-4); }
+
+.slot-changes-facts { display: grid; gap: var(--space-3); }
+.slot-changes-facts > div { display: grid; grid-template-columns: 160px 1fr; gap: var(--space-3); align-items: baseline; }
+.slot-changes-facts dt { color: var(--text-secondary); font-size: var(--text-sm); font-weight: 500; }
+.slot-changes-facts dd { margin: 0; }
+
+.slot-changes-approved { color: var(--success); font-weight: 500; }
+
+.slot-changes-card-footer { display: flex; justify-content: space-between; align-items: center; padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border-subtle); background: var(--bg-surface); }
