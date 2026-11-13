@@ -7,6 +7,7 @@ import StudentSchedule from "../models/StudentSchedule.js";
 import { sendPasswordResetCode } from "../services/email.service.js";
 import OverrideRequest from "../models/OverrideRequest.js";
 import { getExtraHoursByStudent } from "../services/extraHoursWorkflowLookup.js";
+import { getSwapRequestsByStudent } from "../services/swapRequestWorkflowLookup.js";
 import { deriveWorkflowStatus } from "../utils/workflowStatus.js";
 
 // Computed once at startup. Used to burn the same bcrypt time when the email
@@ -283,8 +284,12 @@ export async function getMe(req, res, next) {
                 OverrideRequest.find({ student: user._id, status: "pending" }).select("updatedAt academicTerm"),
                 getExtraHoursByStudent([user._id]),
             ]) : [[], new Map()];
+            // Swaps are a normal-student feature (Reqs 35-39), so this mirrors the advising-only
+            // lookup above: the student's own profile reads the same status a coordinator sees.
+            const swaps = user.studentType === "normal" ? await getSwapRequestsByStudent([user._id]) : new Map();
             Object.assign(profile, deriveWorkflowStatus({ schedule, pendingOverrides, studentType: user.studentType,
-                extraHoursRequests: extraHours.get(String(user._id)) ?? [] }));
+                extraHoursRequests: extraHours.get(String(user._id)) ?? [],
+                swapRequests: swaps.get(String(user._id)) ?? [] }));
         }
 
         return res.json({ user: profile });

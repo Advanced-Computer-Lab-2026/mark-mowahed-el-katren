@@ -1,18 +1,22 @@
+import { effectiveSwapStatus, swapStatusLabel } from "./swapRequests.js";
+
 /**
  * Derives a student's workflow status and blocking step.
  * The status is calculated from stored schedule/request data and is never set
  * manually by an advisor (req 6, 50).
  *
- * Current data supports normal-student states Not Started and Schedule Assigned,
- * plus advising-student states Not Started, Draft, Ready for Student Review,
- * Change Request Pending and Processed.
- * Extra-hours states use only the displayed schedule's term. Processed schedules
+ * Current data supports normal-student states Not Started, Schedule Assigned and the four
+ * swap states, plus advising-student states Not Started, Draft, Ready for Student Review,
+ * Change Request Pending, Reopened and Processed.
+ * Extra-hours and swap states use only the displayed schedule's term. Processed schedules
  * never regress because a historical financial record remains deferred.
  *
  * @param {object} input
  * @param {{ status: string, scheduleType?: string, updatedAt: Date } | null} input.schedule  the student's latest StudentSchedule
  * @param {Array<{ updatedAt: Date }>} input.pendingOverrides          the student's pending OverrideRequests
  * @param {string} [input.studentType="advising"]                      normal or advising
+ * @param {Array} [input.extraHoursRequests=[]]                        the student's extra-hours requests
+ * @param {Array} [input.swapRequests=[]]                              the student's SwapRequests, academicTerm populated
  * @returns {{ workflowStatus: string, blockingStep: string }}
  */
 export function extraHoursForSchedule(schedule, requests = []) {
@@ -21,7 +25,18 @@ export function extraHoursForSchedule(schedule, requests = []) {
     return requests.filter((request) => String(request.academicTerm?._id ?? request.academicTerm) === String(termId));
 }
 
-export function deriveWorkflowStatus({ schedule, pendingOverrides = [], studentType = "advising", extraHoursRequests = [] }) {
+/**
+ * The swap requests belonging to the displayed schedule's term, newest first, so a request
+ * left over from an earlier term cannot describe the schedule on screen. Mirrors
+ * extraHoursForSchedule.
+ */
+export function swapsForSchedule(schedule, requests = []) {
+    const termId = schedule?.academicTerm?._id ?? schedule?.academicTerm;
+    if (!termId) return [];
+    return requests.filter((request) => String(request.academicTerm?._id ?? request.academicTerm) === String(termId));
+}
+
+export function deriveWorkflowStatus({ schedule, pendingOverrides = [], studentType = "advising", extraHoursRequests = [], swapRequests = [] }) {
     if (studentType === "normal") {
         if (!schedule) {
             return {
@@ -30,9 +45,27 @@ export function deriveWorkflowStatus({ schedule, pendingOverrides = [], studentT
             };
         }
 
-        // Whole-schedule swap requests are a later sprint feature and have no
-        // persisted model yet. A standard schedule therefore currently means
-        // the normal student has an assigned schedule.
+        // Whole-schedule swaps (Reqs 35-39). "Expired" is derived from the term's
+        // swapDeadline by effectiveSwapStatus, never stored, so there is one definition of
+        // it here and in the swap routes. An open request outranks history; otherwise the
+        // most recent final request describes what last happened to this schedule.
+        const swaps = swapsForSchedule(schedule, swapRequests);
+        const statuses = swaps.map((request) => effectiveSwapStatus(request, request.academicTerm));
+
+        if (statuses.includes("open")) {
+            return {
+                workflowStatus: swapStatusLabel("open"),
+                // Nobody on staff is blocked: a swap waits for another student to complete it.
+                blockingStep: "Waiting for another student to complete the swap",
+            };
+        }
+        if (statuses.length > 0) {
+            return {
+                workflowStatus: swapStatusLabel(statuses[0]),
+                blockingStep: "None",
+            };
+        }
+
         return {
             workflowStatus: "Schedule Assigned",
             blockingStep: "None",

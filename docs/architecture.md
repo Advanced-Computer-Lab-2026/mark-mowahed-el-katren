@@ -336,6 +336,55 @@ Same router and guard. `GET /mine` is registered above the `/:id` routes.
   `withdrawn`, `withdrawnAt` and `withdrawnReason: "student"`; if a completion wins the race,
   the request is re-read and its own 409 returned. No notification is sent.
 
+## Coordinator pending-work dashboard (Req 122; Member 4)
+
+Implemented 2026-11-13. Read-only: there is no stored "pending work" status for anything to
+overwrite, including by an advisor. Every field comes from `deriveWorkflowStatus`
+(`utils/workflowStatus.js`), the same function the student directory (Req 6) and a student's
+own profile use, so none of the three can disagree.
+
+- **`GET /api/pending-work`**, `requireRole("coordinator")` only, per the requirement text.
+  Query: `groupBy` = `studentType` (default) | `requestType` | `advisor`; 400 for anything
+  else. 200 `{ groupBy, generatedAt, totals: { students, awaitingAction, openSwaps,
+  completedSwaps }, groups: [{ key, label, count, awaitingAction, filter, students }] }`.
+  Only active students are included.
+- **`filter`** is the student-directory query that reproduces the group (`{studentType: ...}`
+  or `{advisor: ...}`), so the dashboard's "view all" link can't show different rows than it
+  counted. It is `null` for `requestType` groups: the directory (Req 6) has no staff-side
+  request-type filter, so that grouping has no reproducing link and the client shows the
+  expandable list only.
+- **"Awaiting staff action"** (`services/pendingWork.js`, `AWAITING_STAFF_ACTION`) is a fixed
+  set of `workflowStatus` values — `Not Started`, `Draft`, `Reopened`, `Change Request
+  Pending`, `Pending Approval` — not parsed from the prose `blockingStep`. A swap state is
+  never in this set: a swap waits on another *student*, never on staff, so swaps appear on
+  the dashboard (as the requirement requires) without ever counting as work to do.
+  `Ready to Process` (Member 8's Req 81, not yet derivable) is also left out for now.
+- **New service**, `services/swapRequestWorkflowLookup.js`, mirrors Member 6's
+  `getExtraHoursByStudent` exactly: one query for every requested student's `SwapRequest`s,
+  grouped into a `Map`.
+
+### The normal-student swap branch added to `deriveWorkflowStatus`
+
+The function gained one optional parameter, `swapRequests = []`; every existing caller that
+omits it is unaffected. Also added: `swapsForSchedule(schedule, requests)`, scoping requests
+to the displayed schedule's term, mirroring the existing `extraHoursForSchedule`.
+
+For a normal student with a schedule: an `open` request (via `effectiveSwapStatus`, so
+"expired" is still derived live, never stored) outranks everything and reports
+`Swap Request Open` with blocking step "Waiting for another student to complete the swap";
+otherwise the most recent final request reports `Swap Completed`/`Swap Withdrawn`/
+`Swap Expired`; otherwise `Schedule Assigned`, as before. This replaces the placeholder that
+unconditionally returned `Schedule Assigned` and silently made the four swap options in the
+Req 6 directory's `workflowStatus` filter always return zero rows — that filter now works.
+
+Three other call sites now pass `swapRequests` through: both `toStudentRow` sites in
+`students.controller.js` (the Req 6 directory and single-student view) and `getMe` in
+`auth.controller.js`, so a normal student's own profile reports the same status a coordinator
+sees. The advising path, and every existing caller of `deriveWorkflowStatus` that doesn't
+pass the new parameter, is unchanged — verified by re-running the full set of advising-state
+checks (`Draft`, `Ready for Student Review`, `Processed`, `Change Request Pending`) against
+this change.
+
 ## Google Calendar synchronization (Req 116; Member 10)
 
 Implemented on 2026-11-10 under `/api/calendar`. Normal and advising students may connect only their own account and synchronize only their own `processed` schedule. Staff roles are refused. The browser never receives a Google client secret or refresh token.
