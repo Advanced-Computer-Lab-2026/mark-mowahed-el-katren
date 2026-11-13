@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, LayoutGrid, UserCheck, UserRoundX, Users } from "lucide-react";
 import ExtraHoursDashboard from "./extraHours/ExtraHoursDashboard.jsx";
+import PendingWorkSection from "./coordinatorDashboard/PendingWorkSection.jsx";
 import axiosClient from "../api/axiosClient.js";
 import { ErrorState, LoadingState, PageHeader } from "../components/ui";
 import "./CoordinatorDashboard.css";
@@ -79,6 +80,7 @@ export default function CoordinatorDashboard() {
                                 </Link>
                             </li>
                         ))}
+                        <li><PendingWorkSection /></li>
                     </ul>
                 </section>
             )}

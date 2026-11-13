@@ -4,6 +4,54 @@
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Req 122: coordinator pending-work dashboard (2026-11-13)
+
+Member 4's implementation. `services/pendingWork.js`, `services/swapRequestWorkflowLookup.js`,
+`controllers/pendingWork.controller.js` and `routes/pendingWork.routes.js` are new. The swap
+branch in the shared `utils/workflowStatus.js` is new; `students.controller.js`,
+`auth.controller.js` and `app.js` were touched to pass swap data through or mount the route.
+
+**Backend: 32 of 32 automated HTTP tests passed**, run with `node test/req122-pending-work.test.mjs`
+(gitignored, not committed) against the real Express app and a throwaway database on an
+isolated one-member replica set started for the run and torn down afterward. The development
+database (local or Atlas) was never connected to by this suite.
+
+- **Guards:** 401 unauthenticated; 403 for administrator, advisor and normal student; 400 for
+  an invalid `groupBy`; defaults to `studentType` when omitted.
+- **The swap branch, every precedence case:** no schedule, no swaps, an open request, a
+  completed request, a withdrawn request, an open request outranking an older final one, and
+  a request in a different term being correctly ignored. Confirmed separately that moving a
+  term's `swapDeadline` into the past flips the reported status to `Swap Expired` while the
+  stored `SwapRequest.status` is still `open` — expiry is genuinely derived, not cached.
+- **The advising path is unchanged:** `Draft`, `Ready for Student Review`, `Processed`,
+  `Change Request Pending` and `Not Started` all verified unchanged after adding the swap
+  branch, since this is a shared file other members also call.
+- **A live bug is fixed and verified:** `GET /students?workflowStatus=Swap Request Open`
+  (and the other three swap labels, already present in the Req 6 filter's option list)
+  returned zero rows unconditionally before this change. Confirmed it now returns exactly
+  the right rows, and that a single student's own record and own profile (`GET /auth/me`)
+  report the same status.
+- **Grouping:** `studentType`, `requestType` and `advisor` all verified, including that
+  unassigned-advisor students sort first, that a `requestType` group's `filter` is `null`
+  (the directory has no request-type filter to link to), and that students awaiting staff
+  action sort before settled ones within every group.
+- **Totals and scope:** `totals.students`/`awaitingAction` match the returned rows exactly;
+  `openSwaps`/`completedSwaps` counted correctly; a deactivated student is excluded; no
+  student or advisor email appears anywhere in the response (only names and student IDs).
+
+**Frontend:** `npm run build` passed. Browser-verified by the user against a throwaway API
+and an isolated replica-set database (torn down afterward; the real `.env`-configured
+database was never touched), with a fixture built through the real offering/group/assignment/
+swap-submission endpoints plus one real advisor assignment and one real override request —
+not fabricated rows. I could not drive the click-through myself: no browser-automation tool
+was available in this session.
+
+**Not checked:** the 503 "transactions unavailable" path is not relevant here (Req 122 makes
+no writes). `Ready to Process` and `Reopened` remain in the `WORKFLOW_STATUSES` filter list
+but `Ready to Process` is still not derivable (Member 8's Req 81 not yet built), so that
+option in the directory filter still returns zero rows; this is unchanged by this slice and
+is not claimed as fixed.
+
 ## Motion, sliding sidebar highlight and dark mode (2026-11-12)
 
 - **Checked:** `npm run build` in `client/` passes. `motion.css` uses no `transition: all` and no `ease-in`, and its animations change only `transform` and `opacity` (the knob's press stretch changes `width` on a 16px element, and the existing desktop sidebar slide still changes `margin-left`). Every dialog, including confirmations, uses the shared `Dialog`, so all get the entrance.
