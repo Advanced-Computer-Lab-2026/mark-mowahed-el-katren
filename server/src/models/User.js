@@ -198,6 +198,16 @@ const studentSchema = new mongoose.Schema({
         required: true,
         enum: ["Probation", "Good Academic Standing"],
     },
+    // Req 118: how many end-of-semester standings in a row have been Probation, right up to
+    // the most recent one recorded. Reset to 0 the moment a semester's standing isn't
+    // Probation. The warning email fires once, exactly when this reaches 2, not on every
+    // later semester that stays on probation.
+    consecutiveProbationSemesters: {
+        type: Number,
+        required: true,
+        default: 0,
+        min: 0,
+    },
     isTransfer: {
         type: Boolean,
         default: false,

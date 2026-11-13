@@ -4,6 +4,66 @@
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Reqs 118, 119: probation warning email and advisor-assignment notification (2026-11-13)
+
+Member 4's implementation, on branch `feat/member-4-advising-notifications`.
+
+**Req 119** required no new code for its buildable half: `assignAdvisor`
+(`students.controller.js`) already sent the advisor a `student_assigned` notification before
+this slice. Confirmed by reading the existing code, not by a new test. Its other half (an
+advisor notified when an assigned student submits or withdraws a slot-change request) is
+blocked - slot-change requests (Members 7/8) don't exist anywhere in the codebase yet - and
+is recorded as blocked in `architecture.md`, not claimed as done.
+
+**Req 118**, new: `Student.consecutiveProbationSemesters` field, and
+`PUT /api/students/:id/semester-standing` (`controllers/students.controller.js`,
+`routes/students.routes.js`), coordinator/administrator only.
+
+**Backend: 16 of 16 automated HTTP tests passed**, run with
+`node test/req118-semester-standing.test.mjs` (gitignored, not committed) against the real
+Express app and a throwaway database on an isolated one-member replica set started for the
+run and torn down afterward (process killed, data directory deleted, port closed, the real
+MongoDB service confirmed still running on its own port throughout). The development database
+was not connected to by this suite.
+
+- **Guards:** 401 unauthenticated; 403 for the student's own Advisor (deliberately excluded -
+  see `architecture.md`); 404 for a nonexistent student; 409 for a normal student (not
+  advising); 400 for a gpa outside 0.7-5.0 and for a non-numeric gpa; 409 for a student already
+  at the semester-10 ceiling.
+- **The 3.70 probation boundary**, both sides: exactly 3.70 is Probation, 3.69 is Good
+  Academic Standing, matching the spec's "GPA 3.70 or above" exactly (also matches
+  `extra-hours-contract.md`'s FR59 note and `architecture.md`'s existing probation-threshold
+  documentation).
+- **The consecutive-probation counter and the warning's exact firing point:** a 1st Probation
+  semester advances the counter with no email; a 2nd consecutive one fires the warning exactly
+  once, with the created `Notification` containing both required phrases ("two consecutive"
+  and "termination"); a 3rd consecutive one keeps climbing without a second email; recovering
+  to Good Academic Standing resets the counter to 0; a fresh pair of Probation semesters after
+  that reset fires a second, separate warning. Confirmed via `Notification.find` counts at
+  each step, not just the HTTP response.
+- **GPA-change safety:** standing is derived by `Student`'s own save hook (never
+  `updateOne`/`bulkWrite`), the same rule already documented for every other GPA change in
+  this codebase.
+- **`GET /students/:id` surfaces `consecutiveProbationSemesters`**, confirmed by a dedicated
+  request after the counter reached 2 - this is the exact field the frontend overview page
+  reads.
+
+**Frontend:** `npm run build` passed. Browser-verified by the user against the real dev
+database (not a throwaway one - this is a one-time coordinator/administrator action meant to
+be used against real student records, so there was nothing to gain from a disposable
+database), using already-seeded data (Karim Samir, gpa 3.71, no custom fixture needed). The
+user recorded two consecutive Probation semesters through the UI and confirmed the warning
+email's preview link appeared. I could not drive the click-through myself: no
+browser-automation tool was available in this session. Mid-session, a stale
+`VITE_API_URL=http://localhost:5096/api` environment variable left over in the frontend dev
+server's shell (not from any `.env` file - there isn't one) caused `ERR_CONNECTION_REFUSED`;
+fixed by killing and restarting the dev server in a clean shell.
+
+**Not checked:** sending the same end-of-semester standing twice with an unchanged gpa (the
+counter and semester still advance each call - repeatable calls were not tested as a
+degenerate case). Real email delivery - as with every other `notifyUser` call in this
+codebase, only the Ethereal test-inbox path was exercised.
+
 ## Req 122: coordinator pending-work dashboard (2026-11-13)
 
 Member 4's implementation. `services/pendingWork.js`, `services/swapRequestWorkflowLookup.js`,

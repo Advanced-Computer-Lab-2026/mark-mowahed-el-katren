@@ -5,6 +5,7 @@ import { useAuth } from "../../auth/AuthContext.jsx";
 import { Alert, Button, FormField, useConfirm } from "../../components/ui";
 import AssignAdvisorDialog from "../advisors/AssignAdvisorDialog.jsx";
 import EmailResultAlert from "../advisors/EmailResultAlert.jsx";
+import RecordSemesterStandingDialog from "./RecordSemesterStandingDialog.jsx";
 import { REQUEST_TYPE_LABELS, SCHEDULE_STATUS_LABELS, formatDateTime, formatTerm, workflowBadgeClass } from "./studentsShared.js";
 
 function Fact({ label, children }) {
@@ -154,8 +155,11 @@ export default function StudentOverviewSection() {
     const role = user.permissionRole;
     const { schedule, schedulingPreferences: preferences, pendingRequests = [], advisorHistory = [] } = student;
     const isAdvising = student.studentType === "advising";
+    const canRecordStanding = (role === "coordinator" || role === "administrator") && isAdvising;
     const [assigningAdvisor, setAssigningAdvisor] = useState(false);
     const [advisorResult, setAdvisorResult] = useState(null);
+    const [recordingStanding, setRecordingStanding] = useState(false);
+    const [standingResult, setStandingResult] = useState(null);
 
     return (
         <div className="student-overview">
@@ -186,6 +190,7 @@ export default function StudentOverviewSection() {
 
             <section className="card student-card" aria-labelledby="student-info-heading">
                 <h2 id="student-info-heading">Student information</h2>
+                {standingResult && <EmailResultAlert result={standingResult} onDismiss={() => setStandingResult(null)} />}
                 <dl className="student-facts">
                     <Fact label="GUC email"><a href={`mailto:${student.email}`}>{student.email}</a></Fact>
                     <Fact label="Student ID">{student.studentId}</Fact>
@@ -194,9 +199,21 @@ export default function StudentOverviewSection() {
                     <Fact label="Current semester">{student.currentSemester}</Fact>
                     <Fact label="GPA">{student.gpa === null || student.gpa === undefined ? null : Number(student.gpa).toFixed(2)}</Fact>
                     <Fact label="Academic standing"><span className={student.academicStanding === "Probation" ? "badge badge-warning" : ""}>{student.academicStanding}</span></Fact>
+                    {isAdvising && <Fact label="Consecutive probation semesters">{student.consecutiveProbationSemesters}</Fact>}
                     <Fact label="Transfer student">{student.isTransfer ? "Yes" : "No"}</Fact>
                     {student.isTransfer && <Fact label="Transfer note">{student.transferNote || "No note recorded"}</Fact>}
                 </dl>
+                {canRecordStanding && (
+                    <div className="student-card-actions">
+                        {student.currentSemester >= 10 ? (
+                            <p className="muted">Already in semester 10, the last semester tracked - no further standing can be recorded.</p>
+                        ) : (
+                            <Button variant="outline" onClick={() => { setStandingResult(null); setRecordingStanding(true); }}>
+                                Record semester standing
+                            </Button>
+                        )}
+                    </div>
+                )}
             </section>
 
             {role === "coordinator" && student.studentType === "normal" && <GroupAssignmentCard student={student} reload={reload} />}
@@ -252,6 +269,18 @@ export default function StudentOverviewSection() {
                     onAssigned={(_, result) => {
                         setAssigningAdvisor(false);
                         setAdvisorResult(result);
+                        reload();
+                    }}
+                />
+            )}
+
+            {recordingStanding && (
+                <RecordSemesterStandingDialog
+                    student={student}
+                    onClose={() => setRecordingStanding(false)}
+                    onRecorded={(_, result) => {
+                        setRecordingStanding(false);
+                        setStandingResult(result);
                         reload();
                     }}
                 />
