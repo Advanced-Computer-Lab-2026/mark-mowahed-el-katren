@@ -385,6 +385,58 @@ pass the new parameter, is unchanged — verified by re-running the full set of 
 checks (`Draft`, `Ready for Student Review`, `Processed`, `Change Request Pending`) against
 this change.
 
+## Advising-student probation warning and advisor notifications (Reqs 118, 119; Member 4)
+
+Implemented 2026-11-13.
+
+### Req 119 - advisor notifications: half already existed, half is blocked
+
+The requirement is two notifications to an Advisor: (1) being assigned an advising student,
+(2) an assigned student submitting or withdrawing a slot-change request.
+
+(1) was already fully built before this slice, in `assignAdvisor`
+(`students.controller.js`) - the advisor gets a `student_assigned` notification via
+`notifyUser` every time a student is assigned or reassigned to them. Nothing was changed for
+this half; it's recorded here only so Req 119 isn't mistaken for untouched.
+
+(2) cannot be built yet. Slot-change requests (Member 7's Reqs 41-48, Member 8's Req 40) do
+not exist anywhere in this codebase - no model, no controller, no route. There is no event
+for this half to hook into. Revisit once Members 7/8 land that feature.
+
+### Req 118 - probation warning email
+
+The requirement needs to detect "two consecutive probation semesters," but nothing in the
+running app ever changed a Student's `gpa`, `academicStanding` or `currentSemester` before
+this slice - they were seed-only. A student's semester never ends at runtime, so there was no
+event to detect. This slice adds the smallest one that makes the requirement real.
+
+- **New field**, `Student.consecutiveProbationSemesters` (default 0): how many end-of-semester
+  standings in a row have been Probation, up to the most recent one recorded. Reset to 0 the
+  moment a recorded semester isn't Probation.
+- **`PUT /api/students/:id/semester-standing`**, `requireRole("coordinator", "administrator")`
+  - deliberately excluding Advisor. A GPA is an official academic record, not an advising
+  judgment; letting a student's own advisor also be the one who enters that student's official
+  GPA would let an advisor self-grade their own advising outcome. Body: `{ gpa }` (0.7-5, the
+  GUC scale). 409 if the student isn't `studentType: "advising"`, or if `currentSemester` is
+  already 10 (the schema's max - there's nowhere further to advance).
+- On a valid call: sets `gpa` (through `Student`'s own save hook, per the existing GPA-change
+  rule above - never `updateOne`/`bulkWrite`), advances `currentSemester` by 1, and updates
+  `consecutiveProbationSemesters`. If the standing this produces is Probation and the counter
+  has just reached **exactly 2** - not every later semester that stays on probation - a
+  `probation_warning` notification fires via `notifyUser`, with the exact wording the
+  requirement specifies (warns the student that staying on probation next semester may expose
+  them to termination).
+- Nothing about the resulting standing or whether the warning fires is chosen by the caller;
+  both are derived the same way `academicStanding` always has been.
+
+**Cross-member note:** `currentSemester` and `gpa`/`academicStanding` are read live (not
+cached) by Member 1's course eligibility (Req 70), Member 2's credit-hour allowance (Req 59),
+Member 3's group-assignment semester check, and Member 6's extra-hours eligibility (Req 83).
+None of their code changed - they already read these fields live from the database - but
+before this slice those fields could only ever hold their seeded values. Members 1, 2, 3 and 6
+were notified directly (outside this repo) that a legitimate runtime mutation path for these
+fields now exists.
+
 ## Google Calendar synchronization (Req 116; Member 10)
 
 Implemented on 2026-11-10 under `/api/calendar`. Normal and advising students may connect only their own account and synchronize only their own `processed` schedule. Staff roles are refused. The browser never receives a Google client secret or refresh token.

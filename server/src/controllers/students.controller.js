@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import OverrideRequest from "../models/OverrideRequest.js";
 import StudentSchedule from "../models/StudentSchedule.js";
 import { getStudentSchedulingPreferenceSummary } from "../services/schedulingPreferenceLookup.js";
-import { Advisor, Student } from "../models/User.js";
+import { Advisor, Student, deriveAcademicStanding } from "../models/User.js";
 import { deriveWorkflowStatus, extraHoursForSchedule, swapsForSchedule } from "../utils/workflowStatus.js";
 import { getExtraHoursByStudent } from "../services/extraHoursWorkflowLookup.js";
 import { getSwapRequestsByStudent } from "../services/swapRequestWorkflowLookup.js";
@@ -287,6 +287,7 @@ export async function getStudent(req, res, next) {
                 ...directoryRow,
                 faculty: student.faculty,
                 gpa: student.gpa,
+                consecutiveProbationSemesters: student.consecutiveProbationSemesters,
                 isTransfer: student.isTransfer,
                 transferNote: student.transferNote ?? null,
                 deactivatedAt: student.deactivatedAt ?? null,
@@ -333,6 +334,88 @@ function toAdvisingStudentSummary(student) {
         advisor: student.advisor,
         advisorHistory: student.advisorHistory,
     };
+}
+
+/**
+ * Req 118: records an advising student's GPA at the end of a semester, which is the only
+ * event in this app that can advance currentSemester or change academicStanding at runtime
+ * (both are otherwise seed-only). Coordinator or Administrator only: a GPA is an official
+ * academic record, not an advising judgment, so the student's own Advisor is deliberately
+ * excluded to avoid an advisor grading their own advisee's outcome.
+ *
+ * The derived academicStanding and the probation-warning email are never chosen by the
+ * caller: standing comes from Student's own save hook (see User.js), and the warning fires
+ * automatically, exactly once, the moment consecutiveProbationSemesters first reaches 2 -
+ * not on every later semester that stays on probation.
+ */
+export async function recordSemesterStanding(req, res, next) {
+    try {
+        const { id } = req.params;
+        const student = mongoose.isValidObjectId(id) ? await Student.findById(id) : null;
+        if (!student) {
+            throw httpError(404, "Student not found.");
+        }
+
+        if (student.studentType !== "advising") {
+            throw httpError(409, `${student.fullName} is not an advising student, so semester standing does not apply.`);
+        }
+
+        const gpa = Number(req.body?.gpa);
+        if (!Number.isFinite(gpa) || gpa < 0.7 || gpa > 5) {
+            throw httpError(400, "gpa must be a number from 0.7 to 5.");
+        }
+
+        if (student.currentSemester >= 10) {
+            throw httpError(409, `${student.fullName} is already in semester 10, the last semester tracked.`);
+        }
+
+        // Mirrors the rounding Student's own gpa setter applies, so the standing predicted
+        // here to decide the counter is the same standing the save hook is about to derive.
+        const roundedGpa = Math.round((gpa + Number.EPSILON) * 100) / 100;
+        const onProbation = deriveAcademicStanding(roundedGpa) === "Probation";
+
+        student.gpa = gpa;
+        student.currentSemester += 1;
+        student.consecutiveProbationSemesters = onProbation ? student.consecutiveProbationSemesters + 1 : 0;
+        await student.save();
+
+        let outcomeMessage = "";
+        let warningSent = null;
+        let warningPreviewUrl = null;
+        if (onProbation && student.consecutiveProbationSemesters === 2) {
+            const notice = await notifyUser(student, {
+                type: "probation_warning",
+                title: "Academic probation warning",
+                message:
+                    `You have remained on academic probation (GPA ${student.gpa.toFixed(2)}) for two consecutive ` +
+                    `semesters and are now entering semester ${student.currentSemester}. If you do not leave ` +
+                    "probation next semester, you may be exposed to termination from the university.",
+                sender: req.user,
+            });
+            outcomeMessage = notice.outcomeMessage;
+            warningSent = notice.emailSent;
+            warningPreviewUrl = notice.emailPreviewUrl;
+        }
+
+        return res.json({
+            message:
+                `Recorded ${student.fullName}'s semester standing: GPA ${student.gpa.toFixed(2)}, ` +
+                `now in semester ${student.currentSemester}, academic standing ${student.academicStanding}.` +
+                outcomeMessage,
+            warningSent,
+            warningPreviewUrl,
+            student: {
+                _id: student._id,
+                fullName: student.fullName,
+                gpa: student.gpa,
+                currentSemester: student.currentSemester,
+                academicStanding: student.academicStanding,
+                consecutiveProbationSemesters: student.consecutiveProbationSemesters,
+            },
+        });
+    } catch (error) {
+        return next(error);
+    }
 }
 
 export async function getMyAdvisor(req, res, next) {
