@@ -1,4 +1,4 @@
-import { BookOpen, Calendar, CalendarDays, ClipboardList, GraduationCap, Layers, LayoutDashboard, LayoutGrid, UserCheck, UserCog, Users, WalletCards } from "lucide-react";
+import { ArrowLeftRight, BookOpen, Calendar, CalendarDays, ClipboardList, GraduationCap, Layers, LayoutDashboard, LayoutGrid, UserCheck, UserCog, Users, WalletCards } from "lucide-react";
 
 export const APP_NAME = "GUC Scheduling";
 
@@ -22,10 +22,12 @@ const NAV_BY_ROLE = {
         { path: "/student/wallet", label: "Wallet", icon: WalletCards },
         { path: "/student/extra-hours", label: "Extra hours", icon: ClipboardList },
         { path: "/student/advisor", label: "My advisor", icon: UserCheck },
+        { path: "/student/slot-changes", label: "Slot changes", icon: ArrowLeftRight },
     ],
     advisor: [
         { path: "/advisor", label: "Dashboard", icon: LayoutDashboard, end: true },
         { path: "/advisor/students", label: "Students", icon: Users },
+        { path: "/staff/slot-changes", label: "Slot changes", icon: ArrowLeftRight },
     ],
     coordinator: [
         { path: "/coordinator", label: "Dashboard", icon: LayoutDashboard, end: true, match: ["/coordinator/extra-hours"] },
@@ -33,6 +35,7 @@ const NAV_BY_ROLE = {
         { path: "/staff/extra-hours-financials", label: "Extra-hours financials", icon: WalletCards },
         { path: "/coordinator/advisors", label: "Advisors", icon: UserCog, match: ["/coordinator/advisor-assignments"] },
         { path: "/coordinator/schedule-groups", label: "Schedule groups", icon: LayoutGrid },
+        { path: "/staff/slot-changes", label: "Slot changes", icon: ArrowLeftRight },
     ],
     administrator: [
         { path: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -46,6 +49,8 @@ const NAV_BY_ROLE = {
 
 // Most specific paths first: the first match names the browser tab.
 const PAGE_TITLES = [
+    ["/student/slot-changes", "My slot changes"],
+    ["/staff/slot-changes", "Slot-change requests"],
     ["/student/extra-hours", "Extra hours"],
     ["/advisor/extra-hours", "Extra-hours requests"],
     ["/coordinator/extra-hours", "Extra-hours requests"],

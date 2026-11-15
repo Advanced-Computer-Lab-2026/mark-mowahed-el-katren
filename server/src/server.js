@@ -6,12 +6,15 @@ import dns from "node:dns";
 dns.setServers(["8.8.8.8", "1.1.1.1"]);
 import app from "./app.js";
 import { connectDB } from "./config/db.js";
+import { reseedOverrides } from "./seed/seed-overrides.js";
 
 const PORT = process.env.PORT || 5000;
 
 async function start() {
     try {
         await connectDB();
+
+        await reseedOverrides();
 
         app.listen(PORT, () => {
             console.log(`[server] listening on http://localhost:${PORT}`);
