@@ -40,6 +40,8 @@
     font-size: var(--text-sm);
 }
 
+.student-card-actions + .student-action-help { margin: var(--space-2) 0 0; }
+
 .student-card-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
 
 .student-facts {

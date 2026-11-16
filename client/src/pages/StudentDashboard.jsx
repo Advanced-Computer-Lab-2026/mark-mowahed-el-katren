@@ -196,12 +196,12 @@ export default function StudentDashboard() {
         }
         setSubmittingSwap(true);
         try {
-            await axiosClient.post("/swap-requests", {
+            const { data } = await axiosClient.post("/swap-requests", {
                 desiredGroupIds: swapSelection,
                 academicTermId: swapTerm?._id ?? swapTerm,
             });
             setSwapOptions(null);
-            setNotice("Your swap request was submitted.");
+            setNotice(data.message + (data.notificationWarning ? " One or more notifications could not be delivered." : ""));
             setSwapReloadKey((key) => key + 1);
         } catch (error) {
             setSwapFailure(requestError(error, "We could not submit your swap request."));
@@ -320,7 +320,7 @@ export default function StudentDashboard() {
 
                     <CalendarSyncCard schedule={schedule} onNotice={setNotice} />
 
-                    {!isAdvising && <SwapRequestsCard hasSchedule={Boolean(schedule)} reloadKey={reloadKey + swapReloadKey} onNotice={setNotice} />}
+                    {!isAdvising && <SwapRequestsCard hasSchedule={Boolean(schedule)} reloadKey={reloadKey + swapReloadKey} onNotice={setNotice} onScheduleChange={retry} />}
 
                     {showRequests && (
                         <section className="card my-schedule-card" aria-labelledby="my-requests-heading">
@@ -412,6 +412,7 @@ export default function StudentDashboard() {
                             <Button variant="primary" type="submit" form="swap-request-form" loading={submittingSwap}>Request a swap</Button>
                         </>}
                     >
+                        {swapFailure && <Alert tone="error">{swapFailure}</Alert>}
                         {swapOptions.length === 0 ? (
                             <EmptyState title="No other groups" description="No other group this term has exactly the same courses as your schedule." />
                         ) : deadlinePassed ? (
@@ -424,7 +425,6 @@ export default function StudentDashboard() {
                             </Alert>
                         ) : (
                             <form id="swap-request-form" className="my-schedule-form" noValidate onSubmit={submitSwap}>
-                                {swapFailure && <Alert tone="error">{swapFailure}</Alert>}
                                 <p className="muted">Choose one or more groups you would like to move into. A coordinator or another student completes the swap once you submit it.</p>
                                 <div className="my-schedule-swaps">
                                     {swapOptions.map((option, index) => {

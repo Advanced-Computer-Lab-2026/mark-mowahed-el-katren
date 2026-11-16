@@ -10,6 +10,8 @@
         "start": "node src/server.js",
         "db:init": "node src/seed/init-replica-set.js",
         "seed": "node src/seed/seed.js",
+        "seed:req36": "node src/seed/seed-req36.js",
+        "seed:req84-95": "node src/seed/seed-req84-95.js",
         "seed:courses": "node src/seed/seed-courses.js",
         "seed:transcripts": "node src/seed/seed-transcripts.js",
         "seed:evaluation": "npm run seed && npm run seed:courses && npm run seed:transcripts"

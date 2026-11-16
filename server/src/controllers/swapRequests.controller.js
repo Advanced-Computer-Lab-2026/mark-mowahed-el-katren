@@ -209,8 +209,16 @@ export async function submitSwapRequest(req, res, next) {
             throw error;
         }
 
+        const requestedGroups = created.desiredGroups.map((group) => group.groupNumber).join(", ");
+        const notice = await notifyUser(req.user, {
+            type: "swap_open",
+            title: "Your schedule swap request is open",
+            message: `Your whole-schedule swap request for ${termLabel(term)} is open. You asked to move from group ${currentGroup.groupNumber} into ${requestedGroups}. A student in one of those groups can review your anonymous schedule and complete the swap. You can withdraw the request from Swap requests while it is open.`,
+        });
+
         return res.status(201).json({
             message: "Your swap request was submitted.",
+            notificationWarning: !notice.notificationCreated || !notice.emailSent,
             request: serializeSwapRequest(created, term, { viewer: req.user }),
         });
     } catch (error) {
@@ -406,21 +414,23 @@ export async function completeSwapRequest(req, res, next) {
 
         // Sent after the swap is committed, and worded so neither student learns who the other
         // is. notifyUser never throws, so a mail failure cannot undo a completed swap.
-        if (requester) {
-            await notifyUser(requester, {
+        const completionNotices = await Promise.all([
+            requester ? notifyUser(requester, {
                 type: "swap_completed",
                 title: "Your swap request was completed",
                 message: `Your whole-schedule swap request for ${termLabel(term)} was completed. You are now in group ${outcome.requesterMovedInto}. Open My schedule to see your new weekly schedule.`,
-            });
-        }
-        await notifyUser(req.user, {
-            type: "swap_completed",
-            title: "Your schedule swap is complete",
-            message: `You completed a whole-schedule swap request for ${termLabel(term)}. You are now in group ${outcome.completerMovedInto}. Open My schedule to see your new weekly schedule.`,
-        });
+            }) : Promise.resolve(null),
+            notifyUser(req.user, {
+                type: "swap_completed",
+                title: "Your schedule swap is complete",
+                message: `You completed a whole-schedule swap request for ${termLabel(term)}. You are now in group ${outcome.completerMovedInto}. Open My schedule to see your new weekly schedule.`,
+            }),
+        ]);
 
         return res.json({
             message: `The swap is complete. You are now in group ${outcome.completerMovedInto}.`,
+            notificationWarning: completionNotices.some((notice) => notice
+                && (!notice.notificationCreated || !notice.emailSent)),
             request: serializeSwapRequest(request, term, { viewer: req.user }),
         });
     } catch (error) {
@@ -435,6 +445,76 @@ export async function completeSwapRequest(req, res, next) {
 // The term is loaded with each request so the status can report "expired" and the list can
 // name the term. Only display fields are selected.
 const TERM_POPULATE = { path: "academicTerm", select: "season academicYear swapDeadline" };
+
+/**
+ * Open requests the signed-in normal student can complete (Req 36).
+ * The query narrows candidates by term and desired group; live schedule and group checks
+ * below mirror the guards in completeSwapRequest so stale requests are not advertised.
+ */
+export async function getEligibleSwapRequests(req, res, next) {
+    try {
+        const schedule = await loadOwnStandardSchedule(req.user, req.query.academicTermId);
+        const term = schedule.academicTerm;
+
+        const viewerGroupId = String(schedule.scheduleGroup);
+        const candidates = await SwapRequest.find({
+            requester: { $ne: req.user._id },
+            academicTerm: term._id,
+            status: "open",
+            "desiredGroups.scheduleGroup": schedule.scheduleGroup,
+        })
+            .sort({ createdAt: -1, _id: -1 })
+            .populate(TERM_POPULATE);
+
+        const actionableCandidates = candidates.filter((request) => effectiveSwapStatus(request, term) === "open");
+        if (actionableCandidates.length === 0) {
+            return res.json({ requests: [] });
+        }
+
+        const requesterIds = [...new Set(actionableCandidates.map((request) => String(request.requester)))];
+        const liveSchedules = await StudentSchedule.find({
+            student: { $in: requesterIds },
+            academicTerm: term._id,
+            scheduleType: "standard",
+            status: "processed",
+        }).populate(ENTRY_POPULATE);
+        const schedulesByStudent = new Map(liveSchedules.map((item) => [String(item.student), item]));
+
+        const groupIds = [...new Set([
+            viewerGroupId,
+            ...actionableCandidates.map((request) => String(request.currentGroup.scheduleGroup)),
+        ])];
+        const groups = await ScheduleGroup.find({ _id: { $in: groupIds } }).select("status");
+        const groupsById = new Map(groups.map((group) => [String(group._id), group]));
+        if (groupsById.get(viewerGroupId)?.status !== "published") {
+            return res.json({ requests: [] });
+        }
+
+        const viewerCourseCodes = courseCodeSet(schedule.entries);
+        const eligible = actionableCandidates.filter((request) => {
+            const requesterId = String(request.requester);
+            const requesterSchedule = schedulesByStudent.get(requesterId);
+            const requesterGroupId = String(request.currentGroup.scheduleGroup);
+            const liveRequesterScheduleId = String(requesterSchedule?._id ?? "");
+            const submittedScheduleId = String(request.requesterSchedule);
+
+            return requesterSchedule
+                && liveRequesterScheduleId === submittedScheduleId
+                && requesterSchedule.scheduleGroup
+                && String(requesterSchedule.scheduleGroup) === requesterGroupId
+                && groupsById.get(requesterGroupId)?.status === "published"
+                && sameCourseSet(courseCodeSet(requesterSchedule.entries), viewerCourseCodes)
+                && !requesterSchedule.entries.some((entry) => entry.extraHoursRequest)
+                && !schedule.entries.some((entry) => entry.extraHoursRequest);
+        });
+
+        return res.json({
+            requests: eligible.map((request) => serializeSwapRequest(request, request.academicTerm, { viewer: req.user })),
+        });
+    } catch (error) {
+        return next(error);
+    }
+}
 
 /**
  * The signed-in student's own requests, from every term, newest first, and the requests they

@@ -1,4 +1,4 @@
-import { BookOpen, Calendar, CalendarDays, ClipboardList, GraduationCap, Layers, LayoutDashboard, LayoutGrid, UserCheck, UserCog, Users, WalletCards } from "lucide-react";
+import { BookOpen, Calendar, CalendarDays, ClipboardList, GraduationCap, History, Layers, LayoutDashboard, LayoutGrid, UserCheck, UserCog, Users, WalletCards } from "lucide-react";
 
 export const APP_NAME = "GUC Scheduling";
 
@@ -30,6 +30,7 @@ const NAV_BY_ROLE = {
     coordinator: [
         { path: "/coordinator", label: "Dashboard", icon: LayoutDashboard, end: true, match: ["/coordinator/extra-hours"] },
         { path: "/staff/students", label: "Students", icon: Users },
+        { path: "/staff/schedule-activity", label: "Schedule activity", icon: History },
         { path: "/staff/extra-hours-financials", label: "Extra-hours financials", icon: WalletCards },
         { path: "/coordinator/advisors", label: "Advisors", icon: UserCog, match: ["/coordinator/advisor-assignments"] },
         { path: "/coordinator/schedule-groups", label: "Schedule groups", icon: LayoutGrid },
@@ -37,6 +38,7 @@ const NAV_BY_ROLE = {
     administrator: [
         { path: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
         { path: "/staff/students", label: "Students", icon: Users },
+        { path: "/staff/schedule-activity", label: "Schedule activity", icon: History },
         { path: "/staff/extra-hours-financials", label: "Extra-hours financials", icon: WalletCards },
         { path: "/admin/courses", label: "Course catalogue", icon: BookOpen },
         { path: "/admin/terms", label: "Academic terms", icon: CalendarDays },
@@ -50,6 +52,7 @@ const PAGE_TITLES = [
     ["/advisor/extra-hours", "Extra-hours requests"],
     ["/coordinator/extra-hours", "Extra-hours requests"],
     ["/staff/extra-hours-financials", "Extra-hours financials"],
+    ["/staff/schedule-activity", "Schedule activity"],
     ["/student/preferences", "Preferences"],
     ["/student/history", "Academic history"],
     ["/student/wallet", "Wallet"],

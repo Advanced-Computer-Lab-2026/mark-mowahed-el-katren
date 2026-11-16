@@ -95,8 +95,7 @@ export async function findVisibleExtraHoursRequest(viewer, id) {
     if (!request) throw extraHoursError(404, "Extra-hours request not found.");
     if (["coordinator", "administrator"].includes(viewer.permissionRole)) return request;
     if (viewer.permissionRole === "advisor" && viewer.inAdvisingSystem) return request;
-    if (viewer.permissionRole === "advising_student" && request.student.equals(viewer._id)
-        && request.coordinatorDecision.decision === "approved") return request;
+    if (viewer.permissionRole === "advising_student" && request.student.equals(viewer._id)) return request;
     throw extraHoursError(404, "Extra-hours request not found.");
 }
 
@@ -200,7 +199,9 @@ export async function notifyExtraHoursChange(request, actor, action) {
     try {
         const studentId = request.student?._id ?? request.student;
         const advisorId = request.advisor?._id ?? request.advisor;
-        const recipients = ["submitted", "withdrawn"].includes(action)
+        // Req 120: a newly submitted request needs Coordinator action. A withdrawal
+        // removes that work from the queue, so update the student/Advisor instead.
+        const recipients = action === "submitted"
             ? await User.find({ role: "coordinator", isActive: true })
             : await User.find({ _id: { $in: [studentId, advisorId] }, isActive: true });
         // Name the student, term and courses, never database IDs.
@@ -225,7 +226,8 @@ export async function notifyExtraHoursChange(request, actor, action) {
         const results = await Promise.allSettled(recipients.map((recipient) => notifyUser(recipient, {
             type: `extra_hours_${action}`, title, message, sender: actor,
         })));
-        return results.some((result) => result.status === "rejected" || !result.value?.emailSent);
+        return results.some((result) => result.status === "rejected"
+            || !result.value?.emailSent || !result.value?.notificationCreated);
     } catch (error) {
         console.error("[extra-hours notifications]", error.message);
         return true;

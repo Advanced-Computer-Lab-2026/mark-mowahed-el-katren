@@ -38,16 +38,22 @@ All routes below are under `/api/extra-hours` and require authentication. Inspec
 | POST /requests/preview | Advisor; studentId, academicTermId, requestedItems[{offeringId, requestedExtraHours}] |
 | POST /requests | Advisor; preview input + reason + quoteFingerprint |
 | GET /requests | Staff; student Mongo ID/term/status/pagination and human studentId search; sort=waiting, updated or created |
-| GET /requests/:id | Authorized staff, or owning student when approved |
+| GET /requests/:id | Authorized staff, or the owning advising student for any request status |
 | PUT /requests/:id/decision | Coordinator; action=approve/reject, responseNote, version |
 | POST /requests/:id/withdraw | Submitting advisor; version |
-| GET /requests/me | Advising student; own approved requests |
+| GET /requests/me | Advising student; all of their own requests, including pending and rejected |
 | POST /requests/:id/settlement-choice | Owning student; choice=pay_now/deferred_installment, version |
 | GET /financial-records/me | Student; own history |
 | GET /financial-records | Coordinator/admin; studentId, startDate, endDate, settlementOption, status, page, limit |
 | POST /financial-records/:id/reverse | Coordinator/admin; reason (1-500 characters), version |
 
 Dates filter original `recordedAt` using inclusive Africa/Cairo calendar days, including DST. Reversal must not move a record into a different original-date bucket. Search uses escaped literal student IDs. Waiting sort prioritizes pending records before newer history.
+
+## Member 5 request visibility (Reqs 84 and 95)
+
+The Coordinator's existing `GET /requests` queue and `GET /requests/:id` detail page satisfy Req 84: the record shows student, requesting Advisor, requested courses and hours, eligibility snapshot, itemized price, Coordinator decision, settlement status and submission date. The shared detail page renders the same decision and chronological history for authorized readers.
+
+Req 95's student history is `GET /requests/me` and `GET /requests/:id`. The list includes all requests owned by the signed-in advising student, and detail access checks ownership without requiring approval first. Advisors in the advising system and coordinators retain their existing authorized detail access. Payment failure has no producer in the current payment integration; the **Failed** state cannot be generated until that integration adds it.
 
 ## Shared data and integration responsibilities
 

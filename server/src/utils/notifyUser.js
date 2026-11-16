@@ -7,7 +7,7 @@ import Notification from "../models/Notification.js";
  * logged and reported in the result, never thrown, so it can't undo or fail
  * the caller's request.
  *
- * Resolves to { emailSent, emailPreviewUrl, outcomeMessage }, where
+ * Resolves to { emailSent, notificationCreated, emailPreviewUrl, outcomeMessage }, where
  * outcomeMessage is a sentence to append to the caller's success message.
  */
 function escapeHtml(text) {
@@ -72,12 +72,44 @@ function renderEmailHtml({ title, user, message, sender }) {
  * logged and reported in the result, never thrown, so it can't undo or fail
  * the caller's request.
  *
- * Resolves to { emailSent, emailPreviewUrl, outcomeMessage }, where
+ * Resolves to { emailSent, notificationCreated, emailPreviewUrl, outcomeMessage }, where
  * outcomeMessage is a sentence to append to the caller's success message.
  */
-export async function notifyUser(user, { type, title, message, sender }) {
+export async function notifyUser(user, { type, title, message, sender, dedupeKey, relatedResource, relatedResourceId }) {
     let previewUrl = null;
     let emailSent = false;
+    let notificationCreated = false;
+    let notificationId = null;
+
+    const notification = {
+        recipient: user._id,
+        type,
+        title,
+        message,
+        sender: sender?._id || null,
+        senderName: sender?.fullName || null,
+        senderEmail: sender?.email || null,
+        senderRole: sender?.role || (sender ? "coordinator" : null),
+        relatedResource,
+        relatedResourceId,
+        ...(dedupeKey && { dedupeKey }),
+    };
+
+    // Scheduled notifications claim their unique key before email delivery. A repeated scan
+    // sees the duplicate and skips both the in-app row and a second email.
+    if (dedupeKey) {
+        try {
+            const created = await Notification.create(notification);
+            notificationId = created._id;
+            notificationCreated = true;
+        } catch (error) {
+            if (error.code === 11000) {
+                return { emailSent: false, notificationCreated: false, duplicate: true,
+                    emailPreviewUrl: null, outcomeMessage: "" };
+            }
+            console.error(`[notifications] could not notify ${user.email}:`, error.message);
+        }
+    }
 
     const fromAddress = sender?.email
         ? `"${sender.fullName || "Coordinator"}" <${sender.email}>`
@@ -97,28 +129,32 @@ export async function notifyUser(user, { type, title, message, sender }) {
         console.error(`[mail] could not notify ${user.email}:`, error.message);
     }
 
-    try {
-        await Notification.create({
-            recipient: user._id,
-            type,
-            title,
-            message,
-            sender: sender?._id || null,
-            senderName: sender?.fullName || null,
-            senderEmail: sender?.email || null,
-            senderRole: sender?.role || (sender ? "coordinator" : null),
-            emailPreviewUrl: previewUrl,
-        });
-    } catch (error) {
-        console.error(`[notifications] could not notify ${user.email}:`, error.message);
+    if (!dedupeKey) {
+        try {
+            await Notification.create({ ...notification, emailPreviewUrl: previewUrl });
+            notificationCreated = true;
+        } catch (error) {
+            console.error(`[notifications] could not notify ${user.email}:`, error.message);
+        }
+    } else if (notificationId && previewUrl) {
+        try {
+            await Notification.updateOne({ _id: notificationId }, { $set: { emailPreviewUrl: previewUrl } });
+        } catch (error) {
+            console.error(`[notifications] could not update email preview for ${user.email}:`, error.message);
+        }
     }
 
     return {
         emailSent,
+        notificationCreated,
         emailPreviewUrl: previewUrl,
-        outcomeMessage: emailSent
+        outcomeMessage: emailSent && notificationCreated
             ? ` A notification email was sent to ${user.email}.`
-            : " The notification email could not be sent.",
+            : emailSent
+                ? " The email was sent, but the in-app notification could not be saved."
+                : notificationCreated
+                    ? " The in-app notification was saved, but the notification email could not be sent."
+                    : " The notification could not be delivered.",
     };
 }
 

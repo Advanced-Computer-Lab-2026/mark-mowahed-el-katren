@@ -83,6 +83,8 @@ To create development accounts and a clean test environment, run `npm run seed:e
 
 The seed clears the collections before inserting test data. All seeded accounts use the development-only password `Password123!`; do not use it outside local testing.
 
+Member 5's website test data and step-by-step scenarios are in the [Member 5 test guide](docs/member-5-test-guide.md). Run `npm run seed:req36` or `npm run seed:req84-95` from `server/` to create the corresponding additive website fixture.
+
 
 ## Project documentation
 

@@ -27,6 +27,7 @@ A concise record of friction found per role, what changed, and what is still ope
 | Notifications in the sidebar | Bell in the top bar with unread count | Same route |
 | My profile in the sidebar | Account link at the bottom of the sidebar | Same route |
 | `/student/courses`, `/student/overrides` (text only) | Redirect to `/student` | Overrides are requested from the schedule page |
+| Coordinator/Administrator: schedule processing history | Global **Schedule activity** page plus a **Schedule activity** section on each advising student's record | Read-only history API; entries are recorded by processing/reopening actions |
 
 No address was removed. Old ones redirect.
 
@@ -107,7 +108,13 @@ No address was removed. Old ones redirect.
 
 **Boundaries:** while a request is open, See other groups explains that it must be withdrawn first instead of offering a submit that can only be refused. A request closed because the student completed someone else's swap says so, so it does not read as something they did. Expired and final requests offer no Withdraw. A Withdraw from an out-of-date page shows the server's reason and reloads the list. After withdrawing, keyboard focus moves to the card heading because the button is gone. Advising students do not see the card. No sidebar item was added, as agreed in the contract.
 
-**Not built yet:** Member 5's Req 36 screen, from which another student completes a request (Req 37).
+**Eligible requests (Req 36, 2026-11-15; placement updated 2026-11-15):** incoming open
+requests that match the normal student's current processed schedule appear in **Swap requests**
+under **Requests you can complete**. Each row hides the other student's identity and shows
+their current group and requested groups; **View schedule** opens the complete saved schedule.
+**Complete this swap** asks for confirmation, then calls Req 37, which revalidates and
+atomically exchanges both schedules. **See other groups** remains the entry point for starting
+a request. Runtime browser verification remains pending.
 
 ## Google Calendar synchronization (Req 116, 2026-11-10)
 

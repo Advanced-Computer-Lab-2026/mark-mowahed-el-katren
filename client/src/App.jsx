@@ -43,6 +43,8 @@ import StudentExtraHoursSection from "./pages/students/StudentExtraHoursSection.
 import ExtraHoursRequestsPage from "./pages/extraHours/ExtraHoursRequestsPage.jsx";
 import StudentExtraHoursPage from "./pages/extraHours/StudentExtraHoursPage.jsx";
 import ExtraHoursFinancialsPage from "./pages/extraHours/ExtraHoursFinancialsPage.jsx";
+import ScheduleActivityPage from "./pages/scheduleActivity/ScheduleActivityPage.jsx";
+import StudentScheduleActivitySection from "./pages/students/StudentScheduleActivitySection.jsx";
 
 const studentSections = (
     <>
@@ -116,9 +118,11 @@ export default function App() {
                     </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={["coordinator", "administrator"]} />}>
+                        <Route path="/staff/schedule-activity" element={<ScheduleActivityPage />} />
                         <Route path="/staff/extra-hours-financials" element={<ExtraHoursFinancialsPage />} />
                         <Route path="/staff/students" element={<StudentListPage />} />
                         <Route path="/staff/students/:studentId" element={<StudentWorkspace />}>{studentSections}
+                            <Route path="activity" element={<StudentScheduleActivitySection />} />
                             <Route path="extra-hours" element={<StudentExtraHoursSection />} />
                             <Route path="extra-hours/:requestId" element={<StudentExtraHoursSection />} />
                         </Route>

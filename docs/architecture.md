@@ -245,8 +245,8 @@ Agreed and built on 2026-11-06, API and screens. Read-only: nothing is stored, s
 Shared foundation added 2026-11-07: `models/SwapRequest.js`, `utils/swapRequests.js` and
 `routes/swapRequests.routes.js`, mounted at `/api/swap-requests`. Reqs 35 and 37 (Member 4)
 and Reqs 38 and 39 (Member 1, 2026-11-11) are implemented in
-`controllers/swapRequests.controller.js`. Req 36 (Member 5) is not built, so its path still
-returns the standard 404. The full
+`controllers/swapRequests.controller.js`. Req 36 (Member 5) adds the eligible-request reader
+to the same router and serializer. The full
 decision record is in [swap-request-contract.md](swap-request-contract.md).
 
 - **One document per request.** `requester`, `academicTerm`, `requesterSchedule`, plus
@@ -309,11 +309,33 @@ Both are `authenticate` + `requireRole("normal_student")`, applied once in the r
 - **The eligibility rule is duplicated on purpose.** `getMySwapOptions` (Req 34) and
   `swapRequests.controller.js` each hold their own copy of "published, same term, every
   offering published, exactly equal course-code set", a decision taken so this slice did not
-  modify Req 34's merged handler. Member 5's Req 36 will be a third copy. **Changing the rule
-  means changing every copy.** Eligibility is course-set based with no major or semester
+  modify Req 34's merged handler. Member 5's Req 36 uses the same course-set rule. **Changing
+  the rule means changing every copy.** Eligibility is course-set based with no major or semester
   check, inherited from Req 34 and kept so Reqs 36 and 37 cannot disagree about who is
   eligible; a swap between two identical-course-set groups of different majors would
   therefore leave the group disagreeing with `Student.major`.
+
+### Req 36 - eligible open requests (Member 5; added 2026-11-15)
+
+- `GET /api/swap-requests/eligible?academicTermId=<id>` uses the existing router's
+  `authenticate` + `requireRole("normal_student")` guard. If the term is omitted, the
+  student's latest processed standard schedule is used; an invalid term ID is 400 and no
+  processed standard schedule is 404.
+- Response: `200 { requests }`, newest first. An expired term returns an empty list because
+  its open requests are no longer actionable.
+- Candidate requests must be open in the viewer's term and include the viewer's current
+  group in `desiredGroups`. The server checks the live requester schedule is still the
+  submitted, processed standard schedule, the requester's current group still matches its
+  snapshot and remains published, both groups remain published, both schedules have exactly
+  the same course-code set, and neither schedule contains extra-hours-owned entries. Stale
+  requests are omitted; the completion endpoint still revalidates everything atomically.
+- The response uses `serializeSwapRequest`, which never includes `requester` or
+  `completedBy`. It includes the requester's group snapshot, complete session snapshot and
+  desired group options without identity fields.
+- UI: incoming eligible requests appear in the existing **Swap requests** card on My Schedule,
+  separately from the **See other groups** dialog used to submit a request. The card lets the
+  student review the saved schedule and confirm completion through Req 37. No sidebar item or
+  parallel swap page is added.
 
 ### Endpoints (Reqs 38 and 39, added 2026-11-11)
 
@@ -475,7 +497,34 @@ Errors are `400` for an invalid body or term ID, `401` without authentication, `
 - Academic history combines transcripts, current schedules and the catalogue. Transcript PDF export and schedule export are separate features.
 - Wallet reads and transaction history do not establish completion of payment/refund workflows.
 - Auth password-reset mail uses `services/email.service.js`; advisor notifications also use the separate mailer path. Verify each transport rather than assuming all development mail is delivered externally.
+
+## Member 5 Req 117 - student event notifications (2026-11-15)
+
+`utils/notifyUser.js` writes one recipient-owned `Notification` and sends its email after the related state change. Its result distinguishes in-app creation from email delivery; notification failure never undoes the saved request or schedule.
+
+- An open whole-schedule swap sends `swap_open` to the requesting normal student. A completed swap sends `swap_completed` to both participating normal students, without identifying either student to the other.
+- Req 80 sends `advising_schedule_ready_for_review` to that schedule's advising student; Req 82 sends `advising_schedule_reopened` to the same student.
+- Extra-hours decisions, settlement choices, and available reversal actions use `notifyExtraHoursChange` for the request's student and Advisor. A newly submitted extra-hours request notifies active Coordinators (Req 120); withdrawing it notifies the student and Advisor because no Coordinator action remains. There is no current successful-payment or deferred-confirmation writer to trigger `paid`/`deferred` notices.
+- Slot-change decision, schedule-processing, graduation-plan and exit-exam workflows are not present in this checkout, so their Req 117 triggers cannot be wired here without implementing another member's requirements. Do not synthesize inbox rows in place of those workflow events.
 - Published offerings, capacity, prerequisites, and server authorization remain backend responsibilities even when the UI explains them.
+
+## Member 5 Req 120 - Coordinator action notifications (2026-11-15)
+
+An Advisor's newly submitted extra-hours request notifies every active Coordinator through `notifyExtraHoursChange`; the recipient-specific Notification rows and email are written after the request is saved. A withdrawal is no longer routed to Coordinators as actionable work; the request's student and Advisor receive the update instead. Delivery errors are reported while leaving the saved request intact.
+
+Graduation-plan submission, exit-exam requests, mandatory-course removal requests, and financial-reversal requests have no request-creation workflow in this checkout. The current financial reversal is a direct Coordinator/Administrator action. Their Req 120 triggers need the corresponding request workflows before notifications can be attached.
+
+## Member 6 Req 121 - advising deadline reminders (2026-11-16)
+
+`services/advisingDeadlineReminders.js` scans on server startup and hourly afterward. It considers active advising students with a schedule in `draft` or `ready_for_student_review`, and a term deadline within seven days. It sends one seven-day-window reminder and a separate reminder when the deadline is within 24 hours to the student's active Advisor in the advising system and every active Coordinator. Processed schedules and schedules for inactive/non-advising students are excluded.
+
+Notifications use a unique `dedupeKey` per schedule, recipient and reminder window, so repeated scans and server restarts do not duplicate the in-app row or email. The optional key is indexed sparsely so older notifications and ordinary event notifications keep their existing behavior. The shared seed command provides an open schedule with a deadline five days away for browser checks.
+
+## Req 123 - schedule activity readers (2026-11-16)
+
+`GET /api/schedule-activity?page=&limit=` lists all recorded advising schedule processing/reopening actions, newest first; `GET /api/schedule-activity/students/:studentId?page=&limit=` lists one advising student's history. Both require Coordinator or Administrator. Page defaults to 1, limit to 25 (maximum 100); invalid pagination is 400 and an invalid, missing or non-advising student is 404. Entries return student ID, term, action, schedule version, the staff name/GUC email/role snapshots, timestamp and reopening reason.
+
+The browser exposes the global paginated list at **Schedule activity** and a **Schedule activity** section in a selected advising student's staff record. The read endpoints do not add filters, search or export; those belong to Reqs 124-126. Reopening continues to append its entry in the existing transaction. The processing event writer belongs to Req 81 (Member 8), which is not present in this checkout, so the readers will show processing records once that workflow writes them.
 
 ## Specification assumptions
 
@@ -488,8 +537,9 @@ The current lifecycle, API fields and per-member handoff are in [extra-hours-con
 - Models: ExtraHoursRequest (immutable course/hour/price/eligibility snapshot, optimistic version, one unresolved request per student/term), ExtraHoursFinancialRecord (one settlement record per request with original confirmation date and reversal provenance), ExtraHoursInstallmentCharge (real installment-linked line ledger). StudentSchedule entries optionally carry extraHoursRequest ownership; templates remain unchanged.
 - Req 72 (changed 2026-11-06): a non-mandatory course is removed in the draft editor and saved through `PUT /api/advising-schedules/:scheduleId`, by any advisor in the advising system or a coordinator. Removing a mandatory course returns 409. The separate `DELETE /api/schedules/advising/...` route was removed so a draft has one write path. Drafts reserve no seats.
 - A draft's courses are `selectedCourses` plus any course in `entries` (`draftOfferingIds` in `utils/schedule.js`). Extra-hours eligibility, options and reversal count them that way, and reversal removes the request's courses from both. Every draft write increments `__v`, which extra-hours requests record to detect a changed draft.
-- /api/extra-hours: advisor GET /options, POST /requests/preview, POST /requests; scoped staff GET /requests and GET /requests/:id; coordinator PUT /requests/:id/decision; requesting advisor POST /requests/:id/withdraw; own advising-student GET /requests/me, POST /requests/:id/settlement-choice and GET /financial-records/me.
+- /api/extra-hours: advisor GET /options, POST /requests/preview, POST /requests; scoped staff GET /requests and GET /requests/:id; coordinator PUT /requests/:id/decision; requesting advisor POST /requests/:id/withdraw; own advising-student GET /requests/me (all statuses) and GET /requests/:id (any request status), POST /requests/:id/settlement-choice and GET /financial-records/me.
 - Access (changed 2026-11-06): any advisor in the advising system may preview, submit and read extra-hours requests for any active advising student (Req 83 names the Advisor without limiting it; Reqs 50, 53). Only the submitting advisor may withdraw (Req 96). Approval no longer depends on the student's current advisor. An advisor's list without a `student` filter still shows only their own students' requests.
+- Member 5 Reqs 84/95 use the existing coordinator request queue and shared detail page. Student request history includes pending, rejected and approved requests, and the student can open only their own request regardless of status; history includes the Coordinator decision and later settlement/reversal events. A failed-payment request state is not produced until the payment integration implements it.
 - A requested course follows the Req 70 rule in `services/courseEligibility.js`, or is a repeated course (latest attempt failed or unattended), priced at EGP 1,000 per hour (Req 83).
 - Coordinator/admin GET /financial-records supports Cairo-inclusive dates, status, settlementOption, literal human studentId search and pagination. POST /financial-records/:id/reverse requires reason and current version. Atomic paid refunds credit wallet once; unpaid deferred cancellation changes the linked charge without wallet credit. Both revoke request allowance and only owned draft additions, retain audit, and require a transaction-capable database.
 - Approval and settlement choice alone create no active hours or financial charges. Members 8/9 must atomically write genuine settlement records, installment lines and activation/ownership. Larger graduation exceptions require a real trusted academic assessment; default evidence remains unverified. Do not infer success from semester number.

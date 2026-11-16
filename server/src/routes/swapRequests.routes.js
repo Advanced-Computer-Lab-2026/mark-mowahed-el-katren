@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
     completeSwapRequest,
+    getEligibleSwapRequests,
     getMySwapRequests,
     submitSwapRequest,
     withdrawSwapRequest,
@@ -14,8 +15,7 @@ import { authenticate, requireRole } from "../middleware/auth.js";
  * here for every route. Authorization that depends on the record (a student reaching
  * only their own request) belongs in each controller, not in this file.
  *
- * Reqs 35, 37, 38 and 39 are mounted below. Req 36 belongs to Member 5; until its route is
- * added, that path returns the standard 404 through notFound.
+ * Reqs 35-39 are mounted below, including Req 36's eligible-request list.
  *
  * Route plan and owners:
  *   POST /                Req 35  Member 4  Submit a request for one or more desired groups.
@@ -33,6 +33,7 @@ router.use(authenticate, requireRole("normal_student"));
 
 // Req 38: the signed-in student's own requests, and the ones they completed for others.
 router.get("/mine", getMySwapRequests);
+router.get("/eligible", getEligibleSwapRequests);
 
 // --- fixed paths: add above the marker ---
 

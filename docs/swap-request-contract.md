@@ -181,3 +181,20 @@ the new Swap requests card. Nothing else in the dialog changed.
 
 **For Member 4:** `/mine` queries `completedBy`, which has no index. That is fine at today's size;
 add `{ completedBy: 1, status: 1 }` to the model if the collection grows.
+
+---
+
+## Member 5's Req 36 implementation (2026-11-15)
+
+`GET /api/swap-requests/eligible?academicTermId=<id>` is mounted before parameter routes on
+the shared router. It returns only open, not-expired requests for which the signed-in normal
+student's processed standard schedule still qualifies. Candidate eligibility is checked
+against live schedules and published groups; stale requests are omitted and Req 37 remains the
+final atomic check. The response reuses `serializeSwapRequest`, so it does not expose the
+requester or completer identity.
+
+The eligible requests are displayed in the existing **Swap requests** card on My Schedule,
+separate from the **See other groups** dialog used to submit a request. The student can review
+the requester's complete session snapshot and desired groups, then complete Req 37 after
+confirmation. No new sidebar destination or model was added. Runtime/API and browser
+verification remain pending.
