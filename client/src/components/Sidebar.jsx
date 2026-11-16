@@ -32,13 +32,11 @@ export default function Sidebar({ open, onClose }) {
             highlight.style.transform = `translateY(${active.offsetTop}px)`;
             highlight.style.height = `${active.offsetHeight}px`;
             setIndicator((current) => (current.visible ? current : { visible: true, sliding: false }));
-            // Turn sliding on after this position is painted, so arriving from "no active link" doesn't slide in.
             cancelAnimationFrame(frame);
             frame = requestAnimationFrame(() => setIndicator((current) => (current.sliding ? current : { visible: true, sliding: true })));
         }
 
         place();
-        // Keeps it aligned when the sidebar or window is resized.
         const observer = new ResizeObserver(place);
         observer.observe(nav);
         return () => {

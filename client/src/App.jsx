@@ -45,6 +45,9 @@ import StudentExtraHoursPage from "./pages/extraHours/StudentExtraHoursPage.jsx"
 import ExtraHoursFinancialsPage from "./pages/extraHours/ExtraHoursFinancialsPage.jsx";
 import ScheduleActivityPage from "./pages/scheduleActivity/ScheduleActivityPage.jsx";
 import StudentScheduleActivitySection from "./pages/students/StudentScheduleActivitySection.jsx";
+import MySlotChangesPage from "./pages/MySlotChangesPage.jsx";
+import SlotChangeRequestsPage from "./pages/SlotChangeRequestsPage.jsx";
+import SlotChangeDetailPage from "./pages/SlotChangeDetailPage.jsx";
 
 const studentSections = (
     <>
@@ -85,6 +88,7 @@ export default function App() {
                             <Route path="/student/extra-hours" element={<StudentExtraHoursPage />} />
                             <Route path="/student/extra-hours/history" element={<StudentExtraHoursPage history />} />
                             <Route path="/student/extra-hours/:requestId" element={<StudentExtraHoursPage />} />
+                            <Route path="/student/slot-changes" element={<MySlotChangesPage />} />
                         </Route>
                         <Route path="/student/courses" element={<Navigate to="/student" replace />} />
                         <Route path="/student/overrides" element={<Navigate to="/student" replace />} />
@@ -142,6 +146,11 @@ export default function App() {
                         <Route path="/admin/offerings/new" element={<OfferingEditorPage />} />
                         <Route path="/admin/offerings/:offeringId" element={<OfferingDetailPage />} />
                         <Route path="/admin/offerings/:offeringId/edit" element={<OfferingEditorPage />} />
+                    </Route>
+
+                    <Route element={<ProtectedRoute allowedRoles={["advisor", "coordinator"]} />}>
+                        <Route path="/staff/slot-changes" element={<SlotChangeRequestsPage />} />
+                        <Route path="/staff/slot-changes/:id" element={<SlotChangeDetailPage />} />
                     </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={["advisor", "coordinator", "administrator"]} />}>
