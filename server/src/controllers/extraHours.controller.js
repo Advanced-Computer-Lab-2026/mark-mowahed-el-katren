@@ -94,7 +94,7 @@ export const withdrawExtraHours = respond(async (req, res) => {
 
 export const listMyExtraHours = respond(async (req, res) => {
     const { page, limit } = readStudentPagination(req.query);
-    const filter = { student: req.user._id, "coordinatorDecision.decision": "approved" };
+    const filter = { student: req.user._id };
     if (req.query.status !== undefined) {
         if (typeof req.query.status !== "string" || !EXTRA_HOURS_STATUSES.includes(req.query.status)) {
             throw extraHoursError(400, "Unknown extra-hours request status.");

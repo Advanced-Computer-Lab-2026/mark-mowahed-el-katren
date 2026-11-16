@@ -50,23 +50,35 @@ function outcome(request) {
  * open one (Req 39), and the swaps they completed for other students. `reloadKey` changes
  * when the page submits a new request, so the list never lags behind it.
  */
-export default function SwapRequestsCard({ hasSchedule, reloadKey, onNotice }) {
+export default function SwapRequestsCard({ hasSchedule, reloadKey, onNotice, onScheduleChange }) {
     const confirm = useConfirm();
     const [state, setState] = useState({ status: "loading" });
     const [withdrawingId, setWithdrawingId] = useState("");
     const [actionError, setActionError] = useState("");
     const [details, setDetails] = useState(null);
+    const [confirmingId, setConfirmingId] = useState("");
+    const [completingId, setCompletingId] = useState("");
     const headingRef = useRef(null);
 
     const load = useCallback(async ({ loading = true } = {}) => {
         if (loading) setState({ status: "loading" });
         try {
-            const { data } = await axiosClient.get("/swap-requests/mine");
-            setState({ status: "ready", requests: data.requests, completedByMe: data.completedByMe });
+            const [mineResponse, eligibleResponse] = await Promise.all([
+                axiosClient.get("/swap-requests/mine"),
+                hasSchedule
+                    ? axiosClient.get("/swap-requests/eligible")
+                    : Promise.resolve({ data: { requests: [] } }),
+            ]);
+            setState({
+                status: "ready",
+                requests: mineResponse.data.requests,
+                completedByMe: mineResponse.data.completedByMe,
+                eligibleRequests: eligibleResponse.data.requests,
+            });
         } catch (error) {
             setState({ status: "error", message: requestError(error, "We could not load your swap requests.") });
         }
-    }, []);
+    }, [hasSchedule]);
 
     useEffect(() => {
         load();
@@ -97,6 +109,23 @@ export default function SwapRequestsCard({ hasSchedule, reloadKey, onNotice }) {
         }
     }
 
+    async function complete(request) {
+        setCompletingId(request._id);
+        setConfirmingId("");
+        setActionError("");
+        try {
+            const { data } = await axiosClient.post(`/swap-requests/${request._id}/complete`);
+            onNotice(data.message + (data.notificationWarning ? " One or more notifications could not be delivered." : ""));
+            onScheduleChange();
+            await load({ loading: false });
+        } catch (error) {
+            setActionError(requestError(error, "We could not complete this swap."));
+            await load({ loading: false });
+        } finally {
+            setCompletingId("");
+        }
+    }
+
     const heading = <h2 id="swap-requests-heading" ref={headingRef} tabIndex={-1}>Swap requests</h2>;
 
     if (state.status === "loading") {
@@ -117,7 +146,7 @@ export default function SwapRequestsCard({ hasSchedule, reloadKey, onNotice }) {
         );
     }
 
-    const { requests, completedByMe } = state;
+    const { requests, completedByMe, eligibleRequests } = state;
     if (!hasSchedule && requests.length === 0 && completedByMe.length === 0) return null;
 
     return (
@@ -125,11 +154,57 @@ export default function SwapRequestsCard({ hasSchedule, reloadKey, onNotice }) {
             {heading}
             {actionError && <Alert tone="error" onDismiss={() => setActionError("")}>{actionError}</Alert>}
 
+            {eligibleRequests.length > 0 && (
+                <>
+                    <h3>Requests you can complete</h3>
+                    <ul className="swap-requests-list">
+                        {eligibleRequests.map((request) => (
+                            <li key={request._id}>
+                                <div className="swap-requests-row">
+                                    <div>
+                                        <strong>Group {request.currentGroup.groupNumber} → group{request.desiredGroups.length === 1 ? "" : "s"} {groupList(request.desiredGroups)}</strong>
+                                        <small>{formatTerm(request.academicTerm)} · Open until {formatDateTime(request.swapDeadline)}</small>
+                                    </div>
+                                    <span className="badge badge-warning">Open</span>
+                                </div>
+                                <p>The requester is anonymous. Their full schedule is available to review before completing the swap.</p>
+                                <div className="swap-requests-actions">
+                                    <Button className="btn-sm" onClick={() => setDetails({ request, incoming: true })}>View schedule</Button>
+                                    {confirmingId === request._id ? (
+                                        <>
+                                            <span className="swap-requests-confirmation">Your complete schedule will exchange places with this student's.</span>
+                                            <Button className="btn-sm" onClick={() => setConfirmingId("")} disabled={Boolean(completingId)}>Cancel</Button>
+                                            <Button
+                                                className="btn-sm"
+                                                variant="primary"
+                                                loading={completingId === request._id}
+                                                disabled={Boolean(completingId)}
+                                                onClick={() => complete(request)}
+                                            >
+                                                Confirm swap
+                                            </Button>
+                                        </>
+                                    ) : (
+                                        <Button className="btn-sm" onClick={() => setConfirmingId(request._id)} disabled={Boolean(completingId)}>
+                                            Complete this swap
+                                        </Button>
+                                    )}
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                </>
+            )}
+
             {requests.length === 0 ? (
-                <EmptyState icon={ArrowLeftRight} title="No swap requests yet" description="Use See other groups to ask to move into another group with the same courses." />
+                eligibleRequests.length === 0
+                    ? <EmptyState icon={ArrowLeftRight} title="No swap requests yet" description="Use See other groups to ask to move into another group with the same courses." />
+                    : <p className="swap-requests-muted">You have not submitted a swap request yet.</p>
             ) : (
-                <ul className="swap-requests-list">
-                    {requests.map((request) => {
+                <>
+                    <h3>Your requests</h3>
+                    <ul className="swap-requests-list">
+                        {requests.map((request) => {
                         const status = STATUS[request.status] ?? { label: request.status, badge: "" };
                         return (
                             <li key={request._id}>
@@ -156,8 +231,9 @@ export default function SwapRequestsCard({ hasSchedule, reloadKey, onNotice }) {
                                 </div>
                             </li>
                         );
-                    })}
-                </ul>
+                        })}
+                    </ul>
+                </>
             )}
 
             {completedByMe.length > 0 && (
@@ -194,6 +270,11 @@ export default function SwapRequestsCard({ hasSchedule, reloadKey, onNotice }) {
                                 <div><dt>You left</dt><dd>Group {request.completedIntoGroup?.groupNumber ?? "unknown"}</dd></div>
                                 <div><dt>You joined</dt><dd>Group {request.currentGroup.groupNumber}</dd></div>
                                 <div><dt>Completed</dt><dd>{formatDateTime(request.completedAt)}</dd></div>
+                            </> : details.incoming ? <>
+                                <div><dt>Requester group</dt><dd>Group {request.currentGroup.groupNumber}</dd></div>
+                                <div><dt>Asked for</dt><dd>{request.desiredGroups.length === 1 ? "Group" : "Groups"} {groupList(request.desiredGroups)}</dd></div>
+                                <div><dt>Sent</dt><dd>{formatDateTime(request.createdAt)}</dd></div>
+                                <div><dt>Open until</dt><dd>{formatDateTime(request.swapDeadline)}</dd></div>
                             </> : <>
                                 <div><dt>Your group</dt><dd>Group {request.currentGroup.groupNumber}</dd></div>
                                 <div><dt>Asked for</dt><dd>{request.desiredGroups.length === 1 ? "Group" : "Groups"} {groupList(request.desiredGroups)}</dd></div>
@@ -205,7 +286,9 @@ export default function SwapRequestsCard({ hasSchedule, reloadKey, onNotice }) {
                         <h3 className="swap-requests-calendar-heading">
                             {details.completedByMe
                                 ? `Group ${request.currentGroup.groupNumber} schedule when the request was sent`
-                                : "Your schedule when you sent the request"}
+                                : details.incoming
+                                    ? "Requester's schedule when they sent the request"
+                                    : "Your schedule when you sent the request"}
                         </h3>
                         <GucCalendar sessions={request.currentSessions.map(toCalendarSession)} />
                     </Dialog>

@@ -239,8 +239,8 @@ export default function StudentScheduleSection() {
                             <Button disabled={Boolean(reopenBlocked)} onClick={() => setReopening(true)}>Reopen schedule</Button>
                         )}
                     </div>
-                    {canOfferReady && readyBlocked && <p className="student-card-note">{readyBlocked}</p>}
-                    {canOfferReopen && reopenBlocked && <p className="student-card-note">{reopenBlocked}</p>}
+                    {canOfferReady && readyBlocked && <p className="student-card-note student-action-help">{readyBlocked}</p>}
+                    {canOfferReopen && reopenBlocked && <p className="student-card-note student-action-help">{reopenBlocked}</p>}
                     {reopening && (
                         <ReopenScheduleDialog draft={draft} studentName={student.fullName} onClose={() => setReopening(false)} onReopened={scheduleReopened} />
                     )}

@@ -4,6 +4,83 @@
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Req 36 implementation (2026-11-15)
+
+Added `GET /api/swap-requests/eligible` for normal students and integrated eligible open
+requests into **Swap requests → Requests you can complete**. The reader uses the shared
+serializer, checks current processed schedules and published groups, and omits stale or expired
+requests. **View schedule** shows the saved complete schedule without requester identity, and
+the confirmation step calls the existing atomic completion route. **See other groups** remains
+the flow for submitting a request.
+
+**Not verified in this pass:** no API/Postman requests, automated tests, client build or
+browser checks were run. In particular, identity isolation, role rejection, live schedule
+eligibility, stale requests, deadline behavior, completion conflicts and the 1280/1920 browser
+layout still need verification.
+
+## Reqs 84 and 95 implementation (2026-11-15)
+
+Req 84's Coordinator queue and request detail were already present; added a dedicated additive
+website fixture for reviewing the student, Advisor, eligibility snapshot, itemized cost,
+Coordinator decision, settlement state and submitted date. For Req 95, expanded the advising
+student's request list and detail access to include all of that student's requests, including
+pending and rejected, and relabeled the section **My requests**. Request detail already renders
+the Coordinator decision and chronological status history.
+
+**Not verified in this pass:** no client build, automated tests, API requests or browser checks
+were run. The payment integration has no failed-payment flow, so the explicit **Failed** state
+cannot yet be produced; see [extra-hours-contract.md](extra-hours-contract.md).
+
+## Req 117 implementation (2026-11-15)
+
+Added an in-app/email notification when a normal student opens a whole-schedule swap request;
+the existing post-transaction completion notices still notify both participating students.
+`notifyUser` now reports whether the in-app record was created as well as whether email was
+sent, and extra-hours callers report either delivery failure. Existing schedule-review,
+reopening, extra-hours decision and reversal events remain recipient-specific.
+
+**Not verified in this pass:** no build, automated tests, seed execution or browser checks.
+Open/completed swap and extra-hours approval flows have fixtures and website steps in the
+[Member 5 guide](member-5-test-guide.md). Payment/deferred-confirmation success, slot-change
+decisions, schedule processing, graduation-plan decisions and exit-exam decisions have no
+event-producing workflow in this checkout and remain integration gaps, not tested behavior.
+
+## Req 120 implementation (2026-11-15)
+
+Connected Coordinator notifications to the existing extra-hours submission event: active
+Coordinators receive an in-app notification and email after an Advisor successfully creates a
+request. A withdrawal is routed to the student and Advisor because it no longer requires
+Coordinator action. The website scenario is documented in [the Member 5 guide](member-5-test-guide.md).
+
+**Not verified in this pass:** no build, automated tests, seed execution or browser checks.
+Graduation-plan submissions, exit-exam requests, mandatory-course removal requests and
+financial-reversal requests do not have creation workflows here, so those Req 120 notification
+triggers remain unavailable. Financial reversal currently executes directly as a staff action.
+
+## Req 121 implementation (2026-11-16)
+
+Added a startup and hourly scanner for active advising students whose schedules remain in Draft
+or Ready for Student Review and whose advising deadline is within seven days. It notifies the
+assigned active Advisor in the advising system and active Coordinators, with a separate
+within-24-hours reminder. A sparse unique notification key prevents duplicate in-app reminders
+and emails across scans and restarts. The existing Req 84/95 seed now also creates an open
+Req 121 test schedule with a deadline five days ahead.
+
+**Not verified in this pass:** no seed execution, server run, build, automated test or browser
+check. The website test steps are in [the Member 5 guide](member-5-test-guide.md).
+
+## Req 123 implementation (2026-11-16)
+
+Added Coordinator/Administrator-only paginated readers for global and per-advising-student
+schedule activity. Added the global **Schedule activity** page and the matching section in a
+selected advising student's record. The existing reopening workflow already writes immutable
+history inside its transaction; a dedicated fixture now supplies a processed schedule for a
+real website reopening check.
+
+**Not verified in this pass:** no seed execution, server/API run, build, automated test or
+browser check. Req 81's processing workflow is absent, so processed-action rows cannot yet be
+created through the website. Reqs 124-126 (filters, search and export) remain separate work.
+
 ## Reqs 118, 119: probation warning email and advisor-assignment notification (2026-11-13)
 
 Member 4's implementation, on branch `feat/member-4-advising-notifications`.
