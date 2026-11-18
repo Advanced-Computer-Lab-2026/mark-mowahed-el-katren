@@ -221,7 +221,7 @@ Model `models/ScheduleActivity.js`, created 2026-11-11 for Req 82 and agreed as 
 | `occurredAt` | Indexed with `student` and `action` |
 
 - **Versions:** `StudentSchedule.processedVersion` (default 0) counts processings. **Member 8's Req 81** should increment it when processing and write a `processed` entry with the new value, in the same transaction. Req 82 records the version it reopens; a schedule processed before versions were counted is recorded as version 1.
-- **Readers:** Member 5's Req 123 lists entries per student and globally; Member 4's Reqs 124–126 filter by `action` and `occurredAt`, search by `studentId`, `actorName` and `actorEmail`, and export. Every field Req 123 lists is stored on the entry, so no joins are needed for display.
+- **Readers:** Member 5's Req 123 lists entries per student and globally; Member 4's Reqs 124–126 filter by `action` and `occurredAt`, search by `studentId`, `actorName` and `actorEmail`, and export. Both are built (2026-11-16 and 2026-11-17); the contracts are below, under their own sections. Every field Req 123 lists is stored on the entry, so no joins are needed for display.
 
 ## Advising draft validation (Req 79; Member 1)
 
@@ -381,6 +381,14 @@ own profile use, so none of the three can disagree.
   never in this set: a swap waits on another *student*, never on staff, so swaps appear on
   the dashboard (as the requirement requires) without ever counting as work to do.
   `Ready to Process` (Member 8's Req 81, not yet derivable) is also left out for now.
+- **Side effect from Member 7's Req 41-48 (PR #48, 2026-11-16):** slot-change requests reuse
+  `OverrideRequest` with `status: "pending"` rather than a new model, so a pending slot-change
+  now also counts as `Change Request Pending` here and in the Req 6 directory (both already
+  treat any pending `OverrideRequest` this way). This was already true the moment PR #48
+  merged, not introduced by this dashboard; recorded here because Req 119's advisor
+  notifications (below) are the first code in this slice to depend on it. No code change
+  needed - the existing filters are correct for this reuse - but `blockingStep`'s "override
+  request" wording now covers two different request kinds.
 - **New service**, `services/swapRequestWorkflowLookup.js`, mirrors Member 6's
   `getExtraHoursByStudent` exactly: one query for every requested student's `SwapRequest`s,
   grouped into a `Map`.
@@ -409,9 +417,10 @@ this change.
 
 ## Advising-student probation warning and advisor notifications (Reqs 118, 119; Member 4)
 
-Implemented 2026-11-13.
+Implemented 2026-11-13 (Req 118, and Req 119's first half). Req 119's remaining half followed
+on 2026-11-17, once Member 7's slot-change requests (Reqs 41-48, PR #48) had landed.
 
-### Req 119 - advisor notifications: half already existed, half is blocked
+### Req 119 - advisor notifications: both halves now built
 
 The requirement is two notifications to an Advisor: (1) being assigned an advising student,
 (2) an assigned student submitting or withdrawing a slot-change request.
@@ -421,9 +430,29 @@ The requirement is two notifications to an Advisor: (1) being assigned an advisi
 `notifyUser` every time a student is assigned or reassigned to them. Nothing was changed for
 this half; it's recorded here only so Req 119 isn't mistaken for untouched.
 
-(2) cannot be built yet. Slot-change requests (Member 7's Reqs 41-48, Member 8's Req 40) do
-not exist anywhere in this codebase - no model, no controller, no route. There is no event
-for this half to hook into. Revisit once Members 7/8 land that feature.
+(2) is now built. It required no new model: Member 7's slot-change requests reuse the
+existing `OverrideRequest` model, which already stores `advisor` (the submitting student's
+`Student.advisor`) at creation time - `overrides.controller.js` is Member 7's file; only these
+two functions were touched, with Member 7's agreement.
+
+- **`POST /api/overrides`** (`submitOverrideRequest`) now calls `notifyUser` on the assigned
+  advisor with `type: "slot_change_submitted"` right after the request is created, naming the
+  student, the course and the stated reason. This replaces a `console.log` placeholder that
+  never actually notified anyone.
+- **`PATCH /api/overrides/:id/withdraw`** (`withdrawOverrideRequest`) now calls `notifyUser` on
+  the assigned advisor with `type: "slot_change_withdrawn"` right after the status flips to
+  `withdrawn`. Previously this path notified no one.
+- Both new types sit alongside the file's existing `slot_change_approved`/`slot_change_rejected`
+  naming and follow the same fire-after-save, never-throw contract `notifyUser` already
+  guarantees - a failed email/notification can't fail the student's submit/withdraw request.
+  Both are skipped if the student has no assigned advisor, same guard the placeholder used.
+- Member 8's Req 40 (creating a slot-change request against a specific `offering`/
+  `currentSlot`) still hasn't landed - `submitOverrideRequest` today only accepts `courseId`,
+  `academicTermId`, `type` and `reason`. The new notification doesn't depend on Req 40; it
+  fires off the request as currently shaped and will keep working once Req 40 adds the slot
+  fields.
+- See the Req 122 section above for the `Change Request Pending` overlap this reuse already
+  created.
 
 ### Req 118 - probation warning email
 
@@ -524,7 +553,41 @@ Notifications use a unique `dedupeKey` per schedule, recipient and reminder wind
 
 `GET /api/schedule-activity?page=&limit=` lists all recorded advising schedule processing/reopening actions, newest first; `GET /api/schedule-activity/students/:studentId?page=&limit=` lists one advising student's history. Both require Coordinator or Administrator. Page defaults to 1, limit to 25 (maximum 100); invalid pagination is 400 and an invalid, missing or non-advising student is 404. Entries return student ID, term, action, schedule version, the staff name/GUC email/role snapshots, timestamp and reopening reason.
 
-The browser exposes the global paginated list at **Schedule activity** and a **Schedule activity** section in a selected advising student's staff record. The read endpoints do not add filters, search or export; those belong to Reqs 124-126. Reopening continues to append its entry in the existing transaction. The processing event writer belongs to Req 81 (Member 8), which is not present in this checkout, so the readers will show processing records once that workflow writes them.
+The browser exposes the global paginated list at **Schedule activity** and a **Schedule activity** section in a selected advising student's staff record. The read endpoints do not add filters, search or export; those belong to Reqs 124-126, built on top of them below. Reopening continues to append its entry in the existing transaction. The processing event writer belongs to Req 81 (Member 8), which is not present in this checkout, so the readers will show processing records once that workflow writes them.
+
+## Schedule activity filter, search and export (Reqs 124-126; Member 4)
+
+Implemented 2026-11-17 on top of Member 5's Req 123 readers, which were written for this
+extension (`readActivities(filter, query, res)` already took the Mongo filter as a parameter).
+No new endpoint, model or route: the two existing readers gained optional query parameters, so
+every Req 123 call that omits them behaves exactly as before. Both still require Coordinator or
+Administrator, unchanged.
+
+- **Req 124, filter** - `action` (`processed` | `reopened`; 400 for anything else) and
+  `occurredFrom`/`occurredTo`. A date-only bound (`2026-11-01`, what the date pickers send)
+  covers that whole calendar day, read in the server's timezone, so a `occurredTo` of today
+  includes today's entries instead of stopping at midnight. A full timestamp is also accepted.
+  An unparseable or non-existent date (`2026-11-31`) is 400. The model's existing
+  `{ action: 1, occurredAt: -1 }` index serves this directly.
+- **Req 125, search** - `q` matches, case-insensitively, against `studentId`, `actorName` or
+  `actorEmail` (a `$or`), the three snapshot fields the entry already stores, so no join is
+  needed and the history still searches correctly after a staff rename. Capped at 100
+  characters (400 beyond that) and regex-escaped, the same rule the slot-change search uses.
+- Both are parsed by one `buildQueryFilter(query)` in `scheduleActivity.controller.js` and
+  merged into the caller's base filter, so the global list and the per-student list filter and
+  search identically; the per-student endpoint keeps its own `student` scope on top.
+- **Req 126, export** - client-side, in `pages/scheduleActivity/scheduleActivityExport.js`.
+  There is no export endpoint: the CSV is built from the same rows the table shows, with the
+  same column labels and date formatting, following the existing `utils/scheduleExport.js`
+  download convention (UTF-8 BOM, CRLF, quote-escaped). "Displayed" is read as *everything the
+  current filters select*, not just the visible page, so the button walks the pages at the
+  readers' maximum limit of 100 and exports the whole filtered set. Exporting nothing is
+  refused with a message rather than downloading an empty file.
+- **UI** - the filter, search and export controls live in Member 5's reusable
+  `ScheduleActivityHistory.jsx`, so the global page and the per-student record both get them
+  from one place. Filter state is held in the URL query string next to the existing `page`
+  parameter, so a filtered history is shareable and survives a reload; changing any filter
+  returns to page 1, and a **Clear filters** button appears only while something is active.
 
 ## Specification assumptions
 

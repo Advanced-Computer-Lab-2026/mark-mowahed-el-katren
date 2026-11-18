@@ -27,7 +27,7 @@ A concise record of friction found per role, what changed, and what is still ope
 | Notifications in the sidebar | Bell in the top bar with unread count | Same route |
 | My profile in the sidebar | Account link at the bottom of the sidebar | Same route |
 | `/student/courses`, `/student/overrides` (text only) | Redirect to `/student` | Overrides are requested from the schedule page |
-| Coordinator/Administrator: schedule processing history | Global **Schedule activity** page plus a **Schedule activity** section on each advising student's record | Read-only history API; entries are recorded by processing/reopening actions |
+| Coordinator/Administrator: schedule processing history | Global **Schedule activity** page plus a **Schedule activity** section on each advising student's record | Read-only history API; entries are recorded by processing/reopening actions. Both views share one component, so both filter by action and date, search by student ID or staff name/email, and export the filtered history as CSV; the filters live in the address, so a filtered history can be shared |
 
 No address was removed. Old ones redirect.
 
