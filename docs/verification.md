@@ -90,7 +90,8 @@ Member 4's implementation, on branch `feat/member-4-advising-notifications`.
 this slice. Confirmed by reading the existing code, not by a new test. Its other half (an
 advisor notified when an assigned student submits or withdraws a slot-change request) is
 blocked - slot-change requests (Members 7/8) don't exist anywhere in the codebase yet - and
-is recorded as blocked in `architecture.md`, not claimed as done.
+is recorded as blocked in `architecture.md`, not claimed as done. **Superseded below**, once
+Member 7's slot-change requests landed.
 
 **Req 118**, new: `Student.consecutiveProbationSemesters` field, and
 `PUT /api/students/:id/semester-standing` (`controllers/students.controller.js`,
@@ -140,6 +141,39 @@ fixed by killing and restarting the dev server in a clean shell.
 counter and semester still advance each call - repeatable calls were not tested as a
 degenerate case). Real email delivery - as with every other `notifyUser` call in this
 codebase, only the Ethereal test-inbox path was exercised.
+
+## Reqs 124-126: schedule activity filter, search and export (2026-11-17)
+
+Member 4's implementation, on branch `feat/member-4-slot-change-advisor-alerts` alongside the
+Req 119 remainder below. See `architecture.md` for the contract.
+
+**Not yet tested beyond the build - implementation only.** By explicit instruction, no automated
+test and no browser click-through were run; both are deferred to the same consolidated pass as
+Req 119's remainder. What was actually verified: `npm run build` in `client/` passed, and
+`node --check` passed on the changed controller. No request was sent through the running app,
+so none of the new query parameters, the date-boundary handling, the search `$or`, or the CSV
+download have been exercised even once.
+
+**Known data limit, not a defect in this slice:** every `ScheduleActivity` row in this checkout
+has `action: "reopened"`, because Member 8's Req 81 (the `processed` writer) has not landed. The
+`processed` filter option is therefore expected to return zero rows against current data, and an
+export of it would be empty. This is the same caveat already recorded for Req 122's
+`Ready to Process` filter. Testing the `processed` path needs either Req 81 or a deliberately
+seeded entry.
+
+## Req 119 remainder: advisor notification on slot-change submit/withdraw (2026-11-17)
+
+Member 4's implementation, on branch `feat/member-4-slot-change-advisor-alerts`, built once
+Member 7's slot-change requests (Reqs 41-48, PR #48) landed on `main`. See `architecture.md`
+for the contract.
+
+**Not yet tested - implementation only.** By explicit instruction, this was built without
+running Phase 5 browser checks or any automated test, both deferred to a later consolidated
+pass covering this change together with a regression check of Req 118 and Req 122 against
+current `main`. Verified only by reading the resulting code and `node --check`ing the file
+for syntax; no request was actually sent through the running app, no `Notification` document
+was inspected, and no email preview was opened. Do not treat this entry as evidence the
+feature works end-to-end.
 
 ## Req 122: coordinator pending-work dashboard (2026-11-13)
 
