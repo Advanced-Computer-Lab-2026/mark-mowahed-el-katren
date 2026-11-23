@@ -23,11 +23,13 @@ const NAV_BY_ROLE = {
         { path: "/student/extra-hours", label: "Extra hours", icon: ClipboardList },
         { path: "/student/advisor", label: "My advisor", icon: UserCheck },
         { path: "/student/slot-changes", label: "Slot changes", icon: ArrowLeftRight },
+        { path: "/student/graduation-plan", label: "Graduation plan", icon: GraduationCap },
     ],
     advisor: [
         { path: "/advisor", label: "Dashboard", icon: LayoutDashboard, end: true },
         { path: "/advisor/students", label: "Students", icon: Users },
         { path: "/staff/slot-changes", label: "Slot changes", icon: ArrowLeftRight },
+        { path: "/advisor/graduation-plans", label: "Graduation plans", icon: GraduationCap },
     ],
     coordinator: [
         { path: "/coordinator", label: "Dashboard", icon: LayoutDashboard, end: true, match: ["/coordinator/extra-hours"] },
@@ -37,6 +39,7 @@ const NAV_BY_ROLE = {
         { path: "/coordinator/advisors", label: "Advisors", icon: UserCog, match: ["/coordinator/advisor-assignments"] },
         { path: "/coordinator/schedule-groups", label: "Schedule groups", icon: LayoutGrid },
         { path: "/staff/slot-changes", label: "Slot changes", icon: ArrowLeftRight },
+        { path: "/coordinator/graduation-plans", label: "Graduation plans", icon: GraduationCap },
     ],
     administrator: [
         { path: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -51,6 +54,10 @@ const NAV_BY_ROLE = {
 
 // Most specific paths first: the first match names the browser tab.
 const PAGE_TITLES = [
+    ["/coordinator/graduation-plans/exit-exams", "Exit-exam requests"],
+    ["/coordinator/graduation-plans", "Graduation plans"],
+    ["/advisor/graduation-plans", "Graduation plans"],
+    ["/student/graduation-plan", "My graduation plan"],
     ["/student/slot-changes", "My slot changes"],
     ["/staff/slot-changes", "Slot-change requests"],
     ["/student/extra-hours", "Extra hours"],

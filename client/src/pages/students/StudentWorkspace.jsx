@@ -66,6 +66,9 @@ export default function StudentWorkspace() {
             ? [{ to: `${root}/activity${search}`, label: "Schedule activity" }]
             : []),
         ...(student.studentType === "advising" ? [{ to: `${root}/extra-hours${search}`, label: "Extra hours" }] : []),
+        ...(student.studentType === "advising" && user.permissionRole === "advisor"
+            ? [{ to: `${root}/graduation-plan${search}`, label: "Graduation plan" }]
+            : []),
     ];
 
     return (
