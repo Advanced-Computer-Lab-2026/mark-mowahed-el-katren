@@ -124,6 +124,41 @@ a request. Runtime browser verification remains pending.
 
 **External limit:** the complete UI/API journey was tested against a deterministic Google API substitute. A real Google consent and calendar test still needs the team's OAuth client ID, client secret and registered callback URL.
 
+## Graduation planning and exit-exam decisions (Reqs 104-114, 2026-11-23)
+
+**Advisor journey:** an Advisor opens an advising student's record and chooses **Graduation
+plan**. Starting or editing a plan has one row per authoritative remaining course and a term
+choice limited to the next Winter, Spring and Summer. Saving keeps an incomplete plan private.
+The record page groups saved courses by term, totals each term's hours and names every
+submission issue. Only a fully valid draft offers **Submit for Coordinator review**. The main
+**Graduation plans** page puts private drafts first so work can be resumed, followed by
+submitted and accepted history.
+
+**Coordinator journey:** **Graduation plans** contains **Plans** and **Exit exams** tabs.
+Pending decisions appear before history; both lists search student IDs, names/emails and the
+creating Advisor, and filter by status, Advisor and submission dates. A plan decision shows
+the complete term grouping and requires a response note. Accepting makes the immutable plan
+visible to the student; returning it for changes makes it private to its creating Advisor
+again. An exit-exam decision shows the failed course and the Advisor's reason, requires a
+response note, and rechecks that it is still the student's single remaining failed course.
+
+**Student journey:** an advising student's sidebar has **Graduation plan**. It shows only that
+student's accepted plan, grouped by term with course hours and decision history. Before
+acceptance, the page explains that no accepted plan is available; it never exposes an
+Advisor's private draft or a submitted plan.
+
+**Safeguards and boundaries:** course/term/credit/prerequisite/exit-exam rules are revalidated
+by the server on submission, not trusted from the editor. Stale edits and decisions are
+refused. Submitted/accepted plans cannot be edited or deleted. Advisor drafts are hidden from
+other Advisors and Coordinators, and wrong-role routes show the standard access page. Member
+8 still owns the initial exit-exam request creation and student request view, so this work
+does not add a duplicate writer.
+
+**Browser result:** the Advisor editor and unsaved-work dialog, Coordinator plan/exit-exam
+queues and decisions, accepted-student view and wrong-role page were exercised with synthetic
+local data. Long names wrapped, dialog focus returned to the trigger, layouts were visually
+checked at 1280x720 and 1920x1080, and the browser console was clean.
+
 ## Remaining pages
 
 **Before:** each page had its own heading, messages and colors, and several had real problems. Changing the year on academic history replaced the page and lost keyboard focus. Moving a preference lost keyboard focus too. Switching notification filters quickly could show the wrong list. The profile straight after sign-in left out schedule details until Refresh was pressed. Forgot password had an emoji developer banner and a link to `#`, and `/health` used developer wording. The profile claimed "Verified by GUC", which nothing backed.
@@ -196,7 +231,7 @@ Implemented interfaces and integration owners are in [extra-hours-contract.md](.
 - Dashboard rows use pending-first sorting; counts and five visible rows have distinct meanings. No polling/manual refresh; failed loads have retry.
 - Shared controls preserve failed-form values, confirmation behavior and single-page headings. Financial reversals are short dialogs; request creation is a dedicated contextual page.
 - Light is the default; dark mode returned on 2026-11-12 as an opt-in sidebar switch (see the motion and sidebar section below). Center constrained page roots; retain full-width workspaces.
-- Real payment/installment confirmation and graduation evidence remain external; synthetic seed records do not close those dependencies.
+- Real payment/installment confirmation remains external. Graduation evidence now comes only from Member 10's recent accepted plan for the same student and term; synthetic seed records alone do not satisfy it.
 
 ## Motion and sidebar (2026-11-12)
 

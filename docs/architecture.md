@@ -488,6 +488,83 @@ before this slice those fields could only ever hold their seeded values. Members
 were notified directly (outside this repo) that a legitimate runtime mutation path for these
 fields now exists.
 
+## Graduation planning and exit-exam decisions (Reqs 104-114; Member 10)
+
+Implemented on 2026-11-23 under `/api/graduation-plans` and
+`/api/exit-exam-requests`. An Advisor in the advising system owns one private plan per
+active advising student; a Coordinator decides submitted plans and pending exit-exam
+requests; an advising student can read only their own accepted plan. Member 8 retains
+requirement ownership for Req 103, but Member 10's private-draft requirement cannot exist
+without an initial save: the shared options, draft-create endpoint and editor are the
+compatible foundation Member 8 should reuse rather than duplicate. Member 8 still owns the
+exit-exam request writer/student view in Reqs 108 and 115; this slice does not add a competing
+exit-exam create endpoint.
+
+### Persistence and lifecycle
+
+- `GraduationPlan` is unique by student. Its student and creating Advisor are immutable.
+  `draft` is private to that Advisor, `submitted` is visible to Coordinators and locked from
+  editing/deletion, and `accepted` is final and visible to the owning student. Rejection
+  records the Coordinator, note and submission in append-only decision history, then returns
+  the plan to its creating Advisor as a private draft for correction and resubmission.
+- Each entry stores the authoritative course and term IDs plus course code/title/hours and
+  academic year/season/start-date snapshots. An accepted plan therefore remains intelligible
+  if catalogue labels later change. The acceptance snapshot records the remaining-course
+  codes, any exit-exam course, per-term planned/allowed hours and verification time.
+- `ExitExamRequest` stores immutable student, Advisor, failed-course and reason snapshots.
+  Its states are `pending`, `approved` and `rejected`; decisions require a Coordinator,
+  timestamp and response note. A partial unique index allows only one pending request for a
+  student/course pair. Creation belongs to Member 8; Member 10's list/detail/decision readers
+  consume the same model.
+- All mutations use the client's current `updatedAt` as an optimistic version. A stale edit,
+  delete or decision returns `409`; accepted decisions and exit-exam decisions are final.
+
+### Authoritative validation
+
+- Options and draft entries are built from the active advising student, current academic
+  history and active catalogue. A draft may be incomplete, but it may contain only currently
+  remaining courses and the next available Winter, Spring and Summer terms ending within
+  366 days. Offering season is checked on every save.
+- Submission and Coordinator acceptance both re-read all academic data. Every remaining course must appear exactly once,
+  except that one approved exit exam may replace its one matching unassigned current failed
+  course. Prerequisites must already be completed/current or planned in an earlier term.
+- Per-term hours must not exceed the live advising allowance plus real `paid`/`deferred`
+  extra-hours evidence for that term, capped at 34. A draft that was once valid cannot bypass
+  later catalogue, transcript, approval, allowance or term changes; an outdated submitted
+  plan must be returned for changes instead of being accepted.
+- Exit-exam approval revalidates that the student still has exactly one remaining failed
+  course and that it is the requested course. The browser cannot choose this conclusion.
+
+### HTTP contract
+
+| Method + path | Access and purpose |
+|---|---|
+| `GET /api/graduation-plans/options/students/:studentId` | Advisor in system; authoritative remaining courses, next terms, limit and approved exit exams |
+| `POST /api/graduation-plans` | Advisor in system; save a private, possibly incomplete draft |
+| `GET /api/graduation-plans` | Advisor sees only own plans; Coordinator sees only submitted/accepted plans; supports literal `q`, status, Advisor and inclusive submission-date filters |
+| `GET /api/graduation-plans/students/:studentId`, `GET /api/graduation-plans/:id` | Same role/resource scope as the list |
+| `PUT /api/graduation-plans/:id`, `DELETE /api/graduation-plans/:id` | Creating Advisor; draft only and version checked |
+| `POST /api/graduation-plans/:id/submit` | Creating Advisor; full authoritative validation and version check |
+| `POST /api/graduation-plans/:id/decision` | Coordinator; final accept or return-for-changes with response note |
+| `GET /api/graduation-plans/me/accepted` | Advising student; only their own accepted plan |
+| `GET /api/exit-exam-requests`, `GET /api/exit-exam-requests/:id` | Coordinator; search/filter and detail |
+| `POST /api/exit-exam-requests/:id/decision` | Coordinator; approve/reject with response note and version check |
+
+Pending decisions sort before history. Search is regex-escaped and capped at 100 characters;
+date-only bounds include the complete local calendar day and reject impossible dates. Private
+drafts return `404` outside their creating Advisor's scope, including to Coordinators and
+students.
+
+### Notifications and cross-feature evidence
+
+Submitting a plan notifies every active Coordinator. Plan and exit-exam decisions notify the
+student and creating Advisor after the state change; an email failure does not roll back the
+saved record. `graduationEligibility.js` now supplies trusted, server-only extra-hours
+evidence only when the same student's plan is accepted, its acceptance is no more than 366
+days old, and its validation snapshot contains the requested academic term. The evidence
+contains the student ID, term ID, source and plan ID; no graduation claim is inferred from a
+semester number.
+
 ## Google Calendar synchronization (Req 116; Member 10)
 
 Implemented on 2026-11-10 under `/api/calendar`. Normal and advising students may connect only their own account and synchronize only their own `processed` schedule. Staff roles are refused. The browser never receives a Google client secret or refresh token.
@@ -534,14 +611,14 @@ Errors are `400` for an invalid body or term ID, `401` without authentication, `
 - An open whole-schedule swap sends `swap_open` to the requesting normal student. A completed swap sends `swap_completed` to both participating normal students, without identifying either student to the other.
 - Req 80 sends `advising_schedule_ready_for_review` to that schedule's advising student; Req 82 sends `advising_schedule_reopened` to the same student.
 - Extra-hours decisions, settlement choices, and available reversal actions use `notifyExtraHoursChange` for the request's student and Advisor. A newly submitted extra-hours request notifies active Coordinators (Req 120); withdrawing it notifies the student and Advisor because no Coordinator action remains. There is no current successful-payment or deferred-confirmation writer to trigger `paid`/`deferred` notices.
-- Slot-change decision, schedule-processing, graduation-plan and exit-exam workflows are not present in this checkout, so their Req 117 triggers cannot be wired here without implementing another member's requirements. Do not synthesize inbox rows in place of those workflow events.
+- Graduation-plan and exit-exam decisions now send their Req 117 student/Advisor notifications. Slot-change decisions and schedule processing still depend on their owning workflows; do not synthesize inbox rows for absent event sources.
 - Published offerings, capacity, prerequisites, and server authorization remain backend responsibilities even when the UI explains them.
 
 ## Member 5 Req 120 - Coordinator action notifications (2026-11-15)
 
 An Advisor's newly submitted extra-hours request notifies every active Coordinator through `notifyExtraHoursChange`; the recipient-specific Notification rows and email are written after the request is saved. A withdrawal is no longer routed to Coordinators as actionable work; the request's student and Advisor receive the update instead. Delivery errors are reported while leaving the saved request intact.
 
-Graduation-plan submission, exit-exam requests, mandatory-course removal requests, and financial-reversal requests have no request-creation workflow in this checkout. The current financial reversal is a direct Coordinator/Administrator action. Their Req 120 triggers need the corresponding request workflows before notifications can be attached.
+Graduation-plan submission now notifies active Coordinators. The initial exit-exam request writer still belongs to Member 8, so its Req 120 submission notification must be attached there. Mandatory-course-removal and financial-reversal request creation are also absent; the current financial reversal is a direct Coordinator/Administrator action.
 
 ## Member 6 Req 121 - advising deadline reminders (2026-11-16)
 
@@ -605,7 +682,7 @@ The current lifecycle, API fields and per-member handoff are in [extra-hours-con
 - Member 5 Reqs 84/95 use the existing coordinator request queue and shared detail page. Student request history includes pending, rejected and approved requests, and the student can open only their own request regardless of status; history includes the Coordinator decision and later settlement/reversal events. A failed-payment request state is not produced until the payment integration implements it.
 - A requested course follows the Req 70 rule in `services/courseEligibility.js`, or is a repeated course (latest attempt failed or unattended), priced at EGP 1,000 per hour (Req 83).
 - Coordinator/admin GET /financial-records supports Cairo-inclusive dates, status, settlementOption, literal human studentId search and pagination. POST /financial-records/:id/reverse requires reason and current version. Atomic paid refunds credit wallet once; unpaid deferred cancellation changes the linked charge without wallet credit. Both revoke request allowance and only owned draft additions, retain audit, and require a transaction-capable database.
-- Approval and settlement choice alone create no active hours or financial charges. Members 8/9 must atomically write genuine settlement records, installment lines and activation/ownership. Larger graduation exceptions require a real trusted academic assessment; default evidence remains unverified. Do not infer success from semester number.
+- Approval and settlement choice alone create no active hours or financial charges. Members 8/9 must atomically write genuine settlement records, installment lines and activation/ownership. Larger graduation exceptions are verified only by Member 10's recent accepted-plan evidence for the same student and term; absent/mismatched evidence remains unverified. Do not infer success from semester number.
 - Screens live in `client/src/pages/extraHours/` (moved 2026-11-06); the student-record tab is `pages/students/StudentExtraHoursSection.jsx`.
 - Routes after the redesign: advisor/coordinator extra-hours lists, /new advisor editor, /:requestId record pages; own student requests at /student/extra-hours and financial history at /student/extra-hours/history; staff financial list at /staff/extra-hours-financials. Legacy ?tab=history links redirect. The student's Schedule tab shows the term named by `?academicTermId=` and offers advisors **Request extra hours** on an editable draft.
 - The redesigned UI keeps backend contracts, role/resource guards, snapshot/version checks and financial state meanings. The optional useListQuery pageKey extension resets page on filter/search changes without changing existing nonpaginated lists.
