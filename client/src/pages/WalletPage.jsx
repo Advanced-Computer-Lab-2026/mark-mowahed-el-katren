@@ -81,7 +81,7 @@ export default function WalletPage() {
                                                     <td>{dateTime.format(new Date(transaction.date))}</td>
                                                     <td>
                                                         <span className="wallet-related">{transaction.related.type}</span>
-                                                        <small>{transaction.related.id}</small>
+                                                        <small>{transaction.related.reference ? <Link to={`/student/extra-hours/${transaction.related.id}`}>{transaction.related.reference}</Link> : transaction.related.id}</small>
                                                     </td>
                                                     <td>{money.format(transaction.balanceAfter)}</td>
                                                 </tr>

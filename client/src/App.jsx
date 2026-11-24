@@ -43,6 +43,9 @@ import StudentExtraHoursSection from "./pages/students/StudentExtraHoursSection.
 import ExtraHoursRequestsPage from "./pages/extraHours/ExtraHoursRequestsPage.jsx";
 import StudentExtraHoursPage from "./pages/extraHours/StudentExtraHoursPage.jsx";
 import ExtraHoursFinancialsPage from "./pages/extraHours/ExtraHoursFinancialsPage.jsx";
+import ExtraHoursFinancialDetailPage from "./pages/extraHours/ExtraHoursFinancialDetailPage.jsx";
+import ExtraHoursCheckoutPage from "./pages/extraHours/ExtraHoursCheckoutPage.jsx";
+import StudentFinancialDocumentPage from "./pages/extraHours/StudentFinancialDocumentPage.jsx";
 import ScheduleActivityPage from "./pages/scheduleActivity/ScheduleActivityPage.jsx";
 import StudentScheduleActivitySection from "./pages/students/StudentScheduleActivitySection.jsx";
 import MySlotChangesPage from "./pages/MySlotChangesPage.jsx";
@@ -93,7 +96,9 @@ export default function App() {
                             <Route path="/student/history" element={<AcademicHistoryPage />} />
                             <Route path="/student/extra-hours" element={<StudentExtraHoursPage />} />
                             <Route path="/student/extra-hours/history" element={<StudentExtraHoursPage history />} />
+                            <Route path="/student/extra-hours/history/:recordId" element={<StudentFinancialDocumentPage />} />
                             <Route path="/student/extra-hours/:requestId" element={<StudentExtraHoursPage />} />
+                            <Route path="/student/extra-hours/:requestId/payment/:paymentId" element={<ExtraHoursCheckoutPage />} />
                             <Route path="/student/slot-changes" element={<MySlotChangesPage />} />
                             <Route path="/student/graduation-plan" element={<MyGraduationPlanPage />} />
                         </Route>
@@ -140,6 +145,7 @@ export default function App() {
                     <Route element={<ProtectedRoute allowedRoles={["coordinator", "administrator"]} />}>
                         <Route path="/staff/schedule-activity" element={<ScheduleActivityPage />} />
                         <Route path="/staff/extra-hours-financials" element={<ExtraHoursFinancialsPage />} />
+                        <Route path="/staff/extra-hours-financials/:recordId" element={<ExtraHoursFinancialDetailPage />} />
                         <Route path="/staff/students" element={<StudentListPage />} />
                         <Route path="/staff/students/:studentId" element={<StudentWorkspace />}>{studentSections}
                             <Route path="activity" element={<StudentScheduleActivitySection />} />

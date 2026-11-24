@@ -7,11 +7,19 @@ import CourseOffering from "../models/CourseOffering.js";
 import WalletTransaction from "../models/WalletTransaction.js";
 import { Student } from "../models/User.js";
 import { getAdvisingAllowance } from "./advisingAllowance.js";
-import { draftOfferingIds } from "../utils/schedule.js";
+import { draftOfferingIds, entrySlotRefs } from "../utils/schedule.js";
 import { extraHoursError, requireExtraHoursId } from "./extraHoursWorkflow.js";
 import { readStudentPagination, serializeExtraHoursFinancialRecord } from "./extraHoursSettlement.js";
+import { requestReference } from "../utils/extraHoursStatus.js";
 
 const same = (a, b) => String(a) === String(b);
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** A standalone MongoDB can't run transactions, and money is never moved without one. */
+export function isTransactionUnavailable(error) {
+    return error.code === 20 || error.codeName === "IllegalOperation" || /Transaction numbers are only allowed|transactions are not supported/i.test(error.message);
+}
+
 function requireStaff(viewer) {
     if (!["coordinator", "administrator"].includes(viewer.permissionRole)) throw extraHoursError(403, "Only coordinators and administrators can manage financial records.");
 }
@@ -59,7 +67,31 @@ export function readFinancialQuery(query) {
         filter.recordedAt = { ...filter.recordedAt, $lt: cairoDayStart(next) };
     }
     if (startDate && endDate && startDate > endDate) throw extraHoursError(400, "Start date must be on or before end date.");
-    return { filter, page, limit, studentId: scalar("studentId") };
+    return { filter, page, limit, studentId: scalar("studentId"), search: scalar("search") };
+}
+
+// Req 99: one box for a student ID, request ID, transaction reference or deferred-charge reference.
+async function searchFilter(search) {
+    const text = new RegExp(escapeRegex(search), "i");
+    const students = await Student.find({ studentId: text }).select("_id");
+    const matches = [
+        { student: { $in: students.map((student) => student._id) } },
+        { transactionReference: text },
+        { deferredChargeReference: text },
+    ];
+    // Request IDs are shown as EH- and eight characters; a full ID from a link works too.
+    const short = search.match(/^EH-([0-9a-f]{1,8})$/i) ?? search.match(/^([0-9a-f]{8})$/i);
+    if (short) matches.push({ $expr: { $regexMatch: { input: { $substrCP: [{ $toString: "$request" }, 16, 8] }, regex: short[1].toLowerCase() } } });
+    if (/^[0-9a-f]{24}$/i.test(search)) matches.push({ request: new mongoose.Types.ObjectId(search) });
+    return { $or: matches };
+}
+
+/** The list's search and filters as one database filter, shared with the export (Req 127). */
+async function financialFilter({ filter, studentId, search }) {
+    const conditions = [filter];
+    if (studentId) conditions.push({ student: { $in: await Student.find({ studentId: new RegExp(escapeRegex(studentId), "i") }).distinct("_id") } });
+    if (search) conditions.push(await searchFilter(search));
+    return { $and: conditions };
 }
 
 export function serializeStaffFinancialRecord(record) {
@@ -71,17 +103,79 @@ export function serializeStaffFinancialRecord(record) {
 
 export async function listFinancialRecords(viewer, query) {
     requireStaff(viewer);
-    const { filter, page, limit, studentId } = readFinancialQuery(query);
-    if (studentId) {
-        const escaped = studentId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        filter.student = { $in: (await Student.find({ studentId: new RegExp(escaped, "i") }).select("_id")).map((student) => student._id) };
-    }
+    const read = readFinancialQuery(query);
+    const { page, limit } = read;
+    const filter = await financialFilter(read);
     const [records, total] = await Promise.all([
         ExtraHoursFinancialRecord.find(filter).populate("student", "fullName studentId").populate("academicTerm", "academicYear season")
             .sort({ recordedAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit),
         ExtraHoursFinancialRecord.countDocuments(filter),
     ]);
     return { records: records.map(serializeStaffFinancialRecord), pagination: { page, limit, total, totalPages: Math.ceil(total / limit) }, dateTimeZone: "Africa/Cairo" };
+}
+
+/** Req 101: one financial record with its request and, if reversed, who reversed it. */
+export async function getFinancialRecord(viewer, id) {
+    requireStaff(viewer); requireExtraHoursId(id, "financialRecordId");
+    const record = await ExtraHoursFinancialRecord.findById(id).populate("student", "fullName studentId email")
+        .populate("academicTerm", "academicYear season").populate("reversedBy", "fullName").populate({ path: "request", populate: [
+            { path: "advisor", select: "fullName" }, { path: "coordinatorDecision.decidedBy", select: "fullName" }] });
+    if (!record) throw extraHoursError(404, "Financial record not found.");
+    const { request } = record;
+    const view = serializeStaffFinancialRecord(record);
+    return { ...view,
+        reversal: view.reversal && { ...view.reversal, by: record.reversedBy?.fullName ?? null },
+        request: request && {
+            id: request._id, reference: view.requestReference, advisor: request.advisor?.fullName ?? null,
+            submittedAt: request.createdAt, requestedCourses: request.requestedCourses, totalExtraHours: request.totalExtraHours, totalCost: request.totalCost,
+            decision: { responseNote: request.coordinatorDecision.responseNote, decidedAt: request.coordinatorDecision.decidedAt, decidedBy: request.coordinatorDecision.decidedBy?.fullName ?? null },
+        } };
+}
+
+const EXPORT_LABELS = {
+    pay_now: "Pay Now", deferred_installment: "Next Installment", wallet: "Wallet", gateway: "Payment gateway", installment_ledger: "University installment",
+    paid: "Paid", deferred: "Deferred to next installment", cancelled: "Cancelled", refunded: "Refunded",
+};
+const cairoStamp = new Intl.DateTimeFormat("sv-SE", { timeZone: "Africa/Cairo", dateStyle: "short", timeStyle: "short" });
+const stamp = (date) => date ? cairoStamp.format(date) : "";
+const EXPORT_COLUMNS = [
+    ["Student ID", (r) => r.student?.studentId],
+    ["Student name", (r) => r.student?.fullName],
+    ["Request ID", (r) => requestReference(r.request)],
+    ["Academic term", (r) => r.academicTerm ? `${r.academicTerm.season} ${r.academicTerm.academicYear}` : ""],
+    ["Amount", (r) => r.amount.toFixed(2)],
+    ["Currency", (r) => r.currency],
+    ["Settlement option", (r) => EXPORT_LABELS[r.settlementOption]],
+    ["Payment method", (r) => EXPORT_LABELS[r.paymentMethod]],
+    ["Status", (r) => EXPORT_LABELS[r.status]],
+    ["Transaction reference", (r) => r.transactionReference],
+    ["Deferred-charge reference", (r) => r.deferredChargeReference],
+    ["Installment", (r) => r.installmentReference],
+    ["Installment due date", (r) => stamp(r.installmentDueDate)],
+    ["Original confirmation (Cairo)", (r) => stamp(r.recordedAt)],
+    ["Paid (Cairo)", (r) => stamp(r.paidAt)],
+    ["Reversed (Cairo)", (r) => stamp(r.reversedAt)],
+    ["Reversed by", (r) => r.reversedBy?.fullName],
+    ["Reversal reason", (r) => r.reversalReason],
+];
+
+function csvCell(value) {
+    const text = String(value ?? "");
+    // A spreadsheet would run text starting with these as a formula.
+    const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+    return `"${safe.replace(/"/g, '""')}"`;
+}
+
+/** Req 127: every record matching the current search and filters, not only the page on screen. */
+export async function exportFinancialRecords(viewer, query) {
+    requireStaff(viewer);
+    const records = await ExtraHoursFinancialRecord.find(await financialFilter(readFinancialQuery(query)))
+        .populate("student", "fullName studentId").populate("academicTerm", "academicYear season").populate("reversedBy", "fullName")
+        .sort({ recordedAt: -1, _id: -1 });
+    if (!records.length) throw extraHoursError(404, "No financial records match these filters, so there is nothing to export.");
+    const rows = [EXPORT_COLUMNS.map(([header]) => header), ...records.map((record) => EXPORT_COLUMNS.map(([, read]) => read(record)))];
+    // The byte-order mark lets Excel read names as UTF-8.
+    return { csv: `\uFEFF${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}\r\n`, filename: `extra-hours-financial-records-${localDay(Date.now())}.csv` };
 }
 
 function requireMatchingSettlement(record, request) {
@@ -102,18 +196,19 @@ async function revokeUnprocessedAdditions(request, student, session) {
     const offerings = await CourseOffering.find({ _id: { $in: schedule.entries.map((entry) => entry.offering) } }).select("course").session(session);
     const byId = new Map(offerings.map((offering) => [String(offering._id), offering]));
     const retained = [];
+    const removed = [];
     for (const entry of schedule.entries) {
         const owned = same(entry.extraHoursRequest, request._id);
         const overlaps = requested.has(String(entry.offering)) || requestedCourses.has(String(byId.get(String(entry.offering))?.course));
         if (owned && !requested.has(String(entry.offering))) throw extraHoursError(409, "Schedule ownership does not match the request's offerings.");
         if (overlaps && !owned) throw extraHoursError(409, "A requested course has no matching activation ownership. Reconcile it before reversal.");
-        if (!owned) retained.push(entry.toObject());
+        if (owned) removed.push(entry);
+        else retained.push(entry.toObject());
     }
     // The request's courses also leave the draft's chosen courses (selectedCourses), where
     // activation adds them. A request may only name courses not already in the draft (Req 83).
     const retainedSelected = (schedule.selectedCourses ?? []).filter((id) => !requested.has(String(id)));
     const remainingIds = draftOfferingIds({ selectedCourses: retainedSelected, entries: retained });
-    // Drafts reserve no seats. Never decrement assignedCount without reservation provenance.
     const remainingOfferings = await CourseOffering.find({ _id: { $in: remainingIds } }).populate("course", "creditHours").session(session);
     const hours = new Map(remainingOfferings.map((offering) => [String(offering._id), offering.course?.creditHours]));
     let total = 0;
@@ -130,6 +225,13 @@ async function revokeUnprocessedAdditions(request, student, session) {
     const result = await StudentSchedule.updateOne({ _id: schedule._id, status: "draft", __v: schedule.__v },
         { $set: { entries: retained, selectedCourses: retainedSelected }, $inc: { __v: 1 } }, { session });
     if (result.modifiedCount !== 1) throw extraHoursError(409, "Schedule changed during reversal. Reload and retry.");
+    // An assigned session reserved a seat (Req 76), so removing it gives the seat back.
+    for (const entry of removed) {
+        for (const [, slotId] of entrySlotRefs(entry)) {
+            await CourseOffering.updateOne({ _id: entry.offering, slots: { $elemMatch: { _id: slotId, assignedCount: { $gt: 0 } } } },
+                { $inc: { "slots.$.assignedCount": -1 } }, { session });
+        }
+    }
     return draftOfferingIds(schedule).length - remainingIds.length;
 }
 
@@ -189,7 +291,7 @@ export async function reverseFinancialRecord(viewer, id, body) {
         }, { readConcern: { level: "snapshot" }, writeConcern: { w: "majority" } });
         return result;
     } catch (error) {
-        if (error.code === 20 || error.codeName === "IllegalOperation" || /Transaction numbers are only allowed|transactions are not supported/i.test(error.message)) {
+        if (isTransactionUnavailable(error)) {
             throw extraHoursError(503, "Refunds and cancellations are temporarily unavailable. No money, charges or course selections were changed. Contact the system administrator to enable financial processing.");
         }
         if (["VersionError", "DocumentNotFoundError"].includes(error.name)) throw extraHoursError(409, "Settlement changed during reversal. Reload and retry.");

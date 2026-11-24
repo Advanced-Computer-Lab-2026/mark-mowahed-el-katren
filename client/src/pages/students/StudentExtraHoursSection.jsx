@@ -6,7 +6,7 @@ import { FilterSelect } from "../../components/patterns/ListToolbar.jsx";
 import useListQuery from "../../hooks/useListQuery.js";
 import ExtraHoursRequestForm from "../extraHours/ExtraHoursRequestForm.jsx";
 import ExtraHoursRequestDetail from "../extraHours/ExtraHoursRequestDetail.jsx";
-import { EXTRA_HOURS_LABELS, RequestStatus, dateTime, money } from "../extraHours/extraHoursShared.jsx";
+import { EXTRA_HOURS_LABELS, RequestStatus, dateTime, displayStatus, money } from "../extraHours/extraHoursShared.jsx";
 import { ExtraHoursPagination } from "../extraHours/extraHoursListShared.jsx";
 import "../extraHours/ExtraHours.css";
 
@@ -46,7 +46,7 @@ function StudentRequests({ workspace }) {
         {query.initialLoading ? <LoadingState label="Loading this student's requests..." /> : list && <section className="card">
             {list.records.length ? <div className="extra-hours-table-wrap"><table className="table"><thead><tr><th>Term</th><th>Courses</th><th>Extra hours</th><th>Charge</th><th>Status</th><th>Submitted</th><th>Action</th></tr></thead>
                 <tbody>{list.records.map((request) => <tr key={request.id}>
-                    <td>{request.academicTerm?.season} {request.academicTerm?.academicYear}</td><td>{request.requestedCourses.map((course) => course.canonicalCode).join(", ")}</td><td>{request.totalExtraHours}</td><td>{money(request.totalCost)}</td><td><RequestStatus status={request.status} /></td><td>{dateTime(request.createdAt)}</td><td><Link className="btn" to={`${root}/extra-hours/${request.id}${search}`}>{request.canDecide ? "Review request" : "View request"}</Link></td>
+                    <td>{request.academicTerm?.season} {request.academicTerm?.academicYear}</td><td>{request.requestedCourses.map((course) => course.canonicalCode).join(", ")}</td><td>{request.totalExtraHours}</td><td>{money(request.totalCost)}</td><td><RequestStatus status={displayStatus(request)} /></td><td>{dateTime(request.createdAt)}</td><td><Link className="btn" to={`${root}/extra-hours/${request.id}${search}`}>{request.canDecide ? "Review request" : "View request"}</Link></td>
                 </tr>)}</tbody></table></div> : <EmptyState title={query.filters.ehStatus ? "No requests match this status" : "No extra-hours requests for this student"} description={advisor ? "Use New request to check eligible courses and the available academic terms." : "Requests submitted by this student's advisor will appear here."} />}
             <ExtraHoursPagination pagination={list.pagination} query={{ ...query, setFilter: (_, value) => query.setFilter("ehPage", value) }} />
         </section>}

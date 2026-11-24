@@ -77,6 +77,12 @@ Req 116 uses a server-side Google OAuth flow and creates a separate **GUC Schedu
 
 Do not commit any of these values. The client secret and encryption key belong only on the API server. Production must use an HTTPS client origin and the corresponding HTTPS callback registered with Google.
 
+## Payment gateway
+
+Extra-hours payments (Reqs 91, 93) use a built-in sandbox gateway and need no setup. To use Stripe Checkout in test mode instead, set `STRIPE_SECRET_KEY` to a `sk_test_` key in `server/.env`. Live keys are refused. Card details are entered only on Stripe's page and never reach this server. Payments need transactions, so use a replica set or Atlas.
+
+To try it: an advisor submits extra hours for an advising student with a draft, the coordinator approves them, and the student opens **Extra hours**, chooses **Pay Now**, then pays. The sandbox page can approve, decline or cancel. A wallet has no top-up: refund a paid record from **Extra-hours financials** to give a student a balance.
+
 ## Development accounts
 
 To create development accounts and a clean test environment, run `npm run seed:evaluation` from the `server` directory. This command chains three seed scripts together (`seed`, `seed:courses`, and `seed:transcripts`) to populate the database with exactly 10 advising students (with proper majors, GPA, and derived academic standing), 5 advisors, 1 coordinator, 1 administrator, and the complete MET curriculum of 75 courses (core and electives, with prerequisites and assumed offering seasons (odd semesters Winter, even semesters Spring, electives Spring)).

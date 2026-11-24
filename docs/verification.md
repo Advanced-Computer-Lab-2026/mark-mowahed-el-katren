@@ -18,6 +18,19 @@ browser checks were run. In particular, identity isolation, role rejection, live
 eligibility, stale requests, deadline behavior, completion conflicts and the 1280/1920 browser
 layout still need verification.
 
+## Member 9: payments, receipts and financial reports (2026-11-24)
+
+Reqs 86, 88, 91, 93, 94, 98, 99, 101 and 127 on `feat/member-9-payments`, from `main` at fac6d8b. Everything ran against throwaway local MongoDB 7.0 replica-set databases (`member9_api`, `member9_ui`) with a local mail sink. The team database was not used.
+
+- **API:** 53 of 53 checks in the local ignored `server/test/member9.test.mjs`: every requirement, wrong roles, other students' records, malformed and unknown IDs, stale versions, the states that can't be paid, eight simultaneous payments, approve against cancel, rollback inside the transaction, lost responses, expired checkouts, returned payments, refunds after a real payment, CSV escaping and older records. Seven deliberate code breaks were each caught.
+- **Browser (Edge, 1280x720 and 1920x1080, light and dark):** 66 journey checks and 17 deferred and regression checks, including keyboard use, simulated network and gateway failures, downloads, wrong roles and opening every sidebar page for all five roles. No page errors.
+- **Demo data (local ignored `seed-member9.local.js`):** 36 browser checks signed in as its 14 students and the coordinator. It is additive, repeatable, and `--remove` left the database identical to before. It was run only on the throwaway database.
+- **Standalone MongoDB:** payment answers 503 and changes nothing.
+- **Defects found and fixed:** a wallet payment refused by the eligibility recheck returned 400 without advice (now 409). Sessions assigned to a paid course had no request ownership, so Req 102 would have refused the refund; and a reversal removed assigned sessions without releasing their seats.
+- **Simulated:** deferred records used the shared factories, because Req 92 isn't built. Stripe was tested against a local stub, never the real service.
+- **Not tested:** a screen reader, browser zoom, real email delivery, Atlas, and payments while Req 81 is processing a schedule.
+- **Limits:** `seed:evaluation` creates no offerings and its Winter 2026/2027 advising deadline has passed, so a fresh database needs an open term, published offerings and a draft before extra hours can be requested. Sending a schedule for student review while payment is due is not prevented; payment is then refused, with a reason, until the schedule is a draft again.
+
 ## Reqs 84 and 95 implementation (2026-11-15)
 
 Req 84's Coordinator queue and request detail were already present; added a dedicated additive
