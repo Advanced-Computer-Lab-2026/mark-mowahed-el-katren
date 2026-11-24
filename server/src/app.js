@@ -23,6 +23,9 @@ import extraHoursRoutes from "./routes/extraHours.routes.js";
 import swapRequestsRoutes from "./routes/swapRequests.routes.js";
 import calendarRoutes from "./routes/calendar.routes.js";
 import pendingWorkRoutes from "./routes/pendingWork.routes.js";
+import scheduleActivityRoutes from "./routes/scheduleActivity.routes.js";
+import graduationPlansRoutes from "./routes/graduationPlans.routes.js";
+import exitExamRequestsRoutes from "./routes/exitExamRequests.routes.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 
 const app = express();
@@ -60,6 +63,9 @@ app.use("/api/extra-hours", extraHoursRoutes);
 app.use("/api/swap-requests", swapRequestsRoutes);
 app.use("/api/calendar", calendarRoutes);
 app.use("/api/pending-work", pendingWorkRoutes);
+app.use("/api/schedule-activity", scheduleActivityRoutes);
+app.use("/api/graduation-plans", graduationPlansRoutes);
+app.use("/api/exit-exam-requests", exitExamRequestsRoutes);
 
 // --- error handling (must be last) ---
 app.use(notFound);

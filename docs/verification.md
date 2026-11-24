@@ -4,6 +4,99 @@
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Req 36 implementation (2026-11-15)
+
+Added `GET /api/swap-requests/eligible` for normal students and integrated eligible open
+requests into **Swap requests → Requests you can complete**. The reader uses the shared
+serializer, checks current processed schedules and published groups, and omits stale or expired
+requests. **View schedule** shows the saved complete schedule without requester identity, and
+the confirmation step calls the existing atomic completion route. **See other groups** remains
+the flow for submitting a request.
+
+**Not verified in this pass:** no API/Postman requests, automated tests, client build or
+browser checks were run. In particular, identity isolation, role rejection, live schedule
+eligibility, stale requests, deadline behavior, completion conflicts and the 1280/1920 browser
+layout still need verification.
+
+## Member 9: payments, receipts and financial reports (2026-11-24)
+
+Reqs 86, 88, 91, 93, 94, 98, 99, 101 and 127 on `feat/member-9-payments`, from `main` at fac6d8b. Everything ran against throwaway local MongoDB 7.0 replica-set databases (`member9_api`, `member9_ui`) with a local mail sink. The team database was not used.
+
+- **API:** 53 of 53 checks in the local ignored `server/test/member9.test.mjs`: every requirement, wrong roles, other students' records, malformed and unknown IDs, stale versions, the states that can't be paid, eight simultaneous payments, approve against cancel, rollback inside the transaction, lost responses, expired checkouts, returned payments, refunds after a real payment, CSV escaping and older records. Seven deliberate code breaks were each caught.
+- **Browser (Edge, 1280x720 and 1920x1080, light and dark):** 66 journey checks and 17 deferred and regression checks, including keyboard use, simulated network and gateway failures, downloads, wrong roles and opening every sidebar page for all five roles. No page errors.
+- **Demo data (local ignored `seed-member9.local.js`):** 36 browser checks signed in as its 14 students and the coordinator. It is additive, repeatable, and `--remove` left the database identical to before. It was run only on the throwaway database.
+- **Standalone MongoDB:** payment answers 503 and changes nothing.
+- **Defects found and fixed:** a wallet payment refused by the eligibility recheck returned 400 without advice (now 409). Sessions assigned to a paid course had no request ownership, so Req 102 would have refused the refund; and a reversal removed assigned sessions without releasing their seats.
+- **Simulated:** deferred records used the shared factories, because Req 92 isn't built. Stripe was tested against a local stub, never the real service.
+- **Not tested:** a screen reader, browser zoom, real email delivery, Atlas, and payments while Req 81 is processing a schedule.
+- **Limits:** `seed:evaluation` creates no offerings and its Winter 2026/2027 advising deadline has passed, so a fresh database needs an open term, published offerings and a draft before extra hours can be requested. Sending a schedule for student review while payment is due is not prevented; payment is then refused, with a reason, until the schedule is a draft again.
+
+## Reqs 84 and 95 implementation (2026-11-15)
+
+Req 84's Coordinator queue and request detail were already present; added a dedicated additive
+website fixture for reviewing the student, Advisor, eligibility snapshot, itemized cost,
+Coordinator decision, settlement state and submitted date. For Req 95, expanded the advising
+student's request list and detail access to include all of that student's requests, including
+pending and rejected, and relabeled the section **My requests**. Request detail already renders
+the Coordinator decision and chronological status history.
+
+**Not verified in this pass:** no client build, automated tests, API requests or browser checks
+were run. The payment integration has no failed-payment flow, so the explicit **Failed** state
+cannot yet be produced; see [extra-hours-contract.md](extra-hours-contract.md).
+
+## Req 117 implementation (2026-11-15)
+
+Added an in-app/email notification when a normal student opens a whole-schedule swap request;
+the existing post-transaction completion notices still notify both participating students.
+`notifyUser` now reports whether the in-app record was created as well as whether email was
+sent, and extra-hours callers report either delivery failure. Existing schedule-review,
+reopening, extra-hours decision and reversal events remain recipient-specific.
+
+**Not verified in this pass:** no build, automated tests, seed execution or browser checks.
+Open/completed swap and extra-hours approval flows have fixtures and website steps in the
+[Member 5 guide](member-5-test-guide.md). At the time of this 2026-11-15 pass,
+payment/deferred-confirmation success, slot-change decisions, schedule processing,
+graduation-plan decisions and exit-exam decisions had no event-producing workflow. The
+graduation/exit decision gap was subsequently closed and tested in the 2026-11-23 section.
+
+## Req 120 implementation (2026-11-15)
+
+Connected Coordinator notifications to the existing extra-hours submission event: active
+Coordinators receive an in-app notification and email after an Advisor successfully creates a
+request. A withdrawal is routed to the student and Advisor because it no longer requires
+Coordinator action. The website scenario is documented in [the Member 5 guide](member-5-test-guide.md).
+
+**Not verified in this pass:** no build, automated tests, seed execution or browser checks.
+At the time of this 2026-11-15 pass, graduation-plan submissions, exit-exam requests,
+mandatory-course removal requests and financial-reversal requests had no creation workflows.
+Graduation-plan submission was subsequently implemented and tested on 2026-11-23; the other
+listed creation dependencies remain. Financial reversal currently executes directly as a
+staff action.
+
+## Req 121 implementation (2026-11-16)
+
+Added a startup and hourly scanner for active advising students whose schedules remain in Draft
+or Ready for Student Review and whose advising deadline is within seven days. It notifies the
+assigned active Advisor in the advising system and active Coordinators, with a separate
+within-24-hours reminder. A sparse unique notification key prevents duplicate in-app reminders
+and emails across scans and restarts. The existing Req 84/95 seed now also creates an open
+Req 121 test schedule with a deadline five days ahead.
+
+**Not verified in this pass:** no seed execution, server run, build, automated test or browser
+check. The website test steps are in [the Member 5 guide](member-5-test-guide.md).
+
+## Req 123 implementation (2026-11-16)
+
+Added Coordinator/Administrator-only paginated readers for global and per-advising-student
+schedule activity. Added the global **Schedule activity** page and the matching section in a
+selected advising student's record. The existing reopening workflow already writes immutable
+history inside its transaction; a dedicated fixture now supplies a processed schedule for a
+real website reopening check.
+
+**Not verified in this pass:** no seed execution, server/API run, build, automated test or
+browser check. Req 81's processing workflow is absent, so processed-action rows cannot yet be
+created through the website. Reqs 124-126 (filters, search and export) remain separate work.
+
 ## Reqs 118, 119: probation warning email and advisor-assignment notification (2026-11-13)
 
 Member 4's implementation, on branch `feat/member-4-advising-notifications`.
@@ -13,7 +106,8 @@ Member 4's implementation, on branch `feat/member-4-advising-notifications`.
 this slice. Confirmed by reading the existing code, not by a new test. Its other half (an
 advisor notified when an assigned student submits or withdraws a slot-change request) is
 blocked - slot-change requests (Members 7/8) don't exist anywhere in the codebase yet - and
-is recorded as blocked in `architecture.md`, not claimed as done.
+is recorded as blocked in `architecture.md`, not claimed as done. **Superseded below**, once
+Member 7's slot-change requests landed.
 
 **Req 118**, new: `Student.consecutiveProbationSemesters` field, and
 `PUT /api/students/:id/semester-standing` (`controllers/students.controller.js`,
@@ -63,6 +157,39 @@ fixed by killing and restarting the dev server in a clean shell.
 counter and semester still advance each call - repeatable calls were not tested as a
 degenerate case). Real email delivery - as with every other `notifyUser` call in this
 codebase, only the Ethereal test-inbox path was exercised.
+
+## Reqs 124-126: schedule activity filter, search and export (2026-11-17)
+
+Member 4's implementation, on branch `feat/member-4-slot-change-advisor-alerts` alongside the
+Req 119 remainder below. See `architecture.md` for the contract.
+
+**Not yet tested beyond the build - implementation only.** By explicit instruction, no automated
+test and no browser click-through were run; both are deferred to the same consolidated pass as
+Req 119's remainder. What was actually verified: `npm run build` in `client/` passed, and
+`node --check` passed on the changed controller. No request was sent through the running app,
+so none of the new query parameters, the date-boundary handling, the search `$or`, or the CSV
+download have been exercised even once.
+
+**Known data limit, not a defect in this slice:** every `ScheduleActivity` row in this checkout
+has `action: "reopened"`, because Member 8's Req 81 (the `processed` writer) has not landed. The
+`processed` filter option is therefore expected to return zero rows against current data, and an
+export of it would be empty. This is the same caveat already recorded for Req 122's
+`Ready to Process` filter. Testing the `processed` path needs either Req 81 or a deliberately
+seeded entry.
+
+## Req 119 remainder: advisor notification on slot-change submit/withdraw (2026-11-17)
+
+Member 4's implementation, on branch `feat/member-4-slot-change-advisor-alerts`, built once
+Member 7's slot-change requests (Reqs 41-48, PR #48) landed on `main`. See `architecture.md`
+for the contract.
+
+**Not yet tested - implementation only.** By explicit instruction, this was built without
+running Phase 5 browser checks or any automated test, both deferred to a later consolidated
+pass covering this change together with a regression check of Req 118 and Req 122 against
+current `main`. Verified only by reading the resulting code and `node --check`ing the file
+for syntax; no request was actually sent through the running app, no `Notification` document
+was inspected, and no email preview was opened. Do not treat this entry as evidence the
+feature works end-to-end.
 
 ## Req 122: coordinator pending-work dashboard (2026-11-13)
 
@@ -217,6 +344,55 @@ Member 10's independent slice. The API adds encrypted Google OAuth connections a
 
 **Not claimed:** no real Google account was connected because this checkout has no Google OAuth client ID/secret or registered callback. The provider substitute exercised the same HTTP contracts and failure statuses but is not evidence of Google's consent-screen configuration or real event delivery. The advising-student happy path still needs Member 8's Req 81 schedule-processing implementation; the same API/UI already accepts that role once its schedule is `processed`. A screen reader and browser zoom were not tested in this slice.
 
+## Graduation planning and exit-exam decisions, Reqs 104-114 (2026-11-23)
+
+Member 10's remaining slice. The implementation adds the shared graduation-plan and
+exit-exam persistence, Advisor draft lifecycle, Coordinator lists/decisions, accepted-student
+view, post-state-change notifications and accepted-plan evidence used by extra-hours. Member
+8's Req 108 exit-exam request writer and Req 115 student request view were deliberately not
+implemented or simulated.
+
+**Backend: 38 of 38 real HTTP checks passed.** The outside-repository harness started the
+real Express app with a throwaway in-memory MongoDB database and synthetic local accounts,
+terms, courses, transcripts and requests, then stopped it. It did not load `server/.env`,
+connect to the development/Atlas database or run a destructive seed. The suite covered:
+
+- authentication, Advisor/Coordinator/student role guards, malformed IDs, unknown body
+  fields, scoped plan visibility and private drafts hidden from other Advisors and
+  Coordinators;
+- authoritative remaining-course/term options, incomplete private draft save, one plan per
+  student, edit/delete/version checks and submitted-plan immutability;
+- season, prerequisite and per-term credit-limit enforcement; complete submission,
+  Coordinator search/filter, rejection back to a private draft, resubmission, acceptance and
+  final decisions;
+- exit-exam Coordinator-only search/filter/detail, approval only for the single remaining
+  failed course, and decision finality;
+- accepted-plan visibility only to its owning advising student, term-specific recent
+  graduation evidence, submission/decision notification rows, and a second draft's clean
+  deletion path.
+
+Two defects were found by the first full run and fixed before the passing run: the populated
+student omitted GPA, which made the readiness calculation use incomplete data; and the
+one-plan rule relied only on an index that might still be building in a newly started
+database. Plan population now includes GPA, and creation checks for an existing student plan
+before insert while retaining the unique index/race error handling.
+
+**Frontend:** `npm run build` passed with Vite's existing chunk-size warning only. The real
+React/Express UI was driven against a separate in-memory database. The Advisor list, private
+draft detail/editor, save, submission-readiness explanation and unsaved-work dialog were
+checked; the Coordinator plan and exit-exam tabs, student-ID search, private-draft exclusion,
+plan acceptance and exit-exam approval were checked; an advising student read an accepted
+plan and was refused at a Coordinator URL. Long names/course titles were used. The pages were
+visually checked at 1280x720 and 1920x1080, Escape closed the unsaved-work dialog and returned
+focus to its trigger, and the browser console contained no warnings or errors.
+
+**Regression and limits:** Member 10's 27-check Google Calendar HTTP suite was rerun after the
+graduation changes, and the client production build passed. Email transport was not delivered
+to real GUC inboxes; notification rows and failure-safe state changes were checked locally.
+No screen reader, browser zoom, load/penetration test or production database migration was
+performed. Member 8 should reuse the shared draft foundation for its Req 103 ownership;
+Reqs 108/115 remain unimplemented Member 8 dependencies.
+
 ## Swap-request shared foundation, Reqs 35-39 (2026-11-07)
 
 Member 4's unblocking change for Member 1: the `SwapRequest` model, the `utils/swapRequests.js`
@@ -358,7 +534,7 @@ Member 1 took over Member 6's Reqs 72, 83, 85, 87, 90, 96, 97, 100 and 102 on `f
 
 **Regression for Member 1's drafts:** draft API 152 of 152, plus 3 of 3 (including the new mandatory refusal and version checks). Draft browser journey 68 of 68. Neighbouring screens 12 of 12 for advisor, coordinator and administrator. `npm run build` passes.
 
-**Not tested:** a screen reader, browser zoom, real payments (Reqs 91 and 92 aren't built), and more than 3 extra hours, which waits on Member 10's graduation assessment.
+**Not tested in this historical pass:** a screen reader, browser zoom, real payments (Reqs 91 and 92 aren't built), and more than 3 extra hours. Member 10's accepted-plan assessment was added and tested later in the 2026-11-23 section.
 
 **Still open:** secondary text on a hovered table row is below 4.5:1 contrast. That colour is in the shared `base.css`. Notifications and wallet transactions also survive `seed:evaluation`, which predates Member 6.
 
@@ -704,7 +880,7 @@ Current checks:
 - Tests remain ignored under server/test; browser screenshots/profiles are local. No application seed ran, no application/evaluation data was changed, no real email sent, and the application MongoDB service was not reconfigured.
 - User's pre-existing deletion of docs/ui-ux-rulebook-source.md is preserved outside the merge commit.
 
-Limits: this is not a new full Sprint 1 audit, an axe/screen-reader certification, fresh seed:evaluation run or a real payment/provider test. Financial mutations still need a transaction-capable application deployment and Members 8/9's real settlement writers. Larger graduation exceptions remain dependent on an academic assessment. Historic verification elsewhere in this document is not a claim that every page was retested today.
+Limits: this is not a new full Sprint 1 audit, an axe/screen-reader certification, fresh seed:evaluation run or a real payment/provider test. Financial mutations still need a transaction-capable application deployment and Members 8/9's real settlement writers. Larger graduation exceptions require Member 10's recent accepted-plan assessment for the same student and term. Historic verification elsewhere in this document is not a claim that every page was retested today.
 
 
 ### 2026-11-05: advisor student-workspace integration
@@ -761,7 +937,7 @@ Scope: FR72/83/85/87/90/96/97/100/102, the advisor override dashboard, staff/stu
 - Final Chrome runner: 27 reported tests passed (includes workflow tests again, not 27 independent browser scenarios). End-to-end browser scenario covers preview failure/retry and retained form values; double-click submission; coordinator decision; advisor updates; populated override approval/cancel/rejection with counts moving from 3/2 to 1/4; student settlement; history dialogs; admin review/financial filtering/error retry; withdrawal; theme; wrong-role UI; term-first advisor/coordinator schedule pages; term selection and helper geometry at 1280/1920; request pages at 1280/1440/1920; no captured JavaScript runtime exceptions. Visually inspected advisor-work-collapsed.png and schedule-term-first-1280.png in client/.temp/ui-review/.
 - Production build and git diff whitespace check passed. Vite still warns about the main JavaScript chunk exceeding 500 kB.
 
-Evidence logs: server/test/exam-results.local.txt, exam-replica.local.txt and exam-browser.local.txt (ignored). Counts overlap across runs and include parent tests; do not add them as unique requirements or distinct user scenarios. This supersedes earlier post-merge failure notes for these updated tests. No real payment-provider/installment-confirmation integration, real email delivery, production graduation resolver, full screen-reader audit or load/penetration certification is claimed.
+Evidence logs: server/test/exam-results.local.txt, exam-replica.local.txt and exam-browser.local.txt (ignored). Counts overlap across runs and include parent tests; do not add them as unique requirements or distinct user scenarios. This supersedes earlier post-merge failure notes for these updated tests. No real payment-provider/installment-confirmation integration, real email delivery, full screen-reader audit or load/penetration certification is claimed. Member 10's later accepted-plan graduation resolver has its own 2026-11-23 evidence above.
 
 2026-11-06 light-only and documentation cleanup: removed ThemeProvider/ThemeToggle, Theme.css, startup theme preference script and header theme wrapper; stale localStorage preferences no longer affect rendering. Consolidated extra-hours-contract.md into the current lifecycle/API/model/permission and per-member integration agreement, removing obsolete phase proposals and CLAUDE section references. Consolidated Member 6 component/workflow notes; updated CLAUDE, architecture, team handoff, UI agreement and README. No new Markdown files created. Prior member6-testing.md and ui-ux-rulebook-source.md were already absent; shared team guides and swap contract retained. Production build passed (existing >500kB chunk warning); updated light-only Chrome/workflow runner passed 27 reported tests with no failures; git diff whitespace check passed. Earlier dark-mode evidence is historical, not current UI behavior.
 

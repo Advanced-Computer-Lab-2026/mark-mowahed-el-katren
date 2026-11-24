@@ -12,6 +12,8 @@ import ExtraHoursFinancialRecord from "../models/ExtraHoursFinancialRecord.js";
 import ExtraHoursInstallmentCharge from "../models/ExtraHoursInstallmentCharge.js";
 import CalendarConnection from "../models/CalendarConnection.js";
 import CalendarOAuthState from "../models/CalendarOAuthState.js";
+import GraduationPlan from "../models/GraduationPlan.js";
+import ExitExamRequest from "../models/ExitExamRequest.js";
 
 async function seedCourses() {
     await connectDB();
@@ -30,6 +32,8 @@ async function seedCourses() {
     // Synchronized event mappings point to the schedules and terms cleared here.
     await CalendarConnection.deleteMany({});
     await CalendarOAuthState.deleteMany({});
+    await GraduationPlan.deleteMany({});
+    await ExitExamRequest.deleteMany({});
     const Transcript = (await import('../models/Transcript.js')).default;
     await Transcript.deleteMany({});
 

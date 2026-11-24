@@ -1,4 +1,4 @@
-import { ArrowLeftRight, BookOpen, Calendar, CalendarDays, ClipboardList, GraduationCap, Layers, LayoutDashboard, LayoutGrid, UserCheck, UserCog, Users, WalletCards } from "lucide-react";
+import { ArrowLeftRight, BookOpen, Calendar, CalendarDays, ClipboardList, GraduationCap, History, Layers, LayoutDashboard, LayoutGrid, UserCheck, UserCog, Users, WalletCards } from "lucide-react";
 
 export const APP_NAME = "GUC Scheduling";
 
@@ -23,23 +23,28 @@ const NAV_BY_ROLE = {
         { path: "/student/extra-hours", label: "Extra hours", icon: ClipboardList },
         { path: "/student/advisor", label: "My advisor", icon: UserCheck },
         { path: "/student/slot-changes", label: "Slot changes", icon: ArrowLeftRight },
+        { path: "/student/graduation-plan", label: "Graduation plan", icon: GraduationCap },
     ],
     advisor: [
         { path: "/advisor", label: "Dashboard", icon: LayoutDashboard, end: true },
         { path: "/advisor/students", label: "Students", icon: Users },
         { path: "/staff/slot-changes", label: "Slot changes", icon: ArrowLeftRight },
+        { path: "/advisor/graduation-plans", label: "Graduation plans", icon: GraduationCap },
     ],
     coordinator: [
         { path: "/coordinator", label: "Dashboard", icon: LayoutDashboard, end: true, match: ["/coordinator/extra-hours"] },
         { path: "/staff/students", label: "Students", icon: Users },
+        { path: "/staff/schedule-activity", label: "Schedule activity", icon: History },
         { path: "/staff/extra-hours-financials", label: "Extra-hours financials", icon: WalletCards },
         { path: "/coordinator/advisors", label: "Advisors", icon: UserCog, match: ["/coordinator/advisor-assignments"] },
         { path: "/coordinator/schedule-groups", label: "Schedule groups", icon: LayoutGrid },
         { path: "/staff/slot-changes", label: "Slot changes", icon: ArrowLeftRight },
+        { path: "/coordinator/graduation-plans", label: "Graduation plans", icon: GraduationCap },
     ],
     administrator: [
         { path: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
         { path: "/staff/students", label: "Students", icon: Users },
+        { path: "/staff/schedule-activity", label: "Schedule activity", icon: History },
         { path: "/staff/extra-hours-financials", label: "Extra-hours financials", icon: WalletCards },
         { path: "/admin/courses", label: "Course catalogue", icon: BookOpen },
         { path: "/admin/terms", label: "Academic terms", icon: CalendarDays },
@@ -49,12 +54,17 @@ const NAV_BY_ROLE = {
 
 // Most specific paths first: the first match names the browser tab.
 const PAGE_TITLES = [
+    ["/coordinator/graduation-plans/exit-exams", "Exit-exam requests"],
+    ["/coordinator/graduation-plans", "Graduation plans"],
+    ["/advisor/graduation-plans", "Graduation plans"],
+    ["/student/graduation-plan", "My graduation plan"],
     ["/student/slot-changes", "My slot changes"],
     ["/staff/slot-changes", "Slot-change requests"],
     ["/student/extra-hours", "Extra hours"],
     ["/advisor/extra-hours", "Extra-hours requests"],
     ["/coordinator/extra-hours", "Extra-hours requests"],
     ["/staff/extra-hours-financials", "Extra-hours financials"],
+    ["/staff/schedule-activity", "Schedule activity"],
     ["/student/preferences", "Preferences"],
     ["/student/history", "Academic history"],
     ["/student/wallet", "Wallet"],

@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import WalletTransaction from "../models/WalletTransaction.js";
 import { Student } from "../models/User.js";
+import { requestReference } from "../utils/extraHoursStatus.js";
 
 function httpError(statusCode, message) {
     const error = new Error(message);
@@ -39,7 +40,10 @@ export async function getMyWallet(req, res, next) {
                     amount: transaction.amount,
                     currency: transaction.currency,
                     date: transaction.transactionAt,
-                    related: { type: transaction.relatedEntityType, id: transaction.relatedEntityId },
+                    related: {
+                        type: transaction.relatedEntityType, id: transaction.relatedEntityId,
+                        reference: transaction.relatedEntityType === "request" ? requestReference(transaction.relatedEntityId) : null,
+                    },
                     balanceAfter: transaction.balanceAfter,
                 })),
                 pagination: {

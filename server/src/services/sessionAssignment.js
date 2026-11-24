@@ -1,4 +1,5 @@
 import CourseOffering from "../models/CourseOffering.js";
+import ExtraHoursRequest from "../models/ExtraHoursRequest.js";
 import StudentSchedule from "../models/StudentSchedule.js";
 import { findAllScheduleClashes } from "../utils/scheduleConflicts.js";
 import { buildSessions } from "../utils/schedule.js";
@@ -46,6 +47,18 @@ function toEntry(entry) {
         plain.extraHoursRequest = entry.extraHoursRequest;
     }
     return plain;
+}
+
+// A course added by settled extra hours (Reqs 91, 92) keeps the request that paid for it, so a
+// refund can remove exactly that course (Req 102).
+async function settledExtraHoursOwner(schedule, offering, dbSession) {
+    const request = await ExtraHoursRequest.findOne({
+        student: schedule.student?._id ?? schedule.student,
+        academicTerm: schedule.academicTerm?._id ?? schedule.academicTerm,
+        status: { $in: ["paid", "deferred"] },
+        "requestedCourses.offering": offering._id,
+    }).select("_id").session(dbSession);
+    return request?._id ?? null;
 }
 
 function sessionLabel(session) {
@@ -167,8 +180,9 @@ export async function applyCourseSessions({ schedule, offering, choice, actorId,
     }
 
     const entries = schedule.entries.map(toEntry);
+    const owner = existing ? null : await settledExtraHoursOwner(schedule, offering, dbSession);
     const nextEntry = {
-        ...(existing ? toEntry(existing) : { offering: offering._id }),
+        ...(existing ? toEntry(existing) : { offering: offering._id, ...(owner && { extraHoursRequest: owner }) }),
         lectureSlot: choice.lectureSlot,
         tutorialSlot: choice.tutorialSlot,
         labSlot: choice.labSlot,

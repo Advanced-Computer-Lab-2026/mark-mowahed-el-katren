@@ -16,7 +16,7 @@ Local MongoDB is recommended: reads took about 2ms, against about 300ms for Atla
 
 3. In `server/.env`, set `MONGO_URI=mongodb://127.0.0.1:27017/university_scheduling?replicaSet=rs0`.
 4. From the `server` directory, run `npm install`, then `npm run db:init` once to start the replica set. It is safe to run again.
-5. Run `npm run seed:evaluation` to fill the database. **This deletes existing data in the database `MONGO_URI` points to**, so check that address first. It clears users, terms, courses, offerings, schedule groups, schedules, override and extra-hours requests, extra-hours financial records, transcripts and calendar connections. Notifications, preferences and wallet transactions are left in place.
+5. Run `npm run seed:evaluation` to fill the database. **This deletes existing data in the database `MONGO_URI` points to**, so check that address first. It clears users, terms, courses, offerings, schedule groups, schedules, override and extra-hours requests, extra-hours financial records, transcripts, graduation plans, exit-exam requests and calendar connections. Notifications, preferences and wallet transactions are left in place.
 
 If the API can't connect, check that the MongoDB service is running. It stops if the disk fills up.
 
@@ -77,11 +77,19 @@ Req 116 uses a server-side Google OAuth flow and creates a separate **GUC Schedu
 
 Do not commit any of these values. The client secret and encryption key belong only on the API server. Production must use an HTTPS client origin and the corresponding HTTPS callback registered with Google.
 
+## Payment gateway
+
+Extra-hours payments (Reqs 91, 93) use a built-in sandbox gateway and need no setup. To use Stripe Checkout in test mode instead, set `STRIPE_SECRET_KEY` to a `sk_test_` key in `server/.env`. Live keys are refused. Card details are entered only on Stripe's page and never reach this server. Payments need transactions, so use a replica set or Atlas.
+
+To try it: an advisor submits extra hours for an advising student with a draft, the coordinator approves them, and the student opens **Extra hours**, chooses **Pay Now**, then pays. The sandbox page can approve, decline or cancel. A wallet has no top-up: refund a paid record from **Extra-hours financials** to give a student a balance.
+
 ## Development accounts
 
 To create development accounts and a clean test environment, run `npm run seed:evaluation` from the `server` directory. This command chains three seed scripts together (`seed`, `seed:courses`, and `seed:transcripts`) to populate the database with exactly 10 advising students (with proper majors, GPA, and derived academic standing), 5 advisors, 1 coordinator, 1 administrator, and the complete MET curriculum of 75 courses (core and electives, with prerequisites and assumed offering seasons (odd semesters Winter, even semesters Spring, electives Spring)).
 
 The seed clears the collections before inserting test data. All seeded accounts use the development-only password `Password123!`; do not use it outside local testing.
+
+Member 5's website test data and step-by-step scenarios are in the [Member 5 test guide](docs/member-5-test-guide.md). Run `npm run seed:req36` or `npm run seed:req84-95` from `server/` to create the corresponding additive website fixture.
 
 
 ## Project documentation

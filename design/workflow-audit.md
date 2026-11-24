@@ -27,6 +27,7 @@ A concise record of friction found per role, what changed, and what is still ope
 | Notifications in the sidebar | Bell in the top bar with unread count | Same route |
 | My profile in the sidebar | Account link at the bottom of the sidebar | Same route |
 | `/student/courses`, `/student/overrides` (text only) | Redirect to `/student` | Overrides are requested from the schedule page |
+| Coordinator/Administrator: schedule processing history | Global **Schedule activity** page plus a **Schedule activity** section on each advising student's record | Read-only history API; entries are recorded by processing/reopening actions. Both views share one component, so both filter by action and date, search by student ID or staff name/email, and export the filtered history as CSV; the filters live in the address, so a filtered history can be shared |
 
 No address was removed. Old ones redirect.
 
@@ -109,7 +110,13 @@ No address was removed. Old ones redirect.
 
 **Boundaries:** while a request is open, See other groups explains that it must be withdrawn first instead of offering a submit that can only be refused. A request closed because the student completed someone else's swap says so, so it does not read as something they did. Expired and final requests offer no Withdraw. A Withdraw from an out-of-date page shows the server's reason and reloads the list. After withdrawing, keyboard focus moves to the card heading because the button is gone. Advising students do not see the card. No sidebar item was added, as agreed in the contract.
 
-**Not built yet:** Member 5's Req 36 screen, from which another student completes a request (Req 37).
+**Eligible requests (Req 36, 2026-11-15; placement updated 2026-11-15):** incoming open
+requests that match the normal student's current processed schedule appear in **Swap requests**
+under **Requests you can complete**. Each row hides the other student's identity and shows
+their current group and requested groups; **View schedule** opens the complete saved schedule.
+**Complete this swap** asks for confirmation, then calls Req 37, which revalidates and
+atomically exchanges both schedules. **See other groups** remains the entry point for starting
+a request. Runtime browser verification remains pending.
 
 ## Google Calendar synchronization (Req 116, 2026-11-10)
 
@@ -118,6 +125,41 @@ No address was removed. Old ones redirect.
 **Boundaries:** a schedule that is not processed explains who must act next and does not offer synchronization. Expired Google access offers reconnection. Disconnecting confirms that the stored credential will be removed and that existing Google events will remain. Staff cannot open the student page or call the calendar API. No sidebar item was added because synchronization is an action on My schedule, not a separate destination.
 
 **External limit:** the complete UI/API journey was tested against a deterministic Google API substitute. A real Google consent and calendar test still needs the team's OAuth client ID, client secret and registered callback URL.
+
+## Graduation planning and exit-exam decisions (Reqs 104-114, 2026-11-23)
+
+**Advisor journey:** an Advisor opens an advising student's record and chooses **Graduation
+plan**. Starting or editing a plan has one row per authoritative remaining course and a term
+choice limited to the next Winter, Spring and Summer. Saving keeps an incomplete plan private.
+The record page groups saved courses by term, totals each term's hours and names every
+submission issue. Only a fully valid draft offers **Submit for Coordinator review**. The main
+**Graduation plans** page puts private drafts first so work can be resumed, followed by
+submitted and accepted history.
+
+**Coordinator journey:** **Graduation plans** contains **Plans** and **Exit exams** tabs.
+Pending decisions appear before history; both lists search student IDs, names/emails and the
+creating Advisor, and filter by status, Advisor and submission dates. A plan decision shows
+the complete term grouping and requires a response note. Accepting makes the immutable plan
+visible to the student; returning it for changes makes it private to its creating Advisor
+again. An exit-exam decision shows the failed course and the Advisor's reason, requires a
+response note, and rechecks that it is still the student's single remaining failed course.
+
+**Student journey:** an advising student's sidebar has **Graduation plan**. It shows only that
+student's accepted plan, grouped by term with course hours and decision history. Before
+acceptance, the page explains that no accepted plan is available; it never exposes an
+Advisor's private draft or a submitted plan.
+
+**Safeguards and boundaries:** course/term/credit/prerequisite/exit-exam rules are revalidated
+by the server on submission, not trusted from the editor. Stale edits and decisions are
+refused. Submitted/accepted plans cannot be edited or deleted. Advisor drafts are hidden from
+other Advisors and Coordinators, and wrong-role routes show the standard access page. Member
+8 still owns the initial exit-exam request creation and student request view, so this work
+does not add a duplicate writer.
+
+**Browser result:** the Advisor editor and unsaved-work dialog, Coordinator plan/exit-exam
+queues and decisions, accepted-student view and wrong-role page were exercised with synthetic
+local data. Long names wrapped, dialog focus returned to the trigger, layouts were visually
+checked at 1280x720 and 1920x1080, and the browser console was clean.
 
 ## Remaining pages
 
@@ -191,7 +233,7 @@ Implemented interfaces and integration owners are in [extra-hours-contract.md](.
 - Dashboard rows use pending-first sorting; counts and five visible rows have distinct meanings. No polling/manual refresh; failed loads have retry.
 - Shared controls preserve failed-form values, confirmation behavior and single-page headings. Financial reversals are short dialogs; request creation is a dedicated contextual page.
 - Light is the default; dark mode returned on 2026-11-12 as an opt-in sidebar switch (see the motion and sidebar section below). Center constrained page roots; retain full-width workspaces.
-- Real payment/installment confirmation and graduation evidence remain external; synthetic seed records do not close those dependencies.
+- Real payment/installment confirmation remains external. Graduation evidence now comes only from Member 10's recent accepted plan for the same student and term; synthetic seed records alone do not satisfy it.
 
 ## Motion and sidebar (2026-11-12)
 

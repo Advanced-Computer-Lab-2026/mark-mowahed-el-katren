@@ -1,6 +1,8 @@
 import mongoose from "mongoose";
 import OverrideRequest, { SLOT_CHANGE_TYPES } from "../models/OverrideRequest.js";
 import AcademicTerm from "../models/AcademicTerm.js";
+import OverrideRequest from "../models/OverrideRequest.js";
+import Course from "../models/Course.js";
 import CourseOffering from "../models/CourseOffering.js";
 import StudentSchedule from "../models/StudentSchedule.js";
 import User, { Student } from "../models/User.js";
@@ -199,7 +201,24 @@ export async function withdrawOverrideRequest(req, res, next) {
         override.status = "withdrawn";
         await override.save();
 
-        return res.json({ message: "Slot-change request withdrawn.", override });
+        let outcomeMessage = "";
+        if (override.advisor) {
+            const [advisor, course] = await Promise.all([
+                User.findById(override.advisor).select("fullName email"),
+                Course.findById(override.course).select("canonicalCode"),
+            ]);
+            if (advisor) {
+                const courseLabel = course ? course.canonicalCode : "a course";
+                const notifyResult = await notifyUser(advisor, {
+                    type: "slot_change_withdrawn",
+                    title: "Slot-change request withdrawn",
+                    message: `${req.user.fullName} (${req.user.studentId}) withdrew their slot-change request for ${courseLabel}.`,
+                });
+                outcomeMessage = notifyResult.outcomeMessage;
+            }
+        }
+
+        return res.json({ message: `Slot-change request withdrawn.${outcomeMessage}`, override });
     } catch (error) {
         return next(error);
     }
@@ -234,11 +253,24 @@ export async function submitOverrideRequest(req, res, next) {
             advisor: student.advisor || null,
         });
 
+        let outcomeMessage = "";
         if (student.advisor) {
-            console.log(`[Notification] Advisor ${student.advisor} has a new override request from student ${student._id}`);
+            const [advisor, course] = await Promise.all([
+                User.findById(student.advisor).select("fullName email"),
+                Course.findById(courseId).select("canonicalCode"),
+            ]);
+            if (advisor) {
+                const courseLabel = course ? course.canonicalCode : "a course";
+                const notifyResult = await notifyUser(advisor, {
+                    type: "slot_change_submitted",
+                    title: "New slot-change request",
+                    message: `${student.fullName} (${student.studentId}) submitted a slot-change request for ${courseLabel}. Reason: ${reason}`,
+                });
+                outcomeMessage = notifyResult.outcomeMessage;
+            }
         }
 
-        res.status(201).json({ message: "Override request submitted successfully.", override });
+        res.status(201).json({ message: `Override request submitted successfully.${outcomeMessage}`, override });
     } catch (error) {
         next(error);
     }

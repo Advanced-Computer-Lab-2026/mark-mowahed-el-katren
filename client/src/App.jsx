@@ -43,9 +43,20 @@ import StudentExtraHoursSection from "./pages/students/StudentExtraHoursSection.
 import ExtraHoursRequestsPage from "./pages/extraHours/ExtraHoursRequestsPage.jsx";
 import StudentExtraHoursPage from "./pages/extraHours/StudentExtraHoursPage.jsx";
 import ExtraHoursFinancialsPage from "./pages/extraHours/ExtraHoursFinancialsPage.jsx";
+import ExtraHoursFinancialDetailPage from "./pages/extraHours/ExtraHoursFinancialDetailPage.jsx";
+import ExtraHoursCheckoutPage from "./pages/extraHours/ExtraHoursCheckoutPage.jsx";
+import StudentFinancialDocumentPage from "./pages/extraHours/StudentFinancialDocumentPage.jsx";
+import ScheduleActivityPage from "./pages/scheduleActivity/ScheduleActivityPage.jsx";
+import StudentScheduleActivitySection from "./pages/students/StudentScheduleActivitySection.jsx";
 import MySlotChangesPage from "./pages/MySlotChangesPage.jsx";
 import SlotChangeRequestsPage from "./pages/SlotChangeRequestsPage.jsx";
 import SlotChangeDetailPage from "./pages/SlotChangeDetailPage.jsx";
+import GraduationPlanListPage from "./pages/graduationPlans/GraduationPlanListPage.jsx";
+import GraduationPlanDetailPage from "./pages/graduationPlans/GraduationPlanDetailPage.jsx";
+import GraduationPlanEditorPage from "./pages/graduationPlans/GraduationPlanEditorPage.jsx";
+import MyGraduationPlanPage from "./pages/graduationPlans/MyGraduationPlanPage.jsx";
+import StudentGraduationPlanSection from "./pages/graduationPlans/StudentGraduationPlanSection.jsx";
+import ExitExamRequestsPage from "./pages/graduationPlans/ExitExamRequestsPage.jsx";
 
 const studentSections = (
     <>
@@ -85,8 +96,11 @@ export default function App() {
                             <Route path="/student/history" element={<AcademicHistoryPage />} />
                             <Route path="/student/extra-hours" element={<StudentExtraHoursPage />} />
                             <Route path="/student/extra-hours/history" element={<StudentExtraHoursPage history />} />
+                            <Route path="/student/extra-hours/history/:recordId" element={<StudentFinancialDocumentPage />} />
                             <Route path="/student/extra-hours/:requestId" element={<StudentExtraHoursPage />} />
+                            <Route path="/student/extra-hours/:requestId/payment/:paymentId" element={<ExtraHoursCheckoutPage />} />
                             <Route path="/student/slot-changes" element={<MySlotChangesPage />} />
+                            <Route path="/student/graduation-plan" element={<MyGraduationPlanPage />} />
                         </Route>
                         <Route path="/student/courses" element={<Navigate to="/student" replace />} />
                         <Route path="/student/overrides" element={<Navigate to="/student" replace />} />
@@ -102,8 +116,13 @@ export default function App() {
                             <Route path="extra-hours" element={<StudentExtraHoursSection />} />
                             <Route path="extra-hours/new" element={<StudentExtraHoursSection createMode />} />
                             <Route path="extra-hours/:requestId" element={<StudentExtraHoursSection />} />
+                            <Route path="graduation-plan" element={<StudentGraduationPlanSection />} />
                         </Route>
                         <Route path="/advisor/students/:studentId/schedule/drafts/:scheduleId" element={<DraftEditorPage />} />
+                        <Route path="/advisor/graduation-plans" element={<GraduationPlanListPage />} />
+                        <Route path="/advisor/graduation-plans/new" element={<GraduationPlanEditorPage />} />
+                        <Route path="/advisor/graduation-plans/:planId" element={<GraduationPlanDetailPage />} />
+                        <Route path="/advisor/graduation-plans/:planId/edit" element={<GraduationPlanEditorPage />} />
                     </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={["coordinator"]} />}>
@@ -117,12 +136,19 @@ export default function App() {
                         <Route path="/coordinator/schedule-groups/:groupId" element={<ScheduleGroupDetailPage />} />
                         <Route path="/coordinator/schedule-groups/:groupId/edit" element={<ScheduleGroupEditorPage />} />
                         <Route path="/staff/students/:studentId/schedule/drafts/:scheduleId" element={<DraftEditorPage />} />
+                        <Route path="/coordinator/graduation-plans" element={<GraduationPlanListPage />} />
+                        <Route path="/coordinator/graduation-plans/exit-exams" element={<ExitExamRequestsPage />} />
+                        <Route path="/coordinator/graduation-plans/exit-exams/:requestId" element={<ExitExamRequestsPage />} />
+                        <Route path="/coordinator/graduation-plans/:planId" element={<GraduationPlanDetailPage />} />
                     </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={["coordinator", "administrator"]} />}>
+                        <Route path="/staff/schedule-activity" element={<ScheduleActivityPage />} />
                         <Route path="/staff/extra-hours-financials" element={<ExtraHoursFinancialsPage />} />
+                        <Route path="/staff/extra-hours-financials/:recordId" element={<ExtraHoursFinancialDetailPage />} />
                         <Route path="/staff/students" element={<StudentListPage />} />
                         <Route path="/staff/students/:studentId" element={<StudentWorkspace />}>{studentSections}
+                            <Route path="activity" element={<StudentScheduleActivitySection />} />
                             <Route path="extra-hours" element={<StudentExtraHoursSection />} />
                             <Route path="extra-hours/:requestId" element={<StudentExtraHoursSection />} />
                         </Route>

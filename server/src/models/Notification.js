@@ -14,6 +14,8 @@ const notificationSchema = new mongoose.Schema(
         senderEmail: { type: String, trim: true, maxlength: 160, default: null },
         senderRole: { type: String, trim: true, maxlength: 80, default: null },
         emailPreviewUrl: { type: String, trim: true, default: null },
+        // Optional idempotency key for scheduled reminders that may be scanned repeatedly.
+        dedupeKey: { type: String, trim: true, maxlength: 300, default: undefined },
         isRead: { type: Boolean, default: false },
         readAt: { type: Date, default: null, index: true },
     },
@@ -29,6 +31,7 @@ const notificationSchema = new mongoose.Schema(
 );
 
 notificationSchema.index({ recipient: 1, createdAt: -1 });
+notificationSchema.index({ dedupeKey: 1 }, { unique: true, sparse: true, name: "unique_notification_dedupe_key" });
 
 const Notification = mongoose.model("Notification", notificationSchema);
 export default Notification;
