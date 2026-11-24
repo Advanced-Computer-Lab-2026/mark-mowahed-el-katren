@@ -14,10 +14,10 @@ const STATUS_CONFIG = {
     withdrawn: { label: "Withdrawn", badgeClass: "badge",                Icon: MinusCircle },
 };
 
-const TYPE_LABELS = {
-    capacity: "Capacity",
-    prerequisite: "Prerequisite",
-    time_conflict: "Time conflict",
+const SLOT_TYPE_LABELS = {
+    lecture: "Lecture",
+    tutorial: "Tutorial",
+    lab: "Lab",
 };
 
 export default function SlotChangeDetailPage() {
@@ -118,7 +118,7 @@ export default function SlotChangeDetailPage() {
                         </div>
                         <div className="scd-heading-badges">
                             <span className={config.badgeClass}><StatusIcon size={14} /> {config.label}</span>
-                            <span className="badge badge-accent">{TYPE_LABELS[request.type] ?? request.type}</span>
+                            <span className="badge badge-accent">{SLOT_TYPE_LABELS[request.slotType] ?? request.slotType}</span>
                         </div>
                     </header>
 
@@ -144,11 +144,11 @@ export default function SlotChangeDetailPage() {
                         <section className="card scd-section">
                             <h2>Request details</h2>
                             <dl className="scd-facts">
-                                <dt>Type</dt><dd>{TYPE_LABELS[request.type] ?? request.type}</dd>
+                                <dt>Component</dt><dd>{SLOT_TYPE_LABELS[request.slotType] ?? request.slotType}</dd>
                                 <dt>Course</dt><dd>{request.course ? `${request.course.canonicalCode} · ${request.course.title}` : "—"}</dd>
                                 {request.course?.creditHours != null && (<><dt>Credit hours</dt><dd>{request.course.creditHours}</dd></>)}
                                 <dt>Term</dt><dd>{request.academicTerm ? `${request.academicTerm.season} ${request.academicTerm.academicYear}` : "—"}</dd>
-                                <dt>Reason</dt><dd>{request.reason}</dd>
+                                {request.preferenceNote && (<><dt>Preference</dt><dd>{request.preferenceNote}</dd></>)}
                                 <dt>Submitted</dt><dd>{dateTime.format(new Date(request.createdAt))}</dd>
                             </dl>
                         </section>

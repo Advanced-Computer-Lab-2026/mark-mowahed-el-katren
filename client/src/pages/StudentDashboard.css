@@ -39,6 +39,12 @@
 .my-schedule-requests small { display: block; }
 .my-schedule-requests .badge { flex: 0 0 auto; }
 
+.my-slot-change-options { display: grid; margin: 0; padding: 0; list-style: none; }
+.my-slot-change-options li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--border-subtle); }
+.my-slot-change-options li:first-child { border-top: 0; }
+.my-slot-change-options li > span:first-child { display: grid; gap: var(--space-1); min-width: 0; }
+.my-slot-change-options small { color: var(--text-secondary); font-size: var(--text-sm); }
+
 .my-schedule-form { display: grid; gap: var(--space-3); }
 
 .my-schedule-details { display: grid; gap: var(--space-2); margin: 0; font-size: var(--text-sm); }
