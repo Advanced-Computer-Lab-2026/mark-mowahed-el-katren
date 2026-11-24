@@ -22,6 +22,31 @@ function assignedSummary(sessions, offeringId) {
     return `Assigned: ${ordered.map((session) => `${session.type} group ${session.groupNumber}`).join(", ")}`;
 }
 
+// Req 73: update selected and remaining totals as staff add or remove courses,
+// using course-hour values and settled extra hours supplied by the server.
+function draftCreditHourSummary(draft, selectedOfferingIds, courses) {
+    const offeringIds = new Set([
+        ...selectedOfferingIds,
+        ...draft.sessions.map((session) => session.offeringId),
+    ]);
+    const selected = [...offeringIds].reduce((total, offeringId) => {
+        const hours = courses.get(offeringId)?.creditHours;
+        return total + (Number.isInteger(hours) ? hours : 0);
+    }, 0);
+    const { allowed, extra } = draft.creditHours;
+
+    return {
+        selected,
+        allowed,
+        extra,
+        remaining: allowed === null ? null : allowed + extra - selected,
+    };
+}
+
+function creditHourValue(hours) {
+    return hours === null ? "Unavailable" : formatCredits(hours);
+}
+
 function PreferencesCard({ preferences }) {
     return (
         <section className="card draft-card" aria-labelledby="draft-preferences-heading">
@@ -160,6 +185,7 @@ export default function DraftEditorPage() {
     const addable = [...courses.values()]
         .filter((course) => !selected.has(course.offeringId) && course.available && (course.saved || state.eligible.some((item) => item.offeringId === course.offeringId)))
         .sort((left, right) => (left.recommendedSemester ?? 0) - (right.recommendedSemester ?? 0) || left.canonicalCode.localeCompare(right.canonicalCode));
+    const creditHours = draftCreditHourSummary(draft, form, courses);
 
     function change(next) {
         setSaveError("");
@@ -229,6 +255,19 @@ export default function DraftEditorPage() {
             <PageHeader title={`Draft schedule for ${student.fullName}`} description={description} back={back} />
             {notice && <Alert tone="success" onDismiss={clearNotice}>{notice}</Alert>}
             {!draft.canEdit && <Alert tone="warning">{draft.editBlockedReason}</Alert>}
+
+            <section className="card draft-credit-summary" aria-labelledby="draft-credit-heading">
+                <div>
+                    <h2 id="draft-credit-heading">Credit hours</h2>
+                    <p className="draft-note">Selected hours update as you add or remove courses. Extra hours count only after they are settled.</p>
+                </div>
+                <dl>
+                    <div><dt>Selected</dt><dd>{creditHourValue(creditHours.selected)}</dd></div>
+                    <div><dt>Allowed</dt><dd>{creditHourValue(creditHours.allowed)}</dd></div>
+                    <div><dt>Extra</dt><dd>{creditHourValue(creditHours.extra)}</dd></div>
+                    <div><dt>Remaining</dt><dd>{creditHourValue(creditHours.remaining)}</dd></div>
+                </dl>
+            </section>
 
             <div className="draft-columns">
                 <div className="draft-main">
@@ -323,7 +362,7 @@ export default function DraftEditorPage() {
                         <section className="card draft-card" aria-labelledby="draft-eligible-heading">
                             <h2 id="draft-eligible-heading">Other eligible courses</h2>
                             <p className="draft-note">
-                                Published for {termName} and offered in its season, not yet passed, with every prerequisite passed, and up to semester {student.currentSemester}. Mandatory and elective courses aren't listed here.
+                                Published for {termName} and offered in its season, not yet passed, with every prerequisite passed, and up to semester {student.currentSemester}. Eligible electives are included; mandatory courses are listed above.
                             </p>
                             {state.eligible.length === 0 && addable.length === 0 ? (
                                 <p className="draft-note">No other courses are open to this student in {termName}. An administrator publishes offerings in Course offerings.</p>
