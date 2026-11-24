@@ -4,6 +4,7 @@ import { getAdvisingAllowance } from "./advisingAllowance.js";
 import { getMandatoryCourseDecisions } from "./mandatoryCourses.js";
 import { findAllScheduleClashes } from "../utils/scheduleConflicts.js";
 import { draftOfferingIds } from "../utils/schedule.js";
+import { ACTIVE_EXTRA_HOURS_STATUSES } from "./advisingCreditHours.js";
 
 /**
  * Req 79: every validation issue in an advising schedule, read from what is saved.
@@ -16,8 +17,6 @@ import { draftOfferingIds } from "../utils/schedule.js";
  */
 
 // Extra hours count once the request is settled (paid or deferred), as in extraHoursOptions.js.
-const ACTIVE_EXTRA_HOURS_STATUSES = ["paid", "deferred"];
-
 const SESSION_TYPES = [
     { type: "lecture", field: "lectureSlot", hours: "lectureHours" },
     { type: "tutorial", field: "tutorialSlot", hours: "tutorialHours" },

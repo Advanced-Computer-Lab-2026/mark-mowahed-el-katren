@@ -10,8 +10,9 @@ import {
     loadEligibilityContext,
 } from "../services/courseEligibility.js";
 import { validateAdvisingSchedule } from "../services/draftValidation.js";
+import { getAdvisingCreditHours } from "../services/advisingCreditHours.js";
 import { getStudentSchedulingPreferenceSummary } from "../services/schedulingPreferenceLookup.js";
-import { buildSessions } from "../utils/schedule.js";
+import { buildSessions, draftOfferingIds } from "../utils/schedule.js";
 
 /**
  * Advising draft schedules (Member 1): create a draft (Req 62), list the other eligible
@@ -144,10 +145,11 @@ function selectedCourseView(offeringId, offering, academicTermId, context) {
 export async function serializeDraft(schedule) {
     const term = schedule.academicTerm;
     const [offerings, context] = await Promise.all([
-        loadSelectedOfferings(schedule.selectedCourses),
+        loadSelectedOfferings(draftOfferingIds(schedule)),
         loadEligibilityContext(schedule.student, term),
     ]);
     const schedulingPreferences = await getStudentSchedulingPreferenceSummary(schedule.student._id, term._id);
+    const creditHours = await getAdvisingCreditHours(schedule, { offerings: [...offerings.values()] });
     const blockedReason = editBlockedReason(schedule);
 
     return {
@@ -176,6 +178,7 @@ export async function serializeDraft(schedule) {
             advisingDeadline: term.advisingDeadline,
         },
         schedulingPreferences,
+        creditHours,
         selectedCourses: schedule.selectedCourses.map((id) =>
             selectedCourseView(id, offerings.get(idKey(id)), term._id, context)
         ),
