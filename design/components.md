@@ -211,6 +211,8 @@ Feature components live in pages/extraHours/. ExtraHoursDashboard is a collapsed
 
 StudentExtraHoursSection is reused by advisor/coordinator/admin workspaces; only advisors create and only coordinators decide. Advisor override decisions/history share one Your work card. Admin has no duplicate financial/student review links. ExtraHoursActionNotice links students to an approved request requiring their settlement choice.
 
+Added 2026-11-24 (Reqs 91, 93, 94, 101, 127): `ExtraHoursPaymentSection` is the student's payment form inside the request page. `FinancialReversalDialog` (Req 102) is shared by the financial list and record pages. `downloadFile(path, filename, params)` in `extraHoursShared.jsx` saves an API file and throws the API's message when refused. `displayStatus(request)` gives the status to show, including Payment failed.
+
 The Schedule term selector reuses FormField with description for accessible helper spacing. navigation.js remains the sidebar/title registry. The old ThemeProvider/ThemeToggle stay removed; the shared header contains navigation controls and notifications.
 
 ## Sidebar: sliding highlight and dark-mode switch (2026-11-12)

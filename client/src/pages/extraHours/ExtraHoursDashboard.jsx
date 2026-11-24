@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import axiosClient from "../../api/axiosClient.js";
 import { Alert, Button, EmptyState, LoadingState } from "../../components/ui";
-import { RequestStatus, dateTime } from "./extraHoursShared.jsx";
+import { RequestStatus, dateTime, displayStatus } from "./extraHoursShared.jsx";
 import "./ExtraHours.css";
 
 // Domain component shared by the two staff dashboards; authorization stays in the API.
@@ -46,9 +46,9 @@ export default function ExtraHoursDashboard({ coordinator = false }) {
         {error && <Alert tone="error" action={<Button onClick={() => setRetryKey((key) => key + 1)}>Try again</Button>}>{error}{data && " Displayed results may be out of date."}</Alert>}
         {!data && !error && <LoadingState label="Loading extra-hours updates..." />}
         {data && (data.records.length ? <div className="extra-hours-table-wrap"><table className="table"><thead><tr><th>Student</th><th>Courses</th><th>Status</th><th>Updated</th><th>Action</th></tr></thead><tbody>
-            {data.records.map((request) => <tr key={request.id}><td>{request.student.fullName}<span className="eh-cell-meta">{request.student.studentId}</span></td><td>{request.requestedCourses.map((course) => course.canonicalCode).join(", ")}</td><td><RequestStatus status={request.status} /></td><td>{dateTime(request.updatedAt)}</td><td><Link className="btn" to={coordinator ? `/coordinator/extra-hours/${request.id}` : `${administrator ? "/staff" : "/advisor"}/students/${request.student.id}/extra-hours/${request.id}`}>{coordinator ? "Review request" : "View request"}</Link></td></tr>)}
+            {data.records.map((request) => <tr key={request.id}><td>{request.student.fullName}<span className="eh-cell-meta">{request.student.studentId}</span></td><td>{request.requestedCourses.map((course) => course.canonicalCode).join(", ")}</td><td><RequestStatus status={displayStatus(request)} /></td><td>{dateTime(request.updatedAt)}</td><td><Link className="btn" to={coordinator ? `/coordinator/extra-hours/${request.id}` : `${administrator ? "/staff" : "/advisor"}/students/${request.student.id}/extra-hours/${request.id}`}>{coordinator ? "Review request" : "View request"}</Link></td></tr>)}
         </tbody></table></div> : <EmptyState title={coordinator ? "No extra-hours decisions waiting" : "No extra-hours requests yet"} description={coordinator ? "New advisor requests will appear here." : administrator ? "Advisor requests will appear here." : "Create a request from an assigned student's Extra hours tab."} />)}
-        {coordinator && data?.changes.length > 0 && <details><summary>Recent request and settlement updates</summary><ul>{data.changes.map((request) => <li key={request.id}><Link to={`/coordinator/extra-hours/${request.id}`}>{request.student.fullName}</Link>{" "}<RequestStatus status={request.status} />{" "}<span className="muted">{dateTime(request.updatedAt)}</span></li>)}</ul></details>}
+        {coordinator && data?.changes.length > 0 && <details><summary>Recent request and settlement updates</summary><ul>{data.changes.map((request) => <li key={request.id}><Link to={`/coordinator/extra-hours/${request.id}`}>{request.student.fullName}</Link>{" "}<RequestStatus status={displayStatus(request)} />{" "}<span className="muted">{dateTime(request.updatedAt)}</span></li>)}</ul></details>}
         <div className="extra-hours-actions">{coordinator ? <><Link to="/coordinator/extra-hours?status=pending">View all pending requests</Link><Link to="/coordinator/extra-hours">Request history</Link><Link to="/staff/extra-hours-financials">Open financial records</Link></> : <Link to={administrator ? "/staff/students" : "/advisor/students?advisor=me"}>{administrator ? "Open students" : "Open assigned students"}</Link>}</div>
         </div>
     </details>;

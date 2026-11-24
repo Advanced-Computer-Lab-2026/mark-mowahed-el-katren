@@ -8,6 +8,7 @@ export const EXTRA_HOURS_STATUSES = [
     ...UNRESOLVED_EXTRA_HOURS_STATUSES, "rejected", "paid", "deferred", "withdrawn", "cancelled", "refunded",
 ];
 export const SETTLEMENT_OPTIONS = ["pay_now", "deferred_installment"];
+export const PAYMENT_ATTEMPT_STATUSES = ["pending", "succeeded", "failed", "cancelled"];
 const ref = (model) => ({ type: mongoose.Schema.Types.ObjectId, ref: model, required: true });
 const wholeNumber = (min = 0, max = 34) => ({ type: Number, required: true, min, max, validate: Number.isInteger });
 
@@ -49,13 +50,30 @@ const eligibilitySchema = new mongoose.Schema({
 }, { _id: false });
 
 const historyEventSchema = new mongoose.Schema({
-    action: { type: String, required: true, enum: ["submitted", "approved", "rejected", "withdrawn", "settlement_choice", "paid", "deferred", "cancelled", "refunded"] },
+    action: { type: String, required: true, enum: ["submitted", "approved", "rejected", "withdrawn", "settlement_choice", "paid", "deferred", "cancelled", "refunded",
+        "payment_failed", "payment_cancelled"] },
     actor: ref("User"),
     fromStatus: { type: String, enum: [...EXTRA_HOURS_STATUSES, null], default: null },
     toStatus: { type: String, required: true, enum: EXTRA_HOURS_STATUSES },
     at: { type: Date, required: true, default: Date.now },
     note: { type: String, trim: true, maxlength: 1000, default: null },
     reference: { type: String, trim: true, default: null },
+});
+
+// One try at paying through the gateway (Reqs 91, 93). A failed or cancelled try takes no money and
+// leaves the request awaiting payment; only a successful one creates a financial record.
+// Embedded, so the request's version check allows one open try at a time. Never add card fields.
+const paymentAttemptSchema = new mongoose.Schema({
+    provider: { type: String, required: true, enum: ["sandbox", "stripe"], immutable: true },
+    status: { type: String, required: true, enum: PAYMENT_ATTEMPT_STATUSES, default: "pending" },
+    amount: { type: Number, required: true, min: 0.01, immutable: true },
+    currency: { type: String, required: true, enum: ["EGP"], immutable: true },
+    gatewayReference: { type: String, trim: true, maxlength: 200, default: null },
+    checkoutUrl: { type: String, maxlength: 2000, default: null },
+    transactionReference: { type: String, trim: true, maxlength: 200, default: null },
+    startedAt: { type: Date, required: true, default: Date.now, immutable: true },
+    finishedAt: { type: Date, default: null },
+    failureReason: { type: String, trim: true, maxlength: 500, default: null },
 });
 
 const extraHoursRequestSchema = new mongoose.Schema({
@@ -81,6 +99,7 @@ const extraHoursRequestSchema = new mongoose.Schema({
     settlementSelectedAt: { type: Date, default: null },
     withdrawnAt: { type: Date, default: null },
     withdrawnBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    paymentAttempts: { type: [paymentAttemptSchema], default: [] },
     history: { type: [historyEventSchema], default: [] },
 }, { timestamps: true, optimisticConcurrency: true });
 

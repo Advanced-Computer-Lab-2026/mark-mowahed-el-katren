@@ -2,11 +2,16 @@ import mongoose from "mongoose";
 import ExtraHoursRequest, { EXTRA_HOURS_STATUSES } from "../models/ExtraHoursRequest.js";
 import ExtraHoursFinancialRecord from "../models/ExtraHoursFinancialRecord.js";
 import { Student } from "../models/User.js";
-import { listFinancialRecords, reverseFinancialRecord, serializeStaffFinancialRecord } from "../services/extraHoursFinancials.js";
+import { buildFinancialDocument, streamFinancialDocumentPdf } from "../services/extraHoursDocuments.js";
+import { exportFinancialRecords, getFinancialRecord, listFinancialRecords, reverseFinancialRecord, serializeStaffFinancialRecord } from "../services/extraHoursFinancials.js";
 import { getExtraHoursOptions } from "../services/extraHoursOptions.js";
+import {
+    cancelGatewayPayment, getGatewayPayment, payFromWallet, serializeOwnPayment, serializePaymentAttempt,
+    startGatewayPayment, submitSandboxPayment, syncGatewayPayment,
+} from "../services/extraHoursPayments.js";
 import { chooseExtraHoursSettlement, readStudentPagination, serializeExtraHoursFinancialRecord } from "../services/extraHoursSettlement.js";
 import {
-    extraHoursError, previewExtraHoursRequest, submitExtraHoursRequest, findVisibleExtraHoursRequest,
+    extraHoursError, requireExtraHoursId, previewExtraHoursRequest, submitExtraHoursRequest, findVisibleExtraHoursRequest,
     decideExtraHoursRequest, withdrawExtraHoursRequest, serializeExtraHoursRequest,
     notifyExtraHoursChange, readExtraHoursListQuery,
 } from "../services/extraHoursWorkflow.js";
@@ -38,11 +43,9 @@ export const createExtraHours = respond(async (req, res) => {
 });
 
 export const listExtraHours = respond(async (req, res) => {
-    const { page, limit, status, term, student, studentId } = readExtraHoursListQuery(req.query);
+    const { page, limit, filter, term, student, studentId } = readExtraHoursListQuery(req.query);
     if (req.query.sort !== undefined && !["created", "updated", "waiting"].includes(req.query.sort)) throw extraHoursError(400, "Unknown request sort order.");
     const order = req.query.sort === "updated" ? { updatedAt: -1, _id: -1 } : { createdAt: -1, _id: -1 };
-    const filter = {};
-    if (status) filter.status = status;
     // Cast here: the waiting-first aggregation below doesn't convert IDs the way find() does.
     if (term) filter.academicTerm = new mongoose.Types.ObjectId(term);
     const studentFilter = {};
@@ -73,9 +76,18 @@ export const listExtraHours = respond(async (req, res) => {
         pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
 });
 
+// The detail page also links a settled request to its financial record, and tells the owning
+// student whether they can pay now.
+async function serializeRequestDetail(request, viewer) {
+    const view = await serializeExtraHoursRequest(request, viewer);
+    const owner = viewer.permissionRole === "advising_student";
+    const record = viewer.permissionRole === "advisor" ? null : await ExtraHoursFinancialRecord.findOne({ request: request._id }).select("_id");
+    return { ...view, financialRecordId: record?._id ?? null, ...(owner && { payment: await serializeOwnPayment(request, viewer) }) };
+}
+
 export const getExtraHours = respond(async (req, res) => {
     const request = await findVisibleExtraHoursRequest(req.user, req.params.id);
-    res.json({ request: await serializeExtraHoursRequest(request, req.user) });
+    res.json({ request: await serializeRequestDetail(request, req.user) });
 });
 
 export const decideExtraHours = respond(async (req, res) => {
@@ -112,7 +124,7 @@ export const listMyExtraHours = respond(async (req, res) => {
 export const chooseMyExtraHoursSettlement = respond(async (req, res) => {
     const { request, replayed } = await chooseExtraHoursSettlement(req.user, req.params.id, req.body);
     const notificationWarning = !replayed && await notifyExtraHoursChange(request, req.user, "settlement_choice");
-    res.json({ request: await serializeExtraHoursRequest(request, req.user), replayed, notificationWarning,
+    res.json({ request: await serializeRequestDetail(request, req.user), replayed, notificationWarning,
         message: replayed ? "Your settlement option was already confirmed. The current request status is shown below."
             : request.settlementOption === "pay_now" ? "Pay Now selected. Payment is still required before hours can be activated."
             : "Next Installment selected. Confirmation is still required before a charge or hours can be applied." });
@@ -141,4 +153,70 @@ export const reverseExtraHoursFinancial = respond(async (req, res) => {
         message: result.replayed ? "This charge was already reversed. No additional financial change was made."
             : record.status === "refunded" ? "Charge refunded to the student's wallet and related extra hours revoked."
             : "Unpaid installment charge cancelled and related extra hours revoked. No wallet credit was made." });
+});
+
+/* ---------- Paying now (Reqs 91, 93) ---------- */
+
+// The wallet balance on req.user was read before the payment.
+async function ownRequestAfterPayment(request, user) {
+    const current = await Student.findById(user._id);
+    return serializeRequestDetail(await ExtraHoursRequest.findById(request._id), current);
+}
+
+async function respondToPayment(req, res, { request, attempt, changed, resumed }, pendingMessage) {
+    const notificationWarning = Boolean(changed && ["succeeded", "failed"].includes(attempt.status)
+        && await notifyExtraHoursChange(request, req.user, attempt.status === "succeeded" ? "paid" : "payment_failed"));
+    const message = {
+        pending: pendingMessage ?? "The payment gateway has not finished this payment yet.",
+        succeeded: "Payment successful. Your extra hours are active and the courses were added to your draft schedule.",
+        failed: attempt.failureReason, cancelled: attempt.failureReason,
+    }[attempt.status];
+    res.json({ message, notificationWarning, resumed, payment: serializePaymentAttempt(attempt, request._id), request: await ownRequestAfterPayment(request, req.user) });
+}
+
+export const payExtraHoursFromWallet = respond(async (req, res) => {
+    const { request, replayed } = await payFromWallet(req.user, req.params.id, req.body);
+    const notificationWarning = !replayed && await notifyExtraHoursChange(request, req.user, "paid");
+    res.json({ replayed, notificationWarning, request: await ownRequestAfterPayment(request, req.user),
+        message: replayed ? "This request was already paid. Nothing more was taken."
+            : "Payment successful. Your extra hours are active and the courses were added to your draft schedule." });
+});
+
+export const startExtraHoursGatewayPayment = respond(async (req, res) => respondToPayment(req, res,
+    await startGatewayPayment(req.user, req.params.id, req.body), "Continue to the payment gateway to finish paying."));
+
+export const getExtraHoursGatewayPayment = respond(async (req, res) => respondToPayment(req, res,
+    await getGatewayPayment(req.user, req.params.id, req.params.paymentId)));
+
+export const syncExtraHoursGatewayPayment = respond(async (req, res) => respondToPayment(req, res,
+    await syncGatewayPayment(req.user, req.params.id, req.params.paymentId)));
+
+export const cancelExtraHoursGatewayPayment = respond(async (req, res) => respondToPayment(req, res,
+    await cancelGatewayPayment(req.user, req.params.id, req.params.paymentId)));
+
+export const submitExtraHoursSandboxPayment = respond(async (req, res) => respondToPayment(req, res,
+    await submitSandboxPayment(req.user, req.params.id, req.params.paymentId, req.body)));
+
+/* ---------- Receipts and confirmations (Req 94) ---------- */
+
+async function findOwnDocument(req) {
+    requireExtraHoursId(req.params.id, "financialRecordId");
+    const record = await ExtraHoursFinancialRecord.findOne({ _id: req.params.id, student: req.user._id })
+        .populate("student", "fullName studentId email").populate("academicTerm", "academicYear season").populate("request");
+    if (!record?.request) throw extraHoursError(404, "Financial record not found.");
+    return buildFinancialDocument(record);
+}
+
+export const getMyFinancialDocument = respond(async (req, res) => res.json({ document: await findOwnDocument(req) }));
+export const downloadMyFinancialDocument = respond(async (req, res) => streamFinancialDocumentPdf(res, await findOwnDocument(req)));
+
+/* ---------- Staff financial records (Reqs 101, 127) ---------- */
+
+export const getStaffExtraHoursFinancial = respond(async (req, res) => res.json({ record: await getFinancialRecord(req.user, req.params.id) }));
+
+export const exportStaffExtraHoursFinancials = respond(async (req, res) => {
+    const { csv, filename } = await exportFinancialRecords(req.user, req.query);
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.send(csv);
 });

@@ -159,4 +159,5 @@ __pycache__/
 # Design instructions already tracked by main remain tracked.
 /server/test/
 /server/src/seed/seed-member6.local.js
+/server/src/seed/seed-member9.local.js
 /design/
