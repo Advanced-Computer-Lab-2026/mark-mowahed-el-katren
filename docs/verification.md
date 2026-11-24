@@ -393,6 +393,13 @@ No screen reader, browser zoom, load/penetration test or production database mig
 performed. Member 8 should reuse the shared draft foundation for its Req 103 ownership;
 Reqs 108/115 remain unimplemented Member 8 dependencies.
 
+## Member 8 graduation and exit-exam work, Reqs 103, 108, 115 (2026-11-25)
+
+- Req 103 was audited against the shared Member 10 plan workflow. The existing Advisor student-record entry point, private draft editor, server-side season/prerequisite/term-hour validation, approved exit-exam replacement, and complete-plan submission gate cover its planning behavior; no duplicate plan implementation was added.
+- Reqs 108 and 115 now use the existing `ExitExamRequest` model and Req 109 Coordinator decision flow. Advisors can retrieve the one remaining failed-course candidate and submit an explanation; the API verifies the active advising student and exactly one matching remaining failed course. Advising students can read their own request list and Coordinator response. Request submission notifies active Coordinators under Req 120.
+- **Passed:** server `node --check` for changed modules, client production build (2,114 modules; existing over-500 kB chunk warning), and `git diff --check`.
+- **Not tested:** live HTTP/API workflows, database persistence and duplicate-request races, browser journeys/visual layout, or notification delivery. No API was started because no disposable database was configured; no seed or live database change was made.
+
 ## Swap-request shared foundation, Reqs 35-39 (2026-11-07)
 
 Member 4's unblocking change for Member 1: the `SwapRequest` model, the `utils/swapRequests.js`

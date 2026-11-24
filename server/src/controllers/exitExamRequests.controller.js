@@ -1,8 +1,12 @@
 import mongoose from "mongoose";
 import ExitExamRequest, { EXIT_EXAM_STATUSES } from "../models/ExitExamRequest.js";
 import User from "../models/User.js";
-import { graduationError, validateExitExamApproval } from "../services/graduationPlanning.js";
-import { notifyExitExamDecision } from "../services/graduationNotifications.js";
+import {
+    getExitExamRequestCandidate,
+    graduationError,
+    validateExitExamApproval,
+} from "../services/graduationPlanning.js";
+import { notifyExitExamDecision, notifyExitExamRequestSubmitted } from "../services/graduationNotifications.js";
 
 const MAX_SEARCH_LENGTH = 100;
 const POPULATES = [
@@ -146,6 +150,105 @@ export async function listExitExamRequests(req, res, next) {
 export async function getExitExamRequest(req, res, next) {
     try {
         return res.json({ request: requestView(await findRequest(req.params.id)) });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+export async function getExitExamRequestOptions(req, res, next) {
+    try {
+        const { student, course } = await getExitExamRequestCandidate(req.params.studentId);
+        if (!course) {
+            return res.json({
+                requestableCourse: null,
+                existingRequest: null,
+                message: "An exit-exam request is available only when exactly one failed course remains.",
+            });
+        }
+        const existing = await ExitExamRequest.findOne({
+            student: student._id,
+            course: course._id,
+            status: { $in: ["pending", "approved"] },
+        }).populate(POPULATES);
+        return res.json({
+            requestableCourse: existing ? null : {
+                _id: course._id,
+                canonicalCode: course.canonicalCode,
+                title: course.title,
+                creditHours: course.creditHours,
+                offeringSeason: course.offeringSeason,
+            },
+            existingRequest: existing ? requestView(existing) : null,
+            message: existing
+                ? existing.status === "pending"
+                    ? "This course already has an exit-exam request awaiting a Coordinator decision."
+                    : "An exit exam has already been approved for this course."
+                : null,
+        });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+export async function createExitExamRequest(req, res, next) {
+    try {
+        if (!hasOnlyKeys(req.body, ["studentId", "courseId", "reason"])) {
+            throw graduationError(400, "Send only the advising student, failed course and explanation.");
+        }
+        if (typeof req.body.studentId !== "string" || !mongoose.isValidObjectId(req.body.studentId)) {
+            throw graduationError(400, "Select an advising student.");
+        }
+        if (typeof req.body.courseId !== "string" || !mongoose.isValidObjectId(req.body.courseId)) {
+            throw graduationError(400, "Select the failed course.");
+        }
+        if (typeof req.body.reason !== "string" || req.body.reason.trim().length < 10 || req.body.reason.trim().length > 1000) {
+            throw graduationError(400, "Explain why the course cannot be placed in a valid graduation-plan term (10 to 1000 characters).");
+        }
+
+        const { student, course } = await getExitExamRequestCandidate(req.body.studentId);
+        if (!course || String(course._id) !== req.body.courseId) {
+            throw graduationError(409, "This student no longer has exactly one remaining failed course matching the request.");
+        }
+        const existing = await ExitExamRequest.findOne({
+            student: student._id,
+            course: course._id,
+            status: { $in: ["pending", "approved"] },
+        });
+        if (existing) {
+            throw graduationError(409, existing.status === "pending"
+                ? "An exit-exam request for this course is already awaiting a decision."
+                : "An exit exam has already been approved for this course.");
+        }
+
+        const request = await ExitExamRequest.create({
+            student: student._id,
+            advisor: req.user._id,
+            course: course._id,
+            courseCode: course.canonicalCode,
+            courseTitle: course.title,
+            reason: req.body.reason.trim(),
+        });
+        const notificationWarning = await notifyExitExamRequestSubmitted(request, req.user);
+        await request.populate(POPULATES);
+        return res.status(201).json({
+            message: "Exit-exam request submitted for Coordinator review.",
+            notificationWarning,
+            request: requestView(request),
+        });
+    } catch (error) {
+        if (error.code === 11000) {
+            return next(graduationError(409, "An exit-exam request for this course is already awaiting a decision."));
+        }
+        return next(error);
+    }
+}
+
+export async function getMyExitExamRequests(req, res, next) {
+    try {
+        const requests = await ExitExamRequest.find({ student: req.user._id })
+            .populate(POPULATES)
+            .sort({ submittedAt: -1, _id: -1 });
+        return res.json({ requests: requests.map(requestView) });
     } catch (error) {
         return next(error);
     }

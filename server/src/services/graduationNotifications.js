@@ -62,3 +62,20 @@ export async function notifyExitExamDecision(request, actor) {
     })));
     return deliveryWarning(results);
 }
+
+export async function notifyExitExamRequestSubmitted(request, actor) {
+    const coordinators = await Coordinator.find({ isActive: true });
+    if (coordinators.length === 0) {
+        return "The exit-exam request was submitted, but there is no active Coordinator to notify.";
+    }
+    const student = await User.findById(request.student).select("fullName studentId");
+    const results = await Promise.all(coordinators.map((coordinator) => notifyUser(coordinator, {
+        type: "exit_exam_request_submitted",
+        title: "Exit-exam request awaiting a decision",
+        message: `${actor.fullName} submitted an exit-exam request for ${student?.fullName ?? "an advising student"}${student?.studentId ? ` (${student.studentId})` : ""}, for ${request.courseCode}.`,
+        sender: actor,
+        relatedResource: "exit_exam_request",
+        relatedResourceId: request._id,
+    })));
+    return deliveryWarning(results);
+}

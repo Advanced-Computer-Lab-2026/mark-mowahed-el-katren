@@ -91,6 +91,20 @@ async function latestOutcomeMap(studentId) {
     return latestOutcomeByCourse(transcripts);
 }
 
+export async function getExitExamRequestCandidate(studentId) {
+    const student = await findAdvisingStudent(studentId);
+    const [{ courses }, outcomes] = await Promise.all([
+        loadRemainingCourses(student),
+        latestOutcomeMap(student._id),
+    ]);
+    const failedCourses = courses.filter((course) => outcomes.get(idKey(course))?.entry.outcome === "failed");
+    return {
+        student,
+        failedCourseCount: failedCourses.length,
+        course: failedCourses.length === 1 ? failedCourses[0] : null,
+    };
+}
+
 export async function getGraduationPlanningOptions(studentId) {
     const student = await findAdvisingStudent(studentId);
     const [{ courses }, terms, exitExamRequests, outcomes] = await Promise.all([
