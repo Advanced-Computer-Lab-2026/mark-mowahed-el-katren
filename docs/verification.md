@@ -563,6 +563,18 @@ Each was fixed and the whole run repeated on a fresh database.
   - a refused preference submission says "preferences[1] requires…", which shows a field path to users.
 - **Not tested:** a screen reader, browser zoom, and real session assignment (Member 3).
 
+## Req 71: eligible electives in advising drafts (2026-11-24)
+
+- Removed the elective-only rejection from the shared server eligibility rule. The existing published-term, major, season, transcript, prerequisite, semester, mandatory-candidate and already-selected checks still apply. The draft editor now explains that eligible electives are included.
+- **Passed:** a direct eligibility smoke check confirmed that an otherwise eligible elective is returned by `eligibleOtherOfferings`, while an unmet prerequisite and a major mismatch are still rejected. `node --check` and `git diff --check` passed. `npm run build` in `client/` passed (2,114 modules; Vite emitted its existing over-500 kB chunk warning).
+- **Not tested:** live API add/save requests, Req 83 extra-hours requests with an elective, browser behavior, and role access. The API was not started because its ordinary startup reseeds override requests and no disposable database was established for this change.
+
+## Req 73: live credit-hour summary in the draft editor (2026-11-24)
+
+- The draft editor now displays selected, allowed, extra and remaining hours. Selected and remaining respond immediately to unsaved add/remove choices; allowed and extra remain sourced from the API. An unavailable standard allowance is shown as "Unavailable".
+- **Passed:** `npm run build` in `client/` (2,114 modules; Vite emitted its existing over-500 kB chunk warning), and `git diff --check`.
+- **Not tested:** browser rendering, narrow layouts, and the live totals after a real API save/refresh. The existing Req 73 backend summary and the Req 71 eligibility smoke check are described above; no API or database was started for this change.
+
 ## Advising draft API tests (2026-11-05)
 
 Member 1's Reqs 62, 70, 74 and 75, and the Req 31 fix, tested with real HTTP requests against a test API on port 5001 using a throwaway database, `member1_draft_test`, filled by `seed:evaluation`. The development database was not touched. Test data went in through the admin and student APIs where they allow it. The test scripts are outside the repository.

@@ -1,9 +1,10 @@
 import { getMandatoryCourseDecisions } from "./mandatoryCourses.js";
 
 /**
- * Req 70: which courses an advising student may take in a term, besides their
- * mandatory courses. The agreed rule is recorded in docs/architecture.md under
- * "Advising draft schedules". Req 79 validation reuses it.
+ * Reqs 70 and 71: which courses an advising student may take in a term, besides
+ * their mandatory courses. Eligible electives use the same checks as other
+ * courses. The agreed rule is recorded in docs/architecture.md under "Advising
+ * draft schedules". Req 79 validation and Req 83 extra-hours eligibility reuse it.
  */
 
 function idKey(id) {
@@ -57,10 +58,6 @@ export function courseIneligibilityReason(course, context) {
     if (!course.isActive) {
         return `${code} is no longer an active course.`;
     }
-    if (course.courseType === "elective") {
-        return `${code} is an elective, and electives aren't chosen here.`;
-    }
-
     const openToMajor = context.major
         ? course.majorScope === "BOTH" || course.majorScope === context.major
         : course.majorScope === "BOTH";
