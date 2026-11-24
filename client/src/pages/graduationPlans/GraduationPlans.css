@@ -8,6 +8,22 @@
     min-width: 0;
 }
 
+.student-graduation-plan-section { display: grid; gap: var(--space-4); }
+.exit-exam-request-panel { display: grid; gap: var(--space-3); }
+.exit-exam-request-panel h2,
+.student-exit-exam-requests h2 { font-size: var(--text-lg); }
+.exit-exam-request-panel p { margin: 0; }
+.exit-exam-request-form { display: grid; gap: var(--space-3); }
+.exit-exam-request-form textarea { min-height: 120px; resize: vertical; }
+.student-exit-exam-requests { display: grid; gap: var(--space-3); padding: var(--space-4); }
+.student-exit-exam-requests ol { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.student-exit-exam-requests li { display: grid; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); }
+.student-exit-exam-requests li:first-child { padding-top: 0; border-top: 0; }
+.student-exit-exam-requests li p { margin: 0; }
+.student-exit-exam-request-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
+.student-exit-exam-request-heading > div { min-width: 0; }
+.student-exit-exam-request-heading small { display: block; color: var(--text-secondary); }
+
 .graduation-plan-summary {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(320px, 1fr);

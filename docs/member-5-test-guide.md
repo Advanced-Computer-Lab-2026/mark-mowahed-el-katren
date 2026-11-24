@@ -84,7 +84,7 @@ The current code also sends student notifications for extra-hours rejection, set
 
 ## Requirement 120: Coordinator action notifications
 
-Implemented triggers include submission of an extra-hours request and submission of a graduation plan. Active Coordinator accounts receive an in-app notification and email; the corresponding request stays in its Coordinator queue until decided. The initial exit-exam request writer remains a Member 8 dependency.
+Implemented triggers include submission of an extra-hours request, a graduation plan and an exit-exam request. Active Coordinator accounts receive an in-app notification and email; each request stays in its Coordinator queue until decided.
 
 ### Test the extra-hours notification on the website
 

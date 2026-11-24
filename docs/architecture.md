@@ -505,17 +505,16 @@ before this slice those fields could only ever hold their seeded values. Members
 were notified directly (outside this repo) that a legitimate runtime mutation path for these
 fields now exists.
 
-## Graduation planning and exit-exam decisions (Reqs 104-114; Member 10)
+## Graduation planning and exit-exam requests (Reqs 103-115; Members 8 and 10)
 
 Implemented on 2026-11-23 under `/api/graduation-plans` and
 `/api/exit-exam-requests`. An Advisor in the advising system owns one private plan per
 active advising student; a Coordinator decides submitted plans and pending exit-exam
-requests; an advising student can read only their own accepted plan. Member 8 retains
-requirement ownership for Req 103, but Member 10's private-draft requirement cannot exist
-without an initial save: the shared options, draft-create endpoint and editor are the
-compatible foundation Member 8 should reuse rather than duplicate. Member 8 still owns the
-exit-exam request writer/student view in Reqs 108 and 115; this slice does not add a competing
-exit-exam create endpoint.
+requests; an advising student can read only their own accepted plan and exit-exam requests.
+Req 103 reuses the graduation-plan options, draft-create endpoint, editor and authoritative
+submission checks built with Member 10's private-draft workflow; it does not create a second
+plan model or route. Member 8 owns the exit-exam request writer and student view in Reqs 108
+and 115, using Member 10's shared request model and Coordinator decision endpoints.
 
 ### Persistence and lifecycle
 
@@ -566,6 +565,11 @@ exit-exam create endpoint.
 | `GET /api/graduation-plans/me/accepted` | Advising student; only their own accepted plan |
 | `GET /api/exit-exam-requests`, `GET /api/exit-exam-requests/:id` | Coordinator; search/filter and detail |
 | `POST /api/exit-exam-requests/:id/decision` | Coordinator; approve/reject with response note and version check |
+| `GET /api/exit-exam-requests/options/students/:studentId` | Advisor in system; requestable single remaining failed course, or why a request is unavailable |
+| `POST /api/exit-exam-requests` | Advisor in system; `{ studentId, courseId, reason }`; creates a pending request after server-side failed-course validation |
+| `GET /api/exit-exam-requests/me` | Advising student; all of their own requests with status and Coordinator response |
+
+Req 108 submission requires an active advising student, exactly one remaining failed course matching the requested course, and an Advisor explanation (10-1000 characters) of why it has no valid placement in the next Winter, Spring or Summer terms. The Coordinator remains the decision-maker; approval rechecks that the student still has exactly one remaining failed course matching the request. A pending request or an existing approval for that course prevents duplicate submission; rejected requests remain in history and may be resubmitted with a new explanation. Submission notifies active Coordinators (Req 120) after the request is saved. `GET /me` scopes by the authenticated student's ID and includes only that student's records.
 
 Pending decisions sort before history. Search is regex-escaped and capped at 100 characters;
 date-only bounds include the complete local calendar day and reject impossible dates. Private
@@ -635,7 +639,7 @@ Errors are `400` for an invalid body or term ID, `401` without authentication, `
 
 An Advisor's newly submitted extra-hours request notifies every active Coordinator through `notifyExtraHoursChange`; the recipient-specific Notification rows and email are written after the request is saved. A withdrawal is no longer routed to Coordinators as actionable work; the request's student and Advisor receive the update instead. Delivery errors are reported while leaving the saved request intact.
 
-Graduation-plan submission now notifies active Coordinators. The initial exit-exam request writer still belongs to Member 8, so its Req 120 submission notification must be attached there. Mandatory-course-removal and financial-reversal request creation are also absent; the current financial reversal is a direct Coordinator/Administrator action.
+Graduation-plan and exit-exam request submissions notify active Coordinators. Mandatory-course-removal and financial-reversal request creation are still absent; the current financial reversal is a direct Coordinator/Administrator action.
 
 ## Member 6 Req 121 - advising deadline reminders (2026-11-16)
 

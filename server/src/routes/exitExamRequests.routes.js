@@ -1,18 +1,26 @@
 import { Router } from "express";
 import {
+    createExitExamRequest,
     decideExitExamRequest,
     getExitExamRequest,
+    getExitExamRequestOptions,
+    getMyExitExamRequests,
     listExitExamRequests,
 } from "../controllers/exitExamRequests.controller.js";
-import { authenticate, requireRole } from "../middleware/auth.js";
+import { authenticate, requireAdvisorInSystem, requireRole } from "../middleware/auth.js";
 
 const router = Router();
 
-// Req 109 belongs to Member 10. Member 8's future Req 108 writer creates the
-// pending records; this router deliberately does not add a competing create route.
-router.use(authenticate, requireRole("coordinator"));
-router.get("/", listExitExamRequests);
-router.get("/:id", getExitExamRequest);
-router.post("/:id/decision", decideExitExamRequest);
+router.use(authenticate);
+
+// Reqs 108 and 115: Advisor submission and an advising student's own request history.
+router.get("/me", requireRole("advising_student"), getMyExitExamRequests);
+router.get("/options/students/:studentId", requireRole("advisor"), requireAdvisorInSystem, getExitExamRequestOptions);
+router.post("/", requireRole("advisor"), requireAdvisorInSystem, createExitExamRequest);
+
+// Req 109 (Member 10): Coordinator queue, detail and final decision.
+router.get("/", requireRole("coordinator"), listExitExamRequests);
+router.get("/:id", requireRole("coordinator"), getExitExamRequest);
+router.post("/:id/decision", requireRole("coordinator"), decideExitExamRequest);
 
 export default router;
