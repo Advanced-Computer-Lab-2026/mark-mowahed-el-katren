@@ -228,8 +228,12 @@ The team decided on 2026-11-04 not to extend override requests, restrict tutoria
 
 Implemented interfaces and integration owners are in [extra-hours-contract.md](../docs/extra-hours-contract.md); test evidence is in [verification.md](../docs/verification.md).
 
-- Advisor Your work combines pending override decisions, decision history and extra-hours updates in collapsed disclosures. No duplicate Recent notifications card; use the header bell.
-- Coordinator sees pending extra-hours work first and has full request/history links. Admin defaults to Dashboard and shows extra-hours updates only in Your work; Students and Financials remain sidebar destinations.
+- Changed 2026-11-25, on user instruction: the collapsed Your work rows became open panels under four key numbers.
+- Advisor: override and slot-change decisions, students who need the advisor next, schedule progress, extra hours, and graduation plans to finish. Decision history stays collapsed. Staff use the header bell for notifications.
+- Coordinator: one queue for extra hours, slot changes, graduation plans and exit exams, longest wait first; pending work (Req 122, always open, groups collapsed); extra-hours updates; advising progress; students per advisor; recent schedule activity.
+- Administrator: term setup checklist, extra hours, key dates, extra-hours records by status, recent schedule activity.
+- Students: credit hours, classes today, wallet balance or open swaps, and the next deadline sit above the calendar. Advising students also see which step their schedule is at and who acts next. The Google Calendar card is hidden until an administrator has set it up, because the student can't act on it.
+- Known problem, not caused by this change: Approve on an advisor's override request is refused. Since 5e23735 the API needs a replacement session, which this screen doesn't send.
 - Requests are embedded in advising-student workspaces for advisor/coordinator/admin. Only coordinator decides; only advisor creates; authorization remains server-side.
 - Schedule starts with term selection for advisors/coordinators. Explicit academicTermId links open that term. No automatic latest-term data dump. FormField descriptions and token spacing prevent helper overlap.
 - Dashboard rows use pending-first sorting; counts and five visible rows have distinct meanings. No polling/manual refresh; failed loads have retry.

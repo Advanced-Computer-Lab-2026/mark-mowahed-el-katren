@@ -130,7 +130,7 @@ export default function SwapRequestsCard({ hasSchedule, reloadKey, onNotice, onS
 
     if (state.status === "loading") {
         return (
-            <section className="card swap-requests-card" aria-labelledby="swap-requests-heading">
+            <section className="card swap-requests-card" id="swap-requests" aria-labelledby="swap-requests-heading">
                 {heading}
                 <LoadingState label="Loading your swap requests..." />
             </section>
@@ -139,7 +139,7 @@ export default function SwapRequestsCard({ hasSchedule, reloadKey, onNotice, onS
 
     if (state.status === "error") {
         return (
-            <section className="card swap-requests-card" aria-labelledby="swap-requests-heading">
+            <section className="card swap-requests-card" id="swap-requests" aria-labelledby="swap-requests-heading">
                 {heading}
                 <ErrorState message={state.message} onRetry={load} />
             </section>
@@ -150,7 +150,7 @@ export default function SwapRequestsCard({ hasSchedule, reloadKey, onNotice, onS
     if (!hasSchedule && requests.length === 0 && completedByMe.length === 0) return null;
 
     return (
-        <section className="card swap-requests-card" aria-labelledby="swap-requests-heading">
+        <section className="card swap-requests-card" id="swap-requests" aria-labelledby="swap-requests-heading">
             {heading}
             {actionError && <Alert tone="error" onDismiss={() => setActionError("")}>{actionError}</Alert>}
 

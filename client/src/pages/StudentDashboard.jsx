@@ -11,6 +11,7 @@ import "./StudentDashboard.css";
 import ExtraHoursActionNotice from "./extraHours/ExtraHoursActionNotice.jsx";
 import CalendarSyncCard from "./calendar/CalendarSyncCard.jsx";
 import SwapRequestsCard from "./swapRequests/SwapRequestsCard.jsx";
+import { AdvisorCard, NotificationsCard, RequestsCard, StudentSummary, TodayCard } from "./dashboards/StudentSummary.jsx";
 
 const REQUEST_STATUS = {
     pending: { label: "Waiting for your advisor", badge: "badge-warning" },
@@ -330,6 +331,8 @@ export default function StudentDashboard() {
                 </Alert>
             )}
 
+            <StudentSummary isAdvising={isAdvising} schedule={schedule} sessions={sessions} totalCredits={totalCredits} openSwapKey={`${reloadKey}-${swapReloadKey}-${notice}`} />
+
             <div className="my-schedule">
                 <section className="card my-schedule-card" aria-labelledby="my-week-heading">
                     <h2 id="my-week-heading">Weekly schedule</h2>
@@ -360,7 +363,10 @@ export default function StudentDashboard() {
                         </section>
                     )}
 
-                    <CalendarSyncCard schedule={schedule} onNotice={setNotice} />
+                    <TodayCard schedule={schedule} sessions={sessions} />
+                    {isAdvising && <RequestsCard requests={requests} slotChangeRequests={slotChangeRequests} openRequestsKey={String(reloadKey)} />}
+                    {isAdvising && <AdvisorCard advisor={user.advisor} />}
+                    <NotificationsCard />
 
                     {!isAdvising && <SwapRequestsCard hasSchedule={Boolean(schedule)} reloadKey={reloadKey + swapReloadKey} onNotice={setNotice} onScheduleChange={retry} />}
 
@@ -402,7 +408,7 @@ export default function StudentDashboard() {
                     )}
 
                     {showRequests && (
-                        <section className="card my-schedule-card" aria-labelledby="my-requests-heading">
+                        <section className="card my-schedule-card" id="override-requests" aria-labelledby="my-requests-heading">
                             <div className="my-schedule-card-head">
                                 <h2 id="my-requests-heading">Override requests</h2>
                                 {canRequest && <Button className="btn-sm" variant="outline" icon={Plus} onClick={openRequest}>New request</Button>}
@@ -429,6 +435,8 @@ export default function StudentDashboard() {
                             )}
                         </section>
                     )}
+
+                    <CalendarSyncCard schedule={schedule} onNotice={setNotice} />
                 </div>
             </div>
 

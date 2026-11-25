@@ -5,7 +5,8 @@ import { getRoleHome } from "./auth/roleHome.js";
 import { ProtectedRoute, PublicOnlyRoute } from "./auth/ProtectedRoute.jsx";
 import StudentDashboard from "./pages/StudentDashboard";
 import AdvisorDashboard from "./pages/AdvisorDashboard";
-import CoordinatorDashboard, { AdministratorDashboard } from "./pages/CoordinatorDashboard";
+import CoordinatorDashboard from "./pages/CoordinatorDashboard";
+import AdministratorDashboard from "./pages/admin/AdministratorDashboard.jsx";
 import ScheduleGroupDetailPage from "./pages/scheduleGroups/ScheduleGroupDetailPage.jsx";
 import ScheduleGroupEditorPage from "./pages/scheduleGroups/ScheduleGroupEditorPage.jsx";
 import ScheduleGroupListPage from "./pages/scheduleGroups/ScheduleGroupListPage.jsx";
@@ -51,18 +52,15 @@ import StudentScheduleActivitySection from "./pages/students/StudentScheduleActi
 import MySlotChangesPage from "./pages/MySlotChangesPage.jsx";
 import SlotChangeRequestsPage from "./pages/SlotChangeRequestsPage.jsx";
 import SlotChangeDetailPage from "./pages/SlotChangeDetailPage.jsx";
-<<<<<<< HEAD
 import StudentMandatoryCoursesSection from "./pages/students/StudentMandatoryCoursesSection.jsx";
 import RemovalRequestsPage from "./pages/mandatoryRemovals/RemovalRequestsPage.jsx";
 import RemovalRequestDetailPage from "./pages/mandatoryRemovals/RemovalRequestDetailPage.jsx";
-=======
 import GraduationPlanListPage from "./pages/graduationPlans/GraduationPlanListPage.jsx";
 import GraduationPlanDetailPage from "./pages/graduationPlans/GraduationPlanDetailPage.jsx";
 import GraduationPlanEditorPage from "./pages/graduationPlans/GraduationPlanEditorPage.jsx";
 import MyGraduationPlanPage from "./pages/graduationPlans/MyGraduationPlanPage.jsx";
 import StudentGraduationPlanSection from "./pages/graduationPlans/StudentGraduationPlanSection.jsx";
 import ExitExamRequestsPage from "./pages/graduationPlans/ExitExamRequestsPage.jsx";
->>>>>>> 3103e1d2fe3367aa190597db262fd91f36fc6d8b
 
 const studentSections = (
     <>

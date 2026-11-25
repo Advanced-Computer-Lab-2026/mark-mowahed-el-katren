@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight, ClipboardList } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
+import { Panel } from "../../components/patterns/Dashboard.jsx";
 import { FilterSelect } from "../../components/patterns/ListToolbar.jsx";
 import { Alert, Button, EmptyState, LoadingState } from "../../components/ui";
 import { formatDateTime, workflowBadgeClass } from "../students/studentsShared.js";
 import "./PendingWorkSection.css";
 
 // Req 122: every student's workflow status, blocking step and requests awaiting action,
-// grouped by student type, request type or advisor. Follows the same disclosure shape as
-// ExtraHoursDashboard, so it reads as one more row of "Your work" rather than a new screen.
+// grouped by student type, request type or advisor. The groups stay collapsed; the panel doesn't.
 
 const GROUP_BY_OPTIONS = [
     ["studentType", "Student type"],
@@ -82,17 +82,8 @@ export default function PendingWorkSection() {
     }, [groupBy, retryKey]);
 
     return (
-        <details className="pending-work-disclosure">
-            <summary className="pending-work-summary-row">
-                <ClipboardList size={18} aria-hidden="true" />
-                <span className="pending-work-summary-label">Pending work</span>
-                <strong className={data?.totals.awaitingAction > 0 ? "has-work" : ""}>
-                    {error ? "Update failed" : data ? `${data.totals.awaitingAction} awaiting action` : "Loading..."}
-                </strong>
-                <ChevronRight className="pending-work-summary-chevron" size={16} aria-hidden="true" />
-            </summary>
-
-            <div className="pending-work-body" aria-label="Pending work">
+        <Panel title="Pending work" count={data ? `${data.totals.awaitingAction} awaiting action` : null}>
+            <div className="pending-work-body">
                 <div className="pending-work-toolbar">
                     <p className="muted">
                         Every student's workflow status, grouped by student type, request type or advisor.
@@ -129,6 +120,6 @@ export default function PendingWorkSection() {
                     </>
                 )}
             </div>
-        </details>
+        </Panel>
     );
 }

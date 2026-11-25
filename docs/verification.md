@@ -283,6 +283,27 @@ but `Ready to Process` is still not derivable (Member 8's Req 81 not yet built),
 option in the directory filter still returns zero rows; this is unchanged by this slice and
 is not claimed as fixed.
 
+## Dashboards for every role (2026-11-25)
+
+On `feat/ui-motion` from `main` at 3103e1d. Everything ran on a throwaway local MongoDB 7.0 replica set with a separate API and client, and no `.env` loaded.
+
+- **Browser (headless Chrome; 1280, 1440 and 1920 wide; light, and dark at 1440):** advisor, coordinator, administrator, normal student, and advising students with no schedule, one ready for review and one processed. No script errors or page overflow.
+- **Numbers:** all 30 linked numbers and bars open a list with exactly that count.
+- **Permissions:** `/api/terms/current` answers 401 signed out and 200 for all five roles; `/api/terms` stays 403 for everyone but administrators.
+- **Failures:** with one source blocked at a time, only that panel fails, with a retry.
+- **Advisor:** rejecting updates the count and history and moves focus to the panel heading. An advisor outside the advising system (simulated profile response) sees an explanation and no refused requests.
+- **Keyboard:** Tab reaches the numbers, then the rows, with a visible outline (checked on the administrator dashboard).
+- **Contrast, calculated from the rendered tokens:** every text pairing on the new panels is 4.52:1 or better in both themes. Badges on hovered rows were 4.12:1 to 4.43:1 in the first draft; the row hover color was changed. Badges on hovered **table** rows still use `--bg-hover`, where the lowest pairing is 4.12:1; that is older and not fixed.
+- **Defect found, not fixed:** Approve on an advisor's override request answers 400, because since 5e23735 the API needs a replacement session that the dashboard has never sent.
+- **Defect found, not fixed:** `server.js` calls `reseedOverrides()` at every start, which deletes every override request in the connected database.
+- **Not tested:** a screen reader, browser zoom, real Google Calendar setup, a normal student with a schedule group and open swaps, very long names, and large numbers of records. The "Now" label and the next-day classes list weren't seen; "Next" was.
+
+## Visual refinements: type scale, cards, figures (2026-11-20)
+
+- **Changed:** `h1` 24px and `h2` 18px globally; cards white with a border and no shadow; default button hover darkens instead of turning white; `--text-muted` now uses the secondary color; tabular figures in tables, `dd`, badges, the wallet balance, extra-hours totals and list counts; calendar and header-badge sizes moved onto `--text-*`; sign-in radii and weights matched to the app (control heights unchanged). Removed unused `--transition` and `--shadow-card` tokens.
+- **Checked:** `npm run build` in `client/` passes. Contrast was not rechecked: the button hover is a new color, and card backgrounds and muted text changed.
+- **Not verified:** no page has been viewed in a browser after these changes. Pages to check first: headings on pages whose `h2` had no override (now 18px instead of 20px), every card in dark mode, and the sign-in pages.
+
 ## Motion, sliding sidebar highlight and dark mode (2026-11-12)
 
 - **Checked:** `npm run build` in `client/` passes. `motion.css` uses no `transition: all` and no `ease-in`, and its animations change only `transform` and `opacity` (the knob's press stretch changes `width` on a 16px element, and the existing desktop sidebar slide still changes `margin-left`). Every dialog, including confirmations, uses the shared `Dialog`, so all get the entrance.
