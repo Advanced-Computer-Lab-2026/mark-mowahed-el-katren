@@ -1,3 +1,5 @@
+import { showFeedback } from "../api/actionFeedback.js";
+
 const DAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
 
 const escapeHtml = (value) =>
@@ -34,7 +36,10 @@ export function printSchedule({ sessions, student, term }) {
     }).join("");
 
     const win = window.open("", "_blank", "width=900,height=700");
-    if (!win) return false;
+    if (!win) {
+        showFeedback({ tone: "error", title: "Opening the print view failed", detail: "Your browser blocked the print window." });
+        return false;
+    }
     win.document.write(`<!doctype html><html><head><meta charset="utf-8"/><title>My Schedule</title>
         <style>
             body { font-family: Arial, sans-serif; margin: 32px; color: #111; }
@@ -74,4 +79,5 @@ export function downloadScheduleCsv({ sessions, term }) {
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
+    showFeedback({ title: "File downloaded" });
 }

@@ -17,6 +17,7 @@ Use values from `client/src/styles/tokens.css`. Do not add hex colors or new fon
 - **Themes (2026-11-12):** light is the default; dark is opt-in from the sidebar's **Dark mode** switch and remembered per browser. Dark values live in `tokens.css` under `:root[data-theme="dark"]`, so pages never set theme colors themselves. Every text pairing in both themes is checked at 4.5:1, and controls at 3:1. In dark, filled buttons use dark text (`--text-on-accent`), because a blue light enough to read on dark surfaces is too light for white text. `index.html` applies the saved theme before first paint, so it never flashes.
 - **Motion (changed 2026-11-12):** purposeful motion only, all in `styles/motion.css`, using its shared curves and durations. Ask, in order: how often will people see it (anything used dozens of times a day, or from the keyboard, stays instant); what is it for (feedback, showing a state change, tying new content to what opened it); then use ease-out, under 250ms, and animate only `transform` and `opacity`. Hover stays color-only.
   - **Animated:** button and icon-button press (`scale(0.97)`; wide sidebar rows `0.98`); dialogs and confirmations enter with fade and `scale(0.96 → 1)` and close instantly; success and error messages rise in 4px (warnings and notes don't, as they are usually part of the page); opened dashboard disclosures and the draft editor's sessions panel rise in; the sidebar's active highlight slides to the clicked page; desktop sidebar hide/show slides with its contents fading; the hide/show icon cross-fades; the mobile drawer and its backdrop; the dark-mode switch knob.
+  - **Action popups (2026-11-25, on user instruction):** they come down from the top bar (280ms, the one entrance over 250ms, because it travels its own height), the check or cross draws itself, the others slide to make room, and they leave upwards in 150ms. Transitions, not keyframes, so quick results retarget. The same result again nudges the popup by 3%.
   - **Never animated:** table rows, tabs, page changes, search and filter results, calendar data, keyboard actions, hover movement, and anything on first page load.
   - **Reduced motion:** movement (scale, slide, rotate, blur) is removed and short fades stay.
 
@@ -26,7 +27,7 @@ Pages own their single `<h1>`. The top bar holds only app-level controls, so it 
 
 | Page type | Width | Examples |
 |---|---|---|
-| List, workspace or dashboard | Full content width | Students, course offerings, schedules, every dashboard |
+| List, workspace or dashboard | Full content width | Students, course offerings, schedules, schedule activity, every dashboard |
 | Reading content | `max-width: var(--page-width-reading)` | Notifications, profile, preferences |
 | Short focused form | `max-width: var(--page-width-form)` | Assign student to group |
 
@@ -73,9 +74,18 @@ A card is for independent items people may compare, select or open, and for sepa
 
 Never use `window.alert` or `window.confirm`.
 
+**Action popups (2026-11-25, on user instruction): every action, on every page, states its result in a popup for a few seconds.** Green when it worked ("Transaction successful", "Course created") for 4 seconds; red when it failed ("Transaction failed") with the reason, for 7. Blue, for 5, only when nothing happened either way ("Nothing to export").
+
+- **Look:** tinted glass from the `--feedback-*` tokens, the only translucent surface in the app: the title is 18px semibold, the reason 14px, both white, at 4.5:1 or better over the page behind. Keep that ratio if the fills or `--feedback-opacity` change. It turns solid for reduced transparency.
+- It is automatic for every request that changes something, and for file downloads. Name a new action in `api/actionFeedback.js`: two to five words saying what happened, "... failed" for the failure. Use `showFeedback` only for actions that don't go through `axiosClient`.
+- Popups are for what the person did. Loading, reading, calculations inside a form and automatic checks show none (`{ feedback: false }`).
+- A payment without an answer says "Transaction not confirmed", never "failed", because the money may have moved.
+- The popup is the quick answer. The page still keeps its message, because the popup disappears and the message holds the details, warnings and links.
+
 | Situation | Use |
 |---|---|
 | First load | `LoadingState` |
+| Any action finished | The green or red popup, automatically |
 | Save succeeded | `Alert tone="success"`, which stays until the next action |
 | A request failed | `Alert tone="error"` near the action, or `ErrorState` with retry if the page could not load |
 | A persistent blocker | `Alert tone="warning"` saying what is blocked and what resolves it |
@@ -132,7 +142,7 @@ Add one when at least two real screens need the same behavior. Keep props few, k
 A feature is complete only when:
 
 - [ ] It uses the agreed page width, a single `<h1>`, and a visible way back.
-- [ ] It uses shared components and tokens, with no new colors, popups or inline visual styles.
+- [ ] It uses shared components and tokens, with no new colors, popups or inline visual styles. Its actions are named in `api/actionFeedback.js`.
 - [ ] Its loading, empty, error and success states exist and were seen working.
 - [ ] Failed saves keep entered values, and double-clicks can't submit twice.
 - [ ] It works by keyboard, with visible focus and named controls.

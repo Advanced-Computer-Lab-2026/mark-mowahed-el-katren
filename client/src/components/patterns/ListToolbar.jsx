@@ -13,7 +13,17 @@ export function FilterSelect({ label, value, onChange, children }) {
     );
 }
 
-// Pass the result of useListQuery as `query`, and FilterSelects as children.
+export function FilterDate({ label, value, min, max, onChange }) {
+    const id = useId();
+    return (
+        <div className="list-filter">
+            <label htmlFor={id}>{label}</label>
+            <input id={id} type="date" value={value} min={min || undefined} max={max || undefined} onChange={(event) => onChange(event.target.value)} />
+        </div>
+    );
+}
+
+// Pass the result of useListQuery as `query`, and FilterSelects or FilterDates as children.
 export default function ListToolbar({ query, searchLabel, resultLabel, actions, children }) {
     const searchId = useId();
 

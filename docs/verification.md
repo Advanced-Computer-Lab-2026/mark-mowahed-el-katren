@@ -21,67 +21,15 @@ Confirm choices remain, retries work, and rapid clicks create no duplicate reser
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
-## Sprint 2 manual acceptance kit (2026-11-25)
+## Action popups on the whole site (2026-11-25)
 
-Integration with `origin/main` at 448f9ce: resolved the demo-launcher conflict by retaining
-main's additional demo-student seed and the Sprint 2/Stripe modes. The merged disposable
-fixture/API check passed all 37 HTTP checks and fixture assertions; the client build passed
-(2,127 modules, existing chunk-size warning). No fresh browser or Stripe checkout run.
+On `feat/ui-motion`, against the real API on the temporary demo database; no shared database was used and no server code changed. `vite build` passes.
 
-Stripe launcher option added: `demo:sprint2:stripe` requires a test key, constructs fixtures
-with the built-in sandbox, then enables Stripe for manual API requests. It removes any stub
-API-base override in that mode. The provided test key was stored only in ignored `server/.env`.
-JavaScript syntax and whitespace checks passed; no Stripe API call or browser payment was
-performed for this launcher change. Existing seeded sandbox receipts remain synthetic.
-
-Follow-up fixture correction: ordinary QA offerings had all used Thursday 14:00, preventing
-multi-course schedules from passing review validation. Their required components now occupy
-distinct afternoon slots; QA 110 also receives its required tutorial. QA 101's labelled CLASH
-alternative remains intentional. Added a seed assertion that the full QA 101/104/114 schedule
-has zero blocking validation issues. The assertion passed in a fresh disposable seed; the
-37-check API regression also passed after the slot changes. Existing running demo data is not
-patched: restarting `demo:sprint2` applies the correction and resets test progress.
-
-Added `npm run demo:sprint2` and `npm run check:sprint2` by extending the existing disposable
-demo launcher and reusing its evaluation and Member 9 payment seeds. The dedicated fixture
-adds 32 students, 14 synthetic QA courses, relative-date terms, independent academic/workflow
-starting states and 27 rejected request records for pagination. The manual guide is
-[sprint-2-manual-tests.md](sprint-2-manual-tests.md): 90 named cases, mapped to the previously
-documented 69 implemented candidates plus partial/missing dependencies. Each startup generates
-a manifest and 234-row blank CSV under ignored `server/.temp/`.
-
-Validation used an isolated MongoDB 8.2.2 replica set launched from the installed executable;
-the configured application database and MongoDB service were not used. The fixture checker
-passed 37 HTTP checks, plus pricing assertions (new/repeated, ordinary +3/+4 and verified
-graduation +4), persisted swap/slot/reopen/plan state, wallet debit/refund, slot-count readback,
-reminder deduplication, request pagination count and financial-fixture presence. The reused
-payment seed also ran its real service transitions with the built-in sandbox. This is fixture
-and targeted API evidence, not 37 fully accepted requirements or a completed manual suite.
-
-Initial fixture runs exposed and corrected a term-year collision with the payment seed and
-an elective mistakenly used as a remaining graduation course (the current academic-history
-service excludes electives). The generated guide now uses separate core and elective fixtures.
-The first dependency/binary downloads were sandbox-blocked; locked dependencies were installed
-with approval. The slow MongoDB download was stopped and the installed binary used instead.
-Client production build passed (2,114 modules, existing chunk-size warning); changed JavaScript
-syntax checks and Git whitespace checks passed.
-
-A subsequent repeat stopped during the unchanged catalogue seed because installed dependency
-files (`dotenv/config` and a Mongoose dependency) became unavailable. That repeat did not reach
-the fixture/API checks; it does not supersede the earlier successful run. Finish `npm ci` before
-starting either launcher command, and do not reinstall dependencies while a demo/check runs.
-
-**Product gap observed:** a real POST to `/api/overrides/slot-changes` succeeded but created no
-`slot_change_submitted` notification for its assigned Advisor. Source review places Req 119's
-submit/withdraw notifications in the legacy handlers, not both dedicated slot-change handlers.
-The checker prints this diagnostic and the manual cases C01/C02/N04 retain their required
-notification expectations. No application behavior was changed to conceal or fix the gap.
-
-No browser journeys, real Google OAuth/event delivery, real SMTP delivery, real Stripe payment,
-load/security audit or complete manual acceptance pass was performed for this kit. Processed
-advising schedules/history and deferred confirmations are explicitly labelled synthetic
-preconditions because Reqs 81/92 are absent. Other injected-corruption/transaction-failure
-boundaries remain separately marked in the guide. No commit or push was made.
+- **Coverage:** a script matched all 63 changing calls in `client/src` to a named popup; none fell back to the general message.
+- **Browser (headless Chrome, 1440 light and 1280x720 dark): 28 of 28 checks passed.** Sandbox payments from the wallet and the gateway: successful, declined, cancelled, no connection, and one report only when returning from a gateway page. Also sign-in, wrong password, sign-out, a term save, a refused save, a CSV download, popups above a dialog, the limit of three, hovering and the 4-second close. Opening pages, reading data and cancelled requests showed none.
+- **Look and motion (same day):** 29 of 29 checks passed in headless Chrome. Text was measured against the rendered glass: 4.74:1 or better on a white page in light, and 4.98:1 or better over a bright blue button in dark. Entrance settled in 281ms, the exit finished in 227ms, the other popups slid without overlapping, reduced motion only fades, and reduced transparency is solid.
+- **Found, not fixed:** on the demo, the server sometimes took 3 to 12 seconds to answer a payment. The popup appears only with the answer. Later runs failed one to three checks for this reason, because the test waited 8 seconds; two full runs passed. The cause was not confirmed.
+- **Not tested:** clicking through every one of the 63 actions, Stripe's own page, the Google Calendar return, a screen reader, and browsers other than Chrome.
 
 ## Req 119 moved onto Req 40's slot-change endpoints (2026-11-25)
 
@@ -361,6 +309,16 @@ no writes). `Ready to Process` and `Reopened` remain in the `WORKFLOW_STATUSES` 
 but `Ready to Process` is still not derivable (Member 8's Req 81 not yet built), so that
 option in the directory filter still returns zero rows; this is unchanged by this slice and
 is not claimed as fixed.
+
+## Schedule activity page layout (2026-11-26)
+
+On a throwaway local database with 65 entries, in headless Chrome at 1280, 1440 and 1920, light and dark.
+
+- **Changed:** the page and the student record's Schedule activity tab use `ListToolbar` and `useListQuery` like the other lists, at full width, with the same columns grouped. The page had no padding, its own controls and a Search button, and a table wider than its column.
+- **Checked:** paging, action, dates, search (one request per pause), reload, no matches, clear, an empty history, and no sideways scrolling. Advisors and students still get 403.
+- **Defect fixed:** in a student record, the student list's search and page filtered that student's history. The record now uses its own names in the address, and Clear all keeps the list's filters.
+- **Shared changes:** `useListQuery` takes `searchKey`, its `clear` removes only its own filters, and being on page 2 no longer counts as a filter. `FilterDate` is new, and date filters in other toolbars now match the selects. The student, financials, graduation-plan and schedule-group lists were cleared once each and still work.
+- **Not tested:** a screen reader, the CSV download, and a failed load.
 
 ## Demo students and course groups (2026-11-25)
 

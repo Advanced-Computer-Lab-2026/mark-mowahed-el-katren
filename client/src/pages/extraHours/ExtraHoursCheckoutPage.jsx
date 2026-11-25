@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { reportSuccess } from "../../api/actionFeedback.js";
 import axiosClient from "../../api/axiosClient.js";
 import { Alert, Button, ErrorState, LoadingState, PageHeader, Sheet, SheetSection } from "../../components/ui";
 import { money } from "./extraHoursShared.jsx";
@@ -15,6 +16,8 @@ export default function ExtraHoursCheckoutPage() {
     const [busy, setBusy] = useState(""), [reload, setReload] = useState(0);
     const inFlight = useRef(false);
     const listParams = new URLSearchParams(search);
+    // Set by Stripe on the way back from its page.
+    const returned = listParams.has("returned");
     listParams.delete("returned");
     const requestPath = `/student/extra-hours/${requestId}${listParams.size ? `?${listParams}` : ""}`;
     const paymentApi = `/extra-hours/requests/${requestId}/payments/${paymentId}`;
@@ -22,9 +25,17 @@ export default function ExtraHoursCheckoutPage() {
     useEffect(() => {
         const controller = new AbortController();
         setData(null); setLoadError(""); setCanRetry(true);
-        // "check" reads the gateway; it is safe to repeat.
-        axiosClient.post(`${paymentApi}/check`, {}, { signal: controller.signal })
-            .then((response) => { if (!controller.signal.aborted) setData(response.data); })
+        // "check" reads the gateway; it is safe to repeat. Opening the page isn't an action, so it
+        // shows no popup, except the result of paying on Stripe's page.
+        axiosClient.post(`${paymentApi}/check`, {}, { signal: controller.signal, feedback: false })
+            .then((response) => {
+                if (controller.signal.aborted) return;
+                setData(response.data);
+                if (!returned) return;
+                reportSuccess({ ...response, config: { ...response.config, feedback: true } });
+                // Once only: a refresh is not a second payment.
+                navigate({ search: listParams.size ? `?${listParams}` : "" }, { replace: true });
+            })
             .catch((failure) => {
                 if (controller.signal.aborted) return;
                 setCanRetry(![400, 404].includes(failure.response?.status));
