@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Bell, CalendarCheck, UserRound } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
-import { PanelContent, StatStrip, StepTracker } from "../../components/patterns/Dashboard.jsx";
+import { PanelContent, SHOWN, ShowAll, StatStrip, StepTracker } from "../../components/patterns/Dashboard.jsx";
 import { Alert, Button, EmptyState } from "../../components/ui";
 import useLoad from "../../hooks/useLoad.js";
 import { money } from "../extraHours/extraHoursShared.jsx";
@@ -115,15 +115,20 @@ export function TodayCard({ schedule, sessions }) {
     // With nothing left today, show the next day that has classes.
     const laterDay = !next && Array.from({ length: 7 }, (_, index) => WEEK[(now.getDay() + index + 1) % 7]).find((day) => sessionsOn(sessions, day).length > 0);
     const day = next ? today : laterDay ?? today;
-    const rows = sessionsOn(sessions, day);
+    // Classes already over come last, so the short list starts from the next one.
+    const sorted = sessionsOn(sessions, day);
+    const rows = next ? [...sorted.filter((session) => session.end > time), ...sorted.filter((session) => session.end <= time)] : sorted;
     const first = next ?? rows[0];
 
     return (
-        <section className="card my-schedule-card" aria-labelledby="today-heading">
-            <h2 id="today-heading">{next ? "Today's classes" : `Next classes: ${day}`}</h2>
+        <ShowAll items={rows} label="classes">{(visible, button) => <section className="card my-schedule-card" aria-labelledby="today-heading">
+            <div className="my-schedule-card-head">
+                <h2 id="today-heading">{next ? "Today's classes" : `Next classes: ${day}`}</h2>
+                {button}
+            </div>
             {rows.length === 0 ? <EmptyState icon={CalendarCheck} title="No classes this week" /> : (
                 <ul className="student-summary-list">
-                    {rows.map((session) => (
+                    {visible.map((session) => (
                         <li key={session.id}>
                             <span>
                                 <strong>{session.start}–{session.end} · {session.course}</strong>
@@ -134,7 +139,7 @@ export function TodayCard({ schedule, sessions }) {
                     ))}
                 </ul>
             )}
-        </section>
+        </section>}</ShowAll>
     );
 }
 
@@ -172,17 +177,17 @@ export function AdvisorCard({ advisor }) {
 }
 
 export function NotificationsCard() {
-    const notifications = useLoad(async (signal) => (await axiosClient.get("/notifications", { params: { limit: 4 }, signal })).data.notifications, { fallback: "We could not load your notifications." });
+    const notifications = useLoad(async (signal) => (await axiosClient.get("/notifications", { params: { limit: SHOWN + 1 }, signal })).data.notifications, { fallback: "We could not load your notifications." });
     return (
         <section className="card my-schedule-card" aria-labelledby="latest-notifications-heading">
             <div className="my-schedule-card-head">
                 <h2 id="latest-notifications-heading">Latest notifications</h2>
-                <Link className="student-summary-more" to="/notifications">View all</Link>
+                {notifications.data?.length > SHOWN && <Link className="btn btn-sm" to="/notifications" aria-label="View all notifications">View all</Link>}
             </div>
             <PanelContent state={notifications} loadingLabel="Loading your notifications...">
                 {(rows) => rows.length === 0 ? <EmptyState icon={Bell} title="No notifications yet" /> : (
                     <ul className="student-summary-list">
-                        {rows.map((notification) => (
+                        {rows.slice(0, SHOWN).map((notification) => (
                             <li key={notification._id}>
                                 <span>
                                     <strong>{notification.title}</strong>

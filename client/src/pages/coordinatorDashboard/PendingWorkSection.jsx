@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
-import { Panel } from "../../components/patterns/Dashboard.jsx";
+import { Panel, ShowAll } from "../../components/patterns/Dashboard.jsx";
 import { FilterSelect } from "../../components/patterns/ListToolbar.jsx";
 import { Alert, Button, EmptyState, LoadingState } from "../../components/ui";
 import { formatDateTime, workflowBadgeClass } from "../students/studentsShared.js";
@@ -35,8 +35,10 @@ function GroupDisclosure({ group }) {
                 )}
                 <ChevronRight className="pending-work-group-chevron" size={16} aria-hidden="true" />
             </summary>
+            <ShowAll items={group.students} label={`students in ${group.label}`}>{(visible, button) => <>
+            {button && <div className="pending-work-group-more">{button}</div>}
             <ul className="pending-work-students">
-                {group.students.map((student) => (
+                {visible.map((student) => (
                     <li key={student._id}>
                         <div className="pending-work-student-name">
                             {student.fullName}
@@ -48,9 +50,10 @@ function GroupDisclosure({ group }) {
                     </li>
                 ))}
             </ul>
+            </>}</ShowAll>
             {link && (
                 <div className="pending-work-group-actions">
-                    <Link to={link}>View all in the student directory</Link>
+                    <Link to={link}>Open in the student directory</Link>
                 </div>
             )}
         </details>
@@ -82,7 +85,7 @@ export default function PendingWorkSection() {
     }, [groupBy, retryKey]);
 
     return (
-        <Panel title="Pending work" count={data ? `${data.totals.awaitingAction} awaiting action` : null}>
+        <ShowAll key={groupBy} items={data?.groups ?? []} label="groups">{(visibleGroups, button) => <Panel title="Pending work" count={data ? `${data.totals.awaitingAction} awaiting action` : null} action={button}>
             <div className="pending-work-body">
                 <div className="pending-work-toolbar">
                     <p className="muted">
@@ -114,12 +117,12 @@ export default function PendingWorkSection() {
                             <EmptyState title="No students yet" />
                         ) : (
                             <div className="pending-work-groups">
-                                {data.groups.map((group) => <GroupDisclosure key={group.key} group={group} />)}
+                                {visibleGroups.map((group) => <GroupDisclosure key={group.key} group={group} />)}
                             </div>
                         )}
                     </>
                 )}
             </div>
-        </Panel>
+        </Panel>}</ShowAll>
     );
 }

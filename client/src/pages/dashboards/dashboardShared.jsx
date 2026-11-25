@@ -1,7 +1,6 @@
-import { Link } from "react-router-dom";
 import { History } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
-import { Panel, PanelContent, WorkList } from "../../components/patterns/Dashboard.jsx";
+import { Panel, PanelContent, SHOWN, ViewAllLink, WorkList } from "../../components/patterns/Dashboard.jsx";
 import { EmptyState } from "../../components/ui";
 import useLoad from "../../hooks/useLoad.js";
 import { ACTION_LABELS } from "../scheduleActivity/scheduleActivityExport.js";
@@ -51,11 +50,11 @@ export function termSummary({ data, error }) {
 }
 
 export function ScheduleActivityPanel() {
-    const activity = useLoad(async (signal) => (await axiosClient.get("/schedule-activity", { params: { limit: 5 }, signal })).data.activities, { fallback: "We could not load schedule activity." });
+    const activity = useLoad(async (signal) => (await axiosClient.get("/schedule-activity", { params: { limit: SHOWN }, signal })).data, { fallback: "We could not load schedule activity." });
     return (
-        <Panel title="Recent schedule activity" footer={<Link to="/staff/schedule-activity">View all activity</Link>}>
+        <Panel title="Recent schedule activity" action={activity.data && <ViewAllLink count={activity.data.pagination.total} label="schedule actions" to="/staff/schedule-activity" />}>
             <PanelContent state={activity} loadingLabel="Loading schedule activity...">
-                {(rows) => rows.length === 0
+                {({ activities: rows }) => rows.length === 0
                     ? <EmptyState icon={History} title="No activity yet" description="Processed and reopened schedules appear here." />
                     : <WorkList items={rows.map((row) => ({
                         key: row.id,

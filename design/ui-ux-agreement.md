@@ -55,7 +55,7 @@ A card is for independent items people may compare, select or open, and for sepa
 
 - Up to four key numbers, then work on the left and context on the right. Build them from `components/patterns/Dashboard.jsx`.
 - A linked number opens exactly the records it counts. If no list can show them, jump to the panel that does, or don't link it.
-- Show the five to eight most useful rows with "View all". Say "showing 5 of 14" when there are more.
+- **Three rows (changed 2026-11-25, on user instruction):** every dashboard list, for every role and the student's My schedule, shows three rows. When there are more, a small **View all 10** button sits at the top right of the card. It opens the list in place and becomes **Show less**; if a page already lists exactly those records, it opens that page. No button when nothing is hidden. Order rows so that what needs action is never hidden.
 - Orange marks a number only when someone has to act on it.
 - Compare parts of a whole with `BarList`: one color, every value printed. No pie charts, gradients, welcome banners or shortcut buttons that repeat the sidebar.
 - Each panel loads and fails on its own. Nothing on a dashboard animates except opening a disclosure.

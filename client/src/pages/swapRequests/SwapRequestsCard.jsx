@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeftRight } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import GucCalendar from "../../components/GucCalendar.jsx";
+import { ShowAll } from "../../components/patterns/Dashboard.jsx";
 import { Alert, Button, Dialog, EmptyState, ErrorState, LoadingState, useConfirm } from "../../components/ui";
 import { formatDateTime, formatTerm } from "../students/studentsShared.js";
 import "./SwapRequests.css";
@@ -155,10 +156,10 @@ export default function SwapRequestsCard({ hasSchedule, reloadKey, onNotice, onS
             {actionError && <Alert tone="error" onDismiss={() => setActionError("")}>{actionError}</Alert>}
 
             {eligibleRequests.length > 0 && (
-                <>
-                    <h3>Requests you can complete</h3>
+                <ShowAll items={eligibleRequests} label="requests you can complete">{(visible, button) => <>
+                    <div className="swap-requests-subhead"><h3>Requests you can complete</h3>{button}</div>
                     <ul className="swap-requests-list">
-                        {eligibleRequests.map((request) => (
+                        {visible.map((request) => (
                             <li key={request._id}>
                                 <div className="swap-requests-row">
                                     <div>
@@ -193,7 +194,7 @@ export default function SwapRequestsCard({ hasSchedule, reloadKey, onNotice, onS
                             </li>
                         ))}
                     </ul>
-                </>
+                </>}</ShowAll>
             )}
 
             {requests.length === 0 ? (
@@ -201,10 +202,10 @@ export default function SwapRequestsCard({ hasSchedule, reloadKey, onNotice, onS
                     ? <EmptyState icon={ArrowLeftRight} title="No swap requests yet" description="Use See other groups to ask to move into another group with the same courses." />
                     : <p className="swap-requests-muted">You have not submitted a swap request yet.</p>
             ) : (
-                <>
-                    <h3>Your requests</h3>
+                <ShowAll items={requests} label="of your swap requests">{(visible, button) => <>
+                    <div className="swap-requests-subhead"><h3>Your requests</h3>{button}</div>
                     <ul className="swap-requests-list">
-                        {requests.map((request) => {
+                        {visible.map((request) => {
                         const status = STATUS[request.status] ?? { label: request.status, badge: "" };
                         return (
                             <li key={request._id}>
@@ -233,14 +234,14 @@ export default function SwapRequestsCard({ hasSchedule, reloadKey, onNotice, onS
                         );
                         })}
                     </ul>
-                </>
+                </>}</ShowAll>
             )}
 
             {completedByMe.length > 0 && (
-                <>
-                    <h3>Swaps you completed</h3>
+                <ShowAll items={completedByMe} label="swaps you completed">{(visible, button) => <>
+                    <div className="swap-requests-subhead"><h3>Swaps you completed</h3>{button}</div>
                     <ul className="swap-requests-list">
-                        {completedByMe.map((request) => (
+                        {visible.map((request) => (
                             <li key={request._id}>
                                 <div className="swap-requests-row">
                                     <div>
@@ -256,7 +257,7 @@ export default function SwapRequestsCard({ hasSchedule, reloadKey, onNotice, onS
                             </li>
                         ))}
                     </ul>
-                </>
+                </>}</ShowAll>
             )}
 
             {details && (() => {

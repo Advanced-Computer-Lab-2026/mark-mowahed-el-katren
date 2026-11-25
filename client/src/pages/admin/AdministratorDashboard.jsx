@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { CircleAlert, CircleCheck } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
-import { BarList, DashboardColumns, Panel, PanelContent, StatStrip } from "../../components/patterns/Dashboard.jsx";
+import { BarList, DashboardColumns, Panel, PanelContent, SHOWN, ShowAll, StatStrip } from "../../components/patterns/Dashboard.jsx";
 import { Alert, Button, EmptyState, PageHeader } from "../../components/ui";
 import useLoad from "../../hooks/useLoad.js";
 import { ScheduleActivityPanel, termSummary, useCurrentTerms } from "../dashboards/dashboardShared.jsx";
@@ -18,6 +18,14 @@ const KEY_DATES = [
     ["Teaching starts", "teachingStartDate"],
     ["Teaching ends", "teachingEndDate"],
 ];
+
+/** The dates in order, and the few to show first: from the next one to come. */
+function datesOf(term) {
+    const dates = KEY_DATES.map(([label, field]) => ({ label, field, value: term[field] })).sort((a, b) => new Date(a.value) - new Date(b.value));
+    const next = dates.findIndex((date) => new Date(date.value).getTime() >= Date.now());
+    const start = Math.min(next === -1 ? dates.length : next, dates.length - SHOWN);
+    return { dates, upcoming: dates.slice(start, start + SHOWN) };
+}
 
 // The offerings list opens on the same default term, so its filtered links match these counts.
 async function loadSetup(signal) {
@@ -58,7 +66,9 @@ export default function AdministratorDashboard() {
     const financials = useLoad(loadFinancials, { fallback: "We could not load the financial records." });
     const pending = useLoad(async (signal) => (await axiosClient.get("/extra-hours/requests", { params: { status: "pending", limit: 1 }, signal })).data.pagination, { fallback: "We could not load the pending requests." });
 
-    const steps = setup.data && setupSteps(setup.data);
+    // What is left to do comes first, so the short list never hides it.
+    const steps = setup.data && setupSteps(setup.data).sort((a, b) => a.done - b.done);
+    const { dates, upcoming } = setup.data?.term ? datesOf(setup.data.term) : { dates: [], upcoming: [] };
     const unpublished = setup.data?.offerings.filter((offering) => !offering.isPublished).length;
     const termId = setup.data?.term?._id;
     const statError = students.error || pending.error;
@@ -77,11 +87,11 @@ export default function AdministratorDashboard() {
 
             <DashboardColumns
                 main={<>
-                    <Panel title="Term setup" count={steps ? `${steps.filter((step) => step.done).length} of ${steps.length} done` : null}>
+                    <ShowAll items={steps ?? []} label="setup steps">{(visible, button) => <Panel title="Term setup" count={steps ? `${steps.filter((step) => step.done).length} of ${steps.length} done` : null} action={button}>
                         <PanelContent state={setup} loadingLabel="Loading the term setup...">
                             {() => (
                                 <ul className="admin-setup">
-                                    {steps.map(({ label, done, detail, to }) => (
+                                    {visible.map(({ label, done, detail, to }) => (
                                         <li key={label}>
                                             <Link className="admin-setup-row" to={to}>
                                                 {done ? <CircleCheck className="admin-setup-done" size={18} aria-hidden="true" /> : <CircleAlert className="admin-setup-todo" size={18} aria-hidden="true" />}
@@ -93,25 +103,25 @@ export default function AdministratorDashboard() {
                                 </ul>
                             )}
                         </PanelContent>
-                    </Panel>
+                    </Panel>}</ShowAll>
                     <ExtraHoursDashboard id="extra-hours" />
                 </>}
                 side={<>
-                    <Panel title="Key dates" footer={<Link to="/admin/terms">Academic terms</Link>}>
+                    <ShowAll items={dates} label="key dates">{(_visible, button, open) => <Panel title="Key dates" action={button} footer={<Link to="/admin/terms">Academic terms</Link>}>
                         <PanelContent state={setup} loadingLabel="Loading dates...">
                             {({ term }) => !term ? <EmptyState title="No academic term yet" /> : <>
                                 <p className="dashboard-panel-description">{formatTerm(term)}</p>
                                 <dl className="admin-dates">
-                                    {KEY_DATES.map(([label, field]) => <div key={field}><dt>{label}</dt><dd>{formatDate(term[field])}</dd></div>)}
+                                    {(open ? dates : upcoming).map(({ label, field, value }) => <div key={field}><dt>{label}</dt><dd>{formatDate(value)}</dd></div>)}
                                 </dl>
                             </>}
                         </PanelContent>
-                    </Panel>
-                    <Panel title="Extra-hours records by status" footer={<Link to="/staff/extra-hours-financials">All financial records</Link>}>
+                    </Panel>}</ShowAll>
+                    <ShowAll items={financials.data ?? []} label="statuses">{(visible, button) => <Panel title="Extra-hours records by status" action={button} footer={<Link to="/staff/extra-hours-financials">All financial records</Link>}>
                         <PanelContent state={financials} loadingLabel="Loading financial records...">
-                            {(items) => <BarList items={items} />}
+                            {(items) => <BarList items={visible} total={items.reduce((sum, item) => sum + item.count, 0)} />}
                         </PanelContent>
-                    </Panel>
+                    </Panel>}</ShowAll>
                     <ScheduleActivityPanel />
                 </>}
             />
