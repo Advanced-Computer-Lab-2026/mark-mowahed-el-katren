@@ -1,5 +1,22 @@
 # Verification and unresolved questions
 
+## Draft course auto-save before session assignment (2026-11-26)
+
+Implemented the fixes.md item in DraftEditorPage/DraftCourseSessions. A course-selection PUT
+precedes session assignment only when selections changed; its returned updatedAt is used for
+the session PUT. A failed course save stops the chain. Successful course saves remain saved if
+the subsequent seat assignment fails, and unchanged assigned slots no longer reset pending
+radio choices when the draft response arrives. Shared write and per-action synchronous guards
+prevent concurrent UI writes/double clicks; backend contracts and seat transactions are unchanged.
+
+Four local ignored Node tests passed (`server/test/draftAutoSave.test.mjs`): awaited sequencing
+and new version, failed/stale course saves preventing reservation, and assignment failure with
+retry using the saved version. Client production build passed (2,128 modules, existing chunk-size
+warning). These tests use a controlled HTTP-client substitute; no live API/database or browser
+journey was run for this change. Manual acceptance: add a new course, choose groups and Assign
+without Save draft; repeat with a blocked course PUT, stale version, and failed session PUT.
+Confirm choices remain, retries work, and rapid clicks create no duplicate reservation.
+
 ## Status of this document
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
@@ -1068,3 +1085,17 @@ Evidence logs: server/test/exam-results.local.txt, exam-replica.local.txt and ex
 ### Member 8: credit-hour summary and slot-change request submission (2026-11-23)
 
 On `feat/member-8-credit-hour-summary`, added server-calculated credit-hour summary fields to advising draft responses and implemented Req 40 submission plus its shared request-kind contract with the existing Member 7 slot-change screens. Backend `node --check`, direct credit-summary smoke check, and Mongoose validation for both new slot-change and legacy override documents passed. Client production build passed (2095 modules; existing >500 kB chunk warning), and `git diff --check` passed. Endpoint/API and browser journeys were not run: the API was unavailable and no local MongoDB service was listening. The ordinary server startup calls `reseedOverrides()` and deletes override requests, so it was not started against the configured database. No seed was run, no live data changed, and no visual browser verification is claimed. Req 81 processing integration and Member 4's submission/withdrawal notifications remain outside this slice.
+# 2026-11-26 — Stripe-only gateway follow-up
+
+- Removed the local gateway implementation, model, checkout controls and outcome API. Stripe is the only provider for new attempts even when no key is configured; missing credentials produce an error. Legacy pending attempts close and can be retried on Stripe; settled history is preserved.
+- Replaced gateway seed execution with explicit historical FIXTURE records, so seeding never creates external payments. Both demo launchers were restarted; their disposable data reset.
+- Verified authenticated retry through both running APIs (5000 and 5002): provider Stripe, real `cs_test_` session, checkout.stripe.com URL, removed local outcome endpoint returns 404, and cancellation succeeds through Stripe.
+- Eight focused tests, 37 Sprint 2 HTTP checks and fixture assertions passed. Client production build passed with the existing chunk-size warning. Completed card entry/settlement is still not claimed by these checks.
+
+# 2026-11-26 — Stripe default for manual demos (superseded by Stripe-only follow-up)
+
+- `demo` and `demo:sprint2` now require a Stripe test key and select Stripe for new gateway attempts. Missing/live keys fail startup; `--sandbox` is the explicit offline option. `check:sprint2` and fixture construction remain local and deterministic. Existing seeded attempts retain their original provider.
+- Eight focused launcher/autosave tests passed. Sprint 2 fixture assertions and all 37 HTTP smoke checks passed. Client production build passed (existing bundle-size warning).
+- Broader local eligibility, draft removal, workflow and financial regression run against a fresh temporary replica set: 75 reported tests passed. Three historical workflow assertions were updated to current contracts (own pending requests are visible; payment step is available); cross-student access remains denied.
+- Using the configured ignored test key, the real Stripe API passed hosted checkout creation for EGP 3,200, idempotent creation, pending readback, amount/currency verification, cancellation and repeated cancellation. Test sessions were expired afterward. No secret was printed or committed.
+- Browser limitation: fresh headless Chrome loaded the Stripe-hosted EGP 3,200 checkout summary, but the automation could not access the card fields inside Stripe's secure embedded form. Successful/declined card submission, return to the app and final receipt are **not verified** by this run. Follow the Stripe card steps in `sprint-2-manual-tests.md` for that acceptance check. These results are not an all-requirements acceptance pass.
