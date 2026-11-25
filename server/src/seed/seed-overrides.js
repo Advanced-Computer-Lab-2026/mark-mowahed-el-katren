@@ -4,109 +4,53 @@ import { connectDB } from "../config/db.js";
 import Course from "../models/Course.js";
 import CourseOffering from "../models/CourseOffering.js";
 import OverrideRequest from "../models/OverrideRequest.js";
+import StudentSchedule from "../models/StudentSchedule.js";
 import { Student, Advisor } from "../models/User.js";
 import AcademicTerm from "../models/AcademicTerm.js";
+
+function pickAdvisor(advisors, index) {
+    return advisors[Math.min(index, advisors.length - 1)];
+}
+
+function buildScheduleEntry(offering) {
+    const entry = { offering: offering._id };
+    for (const type of ["lecture", "tutorial", "lab"]) {
+        const slot = offering.slots.find(s => s.type === type && s.groupNumber === "1");
+        if (slot) entry[`${type}Slot`] = slot._id;
+    }
+    return entry;
+}
 
 export async function reseedOverrides() {
     await OverrideRequest.deleteMany({});
 
-    const term = await AcademicTerm.findOne({ season: "Winter", academicYear: "2026/2027" });
-    if (!term) { console.log("[reseed] No Winter 2026/2027 term — skipping override seed."); return; }
-
-    const offerings = await CourseOffering.find({ academicTerm: term._id }).populate("course");
-    if (offerings.length === 0) { console.log("[reseed] No offerings — skipping override seed."); return; }
+    // Find any term with offerings — works for both Atlas and demo databases
+    const terms = await AcademicTerm.find({}).sort({ createdAt: -1 });
+    let term = null;
+    let offerings = [];
+    for (const t of terms) {
+        const found = await CourseOffering.find({ academicTerm: t._id }).populate("course");
+        if (found.length > 0) { term = t; offerings = found; break; }
+    }
+    if (!term) { console.log("[reseed] No term with offerings — skipping override seed."); return; }
 
     const advisingStudents = await Student.find({ studentType: "advising", isActive: true });
     const advisors = await Advisor.find({ inAdvisingSystem: true });
 
-    const nora = advisingStudents.find(s => s.email === "nora.nabil@student.guc.edu.eg");
-    const karim = advisingStudents.find(s => s.email === "karim.samir@student.guc.edu.eg");
-    const farah = advisingStudents.find(s => s.email === "farah.tarek@student.guc.edu.eg");
-    const yassin = advisingStudents.find(s => s.email === "yassin.adel@student.guc.edu.eg");
-    const maya = advisingStudents.find(s => s.email === "maya.hany@student.guc.edu.eg");
-    const adam = advisingStudents.find(s => s.email === "adam.fady@student.guc.edu.eg");
-
-    const ahmed = advisors.find(a => a.email === "ahmed.advisor@guc.edu.eg");
-    const mariam = advisors.find(a => a.email === "mariam.advisor@guc.edu.eg");
-    const omar = advisors.find(a => a.email === "omar.advisor@guc.edu.eg");
-    const salma = advisors.find(a => a.email === "salma.advisor@guc.edu.eg");
-    const youssef = advisors.find(a => a.email === "youssef.advisor@guc.edu.eg");
-
-    const csen301Off = offerings.find(o => o.course.canonicalCode === "CSEN 301");
-    const math301Off = offerings.find(o => o.course.canonicalCode === "MATH 301");
-    const csen603Off = offerings.find(o => o.course.canonicalCode === "CSEN 603");
-
-    const requests = [];
-
-    if (nora && ahmed && csen301Off) {
-        const slot = csen301Off.slots.find(s => s.type === "lecture" && s.groupNumber === "1");
-        requests.push({
-            student: nora._id, course: csen301Off.course._id, offering: csen301Off._id,
-            academicTerm: term._id, type: "capacity", status: "pending",
-            reason: "Lecture group 1 clashes with my other commitments. I need to move to a different group.",
-            advisor: ahmed._id, currentSlot: slot?._id,
-        });
+    if (advisingStudents.length < 2 || advisors.length < 1) {
+        console.log("[reseed] Not enough students/advisors — skipping override seed.");
+        return;
     }
 
-    if (karim && mariam && math301Off) {
-        const slot = math301Off.slots.find(s => s.type === "tutorial" && s.groupNumber === "1");
-        requests.push({
-            student: karim._id, course: math301Off.course._id, offering: math301Off._id,
-            academicTerm: term._id, type: "time_conflict", status: "pending",
-            reason: "Tutorial group 1 overlaps with my CSEN 301 lecture. I need a different tutorial slot.",
-            advisor: mariam._id, currentSlot: slot?._id,
-        });
+    // Pick up to 3 offerings that have slots
+    const usableOfferings = offerings.filter(o => o.slots.length > 0).slice(0, 3);
+    if (usableOfferings.length === 0) {
+        console.log("[reseed] No offerings with slots — skipping override seed.");
+        return;
     }
 
-    if (farah && omar && csen603Off) {
-        const slot = csen603Off.slots.find(s => s.type === "lab" && s.groupNumber === "1");
-        requests.push({
-            student: farah._id, course: csen603Off.course._id, offering: csen603Off._id,
-            academicTerm: term._id, type: "prerequisite", status: "pending",
-            reason: "I completed the prerequisite in a summer term abroad and the transcript has not been uploaded yet.",
-            advisor: omar._id, currentSlot: slot?._id,
-        });
-    }
-
-    if (yassin && salma && csen301Off) {
-        const oldSlot = csen301Off.slots.find(s => s.type === "tutorial" && s.groupNumber === "1");
-        const newSlot = csen301Off.slots.find(s => s.type === "tutorial" && s.groupNumber !== "1");
-        requests.push({
-            student: yassin._id, course: csen301Off.course._id, offering: csen301Off._id,
-            academicTerm: term._id, type: "capacity", status: "approved",
-            reason: "Tutorial group 1 is full and I was not assigned in time.",
-            advisor: salma._id, currentSlot: oldSlot?._id,
-            replacementSlot: newSlot?._id ?? oldSlot?._id,
-            resolvedBy: salma._id, resolvedAt: new Date(),
-            responseNote: "Approved — moved to a different tutorial group.",
-        });
-    }
-
-    if (maya && youssef && math301Off) {
-        const slot = math301Off.slots.find(s => s.type === "lecture" && s.groupNumber === "1");
-        requests.push({
-            student: maya._id, course: math301Off.course._id, offering: math301Off._id,
-            academicTerm: term._id, type: "time_conflict", status: "rejected",
-            reason: "I prefer a later lecture time to avoid the early morning commute.",
-            advisor: youssef._id, currentSlot: slot?._id,
-            resolvedBy: youssef._id, resolvedAt: new Date(),
-            responseNote: "Preference is not a valid time-conflict reason. No actual overlap found.",
-        });
-    }
-
-    if (adam && ahmed && csen603Off) {
-        const slot = csen603Off.slots.find(s => s.type === "tutorial" && s.groupNumber === "1");
-        requests.push({
-            student: adam._id, course: csen603Off.course._id, offering: csen603Off._id,
-            academicTerm: term._id, type: "capacity", status: "withdrawn",
-            reason: "Tutorial group is overloaded and I cannot get a seat.",
-            advisor: ahmed._id, currentSlot: slot?._id,
-        });
-    }
-
-    // Add group-2/3 alternative slots so Req 47 alternatives table has data.
-    // First remove any previously seeded group-2/3 slots to avoid duplication on restart.
-    for (const off of [csen301Off, math301Off, csen603Off].filter(Boolean)) {
+    // ── Add group-2/3 alternative slots for Req 47 ──
+    for (const off of usableOfferings) {
         off.slots = off.slots.filter(s => s.groupNumber === "1");
         const types = [...new Set(off.slots.map(s => s.type))];
         let added = 0;
@@ -140,11 +84,121 @@ export async function reseedOverrides() {
         }
     }
 
+    const off1 = usableOfferings[0];
+    const off2 = usableOfferings[1] || off1;
+    const off3 = usableOfferings[2] || off1;
+
+    // ── Create processed schedules for the students who will have slot-change requests ──
+    const studentsUsed = advisingStudents.slice(0, 6);
+    let schedulesCreated = 0;
+    for (const student of studentsUsed) {
+        const existing = await StudentSchedule.findOne({ student: student._id, academicTerm: term._id });
+        if (existing) continue;
+        const entries = usableOfferings.map(off => buildScheduleEntry(off));
+        await StudentSchedule.create({
+            student: student._id,
+            academicTerm: term._id,
+            scheduleType: "advising",
+            status: "processed",
+            entries,
+            assignedBy: pickAdvisor(advisors, 0)._id,
+            assignedAt: new Date(),
+        });
+        schedulesCreated++;
+    }
+    if (schedulesCreated > 0) {
+        console.log(`[reseed] Created ${schedulesCreated} processed student schedules.`);
+    }
+
+    // ── Build slot-change requests (requestKind: "slot_change") ──
+    const requests = [];
+
+    // Helper: pick the group-1 slot of a given type from an offering
+    function g1Slot(off, type) {
+        return off.slots.find(s => s.type === type && s.groupNumber === "1") || off.slots[0];
+    }
+
+    // 3 pending requests
+    if (advisingStudents[0] && off1) {
+        const slot = g1Slot(off1, "lecture");
+        requests.push({
+            student: advisingStudents[0]._id, course: off1.course._id, offering: off1._id,
+            academicTerm: term._id, requestKind: "slot_change", slotType: slot.type,
+            status: "pending",
+            preferenceNote: "My current group clashes with other commitments.",
+            advisor: pickAdvisor(advisors, 0)._id, currentSlot: slot._id,
+        });
+    }
+
+    if (advisingStudents[1] && off2) {
+        const slot = g1Slot(off2, "tutorial");
+        requests.push({
+            student: advisingStudents[1]._id, course: off2.course._id, offering: off2._id,
+            academicTerm: term._id, requestKind: "slot_change", slotType: slot.type,
+            status: "pending",
+            preferenceNote: "This tutorial overlaps with another course's lecture.",
+            advisor: pickAdvisor(advisors, 1)._id, currentSlot: slot._id,
+        });
+    }
+
+    if (advisingStudents[2] && off3) {
+        const slot = g1Slot(off3, "lab");
+        requests.push({
+            student: advisingStudents[2]._id, course: off3.course._id, offering: off3._id,
+            academicTerm: term._id, requestKind: "slot_change", slotType: slot.type,
+            status: "pending",
+            preferenceNote: "Lab group 1 is full, I need a different time.",
+            advisor: pickAdvisor(advisors, 2)._id, currentSlot: slot._id,
+        });
+    }
+
+    // 1 approved
+    if (advisingStudents[3] && off1) {
+        const oldSlot = g1Slot(off1, "tutorial");
+        const newSlot = off1.slots.find(s => s.type === oldSlot.type && s.groupNumber === "2");
+        requests.push({
+            student: advisingStudents[3]._id, course: off1.course._id, offering: off1._id,
+            academicTerm: term._id, requestKind: "slot_change", slotType: oldSlot.type,
+            status: "approved",
+            preferenceNote: "Tutorial group 1 is full and I was not assigned in time.",
+            advisor: pickAdvisor(advisors, 0)._id, currentSlot: oldSlot._id,
+            replacementSlot: newSlot?._id ?? oldSlot._id,
+            resolvedBy: pickAdvisor(advisors, 0)._id, resolvedAt: new Date(),
+            responseNote: "Approved — moved to a different tutorial group.",
+        });
+    }
+
+    // 1 rejected
+    if (advisingStudents[4] && off2) {
+        const slot = g1Slot(off2, "lecture");
+        requests.push({
+            student: advisingStudents[4]._id, course: off2.course._id, offering: off2._id,
+            academicTerm: term._id, requestKind: "slot_change", slotType: slot.type,
+            status: "rejected",
+            preferenceNote: "I prefer a later lecture time.",
+            advisor: pickAdvisor(advisors, 1)._id, currentSlot: slot._id,
+            resolvedBy: pickAdvisor(advisors, 1)._id, resolvedAt: new Date(),
+            responseNote: "Preference alone is not sufficient reason for a slot change.",
+        });
+    }
+
+    // 1 withdrawn
+    if (advisingStudents[5] && off3) {
+        const slot = g1Slot(off3, "tutorial");
+        requests.push({
+            student: advisingStudents[5]._id, course: off3.course._id, offering: off3._id,
+            academicTerm: term._id, requestKind: "slot_change", slotType: slot.type,
+            status: "withdrawn",
+            preferenceNote: "Tutorial group is overloaded.",
+            advisor: pickAdvisor(advisors, 0)._id, currentSlot: slot._id,
+        });
+    }
+
     if (requests.length > 0) {
         await OverrideRequest.insertMany(requests);
-        console.log(`[reseed] Seeded ${requests.length} override requests.`);
+        console.log(`[reseed] Seeded ${requests.length} slot-change requests (term: ${term.season} ${term.academicYear}).`);
     } else {
-        console.log("[reseed] No override requests to seed (missing data).");
+        console.log("[reseed] No slot-change requests to seed (missing data).");
     }
 }
 
