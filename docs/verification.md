@@ -18,6 +18,16 @@ browser checks were run. In particular, identity isolation, role rejection, live
 eligibility, stale requests, deadline behavior, completion conflicts and the 1280/1920 browser
 layout still need verification.
 
+## Stripe test mode with a real sandbox account (2026-11-25)
+
+- **Defect found and fixed:** Stripe's API removed `payment_method_types` in version 2026-09-30, so every Stripe checkout answered 502. The local stub could not show this. The request now uses `allowed_payment_method_types`, and the API version is pinned. Currency conversion at checkout is off, so the student pays the approved EGP amount.
+- **Passed against Stripe:** opening an EGP checkout, its page showing the right amount, reading an unpaid and a cancelled checkout, cancelling twice, a test charge refunded once when asked twice, and wrong and live keys refused.
+- **API suite:** 53 of 53 on `main` at cd3cebb plus this change, against a throwaway local database. The stub now refuses the removed parameter too.
+- **Also found:** `main` at cd3cebb does not start. Merge 0d68690 imports `OverrideRequest` twice in `overrides.controller.js`; the suite ran with the duplicate line removed.
+- **Paid by hand on Stripe's page:** a EGP 1,600 retry after a failed payment, on a temporary database. The request became paid, with one gateway record holding Stripe's `pi_` reference and the course active.
+- **`npm run demo`:** run from a clean copy with no `.env`, `node_modules` or cached MongoDB. It seeded, six accounts logged in, and the failed request could be paid. Stopping it left no process behind. Tested on Windows only.
+- **Not tested yet:** a card declined on Stripe's page.
+
 ## Member 9: payments, receipts and financial reports (2026-11-24)
 
 Reqs 86, 88, 91, 93, 94, 98, 99, 101 and 127 on `feat/member-9-payments`, from `main` at fac6d8b. Everything ran against throwaway local MongoDB 7.0 replica-set databases (`member9_api`, `member9_ui`) with a local mail sink. The team database was not used.

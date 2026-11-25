@@ -80,6 +80,8 @@ export async function submitSandboxOutcome(attempt, outcome) {
 /* ---------- Stripe Checkout, test mode ---------- */
 
 const STRIPE_API = "https://api.stripe.com/v1";
+// Pinned, so an account's newer default version can't change what these requests mean.
+const STRIPE_VERSION = "2026-09-30.endive";
 
 async function stripeRequest(path, { method = "GET", body, idempotencyKey } = {}) {
     const key = process.env.STRIPE_SECRET_KEY || "";
@@ -90,6 +92,7 @@ async function stripeRequest(path, { method = "GET", body, idempotencyKey } = {}
             method,
             headers: {
                 authorization: `Bearer ${key}`,
+                "stripe-version": STRIPE_VERSION,
                 ...(body && { "content-type": "application/x-www-form-urlencoded" }),
                 ...(idempotencyKey && { "idempotency-key": idempotencyKey }),
             },
@@ -118,7 +121,9 @@ const stripe = {
             idempotencyKey: `checkout-${attempt._id}`,
             body: {
                 mode: "payment",
-                "payment_method_types[0]": "card",
+                "allowed_payment_method_types[0]": "card",
+                // The student always pays the approved EGP amount.
+                "adaptive_pricing[enabled]": "false",
                 "line_items[0][quantity]": "1",
                 "line_items[0][price_data][currency]": attempt.currency.toLowerCase(),
                 "line_items[0][price_data][unit_amount]": String(toMinorUnits(attempt.amount)),

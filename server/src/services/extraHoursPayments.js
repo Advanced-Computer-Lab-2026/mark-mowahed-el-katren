@@ -193,7 +193,9 @@ export async function startGatewayPayment(viewer, id, body) {
             return { ...synced, resumed: true };
         }
         await ensureCheckout(request, attempt);
-        return { request: await findOwnRequest(viewer, id), attempt, resumed: true };
+        // Another tab may have opened the checkout first, so the saved one is returned.
+        const saved = await findOwnRequest(viewer, id);
+        return { request: saved, attempt: saved.paymentAttempts.id(attempt._id), resumed: true };
     }
     assertVersion(request, body?.version);
     const blocked = await paymentBlockedReason(request);

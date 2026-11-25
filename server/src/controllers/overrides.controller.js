@@ -1,7 +1,6 @@
 import mongoose from "mongoose";
 import OverrideRequest, { SLOT_CHANGE_TYPES } from "../models/OverrideRequest.js";
 import AcademicTerm from "../models/AcademicTerm.js";
-import OverrideRequest from "../models/OverrideRequest.js";
 import Course from "../models/Course.js";
 import CourseOffering from "../models/CourseOffering.js";
 import StudentSchedule from "../models/StudentSchedule.js";
