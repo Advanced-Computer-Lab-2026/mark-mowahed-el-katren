@@ -100,6 +100,27 @@ To add only the payment students to another database that already has the evalua
 
 ## Development accounts
 
+### Sprint 2 manual acceptance kit
+
+For Stripe-hosted test checkout, configure `STRIPE_SECRET_KEY` with a test key in the ignored
+`server/.env` and run `npm.cmd run demo:sprint2:stripe`. Fixture construction remains local;
+new manual gateway attempts use Stripe. Client API address remains port 5002. Restarting the
+demo resets the disposable data. Never commit a secret key.
+
+Run `npm.cmd run demo:sprint2` in `server/` for a disposable replica set with the evaluation
+accounts, payment fixtures, and dedicated Sprint 2 students, courses and workflows. It starts
+the API at `http://127.0.0.1:5002/api`; set the client's `VITE_API_URL` to that address before
+starting Vite. It never uses the configured application database. Email stays in a local viewer,
+payments use the built-in sandbox, and Ctrl+C deletes the run.
+
+Use the [Sprint 2 manual suite](docs/sprint-2-manual-tests.md) for exact launch commands,
+accounts, fixture keys, requirement coverage, ordered cases, role/failure/race checks and the
+optional real Google Calendar test. Each launch writes IDs/accounts to
+`server/.temp/sprint2-manifest.json` and a blank spreadsheet to `server/.temp/sprint2-results.csv`.
+Save completed results elsewhere before resetting. `npm.cmd run check:sprint2` validates a
+separate disposable seed through fixture assertions and HTTP smoke checks; it is not a manual
+acceptance pass. Use `npm` instead of `npm.cmd` outside Windows.
+
 To create development accounts and a clean test environment, run `npm run seed:evaluation` from the `server` directory. This command chains three seed scripts together (`seed`, `seed:courses`, and `seed:transcripts`) to populate the database with exactly 10 advising students (with proper majors, GPA, and derived academic standing), 5 advisors, 1 coordinator, 1 administrator, and the complete MET curriculum of 75 courses (core and electives, with prerequisites and assumed offering seasons (odd semesters Winter, even semesters Spring, electives Spring)).
 
 The seed clears the collections before inserting test data. All seeded accounts use the development-only password `Password123!`; do not use it outside local testing.

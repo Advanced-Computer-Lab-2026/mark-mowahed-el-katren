@@ -4,6 +4,63 @@
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Sprint 2 manual acceptance kit (2026-11-25)
+
+Stripe launcher option added: `demo:sprint2:stripe` requires a test key, constructs fixtures
+with the built-in sandbox, then enables Stripe for manual API requests. It removes any stub
+API-base override in that mode. The provided test key was stored only in ignored `server/.env`.
+JavaScript syntax and whitespace checks passed; no Stripe API call or browser payment was
+performed for this launcher change. Existing seeded sandbox receipts remain synthetic.
+
+Follow-up fixture correction: ordinary QA offerings had all used Thursday 14:00, preventing
+multi-course schedules from passing review validation. Their required components now occupy
+distinct afternoon slots; QA 110 also receives its required tutorial. QA 101's labelled CLASH
+alternative remains intentional. Added a seed assertion that the full QA 101/104/114 schedule
+has zero blocking validation issues. The assertion passed in a fresh disposable seed; the
+37-check API regression also passed after the slot changes. Existing running demo data is not
+patched: restarting `demo:sprint2` applies the correction and resets test progress.
+
+Added `npm run demo:sprint2` and `npm run check:sprint2` by extending the existing disposable
+demo launcher and reusing its evaluation and Member 9 payment seeds. The dedicated fixture
+adds 32 students, 14 synthetic QA courses, relative-date terms, independent academic/workflow
+starting states and 27 rejected request records for pagination. The manual guide is
+[sprint-2-manual-tests.md](sprint-2-manual-tests.md): 90 named cases, mapped to the previously
+documented 69 implemented candidates plus partial/missing dependencies. Each startup generates
+a manifest and 234-row blank CSV under ignored `server/.temp/`.
+
+Validation used an isolated MongoDB 8.2.2 replica set launched from the installed executable;
+the configured application database and MongoDB service were not used. The fixture checker
+passed 37 HTTP checks, plus pricing assertions (new/repeated, ordinary +3/+4 and verified
+graduation +4), persisted swap/slot/reopen/plan state, wallet debit/refund, slot-count readback,
+reminder deduplication, request pagination count and financial-fixture presence. The reused
+payment seed also ran its real service transitions with the built-in sandbox. This is fixture
+and targeted API evidence, not 37 fully accepted requirements or a completed manual suite.
+
+Initial fixture runs exposed and corrected a term-year collision with the payment seed and
+an elective mistakenly used as a remaining graduation course (the current academic-history
+service excludes electives). The generated guide now uses separate core and elective fixtures.
+The first dependency/binary downloads were sandbox-blocked; locked dependencies were installed
+with approval. The slow MongoDB download was stopped and the installed binary used instead.
+Client production build passed (2,114 modules, existing chunk-size warning); changed JavaScript
+syntax checks and Git whitespace checks passed.
+
+A subsequent repeat stopped during the unchanged catalogue seed because installed dependency
+files (`dotenv/config` and a Mongoose dependency) became unavailable. That repeat did not reach
+the fixture/API checks; it does not supersede the earlier successful run. Finish `npm ci` before
+starting either launcher command, and do not reinstall dependencies while a demo/check runs.
+
+**Product gap observed:** a real POST to `/api/overrides/slot-changes` succeeded but created no
+`slot_change_submitted` notification for its assigned Advisor. Source review places Req 119's
+submit/withdraw notifications in the legacy handlers, not both dedicated slot-change handlers.
+The checker prints this diagnostic and the manual cases C01/C02/N04 retain their required
+notification expectations. No application behavior was changed to conceal or fix the gap.
+
+No browser journeys, real Google OAuth/event delivery, real SMTP delivery, real Stripe payment,
+load/security audit or complete manual acceptance pass was performed for this kit. Processed
+advising schedules/history and deferred confirmations are explicitly labelled synthetic
+preconditions because Reqs 81/92 are absent. Other injected-corruption/transaction-failure
+boundaries remain separately marked in the guide. No commit or push was made.
+
 ## Req 119 moved onto Req 40's slot-change endpoints (2026-11-25)
 
 Member 4, branch `fix/member-4-slot-change-notifications`.
