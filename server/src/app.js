@@ -24,6 +24,7 @@ import swapRequestsRoutes from "./routes/swapRequests.routes.js";
 import calendarRoutes from "./routes/calendar.routes.js";
 import pendingWorkRoutes from "./routes/pendingWork.routes.js";
 import scheduleActivityRoutes from "./routes/scheduleActivity.routes.js";
+import mandatoryRemovalsRoutes from "./routes/mandatoryRemovals.routes.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 
 const app = express();
@@ -62,6 +63,7 @@ app.use("/api/swap-requests", swapRequestsRoutes);
 app.use("/api/calendar", calendarRoutes);
 app.use("/api/pending-work", pendingWorkRoutes);
 app.use("/api/schedule-activity", scheduleActivityRoutes);
+app.use("/api/mandatory-removals", mandatoryRemovalsRoutes);
 
 // --- error handling (must be last) ---
 app.use(notFound);

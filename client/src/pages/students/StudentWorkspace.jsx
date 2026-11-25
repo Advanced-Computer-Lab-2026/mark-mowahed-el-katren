@@ -61,6 +61,7 @@ export default function StudentWorkspace() {
         ...(student.studentType === "advising" ? [
             { to: `${root}/history${search}`, label: "Academic history" },
             { to: `${root}/preferences${search}`, label: "Preferences" },
+            { to: `${root}/mandatory-courses${search}`, label: "Mandatory courses" },
         ] : []),
         ...(student.studentType === "advising" && ["coordinator", "administrator"].includes(user.permissionRole)
             ? [{ to: `${root}/activity${search}`, label: "Schedule activity" }]

@@ -1,4 +1,4 @@
-import { ArrowLeftRight, BookOpen, Calendar, CalendarDays, ClipboardList, GraduationCap, History, Layers, LayoutDashboard, LayoutGrid, UserCheck, UserCog, Users, WalletCards } from "lucide-react";
+import { ArrowLeftRight, BookOpen, Calendar, CalendarDays, ClipboardList, FileMinus2, GraduationCap, History, Layers, LayoutDashboard, LayoutGrid, UserCheck, UserCog, Users, WalletCards } from "lucide-react";
 
 export const APP_NAME = "GUC Scheduling";
 
@@ -32,6 +32,7 @@ const NAV_BY_ROLE = {
     coordinator: [
         { path: "/coordinator", label: "Dashboard", icon: LayoutDashboard, end: true, match: ["/coordinator/extra-hours"] },
         { path: "/staff/students", label: "Students", icon: Users },
+        { path: "/coordinator/removal-requests", label: "Removal requests", icon: FileMinus2 },
         { path: "/staff/schedule-activity", label: "Schedule activity", icon: History },
         { path: "/staff/extra-hours-financials", label: "Extra-hours financials", icon: WalletCards },
         { path: "/coordinator/advisors", label: "Advisors", icon: UserCog, match: ["/coordinator/advisor-assignments"] },
@@ -56,6 +57,7 @@ const PAGE_TITLES = [
     ["/student/extra-hours", "Extra hours"],
     ["/advisor/extra-hours", "Extra-hours requests"],
     ["/coordinator/extra-hours", "Extra-hours requests"],
+    ["/coordinator/removal-requests", "Mandatory-course removal requests"],
     ["/staff/extra-hours-financials", "Extra-hours financials"],
     ["/staff/schedule-activity", "Schedule activity"],
     ["/student/preferences", "Preferences"],
