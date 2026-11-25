@@ -75,6 +75,44 @@ function slotSummary(slot) {
     };
 }
 
+/**
+ * Req 119: tells the assigned advisor that their student submitted or withdrew a slot-change
+ * request. Call it only once the surrounding transaction has committed: a retried transaction
+ * body would send the email again, and an email about a change that then failed to save cannot
+ * be taken back. Returns a warning for the student's response, or null when delivery was fine.
+ */
+async function notifySlotChangeAdvisor(request, student, event) {
+    const warning = "Your request was saved, but your advisor could not be notified.";
+    if (!request.advisor) return null;
+    try {
+        const [advisor, course] = await Promise.all([
+            User.findById(request.advisor).select("fullName email"),
+            Course.findById(request.course).select("canonicalCode"),
+        ]);
+        if (!advisor) return null;
+
+        const courseLabel = course?.canonicalCode ?? "a course";
+        const who = `${student.fullName}${student.studentId ? ` (${student.studentId})` : ""}`;
+        const submitted = event === "submitted";
+        const result = await notifyUser(advisor, {
+            type: submitted ? "slot_change_submitted" : "slot_change_withdrawn",
+            title: submitted ? "New slot-change request" : "Slot-change request withdrawn",
+            message: submitted
+                ? `${who} requested a change to their ${request.slotType} session for ${courseLabel}.`
+                    + `${request.preferenceNote ? ` Preference: ${request.preferenceNote}` : ""}`
+                : `${who} withdrew their slot-change request for the ${request.slotType} session of ${courseLabel}.`,
+            sender: student,
+            relatedResource: "slot_change_request",
+            relatedResourceId: request._id,
+        });
+        return result.notificationCreated || result.emailSent ? null : warning;
+    } catch (error) {
+        // The request is already saved; reporting a failed notification must not fail the call.
+        console.error(`[notifications] could not notify the advisor of a slot change:`, error.message);
+        return warning;
+    }
+}
+
 // ─── Req 41: Advising student views their own slot-change requests ───
 
 export async function getMyOverrides(req, res, next) {
@@ -209,9 +247,9 @@ export async function withdrawOverrideRequest(req, res, next) {
             if (advisor) {
                 const courseLabel = course ? course.canonicalCode : "a course";
                 const notifyResult = await notifyUser(advisor, {
-                    type: "slot_change_withdrawn",
-                    title: "Slot-change request withdrawn",
-                    message: `${req.user.fullName} (${req.user.studentId}) withdrew their slot-change request for ${courseLabel}.`,
+                    type: "override_request_withdrawn",
+                    title: "Override request withdrawn",
+                    message: `${req.user.fullName} (${req.user.studentId}) withdrew their override request for ${courseLabel}.`,
                 });
                 outcomeMessage = notifyResult.outcomeMessage;
             }
@@ -261,9 +299,9 @@ export async function submitOverrideRequest(req, res, next) {
             if (advisor) {
                 const courseLabel = course ? course.canonicalCode : "a course";
                 const notifyResult = await notifyUser(advisor, {
-                    type: "slot_change_submitted",
-                    title: "New slot-change request",
-                    message: `${student.fullName} (${student.studentId}) submitted a slot-change request for ${courseLabel}. Reason: ${reason}`,
+                    type: "override_request_submitted",
+                    title: "New override request",
+                    message: `${student.fullName} (${student.studentId}) submitted an override request for ${courseLabel}. Reason: ${reason}`,
                 });
                 outcomeMessage = notifyResult.outcomeMessage;
             }
@@ -354,8 +392,11 @@ export async function submitSlotChangeRequest(req, res, next) {
             createdTerm = { _id: term._id, academicYear: term.academicYear, season: term.season };
         });
 
+        const notificationWarning = await notifySlotChangeAdvisor(createdRequest, req.user, "submitted");
+
         return res.status(201).json({
             message: "Your slot-change request was sent for review.",
+            notificationWarning,
             request: {
                 _id: createdRequest._id,
                 status: createdRequest.status,
@@ -395,7 +436,8 @@ export async function withdrawSlotChangeRequest(req, res, next) {
             await request.save({ session: dbSession });
             withdrawn = request;
         });
-        return res.json({ message: "Slot-change request withdrawn.", request: withdrawn });
+        const notificationWarning = await notifySlotChangeAdvisor(withdrawn, req.user, "withdrawn");
+        return res.json({ message: "Slot-change request withdrawn.", notificationWarning, request: withdrawn });
     } catch (error) {
         return next(transactionsUnavailable(error) ? slotChangeUnavailableError() : error);
     } finally {

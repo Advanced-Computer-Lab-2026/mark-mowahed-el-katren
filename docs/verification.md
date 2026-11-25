@@ -4,6 +4,40 @@
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Req 119 moved onto Req 40's slot-change endpoints (2026-11-25)
+
+Member 4, branch `fix/member-4-slot-change-notifications`.
+
+**Defect found by source review, not by a test.** Req 119's advisor notification was written on
+2026-11-17 against `POST /api/overrides` and `PATCH /api/overrides/:id/withdraw`. Req 40
+(2026-11-24) then moved slot changes to `requestKind: "slot_change"` and
+`/api/overrides/slot-changes`, which is what the student UI calls, so from 2026-11-24 until this
+fix **submitting or withdrawing a slot change notified nobody** and Req 119 was unmet. The
+2026-11-17 entry below, recorded before Req 40 existed, was accurate when written and is
+superseded for the submit/withdraw half.
+
+**Backend: 27 of 27 automated HTTP tests passed**, `node test/req119-124-126.test.mjs`
+(gitignored), against the real Express app on a throwaway one-member replica set, started for
+the run and torn down afterwards (process killed, data directory deleted, port confirmed closed,
+the real MongoDB service and the running `npm run demo` instance both confirmed untouched).
+Transactions are now genuinely required, because Req 40's endpoints use them.
+
+- Submit and withdraw each create exactly one notification for the assigned advisor, with the
+  student name and ID, course code, session type and preference note, stamped `senderRole:
+  "student"` and tagged `relatedResource: "slot_change_request"`.
+- A refused duplicate withdrawal (409) creates no second notification.
+- A slot-change request with no assigned advisor is saved with no notification and no warning.
+- The separate override-request path notifies under `override_request_submitted` and no longer
+  describes itself as a slot change; its count and the slot-change count stay independent.
+- Regression: the Req 118 suite (16/16) and Req 122 suite (32/32) still pass unchanged, and
+  `npm run build` passes in `client/`.
+
+**Not verified:** no browser click-through yet - this is the next thing to do, using the demo
+accounts. Nothing here exercises the two UI messages that surface `notificationWarning`, the
+notification bell, or the email body itself; `npm run demo` routes email to a local sink that
+delivers nothing, so email must be checked outside the demo. Delivery-failure behaviour (the
+warning string) is also untested: every test run delivered successfully.
+
 ## Req 36 implementation (2026-11-15)
 
 Added `GET /api/swap-requests/eligible` for normal students and integrated eligible open
