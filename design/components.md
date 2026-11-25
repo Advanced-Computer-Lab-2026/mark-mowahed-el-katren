@@ -205,11 +205,27 @@ From `components/patterns/FormActions.jsx`. The save buttons of a long form, kep
 | `onReload` | Offered as **Reload draft** after a stale refusal |
 | `onDirtyChange(offeringId, pending)` | Reports an unassigned choice, for the unsaved-changes warning |
 
+## Dashboard blocks and useLoad (2026-11-25)
+
+In `components/patterns/Dashboard.jsx`, used by the advisor, coordinator and administrator dashboards and by `pages/dashboards/StudentSummary.jsx`. They hold no API calls.
+
+| Part | Props | Use |
+|---|---|---|
+| `StatStrip` | `label`, `items: { label, value, detail, to, attention }` | Up to four key numbers. `to` opens exactly the records counted; `#id` jumps to a panel. A missing value shows a dash |
+| `DashboardColumns` | `main`, `side` | Two thirds and one third; one column under 1100px |
+| `Panel` | `id`, `title`, `count`, `description`, `action`, `footer`, `headingRef` | One titled card; "View all" links go in `footer` |
+| `PanelContent` | `state`, `loadingLabel`, `children(data)` | Loading, failed with retry, or the content of a `useLoad` result |
+| `WorkList` | `items: { key, title, meta, badge, to }` | Rows that each open one record |
+| `BarList` | `items: { key, label, count, to }` | Parts of a whole in one color, every value printed. Use it instead of pie or multi-color charts |
+| `StepTracker` | `label`, `steps`, `current` | A fixed sequence; `steps.length` means all done |
+
+`hooks/useLoad.js`: `useLoad(load, { key, fallback })` returns `{ data, error, reload }`. One failure never hides the rest of the page.
+
 ## Extra-hours feature components
 
-Feature components live in pages/extraHours/. ExtraHoursDashboard is a collapsed details/summary row inside Your work, with a pending count, pending-first list of up to five requests and retry on failure. Coordinator mode adds recent updates and queue links; admin links to staff student records. There is no polling or refresh button.
+Feature components live in pages/extraHours/. ExtraHoursDashboard is a dashboard `Panel` with a pending count, up to five requests and retry on failure. Advisors and administrators see pending requests first; coordinators see the latest updates, because their pending requests are in the decision queue. There is no polling or refresh button.
 
-StudentExtraHoursSection is reused by advisor/coordinator/admin workspaces; only advisors create and only coordinators decide. Advisor override decisions/history share one Your work card. Admin has no duplicate financial/student review links. ExtraHoursActionNotice links students to an approved request requiring their settlement choice.
+StudentExtraHoursSection is reused by advisor/coordinator/admin workspaces; only advisors create and only coordinators decide. Advisor override decisions and history share the Waiting for your decision panel. ExtraHoursActionNotice links students to an approved request requiring their settlement choice.
 
 Added 2026-11-24 (Reqs 91, 93, 94, 101, 127): `ExtraHoursPaymentSection` is the student's payment form inside the request page. `FinancialReversalDialog` (Req 102) is shared by the financial list and record pages. `downloadFile(path, filename, params)` in `extraHoursShared.jsx` saves an API file and throws the API's message when refused. `displayStatus(request)` gives the status to show, including Payment failed.
 
