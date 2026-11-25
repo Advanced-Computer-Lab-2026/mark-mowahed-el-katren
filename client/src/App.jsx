@@ -52,12 +52,18 @@ import StudentScheduleActivitySection from "./pages/students/StudentScheduleActi
 import MySlotChangesPage from "./pages/MySlotChangesPage.jsx";
 import SlotChangeRequestsPage from "./pages/SlotChangeRequestsPage.jsx";
 import SlotChangeDetailPage from "./pages/SlotChangeDetailPage.jsx";
+<<<<<<< HEAD
+import StudentMandatoryCoursesSection from "./pages/students/StudentMandatoryCoursesSection.jsx";
+import RemovalRequestsPage from "./pages/mandatoryRemovals/RemovalRequestsPage.jsx";
+import RemovalRequestDetailPage from "./pages/mandatoryRemovals/RemovalRequestDetailPage.jsx";
+=======
 import GraduationPlanListPage from "./pages/graduationPlans/GraduationPlanListPage.jsx";
 import GraduationPlanDetailPage from "./pages/graduationPlans/GraduationPlanDetailPage.jsx";
 import GraduationPlanEditorPage from "./pages/graduationPlans/GraduationPlanEditorPage.jsx";
 import MyGraduationPlanPage from "./pages/graduationPlans/MyGraduationPlanPage.jsx";
 import StudentGraduationPlanSection from "./pages/graduationPlans/StudentGraduationPlanSection.jsx";
 import ExitExamRequestsPage from "./pages/graduationPlans/ExitExamRequestsPage.jsx";
+>>>>>>> 3103e1d2fe3367aa190597db262fd91f36fc6d8b
 
 const studentSections = (
     <>
@@ -65,6 +71,8 @@ const studentSections = (
         <Route path="schedule" element={<StudentScheduleSection />} />
         <Route path="history" element={<StudentHistorySection />} />
         <Route path="preferences" element={<StudentPreferencesSection />} />
+        <Route path="mandatory-courses" element={<StudentMandatoryCoursesSection />} />
+        <Route path="mandatory-courses/:requestId" element={<StudentMandatoryCoursesSection />} />
     </>
 );
 
@@ -130,6 +138,8 @@ export default function App() {
                         <Route path="/coordinator" element={<CoordinatorDashboard />} />
                         <Route path="/coordinator/extra-hours" element={<ExtraHoursRequestsPage />} />
                         <Route path="/coordinator/extra-hours/:requestId" element={<ExtraHoursRequestsPage />} />
+                        <Route path="/coordinator/removal-requests" element={<RemovalRequestsPage />} />
+                        <Route path="/coordinator/removal-requests/:requestId" element={<RemovalRequestDetailPage />} />
                         <Route path="/coordinator/advisors" element={<ManageAdvisorsPage />} />
                         <Route path="/coordinator/advisor-assignments" element={<AssignAdvisorsPage />} />
                         <Route path="/coordinator/schedule-groups" element={<ScheduleGroupListPage />} />
