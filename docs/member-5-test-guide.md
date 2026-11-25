@@ -80,11 +80,11 @@ Notifications appear under the bell in the header. Use **Unread** to find new it
 2. **Extra-hours decision:** run `npm run seed:req84-95` with a pending fixture request. As the test Coordinator, approve it with a note. As the Advising Student, open the bell and confirm an extra-hours approval notification appears. The Advisor may also see the update for their own student's request.
 3. **Review and reopening:** when an advising schedule is ready for student review, its student should receive a notification. Reopening a processed schedule should notify that same student. These flows require a real schedule in the corresponding state; the Req 84/95 fixture's draft is intentionally not ready to publish.
 
-The current code also sends student notifications for extra-hours rejection, settlement choice, refund and cancellation when those actions are available. Successful payment and deferred-charge confirmation have no writer in this checkout. Slot-change decisions, schedule processing, graduation-plan decisions and exit-exam decisions also have no implemented workflow here, so their Req 117 events cannot yet be triggered. Do not seed fake notification rows as evidence for those missing event sources.
+The current code also sends student notifications for extra-hours rejection, settlement choice, refund and cancellation when those actions are available. Graduation-plan and exit-exam decisions now notify the student and creating Advisor through their real Member 10 decision flows. Successful payment and deferred-charge confirmation have no writer in this checkout. Slot-change decisions and schedule processing still depend on their owning workflows, so do not seed fake notification rows as evidence for those missing event sources.
 
 ## Requirement 120: Coordinator action notifications
 
-The implemented trigger is submission of an extra-hours request. Active Coordinator accounts should receive an in-app notification and email; the request stays in the Coordinator's **Extra hours waiting for your decision** queue. Other Req 120 request types do not have submission workflows in this checkout.
+Implemented triggers include submission of an extra-hours request, a graduation plan and an exit-exam request. Active Coordinator accounts receive an in-app notification and email; each request stays in its Coordinator queue until decided.
 
 ### Test the extra-hours notification on the website
 
@@ -97,7 +97,7 @@ The implemented trigger is submission of an extra-hours request. Active Coordina
 
 The Req 84/95 and Req 120 students have separate schedules and requests, so an already-approved Req 84/95 request won't hide the Req 120 pending row. The seed inserts this starting Req 120 request directly, so it does not create a notification. Reject it, then submit through the Advisor website flow to create a real notification event. If the seed output doesn't show the Req 120 request with `pending` status, or it is missing from the Coordinator page after refresh, confirm that you ran the command from `server`, signed into the dedicated Coordinator account, and that seed and server use the same database configuration. If a delivery warning appears, the newly submitted request is still saved; check the notification bell and configured email transport.
 
-Graduation-plan submission, exit-exam requests, mandatory-course removal requests and financial-reversal requests have no matching request-creation workflows in this checkout. The existing financial reversal is a direct Coordinator/Administrator action, not an incoming request. Those triggers need their respective workflows before their Coordinator notifications can be exercised.
+Graduation-plan submission has a real Advisor workflow and Coordinator notification. Exit-exam request creation, mandatory-course removal requests and financial-reversal requests still have no matching request-creation workflows in this checkout. The existing financial reversal is a direct Coordinator/Administrator action, not an incoming request. Their owners must attach Req 120 notifications when those request writers are added.
 
 ## Requirement 121: advising deadline reminders
 

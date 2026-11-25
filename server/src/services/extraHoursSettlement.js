@@ -1,6 +1,7 @@
 import ExtraHoursRequest, { SETTLEMENT_OPTIONS } from "../models/ExtraHoursRequest.js";
 import ExtraHoursFinancialRecord from "../models/ExtraHoursFinancialRecord.js";
 import { extraHoursError, requireExtraHoursId } from "./extraHoursWorkflow.js";
+import { requestReference } from "../utils/extraHoursStatus.js";
 
 const CHOICE_NEXT_STATE = { pay_now: "awaiting_payment", deferred_installment: "awaiting_deferred_confirmation" };
 
@@ -73,8 +74,9 @@ export function buildExtraHoursFinancialRecord({ request, paymentMethod, transac
 
 export function serializeExtraHoursFinancialRecord(record) {
     const term = record.academicTerm;
+    const requestId = record.request?._id ?? record.request;
     return {
-        id: record._id, requestId: record.request,
+        id: record._id, requestId, requestReference: requestReference(requestId),
         academicTerm: term ? { id: term._id, academicYear: term.academicYear, season: term.season } : null,
         amount: record.amount, currency: record.currency, settlementOption: record.settlementOption,
         status: record.status, paymentMethod: record.paymentMethod,

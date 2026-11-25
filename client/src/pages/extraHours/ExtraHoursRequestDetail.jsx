@@ -6,7 +6,8 @@ import { useAuth } from "../../auth/AuthContext.jsx";
 import { Alert, Button, EmptyState, ErrorState, FormField, LoadingState, PageHeader, Sheet, SheetSection, useConfirm } from "../../components/ui";
 import useUnsavedChanges from "../../hooks/useUnsavedChanges.js";
 import useLocationNotice from "../../hooks/useLocationNotice.js";
-import { ExtraHoursQuote, RequestStatus, dateTime, money } from "./extraHoursShared.jsx";
+import ExtraHoursPaymentSection from "./ExtraHoursPaymentSection.jsx";
+import { ExtraHoursQuote, RequestStatus, dateTime, displayStatus, money } from "./extraHoursShared.jsx";
 import "./ExtraHours.css";
 
 export default function ExtraHoursRequestDetail({ workspace = null }) {
@@ -35,6 +36,15 @@ export default function ExtraHoursRequestDetail({ workspace = null }) {
             .finally(() => { if (!controller.signal.aborted) setLoading(false); });
         return () => controller.abort();
     }, [requestId, reload]);
+    // After a payment action: the API's updated request, or a fresh read when the action failed.
+    function applyPayment(next, message) {
+        if (current.current !== next.id) return;
+        clearNotice(); setError(""); setRequest(next); setSuccess(message);
+        if (message) window.scrollTo({ top: 0, behavior: "instant" });
+    }
+    async function refresh() {
+        try { const { data } = await axiosClient.get(`/extra-hours/requests/${requestId}`); if (current.current === requestId) { setSuccess(""); clearNotice(); setRequest(data.request); } } catch { /* Keep the current context for retry. */ }
+    }
     async function act(action) {
         if (inFlight.current || busy || !request) return;
         if (["approve", "reject"].includes(action) && !note.trim()) { setFieldError("Enter a response note explaining your decision."); document.getElementById("eh-decision-note")?.focus(); return; }
@@ -60,7 +70,7 @@ export default function ExtraHoursRequestDetail({ workspace = null }) {
         } finally { inFlight.current = false; if (current.current === id) setBusy(false); }
     }
     return <section className="extra-hours-page">
-        {workspace ? <header className="ui-page-header"><Link className="ui-page-back" to={base + search}><ArrowLeft size={16} aria-hidden="true" /> Back to requests</Link><div className="ui-page-header-row"><h2>Extra-hours request</h2>{request && <RequestStatus status={request.status} />}</div></header> : <PageHeader title={request ? `Extra hours · ${request.student?.fullName || "Student"}` : "Extra-hours request"} back={{ to: base + search, label: student ? "Back to my extra hours" : "Back to requests" }} actions={request && <RequestStatus status={request.status} />} />}
+        {workspace ? <header className="ui-page-header"><Link className="ui-page-back" to={base + search}><ArrowLeft size={16} aria-hidden="true" /> Back to requests</Link><div className="ui-page-header-row"><h2>Extra-hours request</h2>{request && <RequestStatus status={displayStatus(request)} />}</div></header> : <PageHeader title={request ? `Extra hours · ${request.student?.fullName || "Student"}` : "Extra-hours request"} back={{ to: base + search, label: student ? "Back to my extra hours" : "Back to requests" }} actions={request && <RequestStatus status={displayStatus(request)} />} />}
         {(success || notice) && <Alert tone="success">{success || notice}</Alert>}
         {error && (request ? <Alert tone="error">{error}</Alert> : <ErrorState message={error} onRetry={() => setReload((value) => value + 1)} />)}
         {loading ? <LoadingState label="Loading request..." /> : request && <>
@@ -73,8 +83,10 @@ export default function ExtraHoursRequestDetail({ workspace = null }) {
                     <div className="eh-request-summary"><p className="muted">{request.student?.studentId} · Advisor: {request.advisor?.fullName} · Submitted {dateTime(request.createdAt)}</p><strong>{money(request.totalCost)} · +{request.totalExtraHours} hours</strong></div>
                     <h3>Advisor reason</h3><p className="extra-hours-note">{request.reason}</p><ExtraHoursQuote quote={request} compact />
                     {request.coordinatorDecision.decision && <Alert tone="info"><strong>Coordinator response</strong><p className="extra-hours-note">{request.coordinatorDecision.responseNote}</p><span>{request.coordinatorDecision.decidedBy?.fullName} · {dateTime(request.coordinatorDecision.decidedAt)}</span></Alert>}
+                    {request.financialRecordId && <p><Link className="btn" to={student ? `/student/extra-hours/history/${request.financialRecordId}` : `/staff/extra-hours-financials/${request.financialRecordId}`}>{!student ? "Open financial record" : request.settlementOption === "pay_now" ? "View receipt" : "View installment record"}</Link></p>}
                     {!student && <p><Link to={`${user.permissionRole === "advisor" ? "/advisor" : "/staff"}/students/${request.student?.id}/schedule?academicTermId=${request.academicTerm?.id}`}>Open term schedule</Link></p>}
                 </SheetSection>
+                {student && request.payment?.canPay && <ExtraHoursPaymentSection request={request} search={search} onChanged={applyPayment} onReload={refresh} />}
                 {request.canDecide && <SheetSection title="Coordinator decision"><form className="eh-section-form" noValidate onSubmit={(event) => { event.preventDefault(); act("approve"); }}>
                     <p className="muted">Approval rechecks eligibility and pricing. The student must settle the charge before hours activate.</p>
                     <FormField label="Response note" required error={fieldError}><textarea id="eh-decision-note" rows={3} maxLength={1000} value={note} disabled={busy} onChange={(event) => { setNote(event.target.value); setFieldError(""); }} /></FormField>
@@ -87,7 +99,7 @@ export default function ExtraHoursRequestDetail({ workspace = null }) {
                         {[ ["pay_now", "Pay Now", "Payment must succeed before hours activate."], ["deferred_installment", "Next University Installment", "The installment charge must be confirmed before hours activate."] ].map(([value, label, description]) => <label className={`eh-settlement-option ${choice === value ? "is-selected" : ""}`} key={value}><input type="radio" name="settlementChoice" value={value} checked={choice === value} onChange={() => setChoice(value)} /><span><strong>{label}</strong><small>{description}</small></span></label>)}
                     </div></fieldset><Button variant="primary" loading={busy} disabled={!choice} onClick={() => act("settlement")}>Confirm settlement option</Button>
                 </SheetSection>}
-                <details className="ui-sheet-section eh-history"><summary>Request history</summary><ol className="extra-hours-history">{request.history.map((event) => <li key={event.id}><RequestStatus status={event.toStatus} /><p>{event.actor?.fullName || "System"} · {dateTime(event.at)}</p>{event.note && <p className="extra-hours-note">{event.note}</p>}</li>)}</ol></details>
+                <details className="ui-sheet-section eh-history"><summary>Request history</summary><ol className="extra-hours-history">{request.history.map((event) => <li key={event.id}><RequestStatus status={event.action.startsWith("payment_") ? event.action : event.toStatus} /><p>{event.actor?.fullName || "System"} · {dateTime(event.at)}</p>{event.note && <p className="extra-hours-note">{event.note}</p>}</li>)}</ol></details>
             </Sheet>
         </>}
     </section>;

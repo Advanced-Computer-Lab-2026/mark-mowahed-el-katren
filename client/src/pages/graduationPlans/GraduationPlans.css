@@ -1,0 +1,91 @@
+.graduation-plans-page,
+.graduation-plan-editor,
+.graduation-plan-detail,
+.my-graduation-plan {
+    display: grid;
+    align-content: start;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.student-graduation-plan-section { display: grid; gap: var(--space-4); }
+.exit-exam-request-panel { display: grid; gap: var(--space-3); }
+.exit-exam-request-panel h2,
+.student-exit-exam-requests h2 { font-size: var(--text-lg); }
+.exit-exam-request-panel p { margin: 0; }
+.exit-exam-request-form { display: grid; gap: var(--space-3); }
+.exit-exam-request-form textarea { min-height: 120px; resize: vertical; }
+.student-exit-exam-requests { display: grid; gap: var(--space-3); padding: var(--space-4); }
+.student-exit-exam-requests ol { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.student-exit-exam-requests li { display: grid; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); }
+.student-exit-exam-requests li:first-child { padding-top: 0; border-top: 0; }
+.student-exit-exam-requests li p { margin: 0; }
+.student-exit-exam-request-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
+.student-exit-exam-request-heading > div { min-width: 0; }
+.student-exit-exam-request-heading small { display: block; color: var(--text-secondary); }
+
+.graduation-plan-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 1fr);
+    gap: var(--space-5);
+    padding: var(--space-4);
+}
+
+.graduation-plan-summary h2 { margin: var(--space-2) 0 var(--space-1); }
+.graduation-plan-summary p { margin: 0; color: var(--text-secondary); }
+.graduation-plan-summary dl { display: grid; gap: var(--space-2); margin: 0; }
+.graduation-plan-summary dl > div { display: grid; grid-template-columns: 130px 1fr; gap: var(--space-3); }
+.graduation-plan-summary dt { color: var(--text-secondary); }
+.graduation-plan-summary dd { margin: 0; font-weight: 600; }
+.graduation-plan-summary dd small { display: block; color: var(--text-secondary); font-weight: 400; }
+
+.graduation-plan-terms { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+.graduation-plan-term,
+.graduation-plan-exit-exam,
+.graduation-plan-history { padding: var(--space-4); }
+.graduation-plan-term-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
+.graduation-plan-term-head h2 { font-size: var(--text-lg); }
+.graduation-plan-term-head span { color: var(--text-secondary); font-size: var(--text-sm); }
+.graduation-plan-term ul,
+.graduation-plan-history ol { display: grid; gap: var(--space-2); margin: var(--space-3) 0 0; padding: 0; list-style: none; }
+.graduation-plan-term li { display: flex; justify-content: space-between; gap: var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--border-subtle); }
+.graduation-plan-term li div { min-width: 0; }
+.graduation-plan-term li div span { display: block; color: var(--text-secondary); }
+.graduation-plan-term li > span { flex: 0 0 auto; color: var(--text-secondary); }
+.graduation-plan-exit-exam p { margin-bottom: 0; }
+.graduation-plan-history li { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: var(--space-3); }
+.graduation-plan-history p { margin: var(--space-1) 0; }
+.graduation-plan-history small { color: var(--text-secondary); }
+
+.graduation-plans-table-wrap { overflow-x: auto; }
+.graduation-plans-table tbody tr { cursor: pointer; }
+.graduation-plans-table td small { display: block; color: var(--text-secondary); }
+.graduation-plans-table .graduation-plan-student { min-width: 240px; }
+
+.graduation-plan-editor-form { display: grid; gap: var(--space-4); }
+.graduation-plan-editor-intro,
+.graduation-plan-assignments,
+.graduation-plan-decision { padding: var(--space-4); }
+.graduation-plan-editor-intro dl { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-5); margin: var(--space-3) 0 0; }
+.graduation-plan-editor-intro dt { color: var(--text-secondary); }
+.graduation-plan-editor-intro dd { margin: 0; font-weight: 600; }
+.graduation-plan-assignment-table { margin-top: var(--space-3); }
+.graduation-plan-assignment-table td:first-child { min-width: 280px; }
+.graduation-plan-assignment-table td:first-child span,
+.graduation-plan-assignment-table td:first-child small { display: block; color: var(--text-secondary); }
+.graduation-plan-assignment-table select { min-width: 220px; }
+.graduation-plan-issues { margin: 0; padding-left: var(--space-5); }
+.graduation-plan-issues li + li { margin-top: var(--space-1); }
+.graduation-plan-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.graduation-plan-decision form { display: grid; gap: var(--space-3); }
+.graduation-plan-decision textarea { min-height: 110px; resize: vertical; }
+
+.exit-exam-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.exit-exam-detail-grid > div { padding: var(--space-3); background: var(--bg-surface); border-radius: var(--radius-md); }
+.exit-exam-detail-grid dt { color: var(--text-secondary); }
+.exit-exam-detail-grid dd { margin: var(--space-1) 0 0; }
+
+@media (max-width: 1200px) {
+    .graduation-plan-terms { grid-template-columns: 1fr; }
+    .graduation-plan-summary { grid-template-columns: 1fr; }
+}

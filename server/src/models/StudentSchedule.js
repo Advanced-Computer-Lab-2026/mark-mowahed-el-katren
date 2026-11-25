@@ -34,6 +34,8 @@ const studentScheduleSchema = new mongoose.Schema(
         // Req 81 (Member 8) increments this each time the schedule is processed; Req 82 records
         // the version it reopens. 0 means never processed through Req 81.
         processedVersion: { type: Number, default: 0, min: 0 },
+        // Serializes slot-change request creation/withdrawal/decision against processing.
+        slotChangeVersion: { type: Number, default: 0, min: 0 },
         // Req 82 (Member 3): the latest reopening. Every reopening is also in ScheduleActivity.
         reopenedAt: { type: Date, default: null },
         reopenedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },

@@ -13,10 +13,10 @@ const STATUS_CONFIG = {
     withdrawn: { label: "Withdrawn", badgeClass: "badge",                Icon: MinusCircle },
 };
 
-const TYPE_LABELS = {
-    capacity: "Capacity",
-    prerequisite: "Prerequisite",
-    time_conflict: "Time conflict",
+const SLOT_TYPE_LABELS = {
+    lecture: "Lecture",
+    tutorial: "Tutorial",
+    lab: "Lab",
 };
 
 function slotLabel(slot) {
@@ -37,7 +37,7 @@ export default function MySlotChangesPage() {
         setLoading(true);
         setError("");
         try {
-            const { data } = await axiosClient.get("/overrides/me");
+            const { data } = await axiosClient.get("/overrides/slot-changes/me");
             setRequests(data.overrides || []);
         } catch (requestError) {
             setError(requestError.response?.data?.message || "Could not load your slot-change requests.");
@@ -61,9 +61,9 @@ export default function MySlotChangesPage() {
         setActionError("");
         setActionSuccess("");
         try {
-            await axiosClient.patch(`/overrides/${id}/withdraw`);
+            const { data } = await axiosClient.patch(`/overrides/slot-changes/${id}/withdraw`);
             setRequests((prev) => prev.map((r) => r._id === id ? { ...r, status: "withdrawn" } : r));
-            setActionSuccess("Request withdrawn.");
+            setActionSuccess(`Request withdrawn.${data.notificationWarning ? ` ${data.notificationWarning}` : ""}`);
         } catch (requestError) {
             setActionError(requestError.response?.data?.message || "Could not withdraw the request.");
         } finally {
@@ -117,7 +117,7 @@ export default function MySlotChangesPage() {
                                         <strong>{request.course ? `${request.course.canonicalCode} · ${request.course.title}` : "Course unavailable"}</strong>
                                         <div className="slot-changes-card-badges">
                                             <span className={config.badgeClass}><StatusIcon size={14} /> {config.label}</span>
-                                            <span className="badge badge-accent">{TYPE_LABELS[request.type] ?? request.type}</span>
+                                            <span className="badge badge-accent">{SLOT_TYPE_LABELS[request.slotType] ?? request.slotType}</span>
                                         </div>
                                     </div>
                                     {request.academicTerm && (
@@ -128,8 +128,10 @@ export default function MySlotChangesPage() {
                                 <div className="slot-changes-card-body">
                                     <dl className="slot-changes-facts">
                                         <div>
-                                            <dt>Your reason</dt>
-                                            <dd>{request.reason}</dd>
+                                                {request.preferenceNote && <>
+                                                    <dt>Your preference</dt>
+                                                    <dd>{request.preferenceNote}</dd>
+                                                </>}
                                         </div>
                                         {request.currentSlot && (
                                             <div>
@@ -147,6 +149,12 @@ export default function MySlotChangesPage() {
                                             <div>
                                                 <dt>Advisor</dt>
                                                 <dd>{request.advisor.fullName} ({request.advisor.email})</dd>
+                                            </div>
+                                        )}
+                                        {!request.advisor && request.status === "pending" && (
+                                            <div>
+                                                <dt>Next step</dt>
+                                                <dd>A coordinator can review this request.</dd>
                                             </div>
                                         )}
                                         {request.responseNote && (

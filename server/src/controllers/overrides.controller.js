@@ -1,9 +1,11 @@
 import mongoose from "mongoose";
-import OverrideRequest from "../models/OverrideRequest.js";
+import OverrideRequest, { SLOT_CHANGE_TYPES } from "../models/OverrideRequest.js";
+import AcademicTerm from "../models/AcademicTerm.js";
 import Course from "../models/Course.js";
 import CourseOffering from "../models/CourseOffering.js";
 import StudentSchedule from "../models/StudentSchedule.js";
 import User, { Student } from "../models/User.js";
+import { applyCourseSessions, SESSION_FIELDS } from "../services/sessionAssignment.js";
 import { notifyUser } from "../utils/notifyUser.js";
 
 function httpError(statusCode, message) {
@@ -13,6 +15,37 @@ function httpError(statusCode, message) {
 }
 const validationError = (message) => httpError(400, message);
 const notFoundError = (message) => httpError(404, message);
+const SLOT_CHANGE_NOT_FOUND = "Slot-change request not found.";
+const LEGACY_OVERRIDE_FILTER = { $or: [{ requestKind: "override" }, { requestKind: { $exists: false } }] };
+
+function transactionsUnavailable(error) {
+    return error?.code === 20 || error?.codeName === "IllegalOperation"
+        || /transaction numbers are only allowed|does not support transactions/i.test(error?.message ?? "");
+}
+
+function slotChangeUnavailableError() {
+    return httpError(503, "Slot-change requests are temporarily unavailable. No schedule or request changes were saved.");
+}
+
+function scheduleSlotChangeVersionFilter(schedule) {
+    const version = schedule.slotChangeVersion ?? 0;
+    return version === 0
+        ? { $or: [{ slotChangeVersion: 0 }, { slotChangeVersion: { $exists: false } }] }
+        : { slotChangeVersion: version };
+}
+
+async function bumpScheduleSlotChangeVersion(schedule, dbSession, expectedStatus) {
+    const filter = { _id: schedule._id, ...scheduleSlotChangeVersionFilter(schedule) };
+    if (expectedStatus) filter.status = expectedStatus;
+    const result = await StudentSchedule.updateOne(
+        filter,
+        { $inc: { slotChangeVersion: 1 } },
+        { session: dbSession, timestamps: false }
+    );
+    if (result.modifiedCount !== 1) {
+        throw httpError(409, "The schedule changed while this request was being processed. Reload and try again.");
+    }
+}
 
 /**
  * Finds a slot subdocument by its _id inside an offering's slots array.
@@ -42,11 +75,49 @@ function slotSummary(slot) {
     };
 }
 
+/**
+ * Req 119: tells the assigned advisor that their student submitted or withdrew a slot-change
+ * request. Call it only once the surrounding transaction has committed: a retried transaction
+ * body would send the email again, and an email about a change that then failed to save cannot
+ * be taken back. Returns a warning for the student's response, or null when delivery was fine.
+ */
+async function notifySlotChangeAdvisor(request, student, event) {
+    const warning = "Your request was saved, but your advisor could not be notified.";
+    if (!request.advisor) return null;
+    try {
+        const [advisor, course] = await Promise.all([
+            User.findById(request.advisor).select("fullName email"),
+            Course.findById(request.course).select("canonicalCode"),
+        ]);
+        if (!advisor) return null;
+
+        const courseLabel = course?.canonicalCode ?? "a course";
+        const who = `${student.fullName}${student.studentId ? ` (${student.studentId})` : ""}`;
+        const submitted = event === "submitted";
+        const result = await notifyUser(advisor, {
+            type: submitted ? "slot_change_submitted" : "slot_change_withdrawn",
+            title: submitted ? "New slot-change request" : "Slot-change request withdrawn",
+            message: submitted
+                ? `${who} requested a change to their ${request.slotType} session for ${courseLabel}.`
+                    + `${request.preferenceNote ? ` Preference: ${request.preferenceNote}` : ""}`
+                : `${who} withdrew their slot-change request for the ${request.slotType} session of ${courseLabel}.`,
+            sender: student,
+            relatedResource: "slot_change_request",
+            relatedResourceId: request._id,
+        });
+        return result.notificationCreated || result.emailSent ? null : warning;
+    } catch (error) {
+        // The request is already saved; reporting a failed notification must not fail the call.
+        console.error(`[notifications] could not notify the advisor of a slot change:`, error.message);
+        return warning;
+    }
+}
+
 // ─── Req 41: Advising student views their own slot-change requests ───
 
 export async function getMyOverrides(req, res, next) {
     try {
-        const overrides = await OverrideRequest.find({ student: req.user._id })
+        const overrides = await OverrideRequest.find({ student: req.user._id, ...LEGACY_OVERRIDE_FILTER })
             .populate("course", "canonicalCode title")
             .populate("offering")
             .populate("advisor", "fullName email")
@@ -95,6 +166,55 @@ export async function getMyOverrides(req, res, next) {
     }
 }
 
+// Req 41: advising students see only slot-change requests in their slot-change history.
+export async function getMySlotChanges(req, res, next) {
+    try {
+        const requests = await OverrideRequest.find({ student: req.user._id, requestKind: "slot_change" })
+            .populate("course", "canonicalCode title")
+            .populate("offering")
+            .populate("advisor", "fullName email")
+            .populate("resolvedBy", "fullName email")
+            .populate("academicTerm", "academicYear season")
+            .sort({ createdAt: -1 });
+
+        const overrides = requests.map((request) => {
+            const currentSlot = findSlotOnOffering(request.offering, request.currentSlot);
+            const replacementSlot = request.status === "approved"
+                ? findSlotOnOffering(request.offering, request.replacementSlot)
+                : null;
+            return {
+                _id: request._id,
+                requestKind: request.requestKind,
+                offeringId: request.offering?._id ?? request.offering,
+                slotType: request.slotType,
+                preferenceNote: request.preferenceNote,
+                status: request.status,
+                course: request.course
+                    ? { _id: request.course._id, canonicalCode: request.course.canonicalCode, title: request.course.title }
+                    : null,
+                academicTerm: request.academicTerm
+                    ? { _id: request.academicTerm._id, academicYear: request.academicTerm.academicYear, season: request.academicTerm.season }
+                    : null,
+                advisor: request.advisor
+                    ? { _id: request.advisor._id, fullName: request.advisor.fullName, email: request.advisor.email }
+                    : null,
+                currentSlot: slotSummary(currentSlot),
+                replacementSlot: slotSummary(replacementSlot),
+                resolvedBy: request.resolvedBy
+                    ? { _id: request.resolvedBy._id, fullName: request.resolvedBy.fullName, email: request.resolvedBy.email }
+                    : null,
+                resolvedAt: request.resolvedAt,
+                responseNote: request.responseNote,
+                createdAt: request.createdAt,
+                updatedAt: request.updatedAt,
+            };
+        });
+        return res.json({ overrides });
+    } catch (error) {
+        return next(error);
+    }
+}
+
 // ─── Req 42: Advising student withdraws a pending request ────────────
 
 export async function withdrawOverrideRequest(req, res, next) {
@@ -105,16 +225,11 @@ export async function withdrawOverrideRequest(req, res, next) {
             throw notFoundError("Slot-change request not found.");
         }
 
-        const override = await OverrideRequest.findById(id);
+        const override = await OverrideRequest.findOne({ _id: id, student: req.user._id, ...LEGACY_OVERRIDE_FILTER });
 
         if (!override) {
             throw notFoundError("Slot-change request not found.");
         }
-
-        if (!override.student.equals(req.user._id)) {
-            throw notFoundError("Slot-change request not found.");
-        }
-
         if (override.status !== "pending") {
             const labels = { approved: "approved", rejected: "rejected", withdrawn: "already withdrawn" };
             throw httpError(409, `This request has been ${labels[override.status] || override.status} and cannot be withdrawn.`);
@@ -132,9 +247,9 @@ export async function withdrawOverrideRequest(req, res, next) {
             if (advisor) {
                 const courseLabel = course ? course.canonicalCode : "a course";
                 const notifyResult = await notifyUser(advisor, {
-                    type: "slot_change_withdrawn",
-                    title: "Slot-change request withdrawn",
-                    message: `${req.user.fullName} (${req.user.studentId}) withdrew their slot-change request for ${courseLabel}.`,
+                    type: "override_request_withdrawn",
+                    title: "Override request withdrawn",
+                    message: `${req.user.fullName} (${req.user.studentId}) withdrew their override request for ${courseLabel}.`,
                 });
                 outcomeMessage = notifyResult.outcomeMessage;
             }
@@ -169,6 +284,7 @@ export async function submitOverrideRequest(req, res, next) {
             student: student._id,
             course: courseId,
             academicTerm: academicTermId,
+            requestKind: "override",
             type,
             reason,
             advisor: student.advisor || null,
@@ -183,9 +299,9 @@ export async function submitOverrideRequest(req, res, next) {
             if (advisor) {
                 const courseLabel = course ? course.canonicalCode : "a course";
                 const notifyResult = await notifyUser(advisor, {
-                    type: "slot_change_submitted",
-                    title: "New slot-change request",
-                    message: `${student.fullName} (${student.studentId}) submitted a slot-change request for ${courseLabel}. Reason: ${reason}`,
+                    type: "override_request_submitted",
+                    title: "New override request",
+                    message: `${student.fullName} (${student.studentId}) submitted an override request for ${courseLabel}. Reason: ${reason}`,
                 });
                 outcomeMessage = notifyResult.outcomeMessage;
             }
@@ -197,12 +313,147 @@ export async function submitOverrideRequest(req, res, next) {
     }
 }
 
+// Req 40: request a change to one assigned session in a review-ready advising schedule.
+export async function submitSlotChangeRequest(req, res, next) {
+    const { academicTermId, offeringId, slotType, preferenceNote } = req.body ?? {};
+    if (typeof academicTermId !== "string" || !mongoose.isValidObjectId(academicTermId)
+        || typeof offeringId !== "string" || !mongoose.isValidObjectId(offeringId)) {
+        return next(validationError("Choose a valid academic term and course."));
+    }
+    if (!SLOT_CHANGE_TYPES.includes(slotType)) {
+        return next(validationError("Choose a lecture, tutorial or lab session to change."));
+    }
+    if (preferenceNote !== undefined && (typeof preferenceNote !== "string" || preferenceNote.trim().length > 1000)) {
+        return next(validationError("The preference note must be 1000 characters or fewer."));
+    }
+
+    const dbSession = await mongoose.startSession();
+    let createdRequest;
+    let createdCurrentSlot;
+    let createdCourse;
+    let createdTerm;
+    try {
+        await dbSession.withTransaction(async () => {
+            const student = await Student.findById(req.user._id).session(dbSession);
+            if (!student || student.studentType !== "advising") {
+                throw notFoundError("Advising student not found.");
+            }
+
+            const term = await AcademicTerm.findById(academicTermId).session(dbSession);
+            if (!term) throw notFoundError("Academic term not found.");
+            if (Date.now() > term.advisingDeadline.getTime()) {
+                throw httpError(409, `The advising deadline for ${term.season} ${term.academicYear} has passed. You can't request a slot change now.`);
+            }
+
+            const schedule = await StudentSchedule.findOne({
+                student: student._id,
+                academicTerm: term._id,
+                scheduleType: "advising",
+            }).session(dbSession);
+            if (!schedule) throw notFoundError("No advising schedule was found for this term.");
+            if (schedule.status !== "ready_for_student_review") {
+                throw httpError(409, "A slot change can be requested only while your schedule is ready for student review and before it is processed.");
+            }
+
+            const offering = await CourseOffering.findById(offeringId).populate("course").session(dbSession);
+            if (!offering?.course || !offering.academicTerm.equals(term._id)) {
+                throw notFoundError("That course isn't part of this term's schedule.");
+            }
+            const isSelected = schedule.selectedCourses.some((id) => id.equals(offering._id));
+            const entry = schedule.entries.find((item) => item.offering.equals(offering._id));
+            if (!isSelected || !entry) {
+                throw httpError(409, "You can request a change only for a course in your current schedule.");
+            }
+
+            const slotField = `${slotType}Slot`;
+            const assignedSlotId = entry[slotField];
+            const currentSlot = assignedSlotId ? offering.slots.id(assignedSlotId) : null;
+            if (!currentSlot || currentSlot.type !== slotType) {
+                throw httpError(409, `You don't have an assigned ${slotType} session for this course to change.`);
+            }
+
+            await bumpScheduleSlotChangeVersion(schedule, dbSession, "ready_for_student_review");
+
+            const [request] = await OverrideRequest.create([{
+                student: student._id,
+                course: offering.course._id,
+                offering: offering._id,
+                academicTerm: term._id,
+                requestKind: "slot_change",
+                slotType,
+                preferenceNote: preferenceNote?.trim() || null,
+                advisor: student.advisor ?? null,
+                currentSlot: currentSlot._id,
+                status: "pending",
+            }], { session: dbSession });
+            createdRequest = request;
+            createdCurrentSlot = slotSummary(currentSlot);
+            createdCourse = { _id: offering.course._id, canonicalCode: offering.course.canonicalCode, title: offering.course.title };
+            createdTerm = { _id: term._id, academicYear: term.academicYear, season: term.season };
+        });
+
+        const notificationWarning = await notifySlotChangeAdvisor(createdRequest, req.user, "submitted");
+
+        return res.status(201).json({
+            message: "Your slot-change request was sent for review.",
+            notificationWarning,
+            request: {
+                _id: createdRequest._id,
+                status: createdRequest.status,
+                offeringId: createdRequest.offering,
+                course: createdCourse,
+                academicTerm: createdTerm,
+                slotType: createdRequest.slotType,
+                preferenceNote: createdRequest.preferenceNote,
+                currentSlot: createdCurrentSlot,
+                createdAt: createdRequest.createdAt,
+            },
+        });
+    } catch (error) {
+        return next(transactionsUnavailable(error) ? slotChangeUnavailableError() : error);
+    } finally {
+        await dbSession.endSession();
+    }
+}
+
+// Req 42: a student may withdraw only their own pending slot-change request.
+export async function withdrawSlotChangeRequest(req, res, next) {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) return next(notFoundError(SLOT_CHANGE_NOT_FOUND));
+    const dbSession = await mongoose.startSession();
+    let withdrawn;
+    try {
+        await dbSession.withTransaction(async () => {
+            const request = await OverrideRequest.findOne({ _id: id, requestKind: "slot_change", student: req.user._id }).session(dbSession);
+            if (!request) throw notFoundError(SLOT_CHANGE_NOT_FOUND);
+            if (request.status !== "pending") throw httpError(409, "Only a pending slot-change request can be withdrawn.");
+
+            const schedule = await StudentSchedule.findOne({ student: request.student, academicTerm: request.academicTerm, scheduleType: "advising" }).session(dbSession);
+            if (!schedule) throw notFoundError("The schedule for this request could not be found.");
+            await bumpScheduleSlotChangeVersion(schedule, dbSession);
+
+            request.status = "withdrawn";
+            await request.save({ session: dbSession });
+            withdrawn = request;
+        });
+        const notificationWarning = await notifySlotChangeAdvisor(withdrawn, req.user, "withdrawn");
+        return res.json({ message: "Slot-change request withdrawn.", notificationWarning, request: withdrawn });
+    } catch (error) {
+        return next(transactionsUnavailable(error) ? slotChangeUnavailableError() : error);
+    } finally {
+        await dbSession.endSession();
+    }
+}
+
 // ─── Req 43-45: Advisor/Coordinator list, search, filter slot-change requests ─
 
 export async function listOverrideRequests(req, res, next) {
     try {
         const role = req.user.permissionRole;
-        const filter = {};
+        if (role === "advisor" && !req.user.inAdvisingSystem) {
+            throw httpError(403, "This advisor is not in the advising system.");
+        }
+        const filter = { requestKind: "slot_change" };
 
         if (role === "advisor") {
             filter.advisor = req.user._id;
@@ -217,13 +468,12 @@ export async function listOverrideRequests(req, res, next) {
             filter.status = req.query.status;
         }
 
-        // Req 45: type filter
-        if (req.query.type) {
-            const allowed = ["capacity", "prerequisite", "time_conflict"];
-            if (!allowed.includes(req.query.type)) {
-                throw validationError(`Invalid type. Allowed: ${allowed.join(", ")}`);
+        // Component type is distinct from the legacy override category.
+        if (req.query.slotType) {
+            if (!SLOT_CHANGE_TYPES.includes(req.query.slotType)) {
+                throw validationError(`Choose a lecture, tutorial or lab session.`);
             }
-            filter.type = req.query.type;
+            filter.slotType = req.query.slotType;
         }
 
         const overrides = await OverrideRequest.find(filter)
@@ -254,7 +504,9 @@ export async function listOverrideRequests(req, res, next) {
 
         const results = filtered.map((override) => ({
             _id: override._id,
-            type: override.type,
+            requestKind: override.requestKind,
+            slotType: override.slotType,
+            preferenceNote: override.preferenceNote,
             status: override.status,
             reason: override.reason,
             student: override.student
@@ -307,15 +559,20 @@ export async function getOverrideRequestDetail(req, res, next) {
         if (!override) {
             throw notFoundError("Slot-change request not found.");
         }
+        if (override.requestKind !== "slot_change") {
+            throw notFoundError(SLOT_CHANGE_NOT_FOUND);
+        }
 
         const role = req.user.permissionRole;
-        if (role === "advisor" && override.advisor && !override.advisor._id.equals(req.user._id)) {
+        if (role === "advisor" && (!req.user.inAdvisingSystem || !override.advisor?._id.equals(req.user._id))) {
             throw notFoundError("Slot-change request not found.");
         }
 
         const result = {
             _id: override._id,
-            type: override.type,
+            requestKind: override.requestKind,
+            slotType: override.slotType,
+            preferenceNote: override.preferenceNote,
             status: override.status,
             reason: override.reason,
             student: override.student
@@ -386,9 +643,12 @@ export async function getSlotAlternatives(req, res, next) {
         if (!override) {
             throw notFoundError("Slot-change request not found.");
         }
+        if (override.requestKind !== "slot_change") {
+            throw notFoundError(SLOT_CHANGE_NOT_FOUND);
+        }
 
         const role = req.user.permissionRole;
-        if (role === "advisor" && override.advisor && !override.advisor.equals(req.user._id)) {
+        if (role === "advisor" && (!req.user.inAdvisingSystem || !override.advisor?.equals(req.user._id))) {
             throw notFoundError("Slot-change request not found.");
         }
 
@@ -487,7 +747,7 @@ export async function getSlotAlternatives(req, res, next) {
 
 export async function getAdvisorOverrides(req, res, next) {
     try {
-        const overrides = await OverrideRequest.find({ advisor: req.user._id })
+        const overrides = await OverrideRequest.find({ advisor: req.user._id, ...LEGACY_OVERRIDE_FILTER })
             .populate("student", "fullName studentId email")
             .populate("course", "canonicalCode title")
             .sort({ createdAt: -1 });
@@ -495,6 +755,108 @@ export async function getAdvisorOverrides(req, res, next) {
         res.status(200).json({ overrides });
     } catch (error) {
         next(error);
+    }
+}
+
+async function resolveSlotChangeRequest(req, overrideId, action, replacementSlotId, responseNote) {
+    if (responseNote !== undefined && (typeof responseNote !== "string" || responseNote.trim().length > 1000)) {
+        throw validationError("The response note must be 1000 characters or fewer.");
+    }
+    if (action === "approve" && (typeof replacementSlotId !== "string" || !mongoose.isValidObjectId(replacementSlotId))) {
+        throw validationError("Select a valid replacement session before approving this request.");
+    }
+
+    const dbSession = await mongoose.startSession();
+    let resultMessage = "";
+    let notification = null;
+    let resolvedRequest = null;
+    try {
+        await dbSession.withTransaction(async () => {
+            const request = await OverrideRequest.findOne({ _id: overrideId, requestKind: "slot_change" }).session(dbSession);
+            if (!request) throw notFoundError(SLOT_CHANGE_NOT_FOUND);
+            if (request.status !== "pending") throw httpError(409, "This slot-change request has already been decided.");
+
+            const role = req.user.permissionRole;
+            if (role === "advisor" && (!req.user.inAdvisingSystem || !request.advisor?.equals(req.user._id))) {
+                throw httpError(403, "You can decide slot-change requests only for your assigned students.");
+            }
+
+            const schedule = await StudentSchedule.findOne({
+                student: request.student,
+                academicTerm: request.academicTerm,
+                scheduleType: "advising",
+            }).populate({ path: "entries.offering", populate: { path: "course" } }).session(dbSession);
+            if (!schedule) throw notFoundError("The schedule for this request could not be found.");
+            if (schedule.status !== "ready_for_student_review") {
+                throw httpError(409, "This schedule is no longer ready for review, so the request can't be decided.");
+            }
+
+            const slotField = `${request.slotType}Slot`;
+            const entry = schedule.entries.find((item) => String(item.offering?._id ?? item.offering) === String(request.offering));
+            if (!entry || String(entry[slotField] ?? "") !== String(request.currentSlot)) {
+                throw httpError(409, "The student's assigned session has changed. Reload this request before deciding it.");
+            }
+
+            const offering = await CourseOffering.findById(request.offering).populate("course").session(dbSession);
+            const currentSlot = findSlotOnOffering(offering, request.currentSlot);
+            if (!offering?.course || !currentSlot || currentSlot.type !== request.slotType) {
+                throw httpError(409, "The current session is no longer available, so this request can't be completed.");
+            }
+
+            let replacementSlot = null;
+            if (action === "approve") {
+                replacementSlot = findSlotOnOffering(offering, replacementSlotId);
+                if (!replacementSlot || replacementSlot.type !== request.slotType) {
+                    throw validationError(`Choose an available ${request.slotType} session for this course.`);
+                }
+                if (String(replacementSlot._id) === String(currentSlot._id)) {
+                    throw validationError("Choose a different session from the one currently assigned.");
+                }
+
+                const choice = Object.fromEntries(SESSION_FIELDS.map(({ field }) => [field, entry[field] ?? null]));
+                choice[slotField] = replacementSlot._id;
+                await applyCourseSessions({ schedule, offering, choice, actorId: req.user._id, dbSession });
+                await bumpScheduleSlotChangeVersion(schedule, dbSession, "ready_for_student_review");
+                request.status = "approved";
+                request.replacementSlot = replacementSlot._id;
+                resultMessage = "Slot-change request approved and the student's schedule was updated.";
+            } else {
+                await bumpScheduleSlotChangeVersion(schedule, dbSession, "ready_for_student_review");
+                request.status = "rejected";
+                request.replacementSlot = null;
+                resultMessage = "Slot-change request rejected.";
+            }
+
+            request.resolvedBy = req.user._id;
+            request.resolvedAt = new Date();
+            request.responseNote = responseNote?.trim() || null;
+            await request.save({ session: dbSession });
+            resolvedRequest = request;
+            notification = {
+                studentId: request.student,
+                courseCode: offering.course.canonicalCode,
+                slotType: request.slotType,
+                replacementSlot,
+                action: request.status,
+            };
+        });
+
+        const student = await User.findById(notification.studentId).select("fullName email");
+        if (student) {
+            const message = notification.action === "approved"
+                ? `Your ${notification.slotType} change for ${notification.courseCode} was approved. The replacement session is Group ${notification.replacementSlot.groupNumber} (${notification.replacementSlot.day} ${notification.replacementSlot.startTime}–${notification.replacementSlot.endTime}, ${notification.replacementSlot.room}).`
+                : `Your ${notification.slotType} change for ${notification.courseCode} was rejected.${resolvedRequest.responseNote ? ` Note: ${resolvedRequest.responseNote}` : ""}`;
+            await notifyUser(student, {
+                type: notification.action === "approved" ? "slot_change_approved" : "slot_change_rejected",
+                title: notification.action === "approved" ? "Slot-change request approved" : "Slot-change request rejected",
+                message,
+            });
+        }
+        return { message: resultMessage, request: resolvedRequest };
+    } catch (error) {
+        throw transactionsUnavailable(error) ? slotChangeUnavailableError() : error;
+    } finally {
+        await dbSession.endSession();
     }
 }
 
@@ -529,6 +891,12 @@ export async function resolveOverrideRequest(req, res, next) {
 
         if (action !== "approve" && action !== "reject") {
             throw validationError("Action must be 'approve' or 'reject'.");
+        }
+
+        const slotChange = await OverrideRequest.exists({ _id: overrideId, requestKind: "slot_change" });
+        if (slotChange) {
+            const result = await resolveSlotChangeRequest(req, overrideId, action, replacementSlotId, responseNote);
+            return res.json(result);
         }
 
         const override = await OverrideRequest.findById(overrideId)

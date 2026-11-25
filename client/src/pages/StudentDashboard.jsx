@@ -29,6 +29,7 @@ function toCalendarSession(session, index) {
     return {
         id: index,
         offeringId: session.offeringId,
+        slotId: session.slotId,
         course: session.courseCode,
         title: session.courseName,
         type: session.type.charAt(0).toUpperCase() + session.type.slice(1),
@@ -90,6 +91,11 @@ export default function StudentDashboard() {
     const [requestFailure, setRequestFailure] = useState("");
     const [showReasonError, setShowReasonError] = useState(false);
     const [submitting, setSubmitting] = useState(false);
+    const [slotChangeOpen, setSlotChangeOpen] = useState(false);
+    const [slotChangeSession, setSlotChangeSession] = useState(null);
+    const [slotChangeNote, setSlotChangeNote] = useState("");
+    const [slotChangeFailure, setSlotChangeFailure] = useState("");
+    const [submittingSlotChange, setSubmittingSlotChange] = useState(false);
 
     const retry = useCallback(() => setReloadKey((key) => key + 1), []);
 
@@ -105,9 +111,10 @@ export default function StudentDashboard() {
                     if (error.response?.status === 404) return null;
                     throw error;
                 });
-                const [coursesResponse, requestsResponse] = await Promise.all([
+                const [coursesResponse, requestsResponse, slotChangesResponse] = await Promise.all([
                     scheduleResponse ? axiosClient.get("/schedules/me/courses", { signal }) : null,
                     axiosClient.get("/overrides/me", { signal }),
+                    isAdvising && scheduleResponse ? axiosClient.get("/overrides/slot-changes/me", { signal }) : null,
                 ]);
                 setData({
                     schedule: scheduleResponse?.data.schedule ?? null,
@@ -115,6 +122,7 @@ export default function StudentDashboard() {
                     courses: coursesResponse?.data.courses ?? [],
                     totalCredits: coursesResponse?.data.totalCreditHours ?? 0,
                     requests: requestsResponse.data.overrides,
+                    slotChangeRequests: slotChangesResponse?.data.overrides ?? [],
                 });
             } catch (error) {
                 if (!signal.aborted) setLoadError(requestError(error, "We could not load your schedule."));
@@ -134,7 +142,7 @@ export default function StudentDashboard() {
         );
     }
 
-    const { schedule, sessions, courses, totalCredits, requests } = data;
+    const { schedule, sessions, courses, totalCredits, requests, slotChangeRequests } = data;
     const processed = schedule?.status === "processed" && sessions.length > 0;
     const conflicts = sessions.filter((session) => session.conflict);
     const canRequest = isAdvising && hasAdvisor && courses.length > 0;
@@ -262,6 +270,40 @@ export default function StudentDashboard() {
         }
     }
 
+    function openSlotChange(session) {
+        setSlotChangeSession(session);
+        setSlotChangeNote("");
+        setSlotChangeFailure("");
+        setSlotChangeOpen(true);
+    }
+
+    async function submitSlotChange(event) {
+        event.preventDefault();
+        if (submittingSlotChange || !slotChangeSession) return;
+        if (slotChangeNote.trim().length > 1000) {
+            setSlotChangeFailure("The preference note must be 1000 characters or fewer.");
+            return;
+        }
+        setSubmittingSlotChange(true);
+        setSlotChangeFailure("");
+        try {
+            const { data } = await axiosClient.post("/overrides/slot-changes", {
+                academicTermId: schedule.academicTerm?._id ?? schedule.academicTerm,
+                offeringId: slotChangeSession.offeringId,
+                slotType: slotChangeSession.type.toLowerCase(),
+                preferenceNote: slotChangeNote.trim(),
+            });
+            setSlotChangeOpen(false);
+            setSlotChangeSession(null);
+            setNotice(`Your slot-change request was sent for review. Your schedule stays the same until it is approved.${data.notificationWarning ? ` ${data.notificationWarning}` : ""}`);
+            retry();
+        } catch (error) {
+            setSlotChangeFailure(requestError(error, "We could not send your slot-change request."));
+        } finally {
+            setSubmittingSlotChange(false);
+        }
+    }
+
     return (
         <div>
             <PageHeader
@@ -278,7 +320,7 @@ export default function StudentDashboard() {
             {/* Req 80: the advisor marked this schedule ready; the student reviews it, read-only. */}
             {schedule?.status === "ready_for_student_review" && (
                 <Alert tone="info">
-                    Your advisor has prepared this schedule for you to review. You can't change it here. If a session doesn't work for you, contact your advisor before the schedule is processed.
+                    Your advisor has prepared this schedule for you to review. You can't change it directly. You can request a slot change below before the advising deadline; the schedule stays unchanged unless a coordinator or your advisor approves it.
                 </Alert>
             )}
             {actionError &&<Alert tone="error" onDismiss={() => setActionError("")}>{actionError}</Alert>}
@@ -321,6 +363,43 @@ export default function StudentDashboard() {
                     <CalendarSyncCard schedule={schedule} onNotice={setNotice} />
 
                     {!isAdvising && <SwapRequestsCard hasSchedule={Boolean(schedule)} reloadKey={reloadKey + swapReloadKey} onNotice={setNotice} onScheduleChange={retry} />}
+
+                    {isAdvising && schedule?.status === "ready_for_student_review" && (
+                        <section className="card my-schedule-card" aria-labelledby="slot-change-options-heading">
+                            <h2 id="slot-change-options-heading">Request a slot change</h2>
+                            <p className="muted">Choose an assigned session that does not work for you. Your advisor or a coordinator will review the request.</p>
+                            {Date.now() > new Date(schedule.academicTerm?.advisingDeadline).getTime() ? (
+                                <Alert tone="warning">The advising deadline has passed, so new slot-change requests are closed.</Alert>
+                            ) : sessions.length === 0 ? (
+                                <p className="muted">There are no assigned sessions to request a change for.</p>
+                            ) : (
+                                <ul className="my-slot-change-options">
+                                    {sessions.map((session) => {
+                                        const slotType = session.type.toLowerCase();
+                                        const pending = slotChangeRequests.some((request) => request.status === "pending"
+                                            && String(request.offeringId) === String(session.offeringId)
+                                            && request.slotType === slotType);
+                                        return (
+                                            <li key={`${session.offeringId}-${session.slotId}`}>
+                                                <span>
+                                                    <strong>{session.course}</strong>
+                                                    <small>{session.type} group {session.groupNumber} · {session.day} {session.start}–{session.end} · {session.location}</small>
+                                                </span>
+                                                {pending
+                                                    ? <span className="badge badge-warning">Request pending</span>
+                                                    : <Button
+                                                        className="btn-sm"
+                                                        aria-label={`Request a change to ${session.course} ${session.type.toLowerCase()} group ${session.groupNumber}`}
+                                                        onClick={() => openSlotChange(session)}
+                                                    >Request change</Button>}
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            )}
+                            {!hasAdvisor && <p className="muted">No advisor is assigned yet; a coordinator can review your request.</p>}
+                        </section>
+                    )}
 
                     {showRequests && (
                         <section className="card my-schedule-card" aria-labelledby="my-requests-heading">
@@ -392,6 +471,29 @@ export default function StudentDashboard() {
                         </FormField>
                         <FormField label="Reason" required description="Your advisor reads this when deciding." error={showReasonError && !requestForm.reason.trim() ? "Enter a reason." : undefined}>
                             <textarea data-autofocus rows={3} value={requestForm.reason} onChange={(event) => setRequestForm((current) => ({ ...current, reason: event.target.value }))} />
+                        </FormField>
+                    </form>
+                </Dialog>
+            )}
+
+            {slotChangeOpen && slotChangeSession && (
+                <Dialog
+                    open
+                    onClose={() => setSlotChangeOpen(false)}
+                    title={`Request a ${slotChangeSession.type.toLowerCase()} change`}
+                    busy={submittingSlotChange}
+                    footer={<>
+                        <Button onClick={() => setSlotChangeOpen(false)} disabled={submittingSlotChange}>Cancel</Button>
+                        <Button variant="primary" type="submit" form="slot-change-request-form" loading={submittingSlotChange}>Send request</Button>
+                    </>}
+                >
+                    <form id="slot-change-request-form" className="my-schedule-form" noValidate onSubmit={submitSlotChange}>
+                        {slotChangeFailure && <Alert tone="error">{slotChangeFailure}</Alert>}
+                        <p>
+                            <strong>{slotChangeSession.course}</strong> · {slotChangeSession.type} group {slotChangeSession.groupNumber}, {slotChangeSession.day} {slotChangeSession.start}–{slotChangeSession.end}
+                        </p>
+                        <FormField label="Preference note (optional)" description="You may mention a preferred group or day.">
+                            <textarea data-autofocus rows={3} maxLength={1000} value={slotChangeNote} onChange={(event) => setSlotChangeNote(event.target.value)} />
                         </FormField>
                     </form>
                 </Dialog>

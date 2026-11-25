@@ -62,6 +62,10 @@ No address was removed. Old ones redirect.
 
 **Reopening (Req 82, 2026-11-11):** a processed advising schedule shows **Reopen schedule** on the Schedule tab. It is disabled with the reason under it after the advising deadline or for a deactivated account. It opens a short dialog that states the consequence (draft again, hidden from the student until ready again, the student is notified, sessions and seats kept) and asks for a required reason, which is recorded in the processing history and isn't shown to the student; the dialog's wording replaces a second confirmation. A failed reopen keeps the typed reason. Afterwards the tab says when, by whom and why it was reopened, the workflow status reads Reopened, and the journey continues as for a draft: edit, validate, mark ready. The student's My schedule shows no schedule meanwhile, and the notification says it was reopened. The history itself is listed by Member 5's Req 123, not here.
 
+**Graduation planning and exit-exam requests (Reqs 103, 108, 115; 2026-11-25):** the Advisor starts or opens a graduation plan from the student's **Graduation plan** record section. The existing editor assigns remaining courses and the server enforces completeness, term season, prerequisite order and credit limits at submission; this is the shared foundation for Req 103. From the same student record, the Advisor can request an exit exam for the one remaining failed course and explain why no valid upcoming term placement exists. The Coordinator's existing Req 109 queue decides it. The advising student's **My graduation plan** page now lists their own exit-exam requests, statuses and Coordinator response notes, including before a plan is accepted.
+
+**Requesting a slot change (Req 40, 2026-11-23):** on an advising student's **My schedule**, while its schedule is Ready for Student Review and before the advising deadline, each assigned session has a **Request change** action. The dialog identifies the course and session and accepts an optional preference note. Sending creates a pending request without changing the schedule. A pending request for the same course component removes its duplicate action; students can follow requests and decisions under **My slot-change requests**. If no advisor is assigned, the student is told a coordinator can review it. Requests are separated from legacy overrides through `requestKind`, and the API records the current assigned slot itself.
+
 **Limits:** the week view doesn't mark a clash between already-assigned sessions; validation names it.
 
 ## Schedule groups (Reqs 28-30)
@@ -123,6 +127,41 @@ a request. Runtime browser verification remains pending.
 **Boundaries:** a schedule that is not processed explains who must act next and does not offer synchronization. Expired Google access offers reconnection. Disconnecting confirms that the stored credential will be removed and that existing Google events will remain. Staff cannot open the student page or call the calendar API. No sidebar item was added because synchronization is an action on My schedule, not a separate destination.
 
 **External limit:** the complete UI/API journey was tested against a deterministic Google API substitute. A real Google consent and calendar test still needs the team's OAuth client ID, client secret and registered callback URL.
+
+## Graduation planning and exit-exam decisions (Reqs 104-114, 2026-11-23)
+
+**Advisor journey:** an Advisor opens an advising student's record and chooses **Graduation
+plan**. Starting or editing a plan has one row per authoritative remaining course and a term
+choice limited to the next Winter, Spring and Summer. Saving keeps an incomplete plan private.
+The record page groups saved courses by term, totals each term's hours and names every
+submission issue. Only a fully valid draft offers **Submit for Coordinator review**. The main
+**Graduation plans** page puts private drafts first so work can be resumed, followed by
+submitted and accepted history.
+
+**Coordinator journey:** **Graduation plans** contains **Plans** and **Exit exams** tabs.
+Pending decisions appear before history; both lists search student IDs, names/emails and the
+creating Advisor, and filter by status, Advisor and submission dates. A plan decision shows
+the complete term grouping and requires a response note. Accepting makes the immutable plan
+visible to the student; returning it for changes makes it private to its creating Advisor
+again. An exit-exam decision shows the failed course and the Advisor's reason, requires a
+response note, and rechecks that it is still the student's single remaining failed course.
+
+**Student journey:** an advising student's sidebar has **Graduation plan**. It shows only that
+student's accepted plan, grouped by term with course hours and decision history. Before
+acceptance, the page explains that no accepted plan is available; it never exposes an
+Advisor's private draft or a submitted plan.
+
+**Safeguards and boundaries:** course/term/credit/prerequisite/exit-exam rules are revalidated
+by the server on submission, not trusted from the editor. Stale edits and decisions are
+refused. Submitted/accepted plans cannot be edited or deleted. Advisor drafts are hidden from
+other Advisors and Coordinators, and wrong-role routes show the standard access page. Member
+8's later Req 108 request writer and Req 115 student request view reuse the `ExitExamRequest`
+model and coordinator decisions described above.
+
+**Browser result:** the Advisor editor and unsaved-work dialog, Coordinator plan/exit-exam
+queues and decisions, accepted-student view and wrong-role page were exercised with synthetic
+local data. Long names wrapped, dialog focus returned to the trigger, layouts were visually
+checked at 1280x720 and 1920x1080, and the browser console was clean.
 
 ## Remaining pages
 
@@ -196,7 +235,7 @@ Implemented interfaces and integration owners are in [extra-hours-contract.md](.
 - Dashboard rows use pending-first sorting; counts and five visible rows have distinct meanings. No polling/manual refresh; failed loads have retry.
 - Shared controls preserve failed-form values, confirmation behavior and single-page headings. Financial reversals are short dialogs; request creation is a dedicated contextual page.
 - Light is the default; dark mode returned on 2026-11-12 as an opt-in sidebar switch (see the motion and sidebar section below). Center constrained page roots; retain full-width workspaces.
-- Real payment/installment confirmation and graduation evidence remain external; synthetic seed records do not close those dependencies.
+- Real payment/installment confirmation remains external. Graduation evidence now comes only from Member 10's recent accepted plan for the same student and term; synthetic seed records alone do not satisfy it.
 
 ## Motion and sidebar (2026-11-12)
 

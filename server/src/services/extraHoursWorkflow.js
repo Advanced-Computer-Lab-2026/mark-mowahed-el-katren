@@ -1,16 +1,17 @@
 import { createHash } from "node:crypto";
 import mongoose from "mongoose";
 import AcademicTerm from "../models/AcademicTerm.js";
-import ExtraHoursRequest, { EXTRA_HOURS_STATUSES } from "../models/ExtraHoursRequest.js";
+import ExtraHoursRequest, { EXTRA_HOURS_STATUSES, SETTLEMENT_OPTIONS } from "../models/ExtraHoursRequest.js";
 import User, { Student } from "../models/User.js";
 import { calculateExtraHoursEligibilityAndPricing } from "./extraHoursEligibility.js";
+import { requestReference, SETTLEMENT_STATUSES, settlementStatus, settlementStatusFilter } from "../utils/extraHoursStatus.js";
 import { notifyUser } from "../utils/notifyUser.js";
 
 export function extraHoursError(statusCode, message) {
     return Object.assign(new Error(message), { statusCode });
 }
 // Field names never reach the reader: say which record the address or form named.
-const ID_LABELS = { studentId: "student", student: "student", academicTermId: "academic term", term: "academic term", requestId: "request", excludeRequestId: "request", financialRecordId: "financial record", offeringId: "course" };
+const ID_LABELS = { studentId: "student", student: "student", advisor: "advisor", academicTermId: "academic term", term: "academic term", requestId: "request", excludeRequestId: "request", financialRecordId: "financial record", offeringId: "course" };
 export function requireExtraHoursId(value, label) {
     if (typeof value !== "string" || !mongoose.isValidObjectId(value)) {
         throw extraHoursError(400, `The selected ${ID_LABELS[label] ?? "record"} is not valid.`);
@@ -164,7 +165,8 @@ export async function serializeExtraHoursRequest(request, viewer) {
     ]);
     const person = (user) => user ? { id: user._id, fullName: user.fullName, email: user.email } : null;
     return {
-        id: request._id, version: request.__v, status: request.status,
+        id: request._id, reference: requestReference(request._id), version: request.__v, status: request.status,
+        settlementStatus: settlementStatus(request),
         student: request.student ? { ...person(request.student), studentId: request.student.studentId,
             major: request.student.major, currentSemester: request.student.currentSemester, gpa: request.student.gpa } : null,
         advisor: person(request.advisor),
@@ -179,8 +181,10 @@ export async function serializeExtraHoursRequest(request, viewer) {
         canChooseSettlement: viewer.permissionRole === "advising_student" && Boolean(request.student?._id.equals(viewer._id))
             && request.status === "awaiting_payment_choice" && request.coordinatorDecision.decision === "approved",
         settlementNextStep: request.status === "awaiting_payment" ? {
-            kind: "payment", available: false,
-            message: "Payment is not available yet. Your Pay Now choice is saved; no money has been taken and hours remain inactive.",
+            kind: "payment", available: true,
+            message: settlementStatus(request) === "payment_failed"
+                ? "The last payment did not go through. The extra hours stay inactive until a payment succeeds."
+                : "Payment is still due. The extra hours stay inactive until a payment succeeds.",
         } : request.status === "awaiting_deferred_confirmation" ? {
             kind: "installment_confirmation", available: false,
             message: "Installment confirmation is not available yet. Your choice is saved; no charge has been added and hours remain inactive.",
@@ -203,7 +207,8 @@ export async function notifyExtraHoursChange(request, actor, action) {
         // removes that work from the queue, so update the student/Advisor instead.
         const recipients = action === "submitted"
             ? await User.find({ role: "coordinator", isActive: true })
-            : await User.find({ _id: { $in: [studentId, advisorId] }, isActive: true });
+            // A failed payment is only the student's to retry (Req 93).
+            : await User.find({ _id: { $in: action === "payment_failed" ? [studentId] : [studentId, advisorId] }, isActive: true });
         // Name the student, term and courses, never database IDs.
         const [student, term] = await Promise.all([
             Student.findById(studentId).select("fullName studentId"),
@@ -218,10 +223,13 @@ export async function notifyExtraHoursChange(request, actor, action) {
             approved: `A coordinator approved ${subject}. The student must choose Pay Now or the next university installment before the hours are activated.`,
             rejected: `A coordinator rejected ${subject}. Open the request to read the response note.`,
             settlement_choice: `${student?.fullName ?? "The student"} chose ${request.settlementOption === "pay_now" ? "Pay Now" : "the next university installment"} for ${subject}. Settlement is still pending, so the hours aren't active yet.`,
+            paid: `The payment for ${subject} succeeded. The extra hours are active and the courses were added to the draft schedule.`,
+            payment_failed: `The gateway payment for ${subject} failed. No hours or courses were applied. You can retry it from the request.`,
             refunded: `The payment for ${subject} was refunded to the student's wallet, and its extra hours were revoked.`,
             cancelled: `The unpaid installment charge for ${subject} was cancelled, and its extra hours were revoked.`,
         };
-        const title = action === "settlement_choice" ? "Extra-hours settlement option confirmed" : `Extra-hours request ${action}`;
+        const title = { settlement_choice: "Extra-hours settlement option confirmed", paid: "Extra-hours payment received", payment_failed: "Extra-hours payment failed" }[action]
+            ?? `Extra-hours request ${action}`;
         const message = messages[action] ?? `There is an update to ${subject}.`;
         const results = await Promise.allSettled(recipients.map((recipient) => notifyUser(recipient, {
             type: `extra_hours_${action}`, title, message, sender: actor,
@@ -249,11 +257,29 @@ export function readExtraHoursListQuery(query) {
         }
         return Number(value);
     };
-    const status = scalar("status");
-    if (status && !EXTRA_HOURS_STATUSES.includes(status)) throw extraHoursError(400, "Unknown extra-hours request status.");
+    const oneOf = (name, allowed, message) => {
+        const value = scalar(name);
+        if (value && !allowed.includes(value)) throw extraHoursError(400, message);
+        return value;
+    };
+    const status = oneOf("status", EXTRA_HOURS_STATUSES, "Unknown extra-hours request status.");
+    // Req 86. "none" means no decision or no option yet.
+    const decision = oneOf("decision", ["none", "approved", "rejected"], "Unknown coordinator decision.");
+    const settlementOption = oneOf("settlementOption", ["none", ...SETTLEMENT_OPTIONS], "Unknown settlement option.");
+    const settlement = oneOf("settlementStatus", SETTLEMENT_STATUSES, "Unknown settlement status.");
+    const advisor = scalar("advisor");
+    if (advisor) requireExtraHoursId(advisor, "advisor");
+    const filter = { $and: [] };
+    if (status) filter.$and.push({ status });
+    if (decision) filter.$and.push({ "coordinatorDecision.decision": decision === "none" ? null : decision });
+    if (settlementOption) filter.$and.push({ settlementOption: settlementOption === "none" ? null : settlementOption });
+    if (settlement) filter.$and.push(settlementStatusFilter(settlement));
+    // Cast here: the waiting-first aggregation does not convert IDs the way find() does.
+    if (advisor) filter.$and.push({ advisor: new mongoose.Types.ObjectId(advisor) });
+    if (!filter.$and.length) delete filter.$and;
     const term = scalar("term");
     const student = scalar("student");
     if (term) requireExtraHoursId(term, "term");
     if (student) requireExtraHoursId(student, "student");
-    return { status, term, student, studentId: scalar("studentId"), page: number("page", 1, 100000), limit: number("limit", 25, 100) };
+    return { filter, term, student, studentId: scalar("studentId"), page: number("page", 1, 100000), limit: number("limit", 25, 100) };
 }

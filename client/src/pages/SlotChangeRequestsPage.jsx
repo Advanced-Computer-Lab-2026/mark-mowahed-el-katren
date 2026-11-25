@@ -14,10 +14,10 @@ const STATUS_CONFIG = {
     withdrawn: { label: "Withdrawn", badgeClass: "badge",                Icon: MinusCircle },
 };
 
-const TYPE_LABELS = {
-    capacity: "Capacity",
-    prerequisite: "Prerequisite",
-    time_conflict: "Time conflict",
+const SLOT_TYPE_LABELS = {
+    lecture: "Lecture",
+    tutorial: "Tutorial",
+    lab: "Lab",
 };
 
 export default function SlotChangeRequestsPage() {
@@ -27,7 +27,7 @@ export default function SlotChangeRequestsPage() {
     const [searchText, setSearchText] = useState("");
     const [query, setQuery] = useState("");
     const [statusFilter, setStatusFilter] = useState("");
-    const [typeFilter, setTypeFilter] = useState("");
+    const [slotTypeFilter, setSlotTypeFilter] = useState("");
     const [requests, setRequests] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -41,7 +41,7 @@ export default function SlotChangeRequestsPage() {
                 const params = {};
                 if (query) params.q = query;
                 if (statusFilter) params.status = statusFilter;
-                if (typeFilter) params.type = typeFilter;
+                if (slotTypeFilter) params.slotType = slotTypeFilter;
                 const { data } = await axiosClient.get("/overrides/list", { params });
                 if (!cancelled) setRequests(data.overrides || []);
             } catch (requestError) {
@@ -55,7 +55,7 @@ export default function SlotChangeRequestsPage() {
         }
         load();
         return () => { cancelled = true; };
-    }, [query, statusFilter, typeFilter]);
+    }, [query, statusFilter, slotTypeFilter]);
 
     function handleSearch(event) {
         event.preventDefault();
@@ -96,13 +96,13 @@ export default function SlotChangeRequestsPage() {
                         <option value="withdrawn">Withdrawn</option>
                     </select>
                 </label>
-                <label className="scr-field" htmlFor="scr-type">
-                    Request type
-                    <select id="scr-type" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
-                        <option value="">All types</option>
-                        <option value="capacity">Capacity</option>
-                        <option value="prerequisite">Prerequisite</option>
-                        <option value="time_conflict">Time conflict</option>
+                    <label className="scr-field" htmlFor="scr-type">
+                    Component
+                    <select id="scr-type" value={slotTypeFilter} onChange={(e) => setSlotTypeFilter(e.target.value)}>
+                        <option value="">All components</option>
+                        <option value="lecture">Lecture</option>
+                        <option value="tutorial">Tutorial</option>
+                        <option value="lab">Lab</option>
                     </select>
                 </label>
             </div>
@@ -114,7 +114,7 @@ export default function SlotChangeRequestsPage() {
             ) : requests.length === 0 ? (
                 <div className="card scr-empty">
                     <UserRound size={22} />
-                    <p>{query || statusFilter || typeFilter
+                    <p>{query || statusFilter || slotTypeFilter
                         ? "No requests matched your search."
                         : isAdvisor
                             ? "None of your assigned students have submitted slot-change requests."
@@ -131,11 +131,14 @@ export default function SlotChangeRequestsPage() {
                                 <span className="scr-avatar" aria-hidden="true">{(request.student?.fullName || "?").split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase()}</span>
                                 <span className="scr-copy">
                                     <strong>{request.student?.fullName ?? "Unknown"}</strong>
-                                    <small>{[request.student?.studentId, request.course?.canonicalCode, request.course?.title].filter(Boolean).join(" · ")}</small>
+                                    <small>
+                                        {[request.student?.studentId, request.course?.canonicalCode, request.course?.title].filter(Boolean).join(" · ")}
+                                        {request.preferenceNote ? ` · ${request.preferenceNote}` : ""}
+                                    </small>
                                 </span>
                                 <span className="scr-meta">
                                     <span className={config.badgeClass}><StatusIcon size={14} /> {config.label}</span>
-                                    <span className="badge badge-accent">{TYPE_LABELS[request.type] ?? request.type}</span>
+                                    <span className="badge badge-accent">{SLOT_TYPE_LABELS[request.slotType] ?? request.slotType}</span>
                                 </span>
                                 <span className="scr-date">{dateTime.format(new Date(request.createdAt))}</span>
                             </div>

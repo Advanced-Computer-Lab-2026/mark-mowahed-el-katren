@@ -16,7 +16,7 @@ Local MongoDB is recommended: reads took about 2ms, against about 300ms for Atla
 
 3. In `server/.env`, set `MONGO_URI=mongodb://127.0.0.1:27017/university_scheduling?replicaSet=rs0`.
 4. From the `server` directory, run `npm install`, then `npm run db:init` once to start the replica set. It is safe to run again.
-5. Run `npm run seed:evaluation` to fill the database. **This deletes existing data in the database `MONGO_URI` points to**, so check that address first. It clears users, terms, courses, offerings, schedule groups, schedules, override and extra-hours requests, extra-hours financial records, transcripts and calendar connections. Notifications, preferences and wallet transactions are left in place.
+5. Run `npm run seed:evaluation` to fill the database. **This deletes existing data in the database `MONGO_URI` points to**, so check that address first. It clears users, terms, courses, offerings, schedule groups, schedules, override and extra-hours requests, extra-hours financial records, transcripts, graduation plans, exit-exam requests and calendar connections. Notifications, preferences and wallet transactions are left in place.
 
 If the API can't connect, check that the MongoDB service is running. It stops if the disk fills up.
 
@@ -76,6 +76,27 @@ Req 116 uses a server-side Google OAuth flow and creates a separate **GUC Schedu
    ```
 
 Do not commit any of these values. The client secret and encryption key belong only on the API server. Production must use an HTTPS client origin and the corresponding HTTPS callback registered with Google.
+
+## Payment gateway
+
+Extra-hours payments (Reqs 91, 93) use a built-in sandbox gateway and need no setup. To use Stripe Checkout in test mode instead, set `STRIPE_SECRET_KEY` to a `sk_test_` key in `server/.env`. Live keys are refused. Stripe's test cards are 4242424242424242 (succeeds) and 4000000000000002 (declined), with any future expiry and CVC. Card details are entered only on Stripe's page and never reach this server. Payments need transactions, so use a replica set or Atlas.
+
+To try it: an advisor submits extra hours for an advising student with a draft, the coordinator approves them, and the student opens **Extra hours**, chooses **Pay Now**, then pays. The sandbox page can approve, decline or cancel. A wallet has no top-up: refund a paid record from **Extra-hours financials** to give a student a balance.
+
+## Same demo on any computer
+
+Use this to test with the same accounts and data on every laptop. It needs only Node and the code: no Atlas, MongoDB installation or `.env`.
+
+```
+cd server && npm install && npm run demo
+cd client && npm install && npm run dev      # in a second terminal
+```
+
+`npm run demo` starts the API on a temporary database with the accounts below, plus Member 9's payment students (`m9.wallet@student.guc.edu.eg`, `m9.failed@student.guc.edu.eg` and others; it prints the list). Every password is `Password123!`. It never uses `MONGO_URI`, so it can't change a shared database. Ctrl+C stops it and deletes the data, so each start is fresh, and you need to log in again.
+
+The first run downloads MongoDB (about 600 MB), so run it once on each laptop before testing day; later runs need no download. Payments use the built-in sandbox unless `server/.env` has a Stripe test key. Never commit that key.
+
+To add only the payment students to another database that already has the evaluation accounts, see the top of `server/src/seed/seed-member9.js`. It changes nothing without `--yes`.
 
 ## Development accounts
 

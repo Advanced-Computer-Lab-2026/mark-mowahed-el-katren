@@ -1,6 +1,6 @@
 # Extra-hours integration agreement
 
-Current implementation, 2026-11-06. Covers FR72, 83, 85, 87, 90, 96, 97, 100 and 102. This replaces the former phase diary and proposed schemas. The requirements workbook remains authoritative. Implemented behavior is recorded here; future integration obligations are not claims that teammates have accepted or implemented them. Original ownership and the Member 1 handover are recorded in [team-ownership.md](team-ownership.md).
+Current implementation, 2026-11-06. Covers FR72, 83, 85, 87, 90, 96, 97, 100 and 102. Member 9's FR86, 88, 91, 93, 94, 98, 99, 101 and 127 were added on 2026-11-24; see [Payment](#payment-member-9). This replaces the former phase diary and proposed schemas. The requirements workbook remains authoritative. Implemented behavior is recorded here; future integration obligations are not claims that teammates have accepted or implemented them. Original ownership and the Member 1 handover are recorded in [team-ownership.md](team-ownership.md).
 
 ## Rules and permissions
 
@@ -21,7 +21,8 @@ Current implementation, 2026-11-06. Covers FR72, 83, 85, 87, 90, 96, 97, 100 and
 | Submitting advisor withdraws | pending | withdrawn | History; a fresh request is then possible |
 | Student chooses Pay Now | awaiting_payment_choice | awaiting_payment | Saves immutable choice; no payment yet |
 | Student chooses installment | awaiting_payment_choice | awaiting_deferred_confirmation | Saves choice; no ledger charge yet |
-| Future successful payment writer | awaiting_payment | paid | Payment evidence, financial record and activation atomically |
+| Successful wallet or gateway payment (FR91) | awaiting_payment | paid | Wallet debit if any, financial record and draft courses, in one transaction |
+| Failed or cancelled gateway payment (FR93) | awaiting_payment | awaiting_payment | Attempt and history only. No record, charge or activation; may be retried |
 | Future installment confirmation writer | awaiting_deferred_confirmation | deferred | Real outstanding ledger charge, financial record and activation atomically |
 | Staff refunds eligible paid record | paid | refunded | One wallet credit, revoke owned draft additions, retain audit |
 | Staff cancels eligible unpaid charge | deferred | cancelled | Cancel outstanding ledger line, revoke additions, no wallet credit |
@@ -37,14 +38,19 @@ All routes below are under `/api/extra-hours` and require authentication. Inspec
 | GET /options | Advisor; studentId, academicTermId |
 | POST /requests/preview | Advisor; studentId, academicTermId, requestedItems[{offeringId, requestedExtraHours}] |
 | POST /requests | Advisor; preview input + reason + quoteFingerprint |
-| GET /requests | Staff; student Mongo ID/term/status/pagination and human studentId search; sort=waiting, updated or created |
+| GET /requests | Staff; student Mongo ID/term/status/pagination and human studentId search; FR86 filters advisor, decision=none/approved/rejected, settlementOption=none/pay_now/deferred_installment, settlementStatus; sort=waiting, updated or created |
 | GET /requests/:id | Authorized staff, or the owning advising student for any request status |
 | PUT /requests/:id/decision | Coordinator; action=approve/reject, responseNote, version |
 | POST /requests/:id/withdraw | Submitting advisor; version |
 | GET /requests/me | Advising student; all of their own requests, including pending and rejected |
+| POST /requests/:id/payments/wallet, /payments/gateway | Owning student; version (optional). The gateway call also resumes or retries |
+| GET /requests/:id/payments/:paymentId; POST .../check, .../cancel, .../sandbox | Owning student; sandbox takes outcome=approve/decline |
+| GET /financial-records/me/:id and .../pdf | Owning student; receipt or deferred-payment confirmation |
+| GET /financial-records/:id | Coordinator/admin; one record with its request |
+| GET /financial-records/export | Coordinator/admin; CSV of every record matching the list's search and filters |
 | POST /requests/:id/settlement-choice | Owning student; choice=pay_now/deferred_installment, version |
 | GET /financial-records/me | Student; own history |
-| GET /financial-records | Coordinator/admin; studentId, startDate, endDate, settlementOption, status, page, limit |
+| GET /financial-records | Coordinator/admin; search (student ID, request ID, transaction or deferred-charge reference), studentId, startDate, endDate, settlementOption, status, page, limit |
 | POST /financial-records/:id/reverse | Coordinator/admin; reason (1-500 characters), version |
 
 Dates filter original `recordedAt` using inclusive Africa/Cairo calendar days, including DST. Reversal must not move a record into a different original-date bucket. Search uses escaped literal student IDs. Waiting sort prioritizes pending records before newer history.
@@ -53,7 +59,7 @@ Dates filter original `recordedAt` using inclusive Africa/Cairo calendar days, i
 
 The Coordinator's existing `GET /requests` queue and `GET /requests/:id` detail page satisfy Req 84: the record shows student, requesting Advisor, requested courses and hours, eligibility snapshot, itemized price, Coordinator decision, settlement status and submission date. The shared detail page renders the same decision and chronological history for authorized readers.
 
-Req 95's student history is `GET /requests/me` and `GET /requests/:id`. The list includes all requests owned by the signed-in advising student, and detail access checks ownership without requiring approval first. Advisors in the advising system and coordinators retain their existing authorized detail access. Payment failure has no producer in the current payment integration; the **Failed** state cannot be generated until that integration adds it.
+Req 95's student history is `GET /requests/me` and `GET /requests/:id`. The list includes all requests owned by the signed-in advising student, and detail access checks ownership without requiring approval first. Advisors in the advising system and coordinators retain their existing authorized detail access. FR95's **Failed** is `settlementStatus: "payment_failed"`, with a `payment_failed` history event, since 2026-11-24.
 
 ## Shared data and integration responsibilities
 
@@ -68,8 +74,23 @@ Reuse `ExtraHoursRequest`, `ExtraHoursFinancialRecord`, `ExtraHoursInstallmentCh
 - Paid reversal creates one positive `refund_credit` WalletTransaction with student, relatedEntityType=request, relatedEntityId, amount, currency and balanceAfter. Unpaid cancellation creates no wallet credit. Keep original payment and paid installment history.
 - Req72 uses `PUT /api/advising-schedules/:scheduleId` with selectedCourses and expectedUpdatedAt. No old DELETE-course route. Mandatory courses, assigned sessions, inactive/non-advising students, non-draft state, expired deadlines and stale saves prevent edits. Draft selections do not reserve seats; do not decrement offering capacity on removal/refund without explicit reservation provenance.
 - `mandatoryCourses.js` is the shared transcript decision authority. An OverrideRequest is **not** an approved mandatory-course-removal request. Members 2/8 must integrate approved removal evidence into the shared authority.
-- `graduationEligibility.js` currently returns unverified evidence. Member 10 must supply a resolver returning matching studentId/academicTermId, verified, withinOneYear, source and a nonblank reference when verified. Resolver injection is server-side only.
+- `graduationEligibility.js` now resolves Member 10's accepted `GraduationPlan` evidence. It returns verified evidence only for the same student and requested academic term when the plan was accepted within the last 366 days and that term appears in its server validation snapshot. The source is `accepted_graduation_plan` and the plan ID is the nonblank reference; missing, old or term-mismatched evidence stays unverified. Resolver injection remains server-side only, and semester number is never evidence.
 - Notifications run after commits and failures do not undo saved decisions/refunds. Text uses human student ID/name and term, not raw request IDs. Legacy display normalization preserves stored audit text. Durable delivery/outbox and cross-feature history are separate Member 5 work; do not send duplicate notifications from every caller.
+
+## Payment (Member 9)
+
+Code: `services/extraHoursPayments.js` (rules and the only payment writer), `services/paymentGateway.js` (gateways), `services/extraHoursDocuments.js` (receipts), `utils/extraHoursStatus.js` (derived status and request reference).
+
+- **One writer.** `settlePayment` rechecks eligibility, builds the record with `buildExtraHoursFinancialRecord`, debits the wallet if chosen, adds the courses to `selectedCourses`, and sets the request to `paid`, all in one transaction. The amount always comes from the approved request. Without transactions it answers 503 and changes nothing.
+- **Recheck.** The approved price stands. Eligibility, hours, publication and the draft are checked again before a checkout opens and inside the transaction. An unrelated draft save does not block payment; a draft that no longer fits, or is no longer a draft, gives 409 before money moves.
+- **Attempts** are embedded in `ExtraHoursRequest.paymentAttempts`, so the request's version allows one open try at a time. A wallet payment is refused while a gateway try is open. No card field exists anywhere.
+- **The gateway decides.** The browser's word is never used: `check` asks the gateway and saves the result once. A payment finished without coming back is applied by the next check. A captured payment that can't be applied, or whose amount differs, is refunded at the gateway and the try is closed as failed.
+- **Failed is derived.** The stored status stays `awaiting_payment`, so the unresolved-request index, workflow labels and Req 81's blocking rule are unchanged. `settlementStatus` becomes `payment_failed` while the latest try is failed. A cancelled or expired try returns to `awaiting_payment`.
+- **Gateways.** The built-in sandbox is the default. Setting a `sk_test_` `STRIPE_SECRET_KEY` uses Stripe Checkout in test mode, with a pinned API version and currency conversion off; live keys are refused. A try stays with the gateway that opened it.
+- **Request IDs** are shown and searched as `EH-` plus the last eight characters (`requestReference`).
+- **Documents.** A record is a receipt only when it has `paidAt`. Otherwise it is a deferred-payment confirmation, never called a receipt, and shows nothing due once cancelled.
+- **Ownership and seats (shared with Members 3 and 6).** `applyCourseSessions` stamps `extraHoursRequest` on a new entry for a course a settled request paid for, so FR102 can remove it. A reversal now also releases the seats those sessions reserved (Req 76); before, they stayed taken.
+- **Member 8's FR92** still owes the deferred writer. Deferred lists, confirmations and cancellation were tested with records built by the shared factories.
 
 ## UI agreement
 
@@ -95,4 +116,4 @@ Priority integration discussion: Members 1, 2, 3, 5, 8, 9 and 10. All frontend o
 
 ## Testing and remaining limits
 
-[README.md](../README.md) contains the ordered test scenario and existing evaluation accounts. The single local seed and server/test folder remain ignored by user preference; they are not available in a fresh clone. Synthetic settled records are fixtures, not payment-provider integration. [verification.md](verification.md) records actual dated runs, fixes and caveats. Payment and installment confirmation, production graduation evidence, approved mandatory-removal integration and durable notification delivery must not be described as completed here.
+[README.md](../README.md) contains the ordered test scenario and existing evaluation accounts. The single local seed and server/test folder remain ignored by user preference; they are not available in a fresh clone. Synthetic settled records are fixtures, not payment-provider integration. [verification.md](verification.md) records actual dated runs, fixes and caveats. Installment confirmation, approved mandatory-removal integration and durable notification delivery must not be described as completed here. Graduation evidence is now production code, but it remains unverified unless the same student has a recent accepted plan containing the requested term.

@@ -11,6 +11,8 @@ import {
 } from "../models/User.js";
 import CalendarConnection from "../models/CalendarConnection.js";
 import CalendarOAuthState from "../models/CalendarOAuthState.js";
+import GraduationPlan from "../models/GraduationPlan.js";
+import ExitExamRequest from "../models/ExitExamRequest.js";
 
 const TEST_PASSWORD = "Password123!";
 
@@ -25,6 +27,8 @@ async function seed() {
     // Calendar credentials belong to user IDs and must not survive a user reset.
     await CalendarConnection.deleteMany({});
     await CalendarOAuthState.deleteMany({});
+    await GraduationPlan.deleteMany({});
+    await ExitExamRequest.deleteMany({});
 
     // This step's seed is intentionally repeatable and clears the users collection.
     await User.deleteMany({});
