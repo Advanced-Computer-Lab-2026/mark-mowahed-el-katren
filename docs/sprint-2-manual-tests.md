@@ -28,7 +28,7 @@ npm.cmd run dev -- --port 5173 --strictPort
 
 Open **http://localhost:5173**. Use `npm` instead of `npm.cmd` on macOS/Linux, and `VITE_API_URL=http://127.0.0.1:5002/api npm run dev -- --port 5173 --strictPort` for the client.
 
-The launcher creates a temporary MongoDB replica set, loads the evaluation catalogue/accounts, reuses the Member 9 payment seed, and adds the Sprint 2 fixtures. It ignores the configured application database, captures SMTP locally, and forces the built-in payment sandbox. On Windows it reuses an installed MongoDB executable under Program Files (a separate process, port and data directory); otherwise the first run may download MongoDB 7.0.24. You can also explicitly set `MONGOMS_SYSTEM_BINARY` to your installed executable. It starts the real Express app without the ordinary startup's destructive override reseed. **Do not start `npm run dev` in server alongside this launcher.** The API port is 5002, separate from the usual 5000.
+The launcher creates a temporary MongoDB replica set, loads the evaluation catalogue/accounts, reuses the Member 9 payment seed, and adds the Sprint 2 fixtures. It ignores the configured application database, captures SMTP locally, and uses Stripe test checkout for new manual gateway payments. On Windows it reuses an installed MongoDB executable under Program Files (a separate process, port and data directory); otherwise the first run may download MongoDB 7.0.24. You can also explicitly set `MONGOMS_SYSTEM_BINARY` to your installed executable. It starts the real Express app without the ordinary startup's destructive override reseed. **Do not start `npm run dev` in server alongside this launcher.** The API port is 5002, separate from the usual 5000.
 
 The terminal prints the local email viewer URL. Refresh it to inspect captured messages (raw MIME, including recipient, subject and body; encoded portions may need MIME decoding). These messages are not delivered to GUC inboxes. Fixture creation generates mail too; use recipient, subject and the last message number before each test to identify new mail.
 
@@ -41,13 +41,14 @@ The terminal prints the local email viewer URL. Refresh it to inspect captured m
 ### Stripe test checkout
 
 To test real Stripe-hosted checkout, put a Stripe **test** secret in the ignored `server/.env`
-as `STRIPE_SECRET_KEY`, stop the current demo, and run `npm.cmd run demo:sprint2:stripe` in
+as `STRIPE_SECRET_KEY`, stop the current demo, and run `npm.cmd run demo:sprint2` in
 `server/`. Keep the same client command and API address (port 5002). Restarting resets progress.
-The seed still constructs its initial payments with the built-in sandbox. New gateway attempts
-during the manual session use Stripe; old seeded receipts keep their `SBX-` references.
+Historical payment fixtures use `FIXTURE-` references and make no provider calls. Every new gateway attempt uses Stripe.
 Log in as `m9.failed@student.guc.edu.eg`, open its request, and retry gateway payment to open
 Stripe. After a successful test payment, its new receipt should have a `pi_` reference.
 `check:sprint2` remains offline-provider smoke coverage; it does not validate Stripe checkout.
+
+Stripe is the default; a missing or live key stops startup rather than silently choosing the local gateway. The local sandbox and its endpoint have been removed. For a declined payment, enter `4000000000000002`, expiry `12/39`, CVC `123`, a name and `student@example.com`; leave save-information unticked. Return to the application and cancel, then retry with `4242424242424242` for success. Confirm one paid receipt with the quoted amount and a `pi_` reference.
 
 Every account uses **`Password123!`**, for local testing only. Separate browser profiles are required for different simultaneous roles; tabs and most incognito windows in the same profile share login storage.
 
@@ -96,7 +97,7 @@ Payment students use **`m9.<key>@student.guc.edu.eg`**, in **Winter 2029/2030**.
 | `choice` | Approved, Awaiting Payment Choice |
 | `wallet` | Pay Now selected, wallet EGP 5,000 |
 | `short` | Pay Now selected, wallet EGP 100; insufficient balance |
-| `failed`, `cancelled`, `open` | Failed, cancelled and open sandbox attempts |
+| `failed`, `cancelled`, `open` | Historical failed/cancelled attempts and an account ready to open Stripe |
 | `paidwallet`, `paidgateway` | Paid financial records and receipts |
 | `refunded` | Previously paid, refunded to wallet |
 | `deferred`, `dropped` | Synthetic confirmed deferred charge, and cancelled deferred charge |
@@ -209,7 +210,7 @@ Record each request's displayed amount **A** before paying: m9 amounts come from
 | Case | Steps | Expected result |
 |---|---|---|
 | F01 | m9.wallet → Extra hours → pending payment → Wallet. Record wallet, selected courses and hours; pay, refresh, retry stale page. | Wallet becomes 5,000−A once, one debit/financial record, status Paid, approved courses/hours activate once. Receipt has wallet method/reference. |
-| F02 | m9.short attempts wallet, then chooses gateway. On sandbox choose Decline; inspect failure and retry choosing Approve. | Insufficient wallet never partially debited; decline no activation. Retry success yields one gateway payment and activation; wallet remains 100. Application asks for no real card/CVV/password. |
+| F02 | m9.short attempts wallet, then chooses gateway. On Stripe use the declined test card; return and cancel, then retry with the successful test card. | Insufficient wallet never partially debited; decline no activation. Retry success yields one gateway payment and activation; wallet remains 100. Application asks for no real card/CVV/password. |
 | F03 | m9.failed and m9.cancelled retry successfully. m9.open cancel checkout then retry. Double-click Pay; open same checkout in two tabs. | New attempts/history tracked, stale/repeated outcome cannot double-charge. Only confirmed gateway success activates courses. A cancelled/expired old checkout cannot later charge through a stale browser outcome. Expiry requires waiting past its displayed expiry; mark NOT RUN if skipped. |
 | F04 | m9.paidwallet and m9.paidgateway → financial history → receipt → download PDF. m9.deferred → deferred confirmation → PDF. | Amount, student, term, method/reference/date match persisted record. Deferred document says outstanding installment/due amount/date, never “paid receipt”. Files open and contain readable content. |
 | F05 | As Mina and Nadia open Extra-hours financials; record baseline totals. Search by student ID, request reference/ID, payment reference and deferred reference copied from details. | Each search returns matching records, own detail links correct, all required columns shown. Students/advisors cannot use staff list/export/detail endpoints. |
@@ -263,7 +264,7 @@ Record each request's displayed amount **A** before paying: m9 amounts come from
 | K03 | Sync normalone and advising reopen's processed schedules before D09. Inspect Google GUC Schedule calendar. Sync twice. Perform W03 and sync again. | Recurring lecture/tutorial/lab events match course/title/type/time/room/instructor and Cairo teaching dates. No duplicates on second sync; changed slots update/remove stale events. Users cannot sync each other's schedule. |
 | K04 | Disconnect, try sync, reconnect. Revoke access in Google and retry; simulate provider network failure. | Clear disconnected/expired/failure states, useful retry, no false success or partial duplicate event set. A failed provider call is not evidence of successful synchronization. Remove the test calendar through Google after the run if desired; stopping MongoDB does not delete external events. |
 
-`--calendar` preserves the supplied `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `GOOGLE_CALENDAR_REDIRECT_URI` and `CALENDAR_TOKEN_ENCRYPTION_KEY`. It still uses disposable local data, captured email and sandbox payments. Do not commit these credentials. Default mode blanks the Google OAuth configuration so no provider account is contacted accidentally.
+`--calendar` preserves the supplied `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `GOOGLE_CALENDAR_REDIRECT_URI` and `CALENDAR_TOKEN_ENCRYPTION_KEY`. It still uses disposable local data, captured email and the selected payment provider. Do not commit these credentials. Default mode blanks the Google OAuth configuration so no provider account is contacted accidentally.
 
 ## A — Manual API/security matrix
 

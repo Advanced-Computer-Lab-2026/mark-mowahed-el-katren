@@ -7,7 +7,7 @@ import { exportFinancialRecords, getFinancialRecord, listFinancialRecords, rever
 import { getExtraHoursOptions } from "../services/extraHoursOptions.js";
 import {
     cancelGatewayPayment, getGatewayPayment, payFromWallet, serializeOwnPayment, serializePaymentAttempt,
-    startGatewayPayment, submitSandboxPayment, syncGatewayPayment,
+    startGatewayPayment, syncGatewayPayment,
 } from "../services/extraHoursPayments.js";
 import { chooseExtraHoursSettlement, readStudentPagination, serializeExtraHoursFinancialRecord } from "../services/extraHoursSettlement.js";
 import {
@@ -194,8 +194,7 @@ export const syncExtraHoursGatewayPayment = respond(async (req, res) => respondT
 export const cancelExtraHoursGatewayPayment = respond(async (req, res) => respondToPayment(req, res,
     await cancelGatewayPayment(req.user, req.params.id, req.params.paymentId)));
 
-export const submitExtraHoursSandboxPayment = respond(async (req, res) => respondToPayment(req, res,
-    await submitSandboxPayment(req.user, req.params.id, req.params.paymentId, req.body)));
+
 
 /* ---------- Receipts and confirmations (Req 94) ---------- */
 

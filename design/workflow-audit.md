@@ -248,3 +248,10 @@ Implemented interfaces and integration owners are in [extra-hours-contract.md](.
 - **Dark mode:** a "Dark mode" row above Log out; the whole row is the switch, and the choice is remembered per browser. Light stays the default. The sign-in page uses the shared colors too, so it appears dark after signing out in dark mode, apart from its own brand panel.
 - **Feedback:** buttons and sidebar rows press slightly; dialogs grow in and close instantly; success and error messages after an action slide in; opened dashboard cards and the draft editor's sessions panel settle in.
 - **Limits:** a browser walkthrough of every page in dark mode hasn't been recorded yet (see verification.md).
+# 2026-11-26: Draft session assignment
+
+Selecting a new course no longer requires a separate Save draft click before assigning groups.
+Assign sessions first saves changed course selections, then reserves sessions with the returned
+version. Failures retain group choices; a completed course save stays saved if reservation fails.
+Explicit saving of an incomplete draft remains available. Build and targeted sequencing tests
+passed; browser acceptance of the updated journey remains pending.

@@ -166,6 +166,12 @@ Saving: a course new to the draft must be published, in the draft's term, and el
 
 ## Advising session assignment, changes and removal (Reqs 76, 77, 78; Member 3)
 
+As of 2026-11-26, the draft editor automatically saves pending selectedCourses before sending
+a session assignment and uses the returned updatedAt. The server still requires saved course
+membership. These remain two requests: if assignment fails after the course save, the selected
+courses stay saved, while the session transaction leaves seats unchanged. The editor retains
+chosen groups for retry and serializes manual draft saves and session operations.
+
 Reqs 76, 77 and 78 added 2026-11-11. Builds on the draft contract above; `controllers/advisingSessions.controller.js`, mounted in `routes/advisingSchedules.routes.js` with the same guard (coordinators and any advisor in the advising system). The seat-moving core is `applyCourseSessions` in `services/sessionAssignment.js`.
 
 | Req | Method + path | Body | Success |
@@ -709,9 +715,9 @@ See the historical questions in [verification.md](verification.md) before changi
 
 ## Extra-hours payments, receipts and reports (Reqs 86, 88, 91, 93, 94, 98, 99, 101, 127; Member 9)
 
-Added 2026-11-24. The rules, routes and handover are in [extra-hours-contract.md](extra-hours-contract.md#payment-member-9). Model changes are additive: `ExtraHoursRequest.paymentAttempts` (default empty; older documents work without it), two history actions (`payment_failed`, `payment_cancelled`), and `SandboxGatewayPayment`, the built-in sandbox gateway's own books. No index changed. `GET /api/wallet/me` transactions add `related.reference`.
+Added 2026-11-24. The rules, routes and handover are in [extra-hours-contract.md](extra-hours-contract.md#payment-member-9). Model changes are additive: `ExtraHoursRequest.paymentAttempts` (default empty; older documents work without it), two history actions (`payment_failed`, `payment_cancelled`), and historical payment records. The local gateway model and checkout endpoint were removed on 2026-11-26. No index changed. `GET /api/wallet/me` transactions add `related.reference`.
 
-Screens: the payment section of the student's request page, `/student/extra-hours/:requestId/payment/:paymentId` (sandbox checkout or Stripe return), `/student/extra-hours/history/:recordId` (receipt or confirmation), and `/staff/extra-hours-financials/:recordId`.
+Screens: the payment section of the student's request page, `/student/extra-hours/:requestId/payment/:paymentId` (Stripe return), `/student/extra-hours/history/:recordId` (receipt or confirmation), and `/staff/extra-hours-financials/:recordId`.
 
 ## Member 6 extra-hours integration (2026-11-05)
 

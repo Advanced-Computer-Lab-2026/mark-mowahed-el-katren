@@ -79,13 +79,13 @@ Do not commit any of these values. The client secret and encryption key belong o
 
 ## Payment gateway
 
-Extra-hours payments (Reqs 91, 93) use a built-in sandbox gateway and need no setup. To use Stripe Checkout in test mode instead, set `STRIPE_SECRET_KEY` to a `sk_test_` key in `server/.env`. Live keys are refused. Stripe's test cards are 4242424242424242 (succeeds) and 4000000000000002 (declined), with any future expiry and CVC. Card details are entered only on Stripe's page and never reach this server. Payments need transactions, so use a replica set or Atlas.
+The demo launchers default to Stripe Checkout in test mode. Set `STRIPE_SECRET_KEY` to a `sk_test_` key in the ignored `server/.env`; missing or live keys stop the demo with a setup message. Stripe's test cards are 4242424242424242 (succeeds) and 4000000000000002 (declined), with any future expiry and CVC. Card details are entered only on Stripe's page and never reach this server. Payments need transactions, so use a replica set or Atlas. Stripe is the only gateway in ordinary server startup too; missing credentials produce an error.
 
-To try it: an advisor submits extra hours for an advising student with a draft, the coordinator approves them, and the student opens **Extra hours**, chooses **Pay Now**, then pays. The sandbox page can approve, decline or cancel. A wallet has no top-up: refund a paid record from **Extra-hours financials** to give a student a balance.
+To try it: an advisor submits extra hours for an advising student with a draft, the coordinator approves them, and the student opens **Extra hours**, chooses **Pay Now**, then pays. Stripe hosts the card form. A wallet has no top-up: refund a paid record from **Extra-hours financials** to give a student a balance.
 
 ## Same demo on any computer
 
-Use this to test with the same accounts and data on every laptop. It needs only Node and the code: no Atlas, MongoDB installation or `.env`.
+Use this to test with the same accounts and data on every laptop. It needs Node, the code and a Stripe test key in `server/.env`; no Atlas or MongoDB installation is required.
 
 ```
 cd server && npm install && npm run demo
@@ -94,7 +94,7 @@ cd client && npm install && npm run dev      # in a second terminal
 
 `npm run demo` starts the API on a temporary database with the accounts below, plus Member 9's payment students (`m9.wallet@student.guc.edu.eg`, `m9.failed@student.guc.edu.eg` and others; it prints the list) and 70 students from semesters 1 to 10, with several groups for every course ([docs/demo-students.md](docs/demo-students.md)). Every password is `Password123!`. It never uses `MONGO_URI`, so it can't change a shared database. Ctrl+C stops it and deletes the data, so each start is fresh, and you need to log in again.
 
-The first run downloads MongoDB (about 600 MB), so run it once on each laptop before testing day; later runs need no download. Payments use the built-in sandbox unless `server/.env` has a Stripe test key. Never commit that key.
+The first run may download MongoDB (about 600 MB), so run it once on each laptop before testing day; later runs need no download. New gateway payments use Stripe. The local sandbox checkout has been removed. Never commit a key.
 
 To add only the payment students to another database that already has the evaluation accounts, see the top of `server/src/seed/seed-member9.js`. It changes nothing without `--yes`.
 
@@ -103,7 +103,7 @@ To add only the payment students to another database that already has the evalua
 ### Sprint 2 manual acceptance kit
 
 For Stripe-hosted test checkout, configure `STRIPE_SECRET_KEY` with a test key in the ignored
-`server/.env` and run `npm.cmd run demo:sprint2:stripe`. Fixture construction remains local;
+`server/.env` and run `npm.cmd run demo:sprint2` (`demo:sprint2:stripe` remains an alias). Fixture construction remains local;
 new manual gateway attempts use Stripe. Client API address remains port 5002. Restarting the
 demo resets the disposable data. Never commit a secret key.
 
@@ -111,7 +111,7 @@ Run `npm.cmd run demo:sprint2` in `server/` for a disposable replica set with th
 accounts, payment fixtures, and dedicated Sprint 2 students, courses and workflows. It starts
 the API at `http://127.0.0.1:5002/api`; set the client's `VITE_API_URL` to that address before
 starting Vite. It never uses the configured application database. Email stays in a local viewer,
-payments use the built-in sandbox, and Ctrl+C deletes the run.
+new gateway payments use Stripe, and Ctrl+C deletes the run. Historical seeded receipts are explicitly marked FIXTURE records. `check:sprint2` constructs historical fixtures locally and does not make gateway calls.
 
 Use the [Sprint 2 manual suite](docs/sprint-2-manual-tests.md) for exact launch commands,
 accounts, fixture keys, requirement coverage, ordered cases, role/failure/race checks and the
