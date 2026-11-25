@@ -3,14 +3,11 @@ import { CheckCircle2, UserCog } from "lucide-react";
 import ExtraHoursDashboard from "./extraHours/ExtraHoursDashboard.jsx";
 import PendingWorkSection from "./coordinatorDashboard/PendingWorkSection.jsx";
 import axiosClient from "../api/axiosClient.js";
-import { BarList, DashboardColumns, Panel, PanelContent, StatStrip, WorkList } from "../components/patterns/Dashboard.jsx";
+import { BarList, DashboardColumns, Panel, PanelContent, ShowAll, StatStrip, WorkList } from "../components/patterns/Dashboard.jsx";
 import { Alert, Button, EmptyState, PageHeader } from "../components/ui";
 import useLoad from "../hooks/useLoad.js";
 import { ScheduleActivityPanel, termSummary, useCurrentTerms } from "./dashboards/dashboardShared.jsx";
 import { WORKFLOW_STATUSES, formatDateTime } from "./students/studentsShared.js";
-
-const SHOWN = 8;
-const ADVISORS_SHOWN = 6;
 
 // Everything a coordinator decides. `all` is the list that holds the rest.
 const DECISIONS = [
@@ -98,6 +95,8 @@ export default function CoordinatorDashboard() {
     const setup = useLoad(loadSetup, { fallback: "We could not load the student numbers." });
     const workload = useLoad(async (signal) => (await axiosClient.get("/pending-work", { params: { groupBy: "advisor" }, signal })).data.groups, { fallback: "We could not load advisor workload." });
 
+    const advisors = (workload.data ?? []).filter((group) => group.key !== "none").sort((a, b) => b.count - a.count);
+
     return (
         <div>
             <PageHeader title="Dashboard" description={termSummary(terms)} />
@@ -112,19 +111,20 @@ export default function CoordinatorDashboard() {
 
             <DashboardColumns
                 main={<>
-                    <Panel
+                    <ShowAll items={decisions.data?.rows ?? []} label="requests waiting for your decision">{(visible, button) => <Panel
                         id="decisions"
                         title="Waiting for your decision"
                         count={decisions.data?.total}
+                        action={button}
                         footer={decisions.data?.sources.map((source) => <Link key={source.label} to={source.all}>{source.label}: {source.total ?? "unavailable"}</Link>)}
                     >
                         <PanelContent state={decisions} loadingLabel="Loading requests...">
                             {({ rows, total, failed }) => <>
                                 {failed.length > 0 && <Alert tone="error" action={<Button className="btn-sm" onClick={decisions.reload}>Try again</Button>}>We could not load every request: {failed.join(", ")}.</Alert>}
-                                {total > SHOWN && <p className="dashboard-panel-description">Longest wait first, showing {Math.min(SHOWN, rows.length)} of {total}.</p>}
+                                {total > rows.length && <p className="dashboard-panel-description">{rows.length} of {total} are listed here. The links below open each full list.</p>}
                                 {rows.length === 0
                                     ? failed.length === 0 && <EmptyState icon={CheckCircle2} title="You're all caught up" description="Extra-hours, slot-change, graduation-plan and exit-exam requests appear here." />
-                                    : <WorkList items={rows.slice(0, SHOWN).map((row) => ({
+                                    : <WorkList items={visible.map((row) => ({
                                         key: `${row.type}-${row.id}`,
                                         title: row.student ?? "Student unavailable",
                                         meta: [row.detail, `Waiting since ${formatDateTime(row.since)}`].filter(Boolean).join(" · "),
@@ -133,35 +133,30 @@ export default function CoordinatorDashboard() {
                                     }))} />}
                             </>}
                         </PanelContent>
-                    </Panel>
+                    </Panel>}</ShowAll>
                     <PendingWorkSection />
                     <ExtraHoursDashboard coordinator />
                 </>}
                 side={<>
-                    <Panel title="Advising progress" footer={<Link to={studentsLink({ studentType: "advising" })}>All advising students</Link>}>
+                    <ShowAll items={setup.data?.statuses ?? []} label="advising stages">{(visible, button) => <Panel title="Advising progress" action={button} footer={<Link to={studentsLink({ studentType: "advising" })}>All advising students</Link>}>
                         <PanelContent state={setup} loadingLabel="Loading progress...">
                             {({ statuses }) => statuses.length === 0
                                 ? <EmptyState title="No advising students yet" />
-                                : <BarList items={statuses.map(([status, count]) => ({ label: status, count, to: studentsLink({ studentType: "advising", workflowStatus: status }) }))} />}
+                                : <BarList total={statuses.reduce((sum, [, count]) => sum + count, 0)} items={visible.map(([status, count]) => ({ label: status, count, to: studentsLink({ studentType: "advising", workflowStatus: status }) }))} />}
                         </PanelContent>
-                    </Panel>
-                    <Panel title="Students per advisor" footer={<Link to="/coordinator/advisors">All advisors</Link>}>
+                    </Panel>}</ShowAll>
+                    <ShowAll items={advisors} label="advisors">{(visible, button) => <Panel title="Students per advisor" action={button} footer={<Link to="/coordinator/advisors">All advisors</Link>}>
                         <PanelContent state={workload} loadingLabel="Loading advisor workload...">
-                            {(groups) => {
-                                const advisors = groups.filter((group) => group.key !== "none").sort((a, b) => b.count - a.count);
-                                if (advisors.length === 0) return <EmptyState icon={UserCog} title="No students are assigned yet" />;
-                                return <>
-                                    {advisors.length > ADVISORS_SHOWN && <p className="dashboard-panel-description">Most students first, showing {ADVISORS_SHOWN} of {advisors.length}.</p>}
-                                    <BarList items={advisors.slice(0, ADVISORS_SHOWN).map((group) => ({
-                                        key: group.key,
-                                        label: group.awaitingAction ? `${group.label} (${group.awaitingAction} awaiting action)` : group.label,
-                                        count: group.count,
-                                        to: studentsLink({ advisor: group.key, accountStatus: "active" }),
-                                    }))} />
-                                </>;
-                            }}
+                            {() => advisors.length === 0
+                                ? <EmptyState icon={UserCog} title="No students are assigned yet" />
+                                : <BarList total={advisors.reduce((sum, group) => sum + group.count, 0)} items={visible.map((group) => ({
+                                    key: group.key,
+                                    label: group.awaitingAction ? `${group.label} (${group.awaitingAction} awaiting action)` : group.label,
+                                    count: group.count,
+                                    to: studentsLink({ advisor: group.key, accountStatus: "active" }),
+                                }))} />}
                         </PanelContent>
-                    </Panel>
+                    </Panel>}</ShowAll>
                     <ScheduleActivityPanel />
                 </>}
             />

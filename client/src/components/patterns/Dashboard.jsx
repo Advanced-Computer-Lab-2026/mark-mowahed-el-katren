@@ -1,8 +1,11 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, ChevronRight } from "lucide-react";
 import { Alert, Button, ErrorState, LoadingState } from "../ui";
 import "./Dashboard.css";
+
+/** How many rows a dashboard list shows before "View all". */
+export const SHOWN = 3;
 
 /** The key numbers at the top. A number with a link opens exactly the records it counts. */
 export function StatStrip({ label, items }) {
@@ -37,7 +40,7 @@ export function DashboardColumns({ main, side }) {
     );
 }
 
-/** One titled card. `count` sits beside the title; `footer` holds its "View all" links. */
+/** One titled card. `count` sits beside the title, `action` (View all) at the top right; `footer` holds links to related pages. */
 export function Panel({ id, title, count, description, action, footer, headingRef, children }) {
     const headingId = useId();
     return (
@@ -52,6 +55,31 @@ export function Panel({ id, title, count, description, action, footer, headingRe
             {footer && <div className="dashboard-panel-footer">{footer}</div>}
         </section>
     );
+}
+
+/** The small button at the top right of a list that shows more than SHOWN rows. */
+export function ViewAllButton({ count, label, open, onToggle }) {
+    return (
+        <Button className="btn-sm" aria-expanded={open} aria-label={open ? `Show less: ${label}` : `View all ${count} ${label}`} onClick={onToggle}>
+            {open ? "Show less" : `View all ${count}`}
+        </Button>
+    );
+}
+
+/** The same control when a page already lists exactly these records. */
+export function ViewAllLink({ count, label, to }) {
+    if (count <= SHOWN) return null;
+    return <Link className="btn btn-sm" to={to} aria-label={`View all ${count} ${label}`}>View all {count}</Link>;
+}
+
+/**
+ * Every dashboard list shows SHOWN rows and opens in place. `children(visible, button, open)`
+ * puts the rows and the button; there is no button when nothing is hidden.
+ */
+export function ShowAll({ items, label, children }) {
+    const [open, setOpen] = useState(false);
+    const button = items.length > SHOWN ? <ViewAllButton count={items.length} label={label} open={open} onToggle={() => setOpen((current) => !current)} /> : null;
+    return children(open ? items : items.slice(0, SHOWN), button, open);
 }
 
 /** Shows a useLoad() result: loading, failed with retry, or the content. */
@@ -83,9 +111,8 @@ export function WorkList({ items }) {
     );
 }
 
-/** How a whole splits into parts. Every value is printed, so the bars only help compare. */
-export function BarList({ items }) {
-    const total = items.reduce((sum, item) => sum + item.count, 0);
+/** How a whole splits into parts. Every value is printed, so the bars only help compare. `total` is the whole when `items` are only some of its parts. */
+export function BarList({ items, total = items.reduce((sum, item) => sum + item.count, 0) }) {
     return (
         <ul className="bar-list">
             {items.map(({ key, label, count, to }) => {

@@ -18,7 +18,6 @@
 .student-summary-list strong { font-weight: 600; }
 .student-summary-list .badge { flex: 0 0 auto; }
 
-.student-summary-more { font-size: var(--text-sm); }
 .student-summary-advisor { display: grid; gap: var(--space-1); font-size: var(--text-sm); overflow-wrap: anywhere; }
 
 /* Jumping to a card must not leave it under the sticky bar. */

@@ -42,6 +42,8 @@
 .pending-work-group-chevron { flex: 0 0 auto; color: var(--text-secondary); }
 .pending-work-group[open] > summary .pending-work-group-chevron { transform: rotate(90deg); }
 
+.pending-work-group-more { display: flex; justify-content: flex-end; padding: 0 var(--space-3); }
+
 .pending-work-students {
     margin: 0;
     padding: 0 var(--space-3) var(--space-3);

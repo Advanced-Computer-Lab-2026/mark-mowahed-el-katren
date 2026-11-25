@@ -216,7 +216,10 @@ In `components/patterns/Dashboard.jsx`, used by the advisor, coordinator and adm
 | `Panel` | `id`, `title`, `count`, `description`, `action`, `footer`, `headingRef` | One titled card; "View all" links go in `footer` |
 | `PanelContent` | `state`, `loadingLabel`, `children(data)` | Loading, failed with retry, or the content of a `useLoad` result |
 | `WorkList` | `items: { key, title, meta, badge, to }` | Rows that each open one record |
-| `BarList` | `items: { key, label, count, to }` | Parts of a whole in one color, every value printed. Use it instead of pie or multi-color charts |
+| `BarList` | `items: { key, label, count, to }`, `total` | Parts of a whole in one color, every value printed. Pass `total` when only some parts are shown. Use it instead of pie or multi-color charts |
+| `ShowAll` | `items`, `label`, `children(visible, button, open)` | Three rows and the View all button for any list already loaded |
+| `ViewAllLink` | `count`, `label`, `to` | The same button when a page lists exactly these records |
+| `ViewAllButton` | `count`, `label`, `open`, `onToggle` | For a list that loads the rest on demand |
 | `StepTracker` | `label`, `steps`, `current` | A fixed sequence; `steps.length` means all done |
 
 `hooks/useLoad.js`: `useLoad(load, { key, fallback })` returns `{ data, error, reload }`. One failure never hides the rest of the page.

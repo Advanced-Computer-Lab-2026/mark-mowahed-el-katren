@@ -283,6 +283,26 @@ but `Ready to Process` is still not derivable (Member 8's Req 81 not yet built),
 option in the directory filter still returns zero rows; this is unchanged by this slice and
 is not claimed as fixed.
 
+## Demo students and course groups (2026-11-25)
+
+`seed-demo-students.js`, on a throwaway local replica set, through the real API.
+
+- **Curriculum:** all 58 rows of the team's sheet match the catalogue on hours, prerequisites, major and semester after the seed's corrections.
+- **Offerings:** 45 in Winter 2027/2028, 41 in Spring 2026/2027 and the 15 in Winter 2029/2030 have at least three lecture groups and four tutorial and lab groups of every type they need. No room is booked twice.
+- **Schedule groups:** 54 published, no clashes. All 36 normal students with a schedule see it, with two other groups to swap into; seats match the students assigned.
+- **Advising:** for all 32 students a draft was created, filled, given sessions, validated with no blocking issue and marked ready, and the student could open it.
+- **Limits:** one session of each type per course, so four hours of a type are one double session, and three hours are one single session. The weekly calendar shows a double session only in its first period. Advising students start at semester 3, because the allowance isn't defined below it. Past terms were added for transcripts, so term lists are longer.
+- **Browser:** `npm run demo` on another port; the draft editor's groups (including a full one) and a normal student's schedule were viewed in headless Chrome at 1440. Nothing else was.
+- **Defect found, not fixed:** no screen can add a mandatory course to a draft. The API accepts it, and the checks above used the API, but the draft editor leaves mandatory courses out of its list. So the probation, unattended and failed students can't be finished in the website unless a removal is approved.
+
+## Three rows and View all on every dashboard (2026-11-25)
+
+On `feat/ui-motion` from `main` at 1208577, on a throwaway local database with no `.env` loaded; swap requests used mocked responses.
+
+- **Browser (headless Chrome, 1440; coordinator and student also at 1280 dark):** every list on the five dashboards shows at most three rows. Each in-place button opened to its full count and closed back to three. No script errors or page overflow.
+- **Found and fixed:** keyboard focus was lost while extra hours loaded, and rejected override requests hid pending ones.
+- **Not tested:** a screen reader, more than 100 extra-hours requests, and the swap lists with real records.
+
 ## Dashboards for every role (2026-11-25)
 
 On `feat/ui-motion` from `main` at 3103e1d. Everything ran on a throwaway local MongoDB 7.0 replica set with a separate API and client, and no `.env` loaded.

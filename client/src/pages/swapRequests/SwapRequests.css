@@ -8,6 +8,7 @@
 
 .swap-requests-card h2 { font-size: var(--text-lg); }
 .swap-requests-card h3 { font-size: var(--text-base); }
+.swap-requests-subhead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 
 .swap-requests-list {
     display: grid;
