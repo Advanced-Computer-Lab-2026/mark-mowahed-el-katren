@@ -4,7 +4,8 @@
  * Only purposeful motion, and only transform and opacity:
  *  - press feedback on buttons;
  *  - entrances for things that appear in response to an action: dialogs, the result
- *    message of an action, opened dashboard cards and the draft editor's sessions panel.
+ *    message of an action, opened dashboard cards and the draft editor's sessions panel;
+ *  - action popups, which come down from the top bar and leave the same way.
  * Anything people use dozens of times a day (navigation, tabs, table rows, search
  * results, keyboard actions) stays instant. Hover stays color-only.
  *
@@ -185,6 +186,54 @@ textarea {
     animation: motion-rise-in var(--motion-base) var(--ease-out);
 }
 
+/* ---------- Action popups ---------- */
+/* Transitions rather than keyframes: results can arrive quickly, and a popup that is still
+   moving retargets instead of starting over. It comes from the top bar and leaves the same
+   way, about twice as fast, and the others slide into the space instead of jumping. */
+
+.action-feedback {
+    opacity: 1;
+    translate: -50% var(--y, 0px);
+    scale: 1;
+    transform-origin: top center;
+    transition:
+        translate 280ms var(--ease-out),
+        scale 280ms var(--ease-out),
+        opacity 200ms var(--ease-out);
+}
+
+@starting-style {
+    .action-feedback {
+        opacity: 0;
+        translate: -50% calc(-100% - var(--space-3));
+        scale: 0.96;
+    }
+}
+
+.action-feedback.is-leaving {
+    opacity: 0;
+    translate: -50% calc(var(--y, 0px) - 12px);
+    scale: 0.97;
+    transition-duration: 150ms;
+}
+
+/* The mark draws itself once the popup has landed: one line for the check, two for the cross. */
+.action-feedback-mark path {
+    stroke-dasharray: 9;
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 220ms var(--ease-out) 140ms;
+}
+
+.action-feedback-mark path + path { transition-delay: 220ms; }
+
+@starting-style {
+    .action-feedback-mark path { stroke-dashoffset: 9; }
+}
+
+.action-feedback .ui-icon-button {
+    transition: opacity var(--motion-fast) ease, background var(--motion-fast) ease, transform var(--motion-press) var(--ease-out);
+}
+
 /* ---------- Opened panels ---------- */
 
 .advisor-work-chevron {
@@ -241,6 +290,21 @@ textarea {
     .advisor-work-disclosure[open] > :not(summary),
     .draft-sessions-row > td > * {
         animation-name: motion-fade-in;
+    }
+
+    /* Popups fade in their place; nothing slides, grows or draws. */
+    .action-feedback {
+        transition: opacity 200ms ease;
+    }
+
+    .action-feedback.is-leaving {
+        translate: -50% var(--y, 0px);
+        scale: 1;
+    }
+
+    .action-feedback-mark path,
+    .action-feedback-mark path + path {
+        transition: none;
     }
 
     .advisor-work-chevron {

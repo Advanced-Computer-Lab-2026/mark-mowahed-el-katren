@@ -54,6 +54,16 @@ Wrap exactly one input, select or textarea. It connects the label, description a
 {error && <Alert tone="error" onDismiss={() => setError("")}>{error}</Alert>}
 ```
 
+## Action popups
+
+`components/ActionFeedback.jsx` is mounted once in `main.jsx` and draws the green, red and blue result popups, above dialogs too. `axiosClient` fills it for every changing request, so pages do nothing.
+
+- **Name an action:** add a line to `RULES` in `api/actionFeedback.js`, such as `"DELETE /courses/:id": made("Course deleted", "Course deletion failed")`. Either part can be a function of `{ data, body, response }`, or `null` for no popup. An action without a line gets a general message.
+- **No popup for one request:** pass `{ feedback: false }` in its config.
+- **An action without a request:** `showFeedback({ tone, title, detail })`, with `tone` `success`, `error` or `info`.
+
+At most three show, the newest first, and the same result isn't stacked. Pointing at them, having the keyboard in them or being in another tab keeps them open. Colors and opacity are the `--feedback-*` tokens; movement is in `motion.css`. A closing popup stays in the page with `is-leaving` for 220ms (`EXIT_MS`, a little longer than its exit).
+
 ## LoadingState, EmptyState, ErrorState
 
 ```jsx
@@ -144,6 +154,8 @@ From `components/patterns/SectionTabs.jsx`. Links between sibling routes of one 
 ## ListToolbar and useListQuery
 
 The search box, filters, result count and Clear all, with the agreed behavior built in. Usage and return values are in [lists and details](patterns/lists-and-details.md).
+
+Filters are `FilterSelect` and `FilterDate` (`label`, `value`, `min`, `max`, `onChange`). A list inside a record passes `searchKey` and its own filter names, because the record keeps the outer list's query in the address; **Clear all** removes only the list's own filters.
 
 Paginated lists may pass optional pageKey: "page" to useListQuery and include "page" in filterKeys. Changing text or another filter resets the page; changing the page itself preserves filters. Without pageKey, existing lists behave exactly as before. Extra-hours lists return the full server records/pagination envelope from load rather than a bare rows array. They still pass the AbortSignal and retain current results while refreshing.
 

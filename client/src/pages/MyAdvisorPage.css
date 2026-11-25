@@ -1,4 +1,0 @@
-.my-advisor { max-width: var(--page-width-form); }
-.my-advisor-card { display: grid; gap: var(--space-1); padding: var(--space-4); }
-.my-advisor-card strong { font-size: var(--text-lg); }
-.my-advisor-card .muted { font-size: var(--text-sm); }

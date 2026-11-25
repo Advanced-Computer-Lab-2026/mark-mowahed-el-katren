@@ -183,7 +183,6 @@ What each screen was seen doing in a browser. Slow and failed loads were forced 
 | Preferences | Advising student | Shows | Recovers | Real | Real | Sidebar | Refused |
 | Academic history | Advising student, staff | Shows | Recovers | Real | Download real | Sidebar or record | Refused |
 | Wallet | Advising student | Shows | Recovers | Real | List sim | Sidebar | Refused |
-| My advisor | Advising student | Shows | Recovers | Real | Not applicable | Sidebar | Refused |
 | Notifications | All signed in | Shows | Recovers | Real | Real | Sidebar | Not applicable |
 | Profile | All signed in | Not checked | Warning only, not forced | Not applicable | Not applicable | Sidebar | Not applicable |
 | Advisor dashboard | Advisor | Shows | Recovers | Sim | Real, failure sim | Sidebar | Refused |
@@ -232,7 +231,7 @@ Implemented interfaces and integration owners are in [extra-hours-contract.md](.
 - Advisor: override and slot-change decisions, students who need the advisor next, schedule progress, extra hours, and graduation plans to finish. Decision history stays collapsed. Staff use the header bell for notifications.
 - Coordinator: one queue for extra hours, slot changes, graduation plans and exit exams, longest wait first; pending work (Req 122, always open, groups collapsed); extra-hours updates; advising progress; students per advisor; recent schedule activity.
 - Administrator: term setup checklist, extra hours, key dates, extra-hours records by status, recent schedule activity.
-- Students: credit hours, classes today, wallet balance or open swaps, and the next deadline sit above the calendar. Advising students also see which step their schedule is at and who acts next. The Google Calendar card is hidden until an administrator has set it up, because the student can't act on it.
+- Students: credit hours, classes today, wallet balance or open swaps, and the next deadline sit above the calendar. Advising students also see which step their schedule is at and who acts next. Their advisor's name and email are in the My advisor card; the separate page and sidebar item were removed on 2026-11-25 and the old address opens My schedule. The Google Calendar card is hidden until an administrator has set it up, because the student can't act on it.
 - Known problem, not caused by this change: Approve on an advisor's override request is refused. Since 5e23735 the API needs a replacement session, which this screen doesn't send.
 - Requests are embedded in advising-student workspaces for advisor/coordinator/admin. Only coordinator decides; only advisor creates; authorization remains server-side.
 - Schedule starts with term selection for advisors/coordinators. Explicit academicTermId links open that term. No automatic latest-term data dump. FormField descriptions and token spacing prevent helper overlap.

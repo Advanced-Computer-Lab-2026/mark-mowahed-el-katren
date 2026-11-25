@@ -57,7 +57,8 @@
 /* A lone filter would otherwise stretch across the whole page. */
 .list-toolbar-filters:has(> :only-child) { max-width: 320px; }
 
-.list-filter select {
+.list-filter select,
+.list-filter input[type="date"] {
     width: 100%;
     height: var(--control-height);
     padding: 0 var(--space-2);

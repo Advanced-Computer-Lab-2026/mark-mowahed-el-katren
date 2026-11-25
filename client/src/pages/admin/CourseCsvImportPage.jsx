@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Download, FileUp, Upload } from "lucide-react";
 import { Link } from "react-router-dom";
+import { showFeedback } from "../../api/actionFeedback.js";
 import axiosClient from "../../api/axiosClient.js";
 import { Alert, Button, FormField, PageHeader } from "../../components/ui";
 import "./Admin.css";
@@ -18,6 +19,7 @@ function downloadTemplate() {
     anchor.download = "course-import-template.csv";
     anchor.click();
     URL.revokeObjectURL(url);
+    showFeedback({ title: "File downloaded" });
 }
 
 export default function CourseCsvImportPage() {

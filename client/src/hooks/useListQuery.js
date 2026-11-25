@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-const SEARCH_KEY = "q";
 const SEARCH_DEBOUNCE_MS = 300;
 
 /**
@@ -10,11 +9,12 @@ const SEARCH_DEBOUNCE_MS = 300;
  * query so details pages can return to it, and an out-of-date response never replaces a newer one.
  *
  * `load(params, signal)` calls the API and returns the rows. `filterKeys` names the URL
- * parameters besides the text search.
+ * parameters besides the text search, `searchKey` the text search itself. A list inside a record
+ * needs its own names, because the record keeps the outer list's query in the address.
  */
-export default function useListQuery({ filterKeys, load, pageKey = null }) {
+export default function useListQuery({ filterKeys, load, pageKey = null, searchKey = "q" }) {
     const [searchParams, setSearchParams] = useSearchParams();
-    const urlSearch = searchParams.get(SEARCH_KEY) ?? "";
+    const urlSearch = searchParams.get(searchKey) ?? "";
     const [searchText, setSearchText] = useState(urlSearch);
     const [rows, setRows] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -24,28 +24,28 @@ export default function useListQuery({ filterKeys, load, pageKey = null }) {
     const loadRef = useRef(load);
     loadRef.current = load;
 
-    const keys = [SEARCH_KEY, ...filterKeys];
+    const keys = [searchKey, ...filterKeys];
     const params = Object.fromEntries(keys.filter((key) => searchParams.get(key)).map((key) => [key, searchParams.get(key)]));
     const queryString = new URLSearchParams(params).toString();
     const filters = Object.fromEntries(filterKeys.map((key) => [key, searchParams.get(key) ?? ""]));
 
     const writeParams = useCallback((changes) => {
         const text = searchText.trim();
-        pushedSearch.current = changes[SEARCH_KEY] ?? text;
+        pushedSearch.current = changes[searchKey] ?? text;
         const next = new URLSearchParams(searchParams);
         if (pageKey && Object.keys(changes).some((key) => key !== pageKey)) next.delete(pageKey);
         // A filter change also applies any text still waiting on the pause, so only one request is sent.
-        for (const [key, value] of Object.entries({ [SEARCH_KEY]: text, ...changes })) {
+        for (const [key, value] of Object.entries({ [searchKey]: text, ...changes })) {
             if (value) next.set(key, value);
             else next.delete(key);
         }
         setSearchParams(next, { replace: true });
-    }, [searchParams, searchText, setSearchParams]);
+    }, [pageKey, searchKey, searchParams, searchText, setSearchParams]);
 
     useEffect(() => {
         const text = searchText.trim();
         if (text === urlSearch) return undefined;
-        const timer = setTimeout(() => writeParams({ [SEARCH_KEY]: text }), SEARCH_DEBOUNCE_MS);
+        const timer = setTimeout(() => writeParams({ [searchKey]: text }), SEARCH_DEBOUNCE_MS);
         return () => clearTimeout(timer);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [searchText, urlSearch]);
@@ -82,7 +82,9 @@ export default function useListQuery({ filterKeys, load, pageKey = null }) {
     function clear() {
         pushedSearch.current = "";
         setSearchText("");
-        setSearchParams(new URLSearchParams(), { replace: true });
+        const next = new URLSearchParams(searchParams);
+        for (const key of keys) next.delete(key);
+        setSearchParams(next, { replace: true });
     }
 
     return {
@@ -90,11 +92,12 @@ export default function useListQuery({ filterKeys, load, pageKey = null }) {
         searchText,
         setSearchText,
         submitSearch: () => {
-            if (searchText.trim() !== urlSearch) writeParams({ [SEARCH_KEY]: searchText.trim() });
+            if (searchText.trim() !== urlSearch) writeParams({ [searchKey]: searchText.trim() });
         },
         setFilter: (key, value) => writeParams({ [key]: value }),
         clear,
-        activeCount: Object.keys(params).length,
+        // Being on page 2 isn't a filter.
+        activeCount: Object.keys(params).filter((key) => key !== pageKey).length,
         search: queryString ? `?${queryString}` : "",
         rows,
         // First load has no rows to show; later loads keep the current rows visible.
