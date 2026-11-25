@@ -1,3 +1,4 @@
+.schedule-activity-page { max-width: var(--page-width-reading); }
 .schedule-activity { display: grid; gap: var(--space-3); }
 .schedule-activity-search { display: grid; gap: var(--space-2); }
 .schedule-activity-search > label { color: var(--text-secondary); font-size: var(--text-sm); }

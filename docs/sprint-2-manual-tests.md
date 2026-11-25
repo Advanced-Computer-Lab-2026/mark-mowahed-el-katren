@@ -2,6 +2,11 @@
 
 Prepared 2026-11-25 from the current source, [requirements](sprint-2-requirements.md), and [implementation brief](../design/implementation-brief.md). This is a runnable test plan, not a report that the requirements passed. Run the ordinary cases first, then races and destructive boundary cases. Keep a fresh run for each tester.
 
+Integration note: the latest main adds mandatory-course-removal workflows and additional demo
+students. The coverage inventory below predates that merge; its statements that all removal
+workflows are missing need a separate requirement audit. The existing 69-candidate suite is
+retained, and the combined seed/API smoke check passes with main's additional fixtures.
+
 ## Start and reset
 
 In a PowerShell terminal at the repository root:

@@ -40,6 +40,10 @@ Reviewed against selected current source on 2026-11-03. Source models/controller
 - `PUT /api/overrides/:id/resolve` returns 409 once a request has been decided: decisions are final.
 - A course cannot be deleted while a course offering uses it (409), as well as while it is a prerequisite of another course.
 
+### Current terms for dashboards (2026-11-25)
+
+`GET /api/terms/current`, any signed-in user, returns `{ runningTerm, advisingTerm, swapTerm }`: the term running now, and the terms whose advising and swap deadlines come next. Each is null when none qualifies. Only the name, term and teaching dates and the two deadlines are returned. The other `/api/terms` routes stay administrator-only. It is display data: deadline rules are still enforced by each write route.
+
 ### Copying offerings into a later term (Req 24)
 
 `POST /api/offerings/copy`, administrators only, body `{ sourceTermId, targetTermId }`. It returns 200 `{ message, copied: [{ offeringId, courseCode, title, conflicts: [string], removedInstructors: [string] }], skipped: [{ courseCode, title, reason }] }`, also when nothing was copied. Errors: 400 for a missing or malformed term ID, the same term twice, or a source that doesn't start (`termStartDate`) before the target; 404 for an unknown term.

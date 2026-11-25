@@ -6,6 +6,11 @@ The historical API results below were recorded on 2026-10-11. They are retained 
 
 ## Sprint 2 manual acceptance kit (2026-11-25)
 
+Integration with `origin/main` at 448f9ce: resolved the demo-launcher conflict by retaining
+main's additional demo-student seed and the Sprint 2/Stripe modes. The merged disposable
+fixture/API check passed all 37 HTTP checks and fixture assertions; the client build passed
+(2,127 modules, existing chunk-size warning). No fresh browser or Stripe checkout run.
+
 Stripe launcher option added: `demo:sprint2:stripe` requires a test key, constructs fixtures
 with the built-in sandbox, then enables Stripe for manual API requests. It removes any stub
 API-base override in that mode. The provided test key was stored only in ignored `server/.env`.
@@ -339,6 +344,47 @@ no writes). `Ready to Process` and `Reopened` remain in the `WORKFLOW_STATUSES` 
 but `Ready to Process` is still not derivable (Member 8's Req 81 not yet built), so that
 option in the directory filter still returns zero rows; this is unchanged by this slice and
 is not claimed as fixed.
+
+## Demo students and course groups (2026-11-25)
+
+`seed-demo-students.js`, on a throwaway local replica set, through the real API.
+
+- **Curriculum:** all 58 rows of the team's sheet match the catalogue on hours, prerequisites, major and semester after the seed's corrections.
+- **Offerings:** 45 in Winter 2027/2028, 41 in Spring 2026/2027 and the 15 in Winter 2029/2030 have at least three lecture groups and four tutorial and lab groups of every type they need. No room is booked twice.
+- **Schedule groups:** 54 published, no clashes. All 36 normal students with a schedule see it, with two other groups to swap into; seats match the students assigned.
+- **Advising:** for all 32 students a draft was created, filled, given sessions, validated with no blocking issue and marked ready, and the student could open it.
+- **Limits:** one session of each type per course, so four hours of a type are one double session, and three hours are one single session. The weekly calendar shows a double session only in its first period. Advising students start at semester 3, because the allowance isn't defined below it. Past terms were added for transcripts, so term lists are longer.
+- **Browser:** `npm run demo` on another port; the draft editor's groups (including a full one) and a normal student's schedule were viewed in headless Chrome at 1440. Nothing else was.
+- **Defect found, not fixed:** no screen can add a mandatory course to a draft. The API accepts it, and the checks above used the API, but the draft editor leaves mandatory courses out of its list. So the probation, unattended and failed students can't be finished in the website unless a removal is approved.
+
+## Three rows and View all on every dashboard (2026-11-25)
+
+On `feat/ui-motion` from `main` at 1208577, on a throwaway local database with no `.env` loaded; swap requests used mocked responses.
+
+- **Browser (headless Chrome, 1440; coordinator and student also at 1280 dark):** every list on the five dashboards shows at most three rows. Each in-place button opened to its full count and closed back to three. No script errors or page overflow.
+- **Found and fixed:** keyboard focus was lost while extra hours loaded, and rejected override requests hid pending ones.
+- **Not tested:** a screen reader, more than 100 extra-hours requests, and the swap lists with real records.
+
+## Dashboards for every role (2026-11-25)
+
+On `feat/ui-motion` from `main` at 3103e1d. Everything ran on a throwaway local MongoDB 7.0 replica set with a separate API and client, and no `.env` loaded.
+
+- **Browser (headless Chrome; 1280, 1440 and 1920 wide; light, and dark at 1440):** advisor, coordinator, administrator, normal student, and advising students with no schedule, one ready for review and one processed. No script errors or page overflow.
+- **Numbers:** all 30 linked numbers and bars open a list with exactly that count.
+- **Permissions:** `/api/terms/current` answers 401 signed out and 200 for all five roles; `/api/terms` stays 403 for everyone but administrators.
+- **Failures:** with one source blocked at a time, only that panel fails, with a retry.
+- **Advisor:** rejecting updates the count and history and moves focus to the panel heading. An advisor outside the advising system (simulated profile response) sees an explanation and no refused requests.
+- **Keyboard:** Tab reaches the numbers, then the rows, with a visible outline (checked on the administrator dashboard).
+- **Contrast, calculated from the rendered tokens:** every text pairing on the new panels is 4.52:1 or better in both themes. Badges on hovered rows were 4.12:1 to 4.43:1 in the first draft; the row hover color was changed. Badges on hovered **table** rows still use `--bg-hover`, where the lowest pairing is 4.12:1; that is older and not fixed.
+- **Defect found, not fixed:** Approve on an advisor's override request answers 400, because since 5e23735 the API needs a replacement session that the dashboard has never sent.
+- **Defect found, not fixed:** `server.js` calls `reseedOverrides()` at every start, which deletes every override request in the connected database.
+- **Not tested:** a screen reader, browser zoom, real Google Calendar setup, a normal student with a schedule group and open swaps, very long names, and large numbers of records. The "Now" label and the next-day classes list weren't seen; "Next" was.
+
+## Visual refinements: type scale, cards, figures (2026-11-20)
+
+- **Changed:** `h1` 24px and `h2` 18px globally; cards white with a border and no shadow; default button hover darkens instead of turning white; `--text-muted` now uses the secondary color; tabular figures in tables, `dd`, badges, the wallet balance, extra-hours totals and list counts; calendar and header-badge sizes moved onto `--text-*`; sign-in radii and weights matched to the app (control heights unchanged). Removed unused `--transition` and `--shadow-card` tokens.
+- **Checked:** `npm run build` in `client/` passes. Contrast was not rechecked: the button hover is a new color, and card backgrounds and muted text changed.
+- **Not verified:** no page has been viewed in a browser after these changes. Pages to check first: headings on pages whose `h2` had no override (now 18px instead of 20px), every card in dark mode, and the sign-in pages.
 
 ## Motion, sliding sidebar highlight and dark mode (2026-11-12)
 

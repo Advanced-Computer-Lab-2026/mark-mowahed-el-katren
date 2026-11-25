@@ -92,7 +92,7 @@ cd server && npm install && npm run demo
 cd client && npm install && npm run dev      # in a second terminal
 ```
 
-`npm run demo` starts the API on a temporary database with the accounts below, plus Member 9's payment students (`m9.wallet@student.guc.edu.eg`, `m9.failed@student.guc.edu.eg` and others; it prints the list). Every password is `Password123!`. It never uses `MONGO_URI`, so it can't change a shared database. Ctrl+C stops it and deletes the data, so each start is fresh, and you need to log in again.
+`npm run demo` starts the API on a temporary database with the accounts below, plus Member 9's payment students (`m9.wallet@student.guc.edu.eg`, `m9.failed@student.guc.edu.eg` and others; it prints the list) and 70 students from semesters 1 to 10, with several groups for every course ([docs/demo-students.md](docs/demo-students.md)). Every password is `Password123!`. It never uses `MONGO_URI`, so it can't change a shared database. Ctrl+C stops it and deletes the data, so each start is fresh, and you need to log in again.
 
 The first run downloads MongoDB (about 600 MB), so run it once on each laptop before testing day; later runs need no download. Payments use the built-in sandbox unless `server/.env` has a Stripe test key. Never commit that key.
 

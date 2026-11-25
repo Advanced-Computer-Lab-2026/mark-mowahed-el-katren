@@ -1,7 +1,7 @@
 .wallet-sections { display: grid; gap: var(--space-4); }
 .wallet-card { display: grid; gap: var(--space-3); min-width: 0; padding: var(--space-4); }
 .wallet-card h2 { font-size: var(--text-lg); }
-.wallet-balance { font-size: var(--text-2xl); font-weight: 600; }
+.wallet-balance { font-size: var(--text-2xl); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .wallet-table-wrap { overflow-x: auto; }
 .wallet-table { min-width: 760px; font-size: var(--text-sm); }

@@ -9,13 +9,13 @@ import { fileURLToPath } from "node:url";
 import { MongoMemoryReplSet } from "mongodb-memory-server-core";
 
 /**
- * Starts the API on a temporary database with the evaluation accounts and Member 9's demo students,
- * so every machine gets the same logins. MONGO_URI in .env is never used, nothing is kept, and
+ * Starts the API on a temporary database with the evaluation accounts, Member 9's demo students and
+ * the students of every semester (docs/demo-students.md), so every machine gets the same logins. MONGO_URI in .env is never used, nothing is kept, and
  * Ctrl+C stops everything. The first run downloads MongoDB.
  */
 const SOURCE = fileURLToPath(new URL("..", import.meta.url));
 const MONGO_VERSION = "7.0.24";
-const SEEDS = [["seed/seed.js"], ["seed/seed-courses.js"], ["seed/seed-transcripts.js"], ["seed/seed-member9.js", "--yes"]];
+const SEEDS = [["seed/seed.js"], ["seed/seed-courses.js"], ["seed/seed-transcripts.js"], ["seed/seed-member9.js", "--yes"], ["seed/seed-demo-students.js", "--yes"]];
 const sprint2 = process.argv.includes("--sprint2");
 const checkOnly = sprint2 && process.argv.includes("--check");
 const stripeMode = sprint2 && process.argv.includes("--stripe");
@@ -119,7 +119,7 @@ try {
         const { code, output } = await run(seed, seedEnv, true);
         if (stopping) break;
         if (code !== 0) throw new Error(`${seed[0]} failed:\n${output}`);
-        if (seed === SEEDS.at(-1) || seed[0].includes("member9")) console.log(output);
+        if (seed === SEEDS.at(-1) || seed.includes("--yes")) console.log(output);
     }
     if (sprint2 && !stopping) {
         // Import the normal app, but never call server.js's destructive reseedOverrides().

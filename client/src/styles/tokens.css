@@ -12,7 +12,6 @@
 
     --c-text: #37352f;
     --c-text-2: #6b6a66;
-    --c-text-3: #6f6e6a;
 
     --c-accent: #1a66b3;
     --c-success: #0f7564;
@@ -42,7 +41,8 @@
 
     --text-primary: var(--c-text);
     --text-secondary: var(--c-text-2);
-    --text-muted: var(--c-text-3);
+    /* Same color as secondary text: anything lighter fails 4.5:1. Muted text is set apart by size (hints, table headings), not color. */
+    --text-muted: var(--c-text-2);
     --text-on-accent: #ffffff;
 
     --accent: var(--c-accent);
@@ -71,7 +71,6 @@
     --auth-green-glow: rgba(48, 206, 169, 0.16);
     --overlay: rgba(20, 35, 60, 0.28);
     --sidebar-shadow: rgba(20, 35, 60, 0.12);
-    --shadow-card: 0 1px 2px rgba(15, 15, 15, 0.05);
     --shadow-dialog: 0 12px 40px rgba(15, 15, 15, 0.18);
 
     /* iOS-style switch (sidebar dark-mode row) */
@@ -85,7 +84,7 @@
     --session-tutorial: var(--c-tutorial);
     --session-lab: var(--c-lab);
 
-    /* ---------- Typography (System fonts / Inter) ---------- */
+    /* ---------- Typography (system fonts: Segoe UI on Windows, San Francisco on macOS) ---------- */
     --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol";
     --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
 
@@ -114,7 +113,6 @@
     --page-gutter: 24px;
     --page-width-reading: 960px;
     --page-width-form: 640px;
-    --transition: 100ms ease-in-out;
 }
 
 /* Base styles: light by default */
@@ -138,7 +136,6 @@ html {
 
     --c-text: #e8e8e6;
     --c-text-2: #a8a8a4;
-    --c-text-3: #a0a09c;
 
     --c-accent: #68aeee;
     --c-success: #4cc3a9;
@@ -155,7 +152,6 @@ html {
 
     --overlay: rgba(0, 0, 0, 0.55);
     --sidebar-shadow: rgba(0, 0, 0, 0.45);
-    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
     --shadow-dialog: 0 12px 40px rgba(0, 0, 0, 0.6);
 
     --switch-track-off: #807f7b;

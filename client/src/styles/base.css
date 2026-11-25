@@ -29,12 +29,14 @@ h3 {
     letter-spacing: -0.01em;
 }
 
+/* Three clear steps: page title, section, sub-section. */
 h1 {
-    font-size: var(--text-xl);
+    font-size: var(--text-2xl);
+    line-height: 1.25;
 }
 
 h2 {
-    font-size: var(--text-xl);
+    font-size: var(--text-lg);
 }
 
 h3 {
@@ -75,6 +77,14 @@ th { position: relative; }
     color: var(--text-secondary);
 }
 
+/* Equal-width digits so figures line up: GPAs, credit hours, amounts, counts. */
+.table td,
+dd,
+.badge,
+.num {
+    font-variant-numeric: tabular-nums;
+}
+
 /* ---------- Buttons ---------- */
 .btn {
     display: inline-flex;
@@ -92,7 +102,6 @@ th { position: relative; }
     font-weight: 500;
     white-space: nowrap;
     cursor: pointer;
-    transition: background var(--transition), border-color var(--transition);
 }
 
 .btn svg { flex: 0 0 auto; }
@@ -103,8 +112,9 @@ th { position: relative; }
     font-size: var(--text-xs);
 }
 
+/* Shifts toward the text color, so the change shows on white and grey, in both themes. */
 .btn:hover {
-    background: var(--bg-elevated);
+    background: color-mix(in srgb, var(--bg-surface), var(--text-primary) 6%);
 }
 
 .btn-outline-primary {
@@ -170,11 +180,11 @@ th { position: relative; }
 }
 
 /* ---------- Cards, badges, states ---------- */
+/* One depth cue: the border. Grey stays for the sidebar and for insets inside a card. */
 .card {
-    background: var(--bg-surface);
+    background: var(--bg-elevated);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-md);
-    box-shadow: var(--shadow-card);
 }
 
 .badge {
@@ -275,7 +285,7 @@ th { position: relative; }
 
 .session-loading > div:last-child { display: grid; gap: 2px; }
 .session-loading span { color: var(--text-secondary); font-size: var(--text-sm); }
-.loading-mark { display: inline-flex; width: 48px; height: 48px; align-items: center; justify-content: center; color: var(--text-on-accent); border-radius: 13px; background: var(--accent); font-size: var(--text-xs); font-weight: 800; letter-spacing: .08em; }
+.loading-mark { display: inline-flex; width: 48px; height: 48px; align-items: center; justify-content: center; color: var(--text-on-accent); border-radius: var(--radius-lg); background: var(--accent); font-size: var(--text-xs); font-weight: 600; letter-spacing: .08em; }
 
 /* ---------- Tables ---------- */
 .table {
@@ -300,7 +310,6 @@ th { position: relative; }
 }
 
 .table tbody tr {
-    transition: background var(--transition);
 }
 
 .table tbody tr:hover {

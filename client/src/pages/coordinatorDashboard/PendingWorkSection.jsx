@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight, ClipboardList } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
+import { Panel, ShowAll } from "../../components/patterns/Dashboard.jsx";
 import { FilterSelect } from "../../components/patterns/ListToolbar.jsx";
 import { Alert, Button, EmptyState, LoadingState } from "../../components/ui";
 import { formatDateTime, workflowBadgeClass } from "../students/studentsShared.js";
 import "./PendingWorkSection.css";
 
 // Req 122: every student's workflow status, blocking step and requests awaiting action,
-// grouped by student type, request type or advisor. Follows the same disclosure shape as
-// ExtraHoursDashboard, so it reads as one more row of "Your work" rather than a new screen.
+// grouped by student type, request type or advisor. The groups stay collapsed; the panel doesn't.
 
 const GROUP_BY_OPTIONS = [
     ["studentType", "Student type"],
@@ -35,8 +35,10 @@ function GroupDisclosure({ group }) {
                 )}
                 <ChevronRight className="pending-work-group-chevron" size={16} aria-hidden="true" />
             </summary>
+            <ShowAll items={group.students} label={`students in ${group.label}`}>{(visible, button) => <>
+            {button && <div className="pending-work-group-more">{button}</div>}
             <ul className="pending-work-students">
-                {group.students.map((student) => (
+                {visible.map((student) => (
                     <li key={student._id}>
                         <div className="pending-work-student-name">
                             {student.fullName}
@@ -48,9 +50,10 @@ function GroupDisclosure({ group }) {
                     </li>
                 ))}
             </ul>
+            </>}</ShowAll>
             {link && (
                 <div className="pending-work-group-actions">
-                    <Link to={link}>View all in the student directory</Link>
+                    <Link to={link}>Open in the student directory</Link>
                 </div>
             )}
         </details>
@@ -82,17 +85,8 @@ export default function PendingWorkSection() {
     }, [groupBy, retryKey]);
 
     return (
-        <details className="pending-work-disclosure">
-            <summary className="pending-work-summary-row">
-                <ClipboardList size={18} aria-hidden="true" />
-                <span className="pending-work-summary-label">Pending work</span>
-                <strong className={data?.totals.awaitingAction > 0 ? "has-work" : ""}>
-                    {error ? "Update failed" : data ? `${data.totals.awaitingAction} awaiting action` : "Loading..."}
-                </strong>
-                <ChevronRight className="pending-work-summary-chevron" size={16} aria-hidden="true" />
-            </summary>
-
-            <div className="pending-work-body" aria-label="Pending work">
+        <ShowAll key={groupBy} items={data?.groups ?? []} label="groups">{(visibleGroups, button) => <Panel title="Pending work" count={data ? `${data.totals.awaitingAction} awaiting action` : null} action={button}>
+            <div className="pending-work-body">
                 <div className="pending-work-toolbar">
                     <p className="muted">
                         Every student's workflow status, grouped by student type, request type or advisor.
@@ -123,12 +117,12 @@ export default function PendingWorkSection() {
                             <EmptyState title="No students yet" />
                         ) : (
                             <div className="pending-work-groups">
-                                {data.groups.map((group) => <GroupDisclosure key={group.key} group={group} />)}
+                                {visibleGroups.map((group) => <GroupDisclosure key={group.key} group={group} />)}
                             </div>
                         )}
                     </>
                 )}
             </div>
-        </details>
+        </Panel>}</ShowAll>
     );
 }

@@ -5,7 +5,8 @@ import { getRoleHome } from "./auth/roleHome.js";
 import { ProtectedRoute, PublicOnlyRoute } from "./auth/ProtectedRoute.jsx";
 import StudentDashboard from "./pages/StudentDashboard";
 import AdvisorDashboard from "./pages/AdvisorDashboard";
-import CoordinatorDashboard, { AdministratorDashboard } from "./pages/CoordinatorDashboard";
+import CoordinatorDashboard from "./pages/CoordinatorDashboard";
+import AdministratorDashboard from "./pages/admin/AdministratorDashboard.jsx";
 import ScheduleGroupDetailPage from "./pages/scheduleGroups/ScheduleGroupDetailPage.jsx";
 import ScheduleGroupEditorPage from "./pages/scheduleGroups/ScheduleGroupEditorPage.jsx";
 import ScheduleGroupListPage from "./pages/scheduleGroups/ScheduleGroupListPage.jsx";
@@ -51,6 +52,9 @@ import StudentScheduleActivitySection from "./pages/students/StudentScheduleActi
 import MySlotChangesPage from "./pages/MySlotChangesPage.jsx";
 import SlotChangeRequestsPage from "./pages/SlotChangeRequestsPage.jsx";
 import SlotChangeDetailPage from "./pages/SlotChangeDetailPage.jsx";
+import StudentMandatoryCoursesSection from "./pages/students/StudentMandatoryCoursesSection.jsx";
+import RemovalRequestsPage from "./pages/mandatoryRemovals/RemovalRequestsPage.jsx";
+import RemovalRequestDetailPage from "./pages/mandatoryRemovals/RemovalRequestDetailPage.jsx";
 import GraduationPlanListPage from "./pages/graduationPlans/GraduationPlanListPage.jsx";
 import GraduationPlanDetailPage from "./pages/graduationPlans/GraduationPlanDetailPage.jsx";
 import GraduationPlanEditorPage from "./pages/graduationPlans/GraduationPlanEditorPage.jsx";
@@ -64,6 +68,8 @@ const studentSections = (
         <Route path="schedule" element={<StudentScheduleSection />} />
         <Route path="history" element={<StudentHistorySection />} />
         <Route path="preferences" element={<StudentPreferencesSection />} />
+        <Route path="mandatory-courses" element={<StudentMandatoryCoursesSection />} />
+        <Route path="mandatory-courses/:requestId" element={<StudentMandatoryCoursesSection />} />
     </>
 );
 
@@ -129,6 +135,8 @@ export default function App() {
                         <Route path="/coordinator" element={<CoordinatorDashboard />} />
                         <Route path="/coordinator/extra-hours" element={<ExtraHoursRequestsPage />} />
                         <Route path="/coordinator/extra-hours/:requestId" element={<ExtraHoursRequestsPage />} />
+                        <Route path="/coordinator/removal-requests" element={<RemovalRequestsPage />} />
+                        <Route path="/coordinator/removal-requests/:requestId" element={<RemovalRequestDetailPage />} />
                         <Route path="/coordinator/advisors" element={<ManageAdvisorsPage />} />
                         <Route path="/coordinator/advisor-assignments" element={<AssignAdvisorsPage />} />
                         <Route path="/coordinator/schedule-groups" element={<ScheduleGroupListPage />} />

@@ -78,6 +78,7 @@
 }
 
 .list-toolbar-count {
+    font-variant-numeric: tabular-nums;
     color: var(--text-secondary);
     font-size: var(--text-sm);
 }

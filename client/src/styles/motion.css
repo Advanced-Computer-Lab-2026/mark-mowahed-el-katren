@@ -187,13 +187,11 @@ textarea {
 
 /* ---------- Opened panels ---------- */
 
-.advisor-work-chevron,
-.extra-hours-work-chevron {
+.advisor-work-chevron {
     transition: transform var(--motion-base) var(--ease-out);
 }
 
-.advisor-work-disclosure[open] > :not(summary),
-.extra-hours-disclosure[open] > :not(summary) {
+.advisor-work-disclosure[open] > :not(summary) {
     animation: motion-rise-in var(--motion-base) var(--ease-out);
 }
 
@@ -241,13 +239,11 @@ textarea {
     .ui-alert.alert-success,
     .ui-alert.alert-error,
     .advisor-work-disclosure[open] > :not(summary),
-    .extra-hours-disclosure[open] > :not(summary),
     .draft-sessions-row > td > * {
         animation-name: motion-fade-in;
     }
 
-    .advisor-work-chevron,
-    .extra-hours-work-chevron {
+    .advisor-work-chevron {
         transition: none;
     }
 

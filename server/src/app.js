@@ -24,6 +24,7 @@ import swapRequestsRoutes from "./routes/swapRequests.routes.js";
 import calendarRoutes from "./routes/calendar.routes.js";
 import pendingWorkRoutes from "./routes/pendingWork.routes.js";
 import scheduleActivityRoutes from "./routes/scheduleActivity.routes.js";
+import mandatoryRemovalsRoutes from "./routes/mandatoryRemovals.routes.js";
 import graduationPlansRoutes from "./routes/graduationPlans.routes.js";
 import exitExamRequestsRoutes from "./routes/exitExamRequests.routes.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
@@ -64,6 +65,7 @@ app.use("/api/swap-requests", swapRequestsRoutes);
 app.use("/api/calendar", calendarRoutes);
 app.use("/api/pending-work", pendingWorkRoutes);
 app.use("/api/schedule-activity", scheduleActivityRoutes);
+app.use("/api/mandatory-removals", mandatoryRemovalsRoutes);
 app.use("/api/graduation-plans", graduationPlansRoutes);
 app.use("/api/exit-exam-requests", exitExamRequestsRoutes);
 

@@ -45,7 +45,7 @@ Academic terms has no search, because a university only adds a few terms a year.
 | Type | Width | Used by |
 |---|---|---|
 | List or workspace | Full content width | Lists, schedules, student records, and schedule-group and offering pages |
-| Reading | `--page-width-reading` (960px) | Course records and editors, term editor, CSV import, profile, notifications, preferences, coordinator dashboard |
+| Reading | `--page-width-reading` (960px) | Course records and editors, term editor, CSV import, profile, notifications, preferences |
 | Short form | `--page-width-form` (640px) | My advisor |
 
 Constrained pages stay left-aligned, so headings line up from page to page.
