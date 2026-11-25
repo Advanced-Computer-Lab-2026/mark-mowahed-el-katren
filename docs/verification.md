@@ -4,6 +4,16 @@
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Action popups on the whole site (2026-11-25)
+
+On `feat/ui-motion`, against the real API on the temporary demo database; no shared database was used and no server code changed. `vite build` passes.
+
+- **Coverage:** a script matched all 63 changing calls in `client/src` to a named popup; none fell back to the general message.
+- **Browser (headless Chrome, 1440 light and 1280x720 dark): 28 of 28 checks passed.** Sandbox payments from the wallet and the gateway: successful, declined, cancelled, no connection, and one report only when returning from a gateway page. Also sign-in, wrong password, sign-out, a term save, a refused save, a CSV download, popups above a dialog, the limit of three, hovering and the 4-second close. Opening pages, reading data and cancelled requests showed none.
+- **Look and motion (same day):** 29 of 29 checks passed in headless Chrome. Text was measured against the rendered glass: 4.74:1 or better on a white page in light, and 4.98:1 or better over a bright blue button in dark. Entrance settled in 281ms, the exit finished in 227ms, the other popups slid without overlapping, reduced motion only fades, and reduced transparency is solid.
+- **Found, not fixed:** on the demo, the server sometimes took 3 to 12 seconds to answer a payment. The popup appears only with the answer. Later runs failed one to three checks for this reason, because the test waited 8 seconds; two full runs passed. The cause was not confirmed.
+- **Not tested:** clicking through every one of the 63 actions, Stripe's own page, the Google Calendar return, a screen reader, and browsers other than Chrome.
+
 ## Req 119 moved onto Req 40's slot-change endpoints (2026-11-25)
 
 Member 4, branch `fix/member-4-slot-change-notifications`.
@@ -282,6 +292,16 @@ no writes). `Ready to Process` and `Reopened` remain in the `WORKFLOW_STATUSES` 
 but `Ready to Process` is still not derivable (Member 8's Req 81 not yet built), so that
 option in the directory filter still returns zero rows; this is unchanged by this slice and
 is not claimed as fixed.
+
+## Schedule activity page layout (2026-11-26)
+
+On a throwaway local database with 65 entries, in headless Chrome at 1280, 1440 and 1920, light and dark.
+
+- **Changed:** the page and the student record's Schedule activity tab use `ListToolbar` and `useListQuery` like the other lists, at full width, with the same columns grouped. The page had no padding, its own controls and a Search button, and a table wider than its column.
+- **Checked:** paging, action, dates, search (one request per pause), reload, no matches, clear, an empty history, and no sideways scrolling. Advisors and students still get 403.
+- **Defect fixed:** in a student record, the student list's search and page filtered that student's history. The record now uses its own names in the address, and Clear all keeps the list's filters.
+- **Shared changes:** `useListQuery` takes `searchKey`, its `clear` removes only its own filters, and being on page 2 no longer counts as a filter. `FilterDate` is new, and date filters in other toolbars now match the selects. The student, financials, graduation-plan and schedule-group lists were cleared once each and still work.
+- **Not tested:** a screen reader, the CSV download, and a failed load.
 
 ## Demo students and course groups (2026-11-25)
 

@@ -34,7 +34,7 @@ Current source takes precedence over historical implementation notes. Verify whe
 
 ## Frontend and redesign direction
 
-Retain React/Vite, CSS tokens and Lucide. Follow design/ui-ux-agreement.md and reuse `client/src/components/ui/` rather than creating new controls or styles. Sidebar destinations and tab titles live in `client/src/components/navigation.js`. Never use `window.alert` or `window.confirm`. Desktop browsers are the target. Preserve required capabilities and backend authorization. Navigation must be reversible without relying solely on browser Back.
+Retain React/Vite, CSS tokens and Lucide. Follow design/ui-ux-agreement.md and reuse `client/src/components/ui/` rather than creating new controls or styles. Sidebar destinations and tab titles live in `client/src/components/navigation.js`. Never use `window.alert` or `window.confirm`. Every action shows a green or red result popup for a few seconds (user rule, 2026-11-25): `axiosClient` does this for every changing request, and new actions get a name in `client/src/api/actionFeedback.js`. Desktop browsers are the target. Preserve required capabilities and backend authorization. Navigation must be reversible without relying solely on browser Back.
 
 The redesign is complete; [design/final-report.md](design/final-report.md) summarizes it. Copy the reference screens listed in design/README.md for new work. The external design skill collection has been removed; do not reinstall it. Do not introduce framework migrations or conflicting aesthetic rules by default.
 
