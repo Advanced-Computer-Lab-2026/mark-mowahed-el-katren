@@ -212,14 +212,15 @@ Added 2026-11-11. `reopenSchedule` in `controllers/advisingReview.controller.js`
 
 | Req | Method + path | Body | Success |
 |---|---|---|---|
-| 40 | `POST /api/overrides/slot-changes` | `{ academicTermId, offeringId, slotType, preferenceNote? }` | 201 `{ message, request }` |
+| 40 | `POST /api/overrides/slot-changes` | `{ academicTermId, offeringId, slotType, preferenceNote? }` | 201 `{ message, notificationWarning, request }` |
 | 41 | `GET /api/overrides/slot-changes/me` | | 200 `{ overrides: [...] }` |
-| 42 | `PATCH /api/overrides/slot-changes/:id/withdraw` | | 200 `{ message, request }` |
+| 42 | `PATCH /api/overrides/slot-changes/:id/withdraw` | | 200 `{ message, notificationWarning, request }` |
 | 43-48 | Existing `/api/overrides/list`, `/:id/detail`, `/:id/alternatives` and `/:overrideId/resolve` | Existing staff search/filter and resolution bodies | Slot-change records only; override dashboard endpoints remain separate |
 
 - **Request creation:** only the authenticated advising student may submit, and all IDs and academic facts are checked on the server. The live advising schedule must be `ready_for_student_review` and before its `AcademicTerm.advisingDeadline`. The offering must be selected for that term, and the requested component must currently be assigned. The server records the current embedded slot ID; the client cannot choose another student's course or fabricate its current slot. A request may be submitted with or without an assigned advisor; a coordinator can see all requests, while an advisor sees only requests for their assigned students.
 - **State:** submitting a request does not change selected courses, schedule entries or seats. `StudentSchedule.slotChangeVersion` (default 0) is incremented transactionally with request creation, student withdrawal or a staff decision. Req 81 must read for pending slot-change requests and increment this same version in the processing transaction, so a simultaneous request cannot slip through after processing.
 - **Withdrawal:** only the student who owns a pending slot-change request can withdraw it; a repeated or otherwise disallowed transition returns 409. Mutations require MongoDB transactions; without transaction support the API returns 503 without saving changes.
+- **Advisor notification (Member 4's Req 119):** submission and withdrawal both notify the student's assigned advisor, through `notifySlotChangeAdvisor` **after the transaction commits** - keep any such call outside `withTransaction`, since a retried transaction body would send duplicate email. `notificationWarning` on the response reports a delivery failure to the student. See the Req 119 section below.
 - **Staff workflow:** the existing Member 7 list, search, detail and alternative endpoints operate only on `requestKind: "slot_change"`. Advisors in the advising system see assigned students' requests only; coordinators may see all. A decision requires a live review-ready schedule. Approval selects a different slot of the same component type and calls `applyCourseSessions` inside one transaction to recheck clashes/capacity, move the session and update both seat counts with the final request state. Rejection leaves the schedule and seats unchanged. Both decisions are final and may include an optional response note. The schedule remains ready for student review.
 - **Errors:** 400 for malformed request fields, 401 without authentication, 403 for a wrong role, 404 for an unknown request/course or someone else's student request, 409 for a closed deadline, non-review-ready schedule, unassigned component, stale schedule/request, capacity/clash or disallowed state transition, and 503 when transactions are unavailable. Messages are written for the student or staff member and contain no database IDs.
 
@@ -435,7 +436,7 @@ this change.
 ## Advising-student probation warning and advisor notifications (Reqs 118, 119; Member 4)
 
 Implemented 2026-11-13 (Req 118, and Req 119's first half). Req 119's remaining half followed
-on 2026-11-17, once Member 7's slot-change requests (Reqs 41-48, PR #48) had landed.
+on 2026-11-17, and moved to Req 40's slot-change endpoints on 2026-11-25 (see below).
 
 ### Req 119 - advisor notifications: both halves now built
 
@@ -447,28 +448,39 @@ The requirement is two notifications to an Advisor: (1) being assigned an advisi
 `notifyUser` every time a student is assigned or reassigned to them. Nothing was changed for
 this half; it's recorded here only so Req 119 isn't mistaken for untouched.
 
-(2) is now built. It required no new model: Member 7's slot-change requests reuse the
-existing `OverrideRequest` model, which already stores `advisor` (the submitting student's
-`Student.advisor`) at creation time - `overrides.controller.js` is Member 7's file; only these
-two functions were touched, with Member 7's agreement.
+(2) is now built, on the slot-change endpoints Member 8's Req 40 introduced. It needed no new
+model: a slot-change request is an `OverrideRequest` with `requestKind: "slot_change"`, which
+already stores `advisor` (the submitting student's `Student.advisor`) at creation time.
 
-- **`POST /api/overrides`** (`submitOverrideRequest`) now calls `notifyUser` on the assigned
-  advisor with `type: "slot_change_submitted"` right after the request is created, naming the
-  student, the course and the stated reason. This replaces a `console.log` placeholder that
-  never actually notified anyone.
-- **`PATCH /api/overrides/:id/withdraw`** (`withdrawOverrideRequest`) now calls `notifyUser` on
-  the assigned advisor with `type: "slot_change_withdrawn"` right after the status flips to
-  `withdrawn`. Previously this path notified no one.
-- Both new types sit alongside the file's existing `slot_change_approved`/`slot_change_rejected`
-  naming and follow the same fire-after-save, never-throw contract `notifyUser` already
-  guarantees - a failed email/notification can't fail the student's submit/withdraw request.
-  Both are skipped if the student has no assigned advisor, same guard the placeholder used.
-- Member 8's Req 40 (creating a slot-change request against a specific `offering`/
-  `currentSlot`) still hasn't landed - `submitOverrideRequest` today only accepts `courseId`,
-  `academicTermId`, `type` and `reason`. The new notification doesn't depend on Req 40; it
-  fires off the request as currently shaped and will keep working once Req 40 adds the slot
-  fields.
-- See the Req 122 section above for the `Change Request Pending` overlap this reuse already
+**Moved on 2026-11-25.** This notification was first written (2026-11-17) on `POST /api/overrides`
+and `PATCH /api/overrides/:id/withdraw`, when those were the only slot-change path. Req 40 then
+split slot changes onto `requestKind: "slot_change"` and their own endpoints, which is what the
+student UI now calls, so the notification sat on a path students no longer used for slot changes
+and Req 119 was silently unmet. It now lives on the real path:
+
+- **`POST /api/overrides/slot-changes`** (`submitSlotChangeRequest`) notifies the assigned
+  advisor with `type: "slot_change_submitted"`, naming the student, course, session type and
+  preference note.
+- **`PATCH /api/overrides/slot-changes/:id/withdraw`** (`withdrawSlotChangeRequest`) notifies
+  with `type: "slot_change_withdrawn"`.
+- Both go through one `notifySlotChangeAdvisor(request, student, event)` helper, and both are
+  **called after the surrounding transaction commits, never inside `withTransaction`**: a retried
+  transaction body would send the email twice, and email about a change that then failed to save
+  cannot be taken back. The helper also swallows its own failures, because the request is already
+  saved by the time it runs - it must never turn a successful save into an error for the student.
+- Delivery problems are reported to the student as a `notificationWarning` string on the
+  response, the convention Member 6's extra-hours and Member 10's exit-exam requests already use
+  when a *student* triggers a notification aimed at *staff*. The staff-facing
+  `outcomeMessage` convention is deliberately not used here: it names the recipient's email
+  address, which belongs in a staff response, not a student's. Both the student dashboard and
+  **My slot changes** append the warning to their success message.
+- Skipped, with no warning, when the student has no assigned advisor - there is nobody to tell.
+- **The older override-request path keeps its own notifications**, renamed to
+  `override_request_submitted` / `override_request_withdrawn` ("New override request" / "Override
+  request withdrawn"). They were previously labelled as slot changes, which was accurate when
+  the two kinds shared one endpoint and misleading afterwards. Advisors still decide those
+  requests, so the alert is still wanted; it just no longer claims to be a slot change.
+- See the Req 122 section above for the `Change Request Pending` overlap this shared model
   created.
 
 ### Req 118 - probation warning email

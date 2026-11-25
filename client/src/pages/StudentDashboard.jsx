@@ -287,7 +287,7 @@ export default function StudentDashboard() {
         setSubmittingSlotChange(true);
         setSlotChangeFailure("");
         try {
-            await axiosClient.post("/overrides/slot-changes", {
+            const { data } = await axiosClient.post("/overrides/slot-changes", {
                 academicTermId: schedule.academicTerm?._id ?? schedule.academicTerm,
                 offeringId: slotChangeSession.offeringId,
                 slotType: slotChangeSession.type.toLowerCase(),
@@ -295,7 +295,7 @@ export default function StudentDashboard() {
             });
             setSlotChangeOpen(false);
             setSlotChangeSession(null);
-            setNotice("Your slot-change request was sent for review. Your schedule stays the same until it is approved.");
+            setNotice(`Your slot-change request was sent for review. Your schedule stays the same until it is approved.${data.notificationWarning ? ` ${data.notificationWarning}` : ""}`);
             retry();
         } catch (error) {
             setSlotChangeFailure(requestError(error, "We could not send your slot-change request."));

@@ -61,9 +61,9 @@ export default function MySlotChangesPage() {
         setActionError("");
         setActionSuccess("");
         try {
-            await axiosClient.patch(`/overrides/slot-changes/${id}/withdraw`);
+            const { data } = await axiosClient.patch(`/overrides/slot-changes/${id}/withdraw`);
             setRequests((prev) => prev.map((r) => r._id === id ? { ...r, status: "withdrawn" } : r));
-            setActionSuccess("Request withdrawn.");
+            setActionSuccess(`Request withdrawn.${data.notificationWarning ? ` ${data.notificationWarning}` : ""}`);
         } catch (requestError) {
             setActionError(requestError.response?.data?.message || "Could not withdraw the request.");
         } finally {
