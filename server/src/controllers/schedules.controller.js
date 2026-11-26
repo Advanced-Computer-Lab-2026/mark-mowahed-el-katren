@@ -83,6 +83,7 @@ function serializeSchedule(schedule) {
         scheduleType: schedule.scheduleType,
         status: schedule.status,
         scheduleGroup: schedule.scheduleGroup,
+        bachelorProject: schedule.bachelorProject ?? null,
         calendar: buildWeeklyCalendar(sessions),
         sessions,
     };

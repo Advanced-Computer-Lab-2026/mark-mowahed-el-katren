@@ -9,6 +9,7 @@ import "./AdvisingDrafts.css";
 const GROUPS = [
     { label: "Offerings", codes: ["unpublished"] },
     { label: "Mandatory courses", codes: ["missing_mandatory"] },
+    { label: "Bachelor project", codes: ["bachelor_project"] },
     { label: "Prerequisites", codes: ["prerequisite"] },
     { label: "Credit hours", codes: ["credit_hours"] },
     { label: "Sessions", codes: ["missing_session", "session_missing"] },

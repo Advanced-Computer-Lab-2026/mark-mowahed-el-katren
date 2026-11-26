@@ -18,6 +18,15 @@ export const STUDENT_SCHEDULE_STATUSES = ["draft", "ready_for_student_review", "
 const studentEntrySchema = scheduleEntrySchema.clone();
 studentEntrySchema.add({ extraHoursRequest: { type: mongoose.Schema.Types.ObjectId, ref: "ExtraHoursRequest" } });
 
+const bachelorProjectSchema = new mongoose.Schema(
+    {
+        season: { type: String, enum: ["Winter", "Spring"], required: true },
+        addedAt: { type: Date, required: true, default: Date.now },
+        addedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    },
+    { _id: false }
+);
+
 const studentScheduleSchema = new mongoose.Schema(
     {
         student: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
@@ -26,6 +35,7 @@ const studentScheduleSchema = new mongoose.Schema(
         scheduleGroup: { type: mongoose.Schema.Types.ObjectId, ref: "ScheduleGroup", default: null },
         entries: { type: [studentEntrySchema], default: [] },
         selectedCourses: [{ type: mongoose.Schema.Types.ObjectId, ref: "CourseOffering" }],
+        bachelorProject: { type: bachelorProjectSchema, default: null },
         status: { type: String, enum: STUDENT_SCHEDULE_STATUSES, default: "draft" },
         assignedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
         assignedAt: { type: Date, default: null },

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
     createRemovalRequest,
+    decideRemovalRequest,
     getRemovalRequest,
     getStudentContext,
     listRemovalRequests,
@@ -20,5 +21,6 @@ router.get("/students/:studentId/context", requireRole("advisor", "coordinator",
 router.post("/", requireRole("advisor"), createRemovalRequest);
 router.get("/", requireRole("coordinator"), listRemovalRequests);
 router.get("/:id", requireRole("advisor", "coordinator", "administrator"), getRemovalRequest);
+router.put("/:id/decision", requireRole("coordinator"), decideRemovalRequest);
 
 export default router;
