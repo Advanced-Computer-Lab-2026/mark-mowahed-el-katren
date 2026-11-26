@@ -44,6 +44,7 @@ const eligibilitySchema = new mongoose.Schema({
     existingActiveExtraHours: wholeNumber(),
     projectedTotalHours: wholeNumber(),
     maximumExtraHours: wholeNumber(),
+    isBachelorProject: { type: Boolean, default: false },
     graduation: { type: graduationSchema, required: true },
     checkedAt: { type: Date, required: true },
     rulesVersion: { type: String, required: true, enum: [EXTRA_HOURS_RULES_VERSION] },
@@ -150,13 +151,33 @@ extraHoursRequestSchema.pre("validate", function () {
         } catch (error) {
             this.invalidate("eligibility", error.message);
         }
-        const max = Math.min(34 - snapshot.standardAllowance, graduated ? 34 : 3);
-        if (snapshot.maximumExtraHours !== max || snapshot.existingActiveExtraHours + this.totalExtraHours > max) {
-            this.invalidate("totalExtraHours", "Cumulative extra hours exceed the applicable limit.");
-        }
-        if (snapshot.projectedTotalHours !== snapshot.currentSelectedHours + this.totalCourseCreditHours
-            || this.totalExtraHours !== Math.max(0, snapshot.projectedTotalHours - snapshot.standardAllowance - snapshot.existingActiveExtraHours)) {
-            this.invalidate("eligibility.projectedTotalHours", "Requested extra hours must equal the draft's additional overflow.");
+        if (snapshot.isBachelorProject) {
+            if (items.length > 4) {
+                this.invalidate("requestedCourses", "A bachelor-project student may request at most 4 courses.");
+            }
+            if (snapshot.maximumExtraHours !== 34 || snapshot.existingActiveExtraHours + this.totalExtraHours > 34) {
+                this.invalidate("totalExtraHours", "Total extra hours for a bachelor-project schedule cannot exceed 34.");
+            }
+            if (snapshot.projectedTotalHours !== snapshot.currentSelectedHours + this.totalCourseCreditHours
+                || this.totalExtraHours !== this.totalCourseCreditHours
+                || snapshot.projectedTotalHours > 34) {
+                this.invalidate("eligibility.projectedTotalHours", "All courses taken with the bachelor project must be requested as extra hours within the 34-hour limit.");
+            }
+            if (snapshot.currentSelectedHours > snapshot.existingActiveExtraHours) {
+                this.invalidate("eligibility.currentSelectedHours", "The starting draft must fit its existing settled extra hours.");
+            }
+        } else {
+            const max = Math.min(34 - snapshot.standardAllowance, graduated ? 34 : 3);
+            if (snapshot.maximumExtraHours !== max || snapshot.existingActiveExtraHours + this.totalExtraHours > max) {
+                this.invalidate("totalExtraHours", "Cumulative extra hours exceed the applicable limit.");
+            }
+            if (snapshot.projectedTotalHours !== snapshot.currentSelectedHours + this.totalCourseCreditHours
+                || this.totalExtraHours !== Math.max(0, snapshot.projectedTotalHours - snapshot.standardAllowance - snapshot.existingActiveExtraHours)) {
+                this.invalidate("eligibility.projectedTotalHours", "Requested extra hours must equal the draft's additional overflow.");
+            }
+            if (snapshot.currentSelectedHours > snapshot.standardAllowance + snapshot.existingActiveExtraHours) {
+                this.invalidate("eligibility.currentSelectedHours", "The starting draft must fit its existing usable allowance.");
+            }
         }
         if (snapshot.graduation?.studentId !== String(this.student)
             || snapshot.graduation?.academicTermId !== String(this.academicTerm)) {
@@ -165,9 +186,6 @@ extraHoursRequestSchema.pre("validate", function () {
         if ((snapshot.graduation?.withinOneYear && !snapshot.graduation?.verified)
             || (snapshot.graduation?.verified && !snapshot.graduation?.reference?.trim())) {
             this.invalidate("eligibility.graduation", "Verified graduation evidence requires a reference; unverified evidence cannot grant an exception.");
-        }
-        if (snapshot.currentSelectedHours > snapshot.standardAllowance + snapshot.existingActiveExtraHours) {
-            this.invalidate("eligibility.currentSelectedHours", "The starting draft must fit its existing usable allowance.");
         }
     }
 });

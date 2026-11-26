@@ -6,7 +6,9 @@ import {
     getOfferingSessions,
     listDraftTerms,
     listEligibleCourses,
+    removeBachelorProject,
     saveDraft,
+    setBachelorProject,
 } from "../controllers/advisingSchedules.controller.js";
 import { markReadyForReview, reopenSchedule } from "../controllers/advisingReview.controller.js";
 import { assignCourseSessions } from "../controllers/advisingSessions.controller.js";
@@ -34,6 +36,8 @@ router.post("/students/:studentId", createDraft);
 
 router.get("/:scheduleId", getDraft);
 router.put("/:scheduleId", saveDraft);
+router.put("/:scheduleId/bachelor-project", setBachelorProject);
+router.delete("/:scheduleId/bachelor-project", removeBachelorProject);
 router.get("/:scheduleId/eligible-courses", listEligibleCourses);
 router.get("/:scheduleId/validation", getDraftValidation);
 router.get("/:scheduleId/offerings/:offeringId/sessions", getOfferingSessions);

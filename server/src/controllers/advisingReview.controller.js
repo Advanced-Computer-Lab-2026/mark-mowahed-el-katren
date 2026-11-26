@@ -51,7 +51,7 @@ export async function markReadyForReview(req, res, next) {
         if (expectedUpdatedAt.getTime() !== schedule.updatedAt.getTime()) {
             throw httpError(409, STALE_SCHEDULE_MESSAGE);
         }
-        if (schedule.selectedCourses.length === 0) {
+        if (schedule.selectedCourses.length === 0 && !schedule.bachelorProject) {
             throw httpError(409, "Add the student's courses and assign their sessions before marking the schedule ready for review.");
         }
 

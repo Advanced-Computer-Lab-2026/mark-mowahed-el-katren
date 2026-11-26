@@ -1,6 +1,7 @@
 import CourseOffering from "../models/CourseOffering.js";
 import ExtraHoursRequest from "../models/ExtraHoursRequest.js";
 import { getAdvisingAllowance } from "./advisingAllowance.js";
+import { checkBachelorCourseLimits, evaluateBachelorProjectEligibility } from "./bachelorProject.js";
 import { getMandatoryCourseDecisions } from "./mandatoryCourses.js";
 import { findAllScheduleClashes } from "../utils/scheduleConflicts.js";
 import { draftOfferingIds } from "../utils/schedule.js";
@@ -25,7 +26,7 @@ const SESSION_TYPES = [
 
 // Blocking issues first, in the order a person would fix them.
 const CODE_ORDER = [
-    "unpublished", "missing_mandatory", "prerequisite", "credit_hours", "missing_session",
+    "unpublished", "missing_mandatory", "bachelor_project", "prerequisite", "credit_hours", "missing_session",
     "session_missing", "clash", "capacity", "mandatory_not_offered",
 ];
 
@@ -49,12 +50,13 @@ export async function validateAdvisingSchedule(schedule) {
     const { student, academicTerm: term } = schedule;
     const ids = draftOfferingIds(schedule);
 
-    const [offerings, decisions, activeRequests, termOfferings] = await Promise.all([
+    const [offerings, decisions, activeRequests, termOfferings, bachelorEligibility] = await Promise.all([
         CourseOffering.find({ _id: { $in: ids } }).populate("course"),
         getMandatoryCourseDecisions(student._id, term),
         ExtraHoursRequest.find({ student: student._id, academicTerm: term._id, status: { $in: ACTIVE_EXTRA_HOURS_STATUSES } })
             .select("totalExtraHours"),
         CourseOffering.find({ academicTerm: term._id, isPublished: true }).select("course"),
+        schedule.bachelorProject ? evaluateBachelorProjectEligibility(student, term) : null,
     ]);
     const offeringsById = new Map(offerings.map((offering) => [idKey(offering._id), offering]));
     const issues = [];
@@ -99,6 +101,17 @@ export async function validateAdvisingSchedule(schedule) {
         }
     }
 
+    // Req 60: bachelor-project eligibility and accompanying-course limits (<=2 core, <=2 humanities, <=4 total).
+    if (schedule.bachelorProject) {
+        if (bachelorEligibility && !bachelorEligibility.eligible) {
+            issues.push(issue("bachelor_project", `${student.fullName} is not eligible for the bachelor project: ${bachelorEligibility.summary}`));
+        }
+        const bachelorLimits = checkBachelorCourseLimits(courses.map((offering) => offering.course));
+        for (const message of bachelorLimits.errors) {
+            issues.push(issue("bachelor_project", message));
+        }
+    }
+
     // Prerequisites, for every course including mandatory ones: passed on a transcript.
     for (const offering of courses) {
         const missing = offering.course.prerequisites.filter((code) => !passedCodes.has(code));
@@ -108,17 +121,25 @@ export async function validateAdvisingSchedule(schedule) {
         }
     }
 
-    // Credit hours: the Req 59 allowance plus settled extra hours.
+    // Credit hours: Req 60 treats courses alongside the bachelor project as extra hours;
+    // otherwise use the Req 59 allowance plus settled extra hours.
     const total = courses.reduce((sum, offering) => sum + offering.course.creditHours, 0);
     const activeExtra = activeRequests.reduce((sum, request) => sum + request.totalExtraHours, 0);
     let allowed = null;
-    try {
-        allowed = getAdvisingAllowance(student).standardAllowance;
-    } catch (error) {
-        issues.push(issue("credit_hours", `The credit-hour allowance can't be calculated: ${error.message}`));
-    }
-    if (allowed !== null && total > allowed + activeExtra) {
-        issues.push(issue("credit_hours", `The draft has ${total} credit hours; the allowance is ${allowed} plus ${activeExtra} approved extra ${activeExtra === 1 ? "hour" : "hours"}.`));
+    if (schedule.bachelorProject) {
+        allowed = 0;
+        if (total > activeExtra) {
+            issues.push(issue("credit_hours", `Courses taken with the bachelor project are treated as extra hours. The draft has ${total} credit hours, and ${activeExtra} approved extra ${activeExtra === 1 ? "hour is" : "hours are"} settled.`));
+        }
+    } else {
+        try {
+            allowed = getAdvisingAllowance(student).standardAllowance;
+        } catch (error) {
+            issues.push(issue("credit_hours", `The credit-hour allowance can't be calculated: ${error.message}`));
+        }
+        if (allowed !== null && total > allowed + activeExtra) {
+            issues.push(issue("credit_hours", `The draft has ${total} credit hours; the allowance is ${allowed} plus ${activeExtra} approved extra ${activeExtra === 1 ? "hour" : "hours"}.`));
+        }
     }
 
     // Sessions: each course needs a session of every type its hours call for (Reqs 76, 77).

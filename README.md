@@ -98,6 +98,14 @@ The first run downloads MongoDB (about 600 MB), so run it once on each laptop be
 
 To add only the payment students to another database that already has the evaluation accounts, see the top of `server/src/seed/seed-member9.js`. It changes nothing without `--yes`.
 
+To add Member 2 + Req 69 test students (`m2.*@student.guc.edu.eg`) and an open `Winter 2028/2029` advising term on top of `npm run seed:evaluation`, run from `server/`:
+
+```bash
+npm run seed:member2              # dry-run preview (makes no changes)
+npm run seed:member2 -- --yes     # create or reset m2.* scenarios
+npm run seed:member2 -- --remove  # remove only m2.* data and unused demo term
+```
+
 ## Development accounts
 
 To create development accounts and a clean test environment, run `npm run seed:evaluation` from the `server` directory. This command chains three seed scripts together (`seed`, `seed:courses`, and `seed:transcripts`) to populate the database with exactly 10 advising students (with proper majors, GPA, and derived academic standing), 5 advisors, 1 coordinator, 1 administrator, and the complete MET curriculum of 75 courses (core and electives, with prerequisites and assumed offering seasons (odd semesters Winter, even semesters Spring, electives Spring)).

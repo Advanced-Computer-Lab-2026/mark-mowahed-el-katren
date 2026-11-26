@@ -141,7 +141,7 @@ export default function StudentScheduleSection() {
     const canOfferReady = draft?.status === "draft" && draft.canEdit;
     let readyBlocked = "";
     if (canOfferReady) {
-        if (draft.selectedCourses.length === 0) readyBlocked = "Add the student's courses and assign their sessions first.";
+        if (draft.selectedCourses.length === 0 && !draft.bachelorProject) readyBlocked = "Add the student's courses and assign their sessions first.";
         else if (!validation) readyBlocked = "Checking the draft...";
         else if (validation.blockingCount > 0) {
             readyBlocked = `Fix the ${validation.blockingCount} blocking ${validation.blockingCount === 1 ? "issue" : "issues"} under Validation first.`;
@@ -194,10 +194,16 @@ export default function StudentScheduleSection() {
                 <h2 id="student-schedule-heading">{formatTerm(schedule.academicTerm)}</h2>
                 <p className="student-card-note">
                     Status: {SCHEDULE_STATUS_LABELS[schedule.status] ?? schedule.status}
+                    {schedule.bachelorProject ? ` · Bachelor project (${schedule.bachelorProject.season})` : ""}
                     {draft?.updatedBy ? ` · Last saved ${formatDateTime(draft.updatedAt)} by ${draft.updatedBy.fullName}` : ""}
                 </p>
 
                 {draft && <>
+                    {draft.bachelorProject && (
+                        <Alert tone="info">
+                            Bachelor project ({draft.bachelorProject.season}) is included. Up to 2 core and 2 humanities courses (max 4) may accompany it and are treated as extra hours.
+                        </Alert>
+                    )}
                     <h3>Chosen courses</h3>
                     <DraftSummary draft={draft} />
                     {draft.status === "draft" && !draft.canEdit && <Alert tone="warning">{draft.editBlockedReason}</Alert>}
