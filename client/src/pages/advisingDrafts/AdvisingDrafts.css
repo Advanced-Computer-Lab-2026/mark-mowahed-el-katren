@@ -135,6 +135,6 @@
 }
 
 /* Preferences stay beside the courses, so they're in view while choosing. */
-@media (min-width: 1440px) {
+@media (min-width: 1080px) {
     .draft-columns { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
 }
