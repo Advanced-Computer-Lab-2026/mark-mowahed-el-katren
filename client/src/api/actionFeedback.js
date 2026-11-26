@@ -100,7 +100,6 @@ const RULES = Object.entries({
         paymentFailure,
     ),
     "POST /extra-hours/requests/:id/payments/gateway": made(paymentResult, paymentFailure),
-    "POST /extra-hours/requests/:id/payments/:id/sandbox": made(paymentResult, paymentFailure),
     "POST /extra-hours/requests/:id/payments/:id/check": made(
         (result) => paymentResult(result) ?? { tone: "info", title: "Payment not finished yet" },
         "Payment check failed",

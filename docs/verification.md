@@ -79,6 +79,13 @@ browser checks were run. In particular, identity isolation, role rejection, live
 eligibility, stale requests, deadline behavior, completion conflicts and the 1280/1920 browser
 layout still need verification.
 
+## Member 9 after the built-in sandbox was removed (2026-11-26)
+
+- **Requirement check:** Req 91 asks for a sandbox gateway; Stripe Checkout in test mode meets it, so no built-in gateway is needed. Stripe is the only gateway on `main` at e838a93.
+- **API suite (local, ignored):** 54 of 54 on e838a93 against a throwaway replica set. Every gateway check now runs through the Stripe code against a local stand-in for Stripe's API: paying, a declined card followed by cancel (reported as failed), cancelling, retrying, expired checkouts, a payment that finished on Stripe without the student returning, refunds when a payment can't be applied or doesn't match, parallel checks, a missing or live key (503, nothing charged), and the removed `/sandbox` endpoint (404). Old sandbox attempts: an open one is closed and retried on Stripe; a paid one still refunds to the wallet without contacting a gateway.
+- **Removed:** the client's leftover popup entry for the `/sandbox` endpoint. `paymentAttempts.provider` still accepts `sandbox` so older saved records load.
+- **Not rerun:** real Stripe calls and browser checks. A declined card on Stripe's own page is still untested by hand.
+
 ## Stripe test mode with a real sandbox account (2026-11-25)
 
 - **Defect found and fixed:** Stripe's API removed `payment_method_types` in version 2026-09-30, so every Stripe checkout answered 502. The local stub could not show this. The request now uses `allowed_payment_method_types`, and the API version is pinned. Currency conversion at checkout is off, so the student pays the approved EGP amount.
