@@ -1106,3 +1106,19 @@ On `feat/member-8-credit-hour-summary`, added server-calculated credit-hour summ
 - Broader local eligibility, draft removal, workflow and financial regression run against a fresh temporary replica set: 75 reported tests passed. Three historical workflow assertions were updated to current contracts (own pending requests are visible; payment step is available); cross-student access remains denied.
 - Using the configured ignored test key, the real Stripe API passed hosted checkout creation for EGP 3,200, idempotent creation, pending readback, amount/currency verification, cancellation and repeated cancellation. Test sessions were expired afterward. No secret was printed or committed.
 - Browser limitation: fresh headless Chrome loaded the Stripe-hosted EGP 3,200 checkout summary, but the automation could not access the card fields inside Stripe's secure embedded form. Successful/declined card submission, return to the app and final receipt are **not verified** by this run. Follow the Stripe card steps in `sprint-2-manual-tests.md` for that acceptance check. These results are not an all-requirements acceptance pass.
+
+### 2026-11-26 ? Member 10 calendar configuration
+
+Manual Sprint 2 demos now retain Google OAuth configuration; `demo:member10` reuses the existing graduation/exit-exam and processed-schedule fixtures. Regression mode still blanks OAuth credentials. Local ignored `.env` has a callback for port 5002 and a generated 32-byte encryption key. Google client ID and secret were absent, so real OAuth consent and synchronization remain blocked on configuration. No successful Google connection is claimed. Launcher syntax, encryption round-trip/user binding and ignored-secret status were checked; the running demo must restart after credentials are supplied.
+
+### 2026-11-26 ? User-reported Member 10 acceptance
+
+User reports all Member 10 requirements except Req 116 passed: 104, 105, 106, 107, 109, 110, 111, 112, 113 and 114. These are user-reported manual results, not a new automated acceptance run. Google OAuth client credentials were saved to ignored local configuration; configuration and encryption checks pass with the port-5002 callback. Provider consent/sync remain unverified and the running server needs configuration reload.
+
+### 2026-11-26 ? Calendar panel and exit-exam follow-up
+
+User reports rejected exit-exam details visible only in notifications. Recorded in fixes.md as open, qualifying the prior Member 10 acceptance statement. Running port-5002 API reported calendar configured=false despite saved local credentials. Removed the silent CalendarSyncCard suppression so missing configuration displays the existing setup warning. Local client API points to 5002; Sprint 2 demo restarted to load OAuth configuration (disposable data resets).
+
+### 2026-11-26 ? Rejected exit-exam history
+
+Applied the rejected exit-exam visibility item from fixes.md. Isolated Sprint 2 checks cover Mina rejection ? Ahmed readback, retry while retaining history, refusal of student access to advisor options, and absence of rejected requests from approved plan options. Client build passed with existing size warning. Live demo was not restarted to avoid discarding the user?s test progress; browser acceptance remains pending.

@@ -753,3 +753,7 @@ Added UI routes /staff/students/:studentId/extra-hours and /:requestId inside ex
 Notification presentation correction (2026-11-06): list and mark-read responses resolve legacy extra_hours notification request IDs to human student IDs in a batched lookup. Recipient filtering remains unchanged; stored history and previously delivered emails are not rewritten. Missing linked records use generic request wording.
 
 2026-11-06 regression correction: advising draft editBlockedReason now refuses non-advising or deactivated students as well as non-draft schedules and expired deadlines. The same check governs serialized canEdit and saveDraft's HTTP409 refusal; read access remains available for history. Covered by current isolated HTTP removal regressions.
+
+### 2026-11-26 ? Rejected exit-exam history
+
+The advisor-only exit-exam options response adds rejectedRequests, ordered by decision date and ID descending, across the student history even if no course remains eligible. existingRequest still means pending/approved, so rejected history never blocks a new eligible request. Existing access guards and approved-plan selection rules are unchanged.

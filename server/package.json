@@ -10,6 +10,7 @@
         "start": "node src/server.js",
         "demo": "node src/seed/demo.js",
         "demo:sprint2": "node src/seed/demo.js --sprint2",
+        "demo:member10": "node src/seed/demo.js --sprint2 --calendar",
         "demo:sprint2:stripe": "node src/seed/demo.js --sprint2 --stripe",
         "check:sprint2": "node src/seed/demo.js --sprint2 --check",
         "db:init": "node src/seed/init-replica-set.js",

@@ -254,3 +254,11 @@ Assign sessions first saves changed course selections, then reserves sessions wi
 version. Failures retain group choices; a completed course save stays saved if reservation fails.
 Explicit saving of an incomplete draft remains available. Build and targeted sequencing tests
 passed; browser acceptance of the updated journey remains pending.
+
+### Calendar configuration visibility ? 2026-11-26
+
+My schedule always renders the Google Calendar card, including its setup warning when OAuth is unavailable. Previously it silently disappeared for disconnected users without configuration, making Req 116 undiscoverable.
+
+### 2026-11-26 ? Rejected exit-exam history
+
+The student workspace Graduation plan tab now retains previous rejected exit-exam requests with reason, Coordinator note and date. A new submission retains that history. Pending/approved records display their actual response note when available.

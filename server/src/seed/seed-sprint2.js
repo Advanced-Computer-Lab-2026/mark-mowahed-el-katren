@@ -318,6 +318,30 @@ export async function verifySprint2(baseUrl) {
     const course = await Course.findOne({ canonicalCode: "QA 102" });
     await api("/exit-exam-requests", advisor, 201, "POST", { studentId: exit.id, courseId: course.id, reason: "No valid placement remains in the next terms before graduation." });
     await api("/exit-exam-requests/me", email("exit"));
+    // Rejection history remains readable without becoming an approved substitution or blocking retry.
+    const rejectedStudent = await Student.findOne({ email: email("exitreject") });
+    const pendingExam = await ExitExamRequest.findOne({ student: rejectedStudent._id, status: "pending" });
+    const responseNote = "Place QA 102 in the next available term before graduation.";
+    await api(`/exit-exam-requests/${pendingExam.id}/decision`, coordinator, 200, "POST", {
+        decision: "rejected", responseNote, expectedUpdatedAt: pendingExam.updatedAt.toISOString(),
+    });
+    const optionsPath = `/exit-exam-requests/options/students/${rejectedStudent.id}`;
+    const history = await api(optionsPath, "ahmed.advisor@guc.edu.eg");
+    assert.equal(history.rejectedRequests.length, 1);
+    assert.equal(history.rejectedRequests[0].responseNote, responseNote);
+    assert.equal(history.rejectedRequests[0].status, "rejected");
+    assert.equal(history.existingRequest, null);
+    assert.equal(String(history.requestableCourse._id), course.id);
+    const planOptions = await api(`/graduation-plans/options/students/${rejectedStudent.id}`, "ahmed.advisor@guc.edu.eg");
+    assert.equal(planOptions.options.approvedExitExamRequests.length, 0);
+    await api(optionsPath, email("exit"), 403);
+    await api("/exit-exam-requests", "ahmed.advisor@guc.edu.eg", 201, "POST", {
+        studentId: rejectedStudent.id, courseId: course.id, reason: "Updated explanation: no valid placement remains before graduation.",
+    });
+    const retried = await api(optionsPath, "ahmed.advisor@guc.edu.eg");
+    assert.equal(retried.existingRequest.status, "pending");
+    assert.equal(retried.requestableCourse, null);
+    assert.equal(retried.rejectedRequests[0].responseNote, responseNote);
     const group = await ScheduleGroup.findOne({ groupNumber: "5CS2", academicTerm: schedule.academicTerm });
     await api("/swap-requests", email("normalone"), 201, "POST", { academicTermId: id(schedule.academicTerm), desiredGroupIds: [group.id] });
     await api("/swap-requests/eligible", email("normaltwo"));
