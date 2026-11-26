@@ -40,6 +40,10 @@ Reviewed against selected current source on 2026-11-03. Source models/controller
 - `PUT /api/overrides/:id/resolve` returns 409 once a request has been decided: decisions are final.
 - A course cannot be deleted while a course offering uses it (409), as well as while it is a prerequisite of another course.
 
+### Current terms for dashboards (2026-11-25)
+
+`GET /api/terms/current`, any signed-in user, returns `{ runningTerm, advisingTerm, swapTerm }`: the term running now, and the terms whose advising and swap deadlines come next. Each is null when none qualifies. Only the name, term and teaching dates and the two deadlines are returned. The other `/api/terms` routes stay administrator-only. It is display data: deadline rules are still enforced by each write route.
+
 ### Copying offerings into a later term (Req 24)
 
 `POST /api/offerings/copy`, administrators only, body `{ sourceTermId, targetTermId }`. It returns 200 `{ message, copied: [{ offeringId, courseCode, title, conflicts: [string], removedInstructors: [string] }], skipped: [{ courseCode, title, reason }] }`, also when nothing was copied. Errors: 400 for a missing or malformed term ID, the same term twice, or a source that doesn't start (`termStartDate`) before the target; 404 for an unknown term.
@@ -161,6 +165,12 @@ Saving: a course new to the draft must be published, in the draft's term, and el
 - **Deleted offerings and sessions (Req 26):** deletion is guarded only by `assignedCount`, and a draft holds no seats, so an administrator can delete an offering or session a draft references. Drafts must tolerate this: a missing offering or session is reported as no longer offered and dropped on the next save, never a server error.
 
 ## Advising session assignment, changes and removal (Reqs 76, 77, 78; Member 3)
+
+As of 2026-11-26, the draft editor automatically saves pending selectedCourses before sending
+a session assignment and uses the returned updatedAt. The server still requires saved course
+membership. These remain two requests: if assignment fails after the course save, the selected
+courses stay saved, while the session transaction leaves seats unchanged. The editor retains
+chosen groups for retry and serializes manual draft saves and session operations.
 
 Reqs 76, 77 and 78 added 2026-11-11. Builds on the draft contract above; `controllers/advisingSessions.controller.js`, mounted in `routes/advisingSchedules.routes.js` with the same guard (coordinators and any advisor in the advising system). The seat-moving core is `applyCourseSessions` in `services/sessionAssignment.js`.
 
@@ -705,9 +715,9 @@ See the historical questions in [verification.md](verification.md) before changi
 
 ## Extra-hours payments, receipts and reports (Reqs 86, 88, 91, 93, 94, 98, 99, 101, 127; Member 9)
 
-Added 2026-11-24. The rules, routes and handover are in [extra-hours-contract.md](extra-hours-contract.md#payment-member-9). Model changes are additive: `ExtraHoursRequest.paymentAttempts` (default empty; older documents work without it), two history actions (`payment_failed`, `payment_cancelled`), and `SandboxGatewayPayment`, the built-in sandbox gateway's own books. No index changed. `GET /api/wallet/me` transactions add `related.reference`.
+Added 2026-11-24. The rules, routes and handover are in [extra-hours-contract.md](extra-hours-contract.md#payment-member-9). Model changes are additive: `ExtraHoursRequest.paymentAttempts` (default empty; older documents work without it), two history actions (`payment_failed`, `payment_cancelled`), and historical payment records. The local gateway model and checkout endpoint were removed on 2026-11-26. No index changed. `GET /api/wallet/me` transactions add `related.reference`.
 
-Screens: the payment section of the student's request page, `/student/extra-hours/:requestId/payment/:paymentId` (sandbox checkout or Stripe return), `/student/extra-hours/history/:recordId` (receipt or confirmation), and `/staff/extra-hours-financials/:recordId`.
+Screens: the payment section of the student's request page, `/student/extra-hours/:requestId/payment/:paymentId` (Stripe return), `/student/extra-hours/history/:recordId` (receipt or confirmation), and `/staff/extra-hours-financials/:recordId`.
 
 ## Member 6 extra-hours integration (2026-11-05)
 
@@ -768,3 +778,6 @@ Notification presentation correction (2026-11-06): list and mark-read responses 
   - `GET /:id` (in-system Advisor, Coordinator, Administrator): Req 68 request detail with populated student/advisor/term/course, stored snapshot, and `canDecide` (`coordinator` on `pending` requests).
   - `PUT /:id/decision` (Coordinator only, Req 69): validates `action` (`"approve" | "reject"`), required trimmed `responseNote` (1–1000 chars), and optional optimistic concurrency `version`. Executes inside one MongoDB transaction (returning `503` without mutating state if transactions are unavailable, `409` on finality/concurrency conflict): updates `status` + `coordinatorDecision` (`decidedBy`, `decision`, `responseNote`, `decidedAt`) and, on approval, atomically pulls any offering of `(course, academicTerm)` from the student's unprocessed advising `"draft"` schedule (`selectedCourses` and `entries`), releasing any assigned slot `assignedCount` (`> 0`) and incrementing draft `__v` without altering `ready_for_student_review` or `processed` schedules. Rejection leaves the course mandatory and the draft untouched. Fires a post-save `mandatory_removal_approved` / `mandatory_removal_rejected` notification to the submitting Advisor via `notifyUser`.
 
+### 2026-11-26 — Rejected exit-exam history
+
+The advisor-only exit-exam options response adds rejectedRequests, ordered by decision date and ID descending, across the student history even if no course remains eligible. existingRequest still means pending/approved, so rejected history never blocks a new eligible request. Existing access guards and approved-plan selection rules are unchanged.

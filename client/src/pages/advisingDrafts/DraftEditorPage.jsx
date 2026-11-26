@@ -8,6 +8,7 @@ import FormActions from "../../components/patterns/FormActions.jsx";
 import { Alert, Button, ErrorState, FormField, IconButton, LoadingState, PageHeader, useConfirm } from "../../components/ui";
 import useLocationNotice from "../../hooks/useLocationNotice.js";
 import useUnsavedChanges from "../../hooks/useUnsavedChanges.js";
+import { saveAndAssignSessions } from "./saveAndAssignSessions.js";
 import { formatDateTime, formatPreference, formatTerm, getStudentArea } from "../students/studentsShared.js";
 import DraftCourseSessions from "./DraftCourseSessions.jsx";
 import DraftValidation from "./DraftValidation.jsx";
@@ -89,6 +90,7 @@ export default function DraftEditorPage() {
     const [savedForm, setSavedForm] = useState([]);
     const [openSessions, setOpenSessions] = useState(() => new Set());
     const [saving, setSaving] = useState(false);
+    const writing = useRef(false);
     const [saveError, setSaveError] = useState("");
     const [stale, setStale] = useState(false);
     // Courses with a session choice that hasn't been assigned yet (Req 76).
@@ -228,6 +230,7 @@ export default function DraftEditorPage() {
     }
 
     function change(next) {
+        if (writing.current) return;
         setSaveError("");
         setStale(false);
         setForm(next);
@@ -245,7 +248,7 @@ export default function DraftEditorPage() {
     }
 
     async function saveBachelorProject() {
-        if (bpBusy || hasChanges) return;
+        if (writing.current || bpBusy || hasChanges) return;
         setBpBusy(true);
         setBpError("");
         setBpNotice("");
@@ -264,7 +267,7 @@ export default function DraftEditorPage() {
     }
 
     async function deleteBachelorProject() {
-        if (bpBusy || hasChanges) return;
+        if (writing.current || bpBusy || hasChanges) return;
         const confirmed = await confirm({
             title: "Remove bachelor project from this draft?",
             message: "The standard semester credit-hour allowance will apply to this draft again.",
@@ -289,6 +292,7 @@ export default function DraftEditorPage() {
     }
 
     function removeCourse(offeringId) {
+        if (writing.current) return;
         change(form.filter((id) => id !== offeringId));
         setOpenSessions((current) => {
             const next = new Set(current);
@@ -300,6 +304,7 @@ export default function DraftEditorPage() {
     }
 
     function toggleSessions(offeringId) {
+        if (writing.current) return;
         setOpenSessions((current) => {
             const next = new Set(current);
             if (next.has(offeringId)) next.delete(offeringId);
@@ -309,6 +314,7 @@ export default function DraftEditorPage() {
     }
 
     async function reloadDraft() {
+        if (writing.current) return;
         if (hasChanges) {
             const confirmed = await confirm({
                 title: "Reload this draft?",
@@ -322,6 +328,8 @@ export default function DraftEditorPage() {
     }
 
     async function save() {
+        if (writing.current) return;
+        writing.current = true;
         setSaveError("");
         setStale(false);
         setSaving(true);
@@ -335,6 +343,23 @@ export default function DraftEditorPage() {
             const message = requestError(error, "We could not save this draft.");
             setStale(error.response?.status === STALE_STATUS && message.startsWith(STALE_TEXT));
             setSaveError(message);
+            setSaving(false);
+        } finally {
+            writing.current = false;
+        }
+    }
+
+    async function assignSessions(offeringId, choice) {
+        if (writing.current) throw Object.assign(new Error("Draft save in progress"), {
+            response: { status: 409, data: { message: "A draft change is already being saved. Wait and try again." } },
+        });
+        writing.current = true;
+        setSaving(true);
+        try {
+            return await saveAndAssignSessions({ client: axiosClient, scheduleId, offeringId, choice,
+                draft, selectedCourses: form, hasChanges, onSaved: sessionsAssigned });
+        } finally {
+            writing.current = false;
             setSaving(false);
         }
     }
@@ -397,7 +422,7 @@ export default function DraftEditorPage() {
                                         <FormField label="Bachelor project season">
                                             <select
                                                 value={bpSeason}
-                                                disabled={bpBusy || hasChanges}
+                                                disabled={bpBusy || saving || hasChanges}
                                                 onChange={(event) => setBpSeason(event.target.value)}
                                             >
                                                 <option value="Winter">Winter</option>
@@ -407,14 +432,14 @@ export default function DraftEditorPage() {
                                         <div className="draft-bachelor-actions">
                                             <Button
                                                 className="btn-outline-danger"
-                                                disabled={bpBusy || hasChanges}
+                                                disabled={bpBusy || saving || hasChanges}
                                                 onClick={deleteBachelorProject}
                                             >
                                                 Remove bachelor project
                                             </Button>
                                             <Button
                                                 loading={bpBusy}
-                                                disabled={hasChanges || bpSeason === draft.bachelorProject.season}
+                                                disabled={saving || hasChanges || bpSeason === draft.bachelorProject.season}
                                                 onClick={saveBachelorProject}
                                             >
                                                 Update season
@@ -438,7 +463,7 @@ export default function DraftEditorPage() {
                                         <FormField label="Bachelor project season">
                                             <select
                                                 value={bpSeason}
-                                                disabled={bpBusy || hasChanges}
+                                                disabled={bpBusy || saving || hasChanges}
                                                 onChange={(event) => setBpSeason(event.target.value)}
                                             >
                                                 <option value="Winter">Winter</option>
@@ -447,7 +472,7 @@ export default function DraftEditorPage() {
                                         </FormField>
                                         <Button
                                             loading={bpBusy}
-                                            disabled={hasChanges}
+                                            disabled={saving || hasChanges}
                                             onClick={saveBachelorProject}
                                         >
                                             Add bachelor project
@@ -510,6 +535,7 @@ export default function DraftEditorPage() {
                                                                     icon={open ? ChevronUp : ChevronDown}
                                                                     aria-expanded={open}
                                                                     aria-controls={`draft-sessions-${offeringId}`}
+                                                                    disabled={saving}
                                                                     onClick={() => toggleSessions(offeringId)}
                                                                 >
                                                                     {open ? "Hide sessions" : "Show sessions"}
@@ -520,7 +546,7 @@ export default function DraftEditorPage() {
                                                             <td className="draft-row-remove">
                                                                 {course?.isMandatory
                                                                     ? <span className="badge">Mandatory</span>
-                                                                    : <IconButton icon={X} label={`Remove ${code}`} onClick={() => removeCourse(offeringId)} />}
+                                                                    : <IconButton icon={X} disabled={saving} label={`Remove ${code}`} onClick={() => removeCourse(offeringId)} />}
                                                             </td>
                                                         )}
                                                     </tr>
@@ -532,13 +558,9 @@ export default function DraftEditorPage() {
                                                                     offeringId={offeringId}
                                                                     courseCode={code}
                                                                     draft={draft}
-                                                                    canAssign={draft.canEdit && Boolean(course?.saved) && !hasChanges}
-                                                                    assignHint={draft.canEdit
-                                                                        ? (course?.saved
-                                                                            ? "Save your course changes before assigning sessions."
-                                                                            : "Save the draft with this course before assigning its sessions.")
-                                                                        : ""}
-                                                                    onAssigned={sessionsAssigned}
+                                                                    canAssign={draft.canEdit}
+                                                                    busy={saving}
+                                                                    onAssign={assignSessions}
                                                                     onReload={reloadDraft}
                                                                     onDirtyChange={markSessionsPending}
                                                                 />
@@ -565,7 +587,7 @@ export default function DraftEditorPage() {
                                         </p>
                                     </div>
                                     {addableMandatory.length > 1 && (
-                                        <Button className="btn-sm" icon={Plus} onClick={addAllMandatory}>
+                                        <Button className="btn-sm" disabled={saving} icon={Plus} onClick={addAllMandatory}>
                                             Add all offered mandatory courses
                                         </Button>
                                     )}
@@ -601,6 +623,7 @@ export default function DraftEditorPage() {
                                                                 ) : (
                                                                     <Button
                                                                         className="btn-sm"
+                                                                        disabled={saving}
                                                                         icon={Plus}
                                                                         aria-label={`Add mandatory ${course.canonicalCode}`}
                                                                         onClick={() => addCourse(course.offeringId)}
@@ -681,7 +704,7 @@ export default function DraftEditorPage() {
                                                                     <Button
                                                                         className="btn-sm"
                                                                         icon={Plus}
-                                                                        disabled={disableAdd}
+                                                                        disabled={saving || disableAdd}
                                                                         aria-label={`Add ${course.canonicalCode}`}
                                                                         onClick={() => addCourse(course.offeringId)}
                                                                     >

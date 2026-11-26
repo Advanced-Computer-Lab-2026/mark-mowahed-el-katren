@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CalendarSync, Link2, Unlink } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
+import { showFeedback } from "../../api/actionFeedback.js";
 import axiosClient from "../../api/axiosClient.js";
 import { Alert, Button, ErrorState, LoadingState, useConfirm } from "../../components/ui";
 import { formatDateTime, formatTerm } from "../students/studentsShared.js";
@@ -47,9 +48,12 @@ export default function CalendarSyncCard({ schedule, onNotice }) {
 
         if (result === "connected") {
             setCallbackNotice("Google Calendar is connected. You can now synchronize your processed schedule.");
+            showFeedback({ title: "Google Calendar connected" });
             loadStatus({ loading: false });
         } else {
-            setActionError(CALLBACK_ERRORS[searchParams.get("reason")] || "Google Calendar was not connected. Try again.");
+            const message = CALLBACK_ERRORS[searchParams.get("reason")] || "Google Calendar was not connected. Try again.";
+            setActionError(message);
+            showFeedback({ tone: "error", title: "Google Calendar connection failed", detail: message });
         }
 
         const next = new URLSearchParams(searchParams);

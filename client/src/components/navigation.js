@@ -1,4 +1,4 @@
-import { ArrowLeftRight, BookOpen, Calendar, CalendarDays, ClipboardList, FileMinus2, GraduationCap, History, Layers, LayoutDashboard, LayoutGrid, UserCheck, UserCog, Users, WalletCards } from "lucide-react";
+import { ArrowLeftRight, BookOpen, Calendar, CalendarDays, ClipboardList, FileMinus2, GraduationCap, History, Layers, LayoutDashboard, LayoutGrid, UserCog, Users, WalletCards } from "lucide-react";
 
 export const APP_NAME = "GUC Scheduling";
 
@@ -21,7 +21,6 @@ const NAV_BY_ROLE = {
         { path: "/student/history", label: "Academic history", icon: GraduationCap },
         { path: "/student/wallet", label: "Wallet", icon: WalletCards },
         { path: "/student/extra-hours", label: "Extra hours", icon: ClipboardList },
-        { path: "/student/advisor", label: "My advisor", icon: UserCheck },
         { path: "/student/slot-changes", label: "Slot changes", icon: ArrowLeftRight },
         { path: "/student/graduation-plan", label: "Graduation plan", icon: GraduationCap },
     ],
@@ -70,7 +69,6 @@ const PAGE_TITLES = [
     ["/student/preferences", "Preferences"],
     ["/student/history", "Academic history"],
     ["/student/wallet", "Wallet"],
-    ["/student/advisor", "My advisor"],
     ["/student", "My schedule"],
     ["/advisor/students", "Students"],
     ["/advisor", "Dashboard"],

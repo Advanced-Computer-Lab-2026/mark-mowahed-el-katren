@@ -10,7 +10,9 @@ import { REQUEST_TYPE_LABELS, SCHEDULE_STATUS_LABELS, formatDateTime, formatTerm
 import "./StudentDashboard.css";
 import ExtraHoursActionNotice from "./extraHours/ExtraHoursActionNotice.jsx";
 import CalendarSyncCard from "./calendar/CalendarSyncCard.jsx";
+import { ShowAll } from "../components/patterns/Dashboard.jsx";
 import SwapRequestsCard from "./swapRequests/SwapRequestsCard.jsx";
+import { AdvisorCard, NotificationsCard, RequestsCard, StudentSummary, TodayCard } from "./dashboards/StudentSummary.jsx";
 
 const REQUEST_STATUS = {
     pending: { label: "Waiting for your advisor", badge: "badge-warning" },
@@ -330,6 +332,8 @@ export default function StudentDashboard() {
                 </Alert>
             )}
 
+            <StudentSummary isAdvising={isAdvising} schedule={schedule} sessions={sessions} totalCredits={totalCredits} openSwapKey={`${reloadKey}-${swapReloadKey}-${notice}`} />
+
             <div className="my-schedule">
                 <section className="card my-schedule-card" aria-labelledby="my-week-heading">
                     <h2 id="my-week-heading">Weekly schedule</h2>
@@ -340,14 +344,17 @@ export default function StudentDashboard() {
 
                 <div className="my-schedule-columns">
                     {schedule && (
-                        <section className="card my-schedule-card" aria-labelledby="my-courses-heading">
+                        <ShowAll items={courses} label="courses">{(visible, button) => <section className="card my-schedule-card" aria-labelledby="my-courses-heading">
                             <div className="my-schedule-card-head">
                                 <h2 id="my-courses-heading">My courses</h2>
-                                {!isAdvising && <Button className="btn-sm" loading={loadingSwaps} onClick={openSwaps}>See other groups</Button>}
+                                <div className="my-schedule-card-actions">
+                                    {!isAdvising && <Button className="btn-sm" loading={loadingSwaps} onClick={openSwaps}>See other groups</Button>}
+                                    {button}
+                                </div>
                             </div>
                             {courses.length === 0 ? <p className="muted">No courses in this schedule yet.</p> : (
                                 <ul className="my-schedule-courses">
-                                    {courses.map((course) => (
+                                    {visible.map((course) => (
                                         <li key={course.courseId}>
                                             <button type="button" onClick={() => openCourse(course.offeringId)}>
                                                 <strong>{course.courseCode}</strong> {course.courseName}
@@ -357,24 +364,30 @@ export default function StudentDashboard() {
                                     ))}
                                 </ul>
                             )}
-                        </section>
+                        </section>}</ShowAll>
                     )}
 
-                    <CalendarSyncCard schedule={schedule} onNotice={setNotice} />
+                    <TodayCard schedule={schedule} sessions={sessions} />
+                    {isAdvising && <RequestsCard requests={requests} slotChangeRequests={slotChangeRequests} openRequestsKey={String(reloadKey)} />}
+                    {isAdvising && <AdvisorCard advisor={user.advisor} />}
+                    <NotificationsCard />
 
                     {!isAdvising && <SwapRequestsCard hasSchedule={Boolean(schedule)} reloadKey={reloadKey + swapReloadKey} onNotice={setNotice} onScheduleChange={retry} />}
 
                     {isAdvising && schedule?.status === "ready_for_student_review" && (
-                        <section className="card my-schedule-card" aria-labelledby="slot-change-options-heading">
-                            <h2 id="slot-change-options-heading">Request a slot change</h2>
+                        <ShowAll items={sessions} label="sessions">{(visible, button) => { const closed = Date.now() > new Date(schedule.academicTerm?.advisingDeadline).getTime(); return <section className="card my-schedule-card" aria-labelledby="slot-change-options-heading">
+                            <div className="my-schedule-card-head">
+                                <h2 id="slot-change-options-heading">Request a slot change</h2>
+                                {!closed && button}
+                            </div>
                             <p className="muted">Choose an assigned session that does not work for you. Your advisor or a coordinator will review the request.</p>
-                            {Date.now() > new Date(schedule.academicTerm?.advisingDeadline).getTime() ? (
+                            {closed ? (
                                 <Alert tone="warning">The advising deadline has passed, so new slot-change requests are closed.</Alert>
                             ) : sessions.length === 0 ? (
                                 <p className="muted">There are no assigned sessions to request a change for.</p>
                             ) : (
                                 <ul className="my-slot-change-options">
-                                    {sessions.map((session) => {
+                                    {visible.map((session) => {
                                         const slotType = session.type.toLowerCase();
                                         const pending = slotChangeRequests.some((request) => request.status === "pending"
                                             && String(request.offeringId) === String(session.offeringId)
@@ -398,14 +411,18 @@ export default function StudentDashboard() {
                                 </ul>
                             )}
                             {!hasAdvisor && <p className="muted">No advisor is assigned yet; a coordinator can review your request.</p>}
-                        </section>
+                        </section>; }}</ShowAll>
                     )}
 
+                    {/* Pending first, so the short list never hides one. */}
                     {showRequests && (
-                        <section className="card my-schedule-card" aria-labelledby="my-requests-heading">
+                        <ShowAll items={[...requests].sort((a, b) => (b.status === "pending") - (a.status === "pending"))} label="override requests">{(visible, button) => <section className="card my-schedule-card" id="override-requests" aria-labelledby="my-requests-heading">
                             <div className="my-schedule-card-head">
                                 <h2 id="my-requests-heading">Override requests</h2>
-                                {canRequest && <Button className="btn-sm" variant="outline" icon={Plus} onClick={openRequest}>New request</Button>}
+                                <div className="my-schedule-card-actions">
+                                    {canRequest && <Button className="btn-sm" variant="outline" icon={Plus} onClick={openRequest}>New request</Button>}
+                                    {button}
+                                </div>
                             </div>
                             {isAdvising && !hasAdvisor && <p className="muted">You can send requests once a coordinator assigns you an advisor.</p>}
                             {isAdvising && hasAdvisor && courses.length === 0 && <p className="muted">You can send requests once you have courses in your schedule.</p>}
@@ -413,7 +430,7 @@ export default function StudentDashboard() {
                                 canRequest && <EmptyState icon={Inbox} title="No requests yet" description="Ask your advisor for an exception on one of your courses." />
                             ) : (
                                 <ul className="my-schedule-requests">
-                                    {requests.map((request) => {
+                                    {visible.map((request) => {
                                         const status = REQUEST_STATUS[request.status];
                                         return (
                                             <li key={request._id}>
@@ -427,8 +444,10 @@ export default function StudentDashboard() {
                                     })}
                                 </ul>
                             )}
-                        </section>
+                        </section>}</ShowAll>
                     )}
+
+                    <CalendarSyncCard schedule={schedule} onNotice={setNotice} />
                 </div>
             </div>
 

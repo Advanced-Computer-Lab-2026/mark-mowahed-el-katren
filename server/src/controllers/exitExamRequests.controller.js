@@ -158,8 +158,12 @@ export async function getExitExamRequest(req, res, next) {
 export async function getExitExamRequestOptions(req, res, next) {
     try {
         const { student, course } = await getExitExamRequestCandidate(req.params.studentId);
+        const rejected = await ExitExamRequest.find({ student: student._id, status: "rejected" })
+            .sort({ decidedAt: -1, _id: -1 }).populate(POPULATES);
+        const rejectedRequests = rejected.map(requestView);
         if (!course) {
             return res.json({
+                rejectedRequests,
                 requestableCourse: null,
                 existingRequest: null,
                 message: "An exit-exam request is available only when exactly one failed course remains.",
@@ -171,6 +175,7 @@ export async function getExitExamRequestOptions(req, res, next) {
             status: { $in: ["pending", "approved"] },
         }).populate(POPULATES);
         return res.json({
+            rejectedRequests,
             requestableCourse: existing ? null : {
                 _id: course._id,
                 canonicalCode: course.canonicalCode,

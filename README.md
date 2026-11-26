@@ -79,22 +79,22 @@ Do not commit any of these values. The client secret and encryption key belong o
 
 ## Payment gateway
 
-Extra-hours payments (Reqs 91, 93) use a built-in sandbox gateway and need no setup. To use Stripe Checkout in test mode instead, set `STRIPE_SECRET_KEY` to a `sk_test_` key in `server/.env`. Live keys are refused. Stripe's test cards are 4242424242424242 (succeeds) and 4000000000000002 (declined), with any future expiry and CVC. Card details are entered only on Stripe's page and never reach this server. Payments need transactions, so use a replica set or Atlas.
+The demo launchers default to Stripe Checkout in test mode. Set `STRIPE_SECRET_KEY` to a `sk_test_` key in the ignored `server/.env`; missing or live keys stop the demo with a setup message. Stripe's test cards are 4242424242424242 (succeeds) and 4000000000000002 (declined), with any future expiry and CVC. Card details are entered only on Stripe's page and never reach this server. Payments need transactions, so use a replica set or Atlas. Stripe is the only gateway in ordinary server startup too; missing credentials produce an error.
 
-To try it: an advisor submits extra hours for an advising student with a draft, the coordinator approves them, and the student opens **Extra hours**, chooses **Pay Now**, then pays. The sandbox page can approve, decline or cancel. A wallet has no top-up: refund a paid record from **Extra-hours financials** to give a student a balance.
+To try it: an advisor submits extra hours for an advising student with a draft, the coordinator approves them, and the student opens **Extra hours**, chooses **Pay Now**, then pays. Stripe hosts the card form. A wallet has no top-up: refund a paid record from **Extra-hours financials** to give a student a balance.
 
 ## Same demo on any computer
 
-Use this to test with the same accounts and data on every laptop. It needs only Node and the code: no Atlas, MongoDB installation or `.env`.
+Use this to test with the same accounts and data on every laptop. It needs Node, the code and a Stripe test key in `server/.env`; no Atlas or MongoDB installation is required.
 
 ```
 cd server && npm install && npm run demo
 cd client && npm install && npm run dev      # in a second terminal
 ```
 
-`npm run demo` starts the API on a temporary database with the accounts below, plus Member 9's payment students (`m9.wallet@student.guc.edu.eg`, `m9.failed@student.guc.edu.eg` and others; it prints the list). Every password is `Password123!`. It never uses `MONGO_URI`, so it can't change a shared database. Ctrl+C stops it and deletes the data, so each start is fresh, and you need to log in again.
+`npm run demo` starts the API on a temporary database with the accounts below, plus Member 9's payment students (`m9.wallet@student.guc.edu.eg`, `m9.failed@student.guc.edu.eg` and others; it prints the list) and 70 students from semesters 1 to 10, with several groups for every course ([docs/demo-students.md](docs/demo-students.md)). Every password is `Password123!`. It never uses `MONGO_URI`, so it can't change a shared database. Ctrl+C stops it and deletes the data, so each start is fresh, and you need to log in again.
 
-The first run downloads MongoDB (about 600 MB), so run it once on each laptop before testing day; later runs need no download. Payments use the built-in sandbox unless `server/.env` has a Stripe test key. Never commit that key.
+The first run may download MongoDB (about 600 MB), so run it once on each laptop before testing day; later runs need no download. New gateway payments use Stripe. The local sandbox checkout has been removed. Never commit a key.
 
 To add only the payment students to another database that already has the evaluation accounts, see the top of `server/src/seed/seed-member9.js`. It changes nothing without `--yes`.
 
@@ -107,6 +107,27 @@ npm run seed:member2 -- --remove  # remove only m2.* data and unused demo term
 ```
 
 ## Development accounts
+
+### Sprint 2 manual acceptance kit
+
+For Stripe-hosted test checkout, configure `STRIPE_SECRET_KEY` with a test key in the ignored
+`server/.env` and run `npm.cmd run demo:sprint2` (`demo:sprint2:stripe` remains an alias). Fixture construction remains local;
+new manual gateway attempts use Stripe. Client API address remains port 5002. Restarting the
+demo resets the disposable data. Never commit a secret key.
+
+Run `npm.cmd run demo:sprint2` in `server/` for a disposable replica set with the evaluation
+accounts, payment fixtures, and dedicated Sprint 2 students, courses and workflows. It starts
+the API at `http://127.0.0.1:5002/api`; set the client's `VITE_API_URL` to that address before
+starting Vite. It never uses the configured application database. Email stays in a local viewer,
+new gateway payments use Stripe, and Ctrl+C deletes the run. Historical seeded receipts are explicitly marked FIXTURE records. `check:sprint2` constructs historical fixtures locally and does not make gateway calls.
+
+Use the [Sprint 2 manual suite](docs/sprint-2-manual-tests.md) for exact launch commands,
+accounts, fixture keys, requirement coverage, ordered cases, role/failure/race checks and the
+optional real Google Calendar test. Each launch writes IDs/accounts to
+`server/.temp/sprint2-manifest.json` and a blank spreadsheet to `server/.temp/sprint2-results.csv`.
+Save completed results elsewhere before resetting. `npm.cmd run check:sprint2` validates a
+separate disposable seed through fixture assertions and HTTP smoke checks; it is not a manual
+acceptance pass. Use `npm` instead of `npm.cmd` outside Windows.
 
 To create development accounts and a clean test environment, run `npm run seed:evaluation` from the `server` directory. This command chains three seed scripts together (`seed`, `seed:courses`, and `seed:transcripts`) to populate the database with exactly 10 advising students (with proper majors, GPA, and derived academic standing), 5 advisors, 1 coordinator, 1 administrator, and the complete MET curriculum of 75 courses (core and electives, with prerequisites and assumed offering seasons (odd semesters Winter, even semesters Spring, electives Spring)).
 
@@ -205,3 +226,9 @@ Karim also has a Winter 2028/2029 draft for probation refusal. Salma and Ahmed e
 13. **Final UI/permission/error sweep.** Check advisor Your work collapsed/expanded with real override rows and history; admin should show only the extra-hours disclosure, with financial/student navigation in the sidebar. Notifications belong to the bell, not another advisor dashboard card. Test 1280 and 1920 widths, keyboard Tab/Enter/Space/Escape, long reasons, back links and no horizontal clipping of actions. Disconnect the API while a form/dialog is open: failure should preserve entered reason and permit retry. Try financial staff URLs as students/advisors, coordinator decisions as admin, another student's choice/history, and direct mutation replay from a stale tab. Confirm there are no false success messages. Account for the merged policy: an in-system advisor viewing another advising student is allowed; withdrawing another advisor's request is not.
 
 **Limits and honest completion criteria.** The seed simulates confirmed payments/deferred charges to test FR97/100/102; it does not implement FR91/92 providers. Graduation verification is still external, so a genuinely verified graduating student's >3-hour exception cannot be proved through this seeded UI; refusal while unverified is testable. GPA=3.70 exact-boundary and mixed-rate allocation cases remain service-level tests; the unchanged evaluation accounts provide Karim=3.71 and Yassin=3.69. The seed is not evidence that every prerequisite, transcript or completed schedule is academically valid: its incomplete drafts intentionally support focused tests. A passing checklist needs both correct UI states and persisted effects, including no mutation on failures. Reset only when you deliberately want to restart; the ordered independent fixtures avoid most resets.
+
+### Member 10 testing
+
+Run `npm.cmd run demo:member10` in `server/` and point Vite at `http://127.0.0.1:5002/api`. This reuses the Sprint 2 fixtures, including `s2.graduate`, `s2.planprivate`, `s2.plansubmit`, `s2.planaccept`, `s2.exit`, `s2.exitreject`, and processed schedules for `s2.normalone` and `s2.reopen`. Password: `Password123!`. Reusing these fixtures keeps the graduation prerequisites and schedule contracts consistent; no separate destructive seed is needed.
+
+Manual demos preserve Google OAuth settings. For this launcher register `http://127.0.0.1:5002/api/calendar/google/callback` and set the same `GOOGLE_CALENDAR_REDIRECT_URI` in ignored `server/.env`, alongside the Google client ID/secret and token-encryption key described above. A seed cannot supply Google credentials or user consent. Restarting the demo resets local data; connect from My schedule after logging in. Use cases G01?G08, X01?X04 and K01?K04 in the manual suite. `check:sprint2` remains offline for Google.

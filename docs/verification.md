@@ -1,5 +1,22 @@
 # Verification and unresolved questions
 
+## Draft course auto-save before session assignment (2026-11-26)
+
+Implemented the fixes.md item in DraftEditorPage/DraftCourseSessions. A course-selection PUT
+precedes session assignment only when selections changed; its returned updatedAt is used for
+the session PUT. A failed course save stops the chain. Successful course saves remain saved if
+the subsequent seat assignment fails, and unchanged assigned slots no longer reset pending
+radio choices when the draft response arrives. Shared write and per-action synchronous guards
+prevent concurrent UI writes/double clicks; backend contracts and seat transactions are unchanged.
+
+Four local ignored Node tests passed (`server/test/draftAutoSave.test.mjs`): awaited sequencing
+and new version, failed/stale course saves preventing reservation, and assignment failure with
+retry using the saved version. Client production build passed (2,128 modules, existing chunk-size
+warning). These tests use a controlled HTTP-client substitute; no live API/database or browser
+journey was run for this change. Manual acceptance: add a new course, choose groups and Assign
+without Save draft; repeat with a blocked course PUT, stale version, and failed session PUT.
+Confirm choices remain, retries work, and rapid clicks create no duplicate reservation.
+
 ## Status of this document
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
@@ -23,6 +40,15 @@ The historical API results below were recorded on 2026-10-11. They are retained 
   - Client production build (`npm --prefix client run build`) succeeded cleanly (`2120` modules transformed, 0 errors) and static UI scan on `client/src/pages/mandatoryRemovals/*` reported 0 violations.
 - **Not verified:** Live Chrome browser walkthrough (Chrome DevTools remote debugging `DevToolsActivePort` was not enabled in the user's browser) and `SMTP` real email delivery (`SMTP_HOST=127.0.0.1` stubbed in tests).
 
+## Action popups on the whole site (2026-11-25)
+
+On `feat/ui-motion`, against the real API on the temporary demo database; no shared database was used and no server code changed. `vite build` passes.
+
+- **Coverage:** a script matched all 63 changing calls in `client/src` to a named popup; none fell back to the general message.
+- **Browser (headless Chrome, 1440 light and 1280x720 dark): 28 of 28 checks passed.** Sandbox payments from the wallet and the gateway: successful, declined, cancelled, no connection, and one report only when returning from a gateway page. Also sign-in, wrong password, sign-out, a term save, a refused save, a CSV download, popups above a dialog, the limit of three, hovering and the 4-second close. Opening pages, reading data and cancelled requests showed none.
+- **Look and motion (same day):** 29 of 29 checks passed in headless Chrome. Text was measured against the rendered glass: 4.74:1 or better on a white page in light, and 4.98:1 or better over a bright blue button in dark. Entrance settled in 281ms, the exit finished in 227ms, the other popups slid without overlapping, reduced motion only fades, and reduced transparency is solid.
+- **Found, not fixed:** on the demo, the server sometimes took 3 to 12 seconds to answer a payment. The popup appears only with the answer. Later runs failed one to three checks for this reason, because the test waited 8 seconds; two full runs passed. The cause was not confirmed.
+- **Not tested:** clicking through every one of the 63 actions, Stripe's own page, the Google Calendar return, a screen reader, and browsers other than Chrome.
 
 ## Req 119 moved onto Req 40's slot-change endpoints (2026-11-25)
 
@@ -71,6 +97,13 @@ the flow for submitting a request.
 browser checks were run. In particular, identity isolation, role rejection, live schedule
 eligibility, stale requests, deadline behavior, completion conflicts and the 1280/1920 browser
 layout still need verification.
+
+## Member 9 after the built-in sandbox was removed (2026-11-26)
+
+- **Requirement check:** Req 91 asks for a sandbox gateway; Stripe Checkout in test mode meets it, so no built-in gateway is needed. Stripe is the only gateway on `main` at e838a93.
+- **API suite (local, ignored):** 54 of 54 on e838a93 against a throwaway replica set. Every gateway check now runs through the Stripe code against a local stand-in for Stripe's API: paying, a declined card followed by cancel (reported as failed), cancelling, retrying, expired checkouts, a payment that finished on Stripe without the student returning, refunds when a payment can't be applied or doesn't match, parallel checks, a missing or live key (503, nothing charged), and the removed `/sandbox` endpoint (404). Old sandbox attempts: an open one is closed and retried on Stripe; a paid one still refunds to the wallet without contacting a gateway.
+- **Removed:** the client's leftover popup entry for the `/sandbox` endpoint. `paymentAttempts.provider` still accepts `sandbox` so older saved records load.
+- **Not rerun:** real Stripe calls and browser checks. A declined card on Stripe's own page is still untested by hand.
 
 ## Stripe test mode with a real sandbox account (2026-11-25)
 
@@ -302,6 +335,57 @@ no writes). `Ready to Process` and `Reopened` remain in the `WORKFLOW_STATUSES` 
 but `Ready to Process` is still not derivable (Member 8's Req 81 not yet built), so that
 option in the directory filter still returns zero rows; this is unchanged by this slice and
 is not claimed as fixed.
+
+## Schedule activity page layout (2026-11-26)
+
+On a throwaway local database with 65 entries, in headless Chrome at 1280, 1440 and 1920, light and dark.
+
+- **Changed:** the page and the student record's Schedule activity tab use `ListToolbar` and `useListQuery` like the other lists, at full width, with the same columns grouped. The page had no padding, its own controls and a Search button, and a table wider than its column.
+- **Checked:** paging, action, dates, search (one request per pause), reload, no matches, clear, an empty history, and no sideways scrolling. Advisors and students still get 403.
+- **Defect fixed:** in a student record, the student list's search and page filtered that student's history. The record now uses its own names in the address, and Clear all keeps the list's filters.
+- **Shared changes:** `useListQuery` takes `searchKey`, its `clear` removes only its own filters, and being on page 2 no longer counts as a filter. `FilterDate` is new, and date filters in other toolbars now match the selects. The student, financials, graduation-plan and schedule-group lists were cleared once each and still work.
+- **Not tested:** a screen reader, the CSV download, and a failed load.
+
+## Demo students and course groups (2026-11-25)
+
+`seed-demo-students.js`, on a throwaway local replica set, through the real API.
+
+- **Curriculum:** all 58 rows of the team's sheet match the catalogue on hours, prerequisites, major and semester after the seed's corrections.
+- **Offerings:** 45 in Winter 2027/2028, 41 in Spring 2026/2027 and the 15 in Winter 2029/2030 have at least three lecture groups and four tutorial and lab groups of every type they need. No room is booked twice.
+- **Schedule groups:** 54 published, no clashes. All 36 normal students with a schedule see it, with two other groups to swap into; seats match the students assigned.
+- **Advising:** for all 32 students a draft was created, filled, given sessions, validated with no blocking issue and marked ready, and the student could open it.
+- **Limits:** one session of each type per course, so four hours of a type are one double session, and three hours are one single session. The weekly calendar shows a double session only in its first period. Advising students start at semester 3, because the allowance isn't defined below it. Past terms were added for transcripts, so term lists are longer.
+- **Browser:** `npm run demo` on another port; the draft editor's groups (including a full one) and a normal student's schedule were viewed in headless Chrome at 1440. Nothing else was.
+- **Defect found, not fixed:** no screen can add a mandatory course to a draft. The API accepts it, and the checks above used the API, but the draft editor leaves mandatory courses out of its list. So the probation, unattended and failed students can't be finished in the website unless a removal is approved.
+
+## Three rows and View all on every dashboard (2026-11-25)
+
+On `feat/ui-motion` from `main` at 1208577, on a throwaway local database with no `.env` loaded; swap requests used mocked responses.
+
+- **Browser (headless Chrome, 1440; coordinator and student also at 1280 dark):** every list on the five dashboards shows at most three rows. Each in-place button opened to its full count and closed back to three. No script errors or page overflow.
+- **Found and fixed:** keyboard focus was lost while extra hours loaded, and rejected override requests hid pending ones.
+- **Not tested:** a screen reader, more than 100 extra-hours requests, and the swap lists with real records.
+
+## Dashboards for every role (2026-11-25)
+
+On `feat/ui-motion` from `main` at 3103e1d. Everything ran on a throwaway local MongoDB 7.0 replica set with a separate API and client, and no `.env` loaded.
+
+- **Browser (headless Chrome; 1280, 1440 and 1920 wide; light, and dark at 1440):** advisor, coordinator, administrator, normal student, and advising students with no schedule, one ready for review and one processed. No script errors or page overflow.
+- **Numbers:** all 30 linked numbers and bars open a list with exactly that count.
+- **Permissions:** `/api/terms/current` answers 401 signed out and 200 for all five roles; `/api/terms` stays 403 for everyone but administrators.
+- **Failures:** with one source blocked at a time, only that panel fails, with a retry.
+- **Advisor:** rejecting updates the count and history and moves focus to the panel heading. An advisor outside the advising system (simulated profile response) sees an explanation and no refused requests.
+- **Keyboard:** Tab reaches the numbers, then the rows, with a visible outline (checked on the administrator dashboard).
+- **Contrast, calculated from the rendered tokens:** every text pairing on the new panels is 4.52:1 or better in both themes. Badges on hovered rows were 4.12:1 to 4.43:1 in the first draft; the row hover color was changed. Badges on hovered **table** rows still use `--bg-hover`, where the lowest pairing is 4.12:1; that is older and not fixed.
+- **Defect found, not fixed:** Approve on an advisor's override request answers 400, because since 5e23735 the API needs a replacement session that the dashboard has never sent.
+- **Defect found, not fixed:** `server.js` calls `reseedOverrides()` at every start, which deletes every override request in the connected database.
+- **Not tested:** a screen reader, browser zoom, real Google Calendar setup, a normal student with a schedule group and open swaps, very long names, and large numbers of records. The "Now" label and the next-day classes list weren't seen; "Next" was.
+
+## Visual refinements: type scale, cards, figures (2026-11-20)
+
+- **Changed:** `h1` 24px and `h2` 18px globally; cards white with a border and no shadow; default button hover darkens instead of turning white; `--text-muted` now uses the secondary color; tabular figures in tables, `dd`, badges, the wallet balance, extra-hours totals and list counts; calendar and header-badge sizes moved onto `--text-*`; sign-in radii and weights matched to the app (control heights unchanged). Removed unused `--transition` and `--shadow-card` tokens.
+- **Checked:** `npm run build` in `client/` passes. Contrast was not rechecked: the button hover is a new color, and card backgrounds and muted text changed.
+- **Not verified:** no page has been viewed in a browser after these changes. Pages to check first: headings on pages whose `h2` had no override (now 18px instead of 20px), every card in dark mode, and the sign-in pages.
 
 ## Motion, sliding sidebar highlight and dark mode (2026-11-12)
 
@@ -1027,3 +1111,33 @@ Evidence logs: server/test/exam-results.local.txt, exam-replica.local.txt and ex
 ### Member 8: credit-hour summary and slot-change request submission (2026-11-23)
 
 On `feat/member-8-credit-hour-summary`, added server-calculated credit-hour summary fields to advising draft responses and implemented Req 40 submission plus its shared request-kind contract with the existing Member 7 slot-change screens. Backend `node --check`, direct credit-summary smoke check, and Mongoose validation for both new slot-change and legacy override documents passed. Client production build passed (2095 modules; existing >500 kB chunk warning), and `git diff --check` passed. Endpoint/API and browser journeys were not run: the API was unavailable and no local MongoDB service was listening. The ordinary server startup calls `reseedOverrides()` and deletes override requests, so it was not started against the configured database. No seed was run, no live data changed, and no visual browser verification is claimed. Req 81 processing integration and Member 4's submission/withdrawal notifications remain outside this slice.
+# 2026-11-26 — Stripe-only gateway follow-up
+
+- Removed the local gateway implementation, model, checkout controls and outcome API. Stripe is the only provider for new attempts even when no key is configured; missing credentials produce an error. Legacy pending attempts close and can be retried on Stripe; settled history is preserved.
+- Replaced gateway seed execution with explicit historical FIXTURE records, so seeding never creates external payments. Both demo launchers were restarted; their disposable data reset.
+- Verified authenticated retry through both running APIs (5000 and 5002): provider Stripe, real `cs_test_` session, checkout.stripe.com URL, removed local outcome endpoint returns 404, and cancellation succeeds through Stripe.
+- Eight focused tests, 37 Sprint 2 HTTP checks and fixture assertions passed. Client production build passed with the existing chunk-size warning. Completed card entry/settlement is still not claimed by these checks.
+
+# 2026-11-26 — Stripe default for manual demos (superseded by Stripe-only follow-up)
+
+- `demo` and `demo:sprint2` now require a Stripe test key and select Stripe for new gateway attempts. Missing/live keys fail startup; `--sandbox` is the explicit offline option. `check:sprint2` and fixture construction remain local and deterministic. Existing seeded attempts retain their original provider.
+- Eight focused launcher/autosave tests passed. Sprint 2 fixture assertions and all 37 HTTP smoke checks passed. Client production build passed (existing bundle-size warning).
+- Broader local eligibility, draft removal, workflow and financial regression run against a fresh temporary replica set: 75 reported tests passed. Three historical workflow assertions were updated to current contracts (own pending requests are visible; payment step is available); cross-student access remains denied.
+- Using the configured ignored test key, the real Stripe API passed hosted checkout creation for EGP 3,200, idempotent creation, pending readback, amount/currency verification, cancellation and repeated cancellation. Test sessions were expired afterward. No secret was printed or committed.
+- Browser limitation: fresh headless Chrome loaded the Stripe-hosted EGP 3,200 checkout summary, but the automation could not access the card fields inside Stripe's secure embedded form. Successful/declined card submission, return to the app and final receipt are **not verified** by this run. Follow the Stripe card steps in `sprint-2-manual-tests.md` for that acceptance check. These results are not an all-requirements acceptance pass.
+
+### 2026-11-26 ? Member 10 calendar configuration
+
+Manual Sprint 2 demos now retain Google OAuth configuration; `demo:member10` reuses the existing graduation/exit-exam and processed-schedule fixtures. Regression mode still blanks OAuth credentials. Local ignored `.env` has a callback for port 5002 and a generated 32-byte encryption key. Google client ID and secret were absent, so real OAuth consent and synchronization remain blocked on configuration. No successful Google connection is claimed. Launcher syntax, encryption round-trip/user binding and ignored-secret status were checked; the running demo must restart after credentials are supplied.
+
+### 2026-11-26 ? User-reported Member 10 acceptance
+
+User reports all Member 10 requirements except Req 116 passed: 104, 105, 106, 107, 109, 110, 111, 112, 113 and 114. These are user-reported manual results, not a new automated acceptance run. Google OAuth client credentials were saved to ignored local configuration; configuration and encryption checks pass with the port-5002 callback. Provider consent/sync remain unverified and the running server needs configuration reload.
+
+### 2026-11-26 ? Calendar panel and exit-exam follow-up
+
+User reports rejected exit-exam details visible only in notifications. Recorded in fixes.md as open, qualifying the prior Member 10 acceptance statement. Running port-5002 API reported calendar configured=false despite saved local credentials. Removed the silent CalendarSyncCard suppression so missing configuration displays the existing setup warning. Local client API points to 5002; Sprint 2 demo restarted to load OAuth configuration (disposable data resets).
+
+### 2026-11-26 ? Rejected exit-exam history
+
+Applied the rejected exit-exam visibility item from fixes.md. Isolated Sprint 2 checks cover Mina rejection ? Ahmed readback, retry while retaining history, refusal of student access to advisor options, and absence of rejected requests from approved plan options. Client build passed with existing size warning. Live demo was not restarted to avoid discarding the user?s test progress; browser acceptance remains pending.

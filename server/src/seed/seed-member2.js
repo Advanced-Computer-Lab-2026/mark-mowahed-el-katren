@@ -20,7 +20,6 @@ import ExtraHoursRequest from "../models/ExtraHoursRequest.js";
 import MandatoryCourseRemovalRequest from "../models/MandatoryCourseRemovalRequest.js";
 import Notification from "../models/Notification.js";
 import OverrideRequest from "../models/OverrideRequest.js";
-import SandboxGatewayPayment from "../models/SandboxGatewayPayment.js";
 import ScheduleActivity from "../models/ScheduleActivity.js";
 import StudentSchedule from "../models/StudentSchedule.js";
 import Transcript from "../models/Transcript.js";
@@ -79,14 +78,12 @@ async function removeDemoData() {
         return 0;
     }
 
-    const [removalRequests, extraRequests, schedules] = await Promise.all([
+    const [removalRequests, schedules] = await Promise.all([
         MandatoryCourseRemovalRequest.find({ student: { $in: ids } }).select("_id"),
-        ExtraHoursRequest.find({ student: { $in: ids } }).select("paymentAttempts._id"),
         StudentSchedule.find({ student: { $in: ids } }),
     ]);
 
     const removalIds = removalRequests.map((item) => item._id);
-    const attemptIds = extraRequests.flatMap((req) => req.paymentAttempts.map((attempt) => String(attempt._id)));
 
     for (const schedule of schedules) {
         for (const entry of schedule.entries) {
@@ -99,7 +96,6 @@ async function removeDemoData() {
         }
     }
 
-    await SandboxGatewayPayment.deleteMany({ idempotencyKey: { $in: attemptIds } });
     for (const Model of [
         ExtraHoursInstallmentCharge,
         ExtraHoursFinancialRecord,

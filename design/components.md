@@ -54,6 +54,16 @@ Wrap exactly one input, select or textarea. It connects the label, description a
 {error && <Alert tone="error" onDismiss={() => setError("")}>{error}</Alert>}
 ```
 
+## Action popups
+
+`components/ActionFeedback.jsx` is mounted once in `main.jsx` and draws the green, red and blue result popups, above dialogs too. `axiosClient` fills it for every changing request, so pages do nothing.
+
+- **Name an action:** add a line to `RULES` in `api/actionFeedback.js`, such as `"DELETE /courses/:id": made("Course deleted", "Course deletion failed")`. Either part can be a function of `{ data, body, response }`, or `null` for no popup. An action without a line gets a general message.
+- **No popup for one request:** pass `{ feedback: false }` in its config.
+- **An action without a request:** `showFeedback({ tone, title, detail })`, with `tone` `success`, `error` or `info`.
+
+At most three show, the newest first, and the same result isn't stacked. Pointing at them, having the keyboard in them or being in another tab keeps them open. Colors and opacity are the `--feedback-*` tokens; movement is in `motion.css`. A closing popup stays in the page with `is-leaving` for 220ms (`EXIT_MS`, a little longer than its exit).
+
 ## LoadingState, EmptyState, ErrorState
 
 ```jsx
@@ -145,6 +155,8 @@ From `components/patterns/SectionTabs.jsx`. Links between sibling routes of one 
 
 The search box, filters, result count and Clear all, with the agreed behavior built in. Usage and return values are in [lists and details](patterns/lists-and-details.md).
 
+Filters are `FilterSelect` and `FilterDate` (`label`, `value`, `min`, `max`, `onChange`). A list inside a record passes `searchKey` and its own filter names, because the record keeps the outer list's query in the address; **Clear all** removes only the list's own filters.
+
 Paginated lists may pass optional pageKey: "page" to useListQuery and include "page" in filterKeys. Changing text or another filter resets the page; changing the page itself preserves filters. Without pageKey, existing lists behave exactly as before. Extra-hours lists return the full server records/pagination envelope from load rather than a bare rows array. They still pass the AbortSignal and retain current results while refreshing.
 
 ## useUnsavedChanges
@@ -205,11 +217,30 @@ From `components/patterns/FormActions.jsx`. The save buttons of a long form, kep
 | `onReload` | Offered as **Reload draft** after a stale refusal |
 | `onDirtyChange(offeringId, pending)` | Reports an unassigned choice, for the unsaved-changes warning |
 
+## Dashboard blocks and useLoad (2026-11-25)
+
+In `components/patterns/Dashboard.jsx`, used by the advisor, coordinator and administrator dashboards and by `pages/dashboards/StudentSummary.jsx`. They hold no API calls.
+
+| Part | Props | Use |
+|---|---|---|
+| `StatStrip` | `label`, `items: { label, value, detail, to, attention }` | Up to four key numbers. `to` opens exactly the records counted; `#id` jumps to a panel. A missing value shows a dash |
+| `DashboardColumns` | `main`, `side` | Two thirds and one third; one column under 1100px |
+| `Panel` | `id`, `title`, `count`, `description`, `action`, `footer`, `headingRef` | One titled card; "View all" links go in `footer` |
+| `PanelContent` | `state`, `loadingLabel`, `children(data)` | Loading, failed with retry, or the content of a `useLoad` result |
+| `WorkList` | `items: { key, title, meta, badge, to }` | Rows that each open one record |
+| `BarList` | `items: { key, label, count, to }`, `total` | Parts of a whole in one color, every value printed. Pass `total` when only some parts are shown. Use it instead of pie or multi-color charts |
+| `ShowAll` | `items`, `label`, `children(visible, button, open)` | Three rows and the View all button for any list already loaded |
+| `ViewAllLink` | `count`, `label`, `to` | The same button when a page lists exactly these records |
+| `ViewAllButton` | `count`, `label`, `open`, `onToggle` | For a list that loads the rest on demand |
+| `StepTracker` | `label`, `steps`, `current` | A fixed sequence; `steps.length` means all done |
+
+`hooks/useLoad.js`: `useLoad(load, { key, fallback })` returns `{ data, error, reload }`. One failure never hides the rest of the page.
+
 ## Extra-hours feature components
 
-Feature components live in pages/extraHours/. ExtraHoursDashboard is a collapsed details/summary row inside Your work, with a pending count, pending-first list of up to five requests and retry on failure. Coordinator mode adds recent updates and queue links; admin links to staff student records. There is no polling or refresh button.
+Feature components live in pages/extraHours/. ExtraHoursDashboard is a dashboard `Panel` with a pending count, up to five requests and retry on failure. Advisors and administrators see pending requests first; coordinators see the latest updates, because their pending requests are in the decision queue. There is no polling or refresh button.
 
-StudentExtraHoursSection is reused by advisor/coordinator/admin workspaces; only advisors create and only coordinators decide. Advisor override decisions/history share one Your work card. Admin has no duplicate financial/student review links. ExtraHoursActionNotice links students to an approved request requiring their settlement choice.
+StudentExtraHoursSection is reused by advisor/coordinator/admin workspaces; only advisors create and only coordinators decide. Advisor override decisions and history share the Waiting for your decision panel. ExtraHoursActionNotice links students to an approved request requiring their settlement choice.
 
 Added 2026-11-24 (Reqs 91, 93, 94, 101, 127): `ExtraHoursPaymentSection` is the student's payment form inside the request page. `FinancialReversalDialog` (Req 102) is shared by the financial list and record pages. `downloadFile(path, filename, params)` in `extraHoursShared.jsx` saves an API file and throws the API's message when refused. `displayStatus(request)` gives the status to show, including Payment failed.
 

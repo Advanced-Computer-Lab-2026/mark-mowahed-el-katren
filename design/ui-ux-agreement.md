@@ -9,12 +9,15 @@ Use values from `client/src/styles/tokens.css`. Do not add hex colors or new fon
 
 - **One accent:** `--accent` marks primary actions, links and the active page. Exception (decided 2026-11-11): an action that completes a stage of a record may use the green `success` button variant, so it stands apart from ordinary saving. Only **Mark ready for student review** uses it so far. Its label always says what it does, so the color is never the only signal.
 - **Weekly calendar (2026-11-11):** `GucCalendar` session blocks have an `--accent-soft` background and an `--accent` left edge on every screen, so sessions stand out from free periods. Clashes keep the dashed `--danger` style, which overrides the blue.
-- **Text:** `--text-primary`, `--text-secondary`, `--text-muted`. All pass 4.5:1 on white and on `--bg-surface`.
+- **Text:** `--text-primary`, `--text-secondary`, `--text-muted`. All pass 4.5:1 on white and on `--bg-surface`. Since 2026-11-20 muted and secondary share one color, because anything lighter fails 4.5:1; muted text (hints, table headings) is set apart by its smaller size.
 - **Status:** `--success`, `--warning`, `--danger`, each with a `-soft` background. Never use status color as the only signal; pair it with text or an icon.
 - **Sizes:** `--control-height` (36px) for buttons, inputs and icon controls; `--page-gutter` for page padding; `--space-*` for gaps.
+- **Type scale (2026-11-20):** `h1` 24px (`--text-2xl`), `h2` 18px (`--text-lg`), `h3` 16px. Weights are 400, 500 and 600 only. Use only the `--text-*` sizes, including in the calendar and the header badge. Figures (GPAs, credit hours, amounts, counts) use equal-width digits: tables, `dd`, badges and anything with the `.num` class get `font-variant-numeric: tabular-nums`.
+- **Surfaces (2026-11-20):** cards are white (`--bg-elevated`) with a border and no shadow. Grey (`--bg-surface`) is kept for the sidebar, default buttons and insets inside a card. Default buttons darken slightly on hover instead of turning white. Radii come from `--radius-*`; the sign-in pages use the same radii and weights as the app but keep their larger controls on purpose.
 - **Themes (2026-11-12):** light is the default; dark is opt-in from the sidebar's **Dark mode** switch and remembered per browser. Dark values live in `tokens.css` under `:root[data-theme="dark"]`, so pages never set theme colors themselves. Every text pairing in both themes is checked at 4.5:1, and controls at 3:1. In dark, filled buttons use dark text (`--text-on-accent`), because a blue light enough to read on dark surfaces is too light for white text. `index.html` applies the saved theme before first paint, so it never flashes.
 - **Motion (changed 2026-11-12):** purposeful motion only, all in `styles/motion.css`, using its shared curves and durations. Ask, in order: how often will people see it (anything used dozens of times a day, or from the keyboard, stays instant); what is it for (feedback, showing a state change, tying new content to what opened it); then use ease-out, under 250ms, and animate only `transform` and `opacity`. Hover stays color-only.
   - **Animated:** button and icon-button press (`scale(0.97)`; wide sidebar rows `0.98`); dialogs and confirmations enter with fade and `scale(0.96 → 1)` and close instantly; success and error messages rise in 4px (warnings and notes don't, as they are usually part of the page); opened dashboard disclosures and the draft editor's sessions panel rise in; the sidebar's active highlight slides to the clicked page; desktop sidebar hide/show slides with its contents fading; the hide/show icon cross-fades; the mobile drawer and its backdrop; the dark-mode switch knob.
+  - **Action popups (2026-11-25, on user instruction):** they come down from the top bar (280ms, the one entrance over 250ms, because it travels its own height), the check or cross draws itself, the others slide to make room, and they leave upwards in 150ms. Transitions, not keyframes, so quick results retarget. The same result again nudges the popup by 3%.
   - **Never animated:** table rows, tabs, page changes, search and filter results, calendar data, keyboard actions, hover movement, and anything on first page load.
   - **Reduced motion:** movement (scale, slide, rotate, blur) is removed and short fades stay.
 
@@ -24,7 +27,7 @@ Pages own their single `<h1>`. The top bar holds only app-level controls, so it 
 
 | Page type | Width | Examples |
 |---|---|---|
-| List or workspace | Full content width | Students, course offerings, schedules |
+| List, workspace or dashboard | Full content width | Students, course offerings, schedules, schedule activity, every dashboard |
 | Reading content | `max-width: var(--page-width-reading)` | Notifications, profile, preferences |
 | Short focused form | `max-width: var(--page-width-form)` | Assign student to group |
 
@@ -49,6 +52,16 @@ Constrained pages are horizontally centered within the available content area th
 
 A card is for independent items people may compare, select or open, and for separate tools such as a table. The related parts of one record share one `Sheet`, split by `SheetSection` headings and dividers. Each area has at most one primary action. Where a destructive action sits beside it, the destructive one comes first and uses the quiet `btn-outline-danger`; solid danger is for the confirmation that follows. Applied to the extra-hours request page and the calendar sync card. Other pages move over when they are next changed.
 
+## Dashboards (Implemented 2026-11-25)
+
+- Up to four key numbers, then work on the left and context on the right. Build them from `components/patterns/Dashboard.jsx`.
+- A linked number opens exactly the records it counts. If no list can show them, jump to the panel that does, or don't link it.
+- **Three rows (changed 2026-11-25, on user instruction):** every dashboard list, for every role and the student's My schedule, shows three rows. When there are more, a small **View all 10** button sits at the top right of the card. It opens the list in place and becomes **Show less**; if a page already lists exactly those records, it opens that page. No button when nothing is hidden. Order rows so that what needs action is never hidden.
+- Orange marks a number only when someone has to act on it.
+- Compare parts of a whole with `BarList`: one color, every value printed. No pie charts, gradients, welcome banners or shortcut buttons that repeat the sidebar.
+- Each panel loads and fails on its own. Nothing on a dashboard animates except opening a disclosure.
+- Rows with badges use `--bg-surface` on hover, because badges on `--bg-hover` fall below 4.5:1.
+
 ## Forms and validation (Implemented)
 
 - Use `FormField` for persistent labels, required marks, descriptions and errors linked to the input. Placeholders are not labels.
@@ -61,9 +74,18 @@ A card is for independent items people may compare, select or open, and for sepa
 
 Never use `window.alert` or `window.confirm`.
 
+**Action popups (2026-11-25, on user instruction): every action, on every page, states its result in a popup for a few seconds.** Green when it worked ("Transaction successful", "Course created") for 4 seconds; red when it failed ("Transaction failed") with the reason, for 7. Blue, for 5, only when nothing happened either way ("Nothing to export").
+
+- **Look:** tinted glass from the `--feedback-*` tokens, the only translucent surface in the app: the title is 18px semibold, the reason 14px, both white, at 4.5:1 or better over the page behind. Keep that ratio if the fills or `--feedback-opacity` change. It turns solid for reduced transparency.
+- It is automatic for every request that changes something, and for file downloads. Name a new action in `api/actionFeedback.js`: two to five words saying what happened, "... failed" for the failure. Use `showFeedback` only for actions that don't go through `axiosClient`.
+- Popups are for what the person did. Loading, reading, calculations inside a form and automatic checks show none (`{ feedback: false }`).
+- A payment without an answer says "Transaction not confirmed", never "failed", because the money may have moved.
+- The popup is the quick answer. The page still keeps its message, because the popup disappears and the message holds the details, warnings and links.
+
 | Situation | Use |
 |---|---|
 | First load | `LoadingState` |
+| Any action finished | The green or red popup, automatically |
 | Save succeeded | `Alert tone="success"`, which stays until the next action |
 | A request failed | `Alert tone="error"` near the action, or `ErrorState` with retry if the page could not load |
 | A persistent blocker | `Alert tone="warning"` saying what is blocked and what resolves it |
@@ -120,7 +142,7 @@ Add one when at least two real screens need the same behavior. Keep props few, k
 A feature is complete only when:
 
 - [ ] It uses the agreed page width, a single `<h1>`, and a visible way back.
-- [ ] It uses shared components and tokens, with no new colors, popups or inline visual styles.
+- [ ] It uses shared components and tokens, with no new colors, popups or inline visual styles. Its actions are named in `api/actionFeedback.js`.
 - [ ] Its loading, empty, error and success states exist and were seen working.
 - [ ] Failed saves keep entered values, and double-clicks can't submit twice.
 - [ ] It works by keyboard, with visible focus and named controls.

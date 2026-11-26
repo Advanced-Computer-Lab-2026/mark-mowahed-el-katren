@@ -1,3 +1,4 @@
+import { showFeedback } from "../../api/actionFeedback.js";
 import { formatDateTime, formatTerm } from "../students/studentsShared.js";
 
 export const ACTION_LABELS = { processed: "Schedule processed", reopened: "Schedule reopened" };
@@ -30,4 +31,5 @@ export function downloadScheduleActivityCsv(activities, filename) {
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
+    showFeedback({ title: "File downloaded" });
 }

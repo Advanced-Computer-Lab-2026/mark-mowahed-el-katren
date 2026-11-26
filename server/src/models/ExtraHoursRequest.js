@@ -65,6 +65,7 @@ const historyEventSchema = new mongoose.Schema({
 // leaves the request awaiting payment; only a successful one creates a financial record.
 // Embedded, so the request's version check allows one open try at a time. Never add card fields.
 const paymentAttemptSchema = new mongoose.Schema({
+    // Keep the retired value readable for historical records; services create only Stripe attempts.
     provider: { type: String, required: true, enum: ["sandbox", "stripe"], immutable: true },
     status: { type: String, required: true, enum: PAYMENT_ATTEMPT_STATUSES, default: "pending" },
     amount: { type: Number, required: true, min: 0.01, immutable: true },

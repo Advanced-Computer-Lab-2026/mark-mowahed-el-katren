@@ -5,7 +5,8 @@ import { getRoleHome } from "./auth/roleHome.js";
 import { ProtectedRoute, PublicOnlyRoute } from "./auth/ProtectedRoute.jsx";
 import StudentDashboard from "./pages/StudentDashboard";
 import AdvisorDashboard from "./pages/AdvisorDashboard";
-import CoordinatorDashboard, { AdministratorDashboard } from "./pages/CoordinatorDashboard";
+import CoordinatorDashboard from "./pages/CoordinatorDashboard";
+import AdministratorDashboard from "./pages/admin/AdministratorDashboard.jsx";
 import ScheduleGroupDetailPage from "./pages/scheduleGroups/ScheduleGroupDetailPage.jsx";
 import ScheduleGroupEditorPage from "./pages/scheduleGroups/ScheduleGroupEditorPage.jsx";
 import ScheduleGroupListPage from "./pages/scheduleGroups/ScheduleGroupListPage.jsx";
@@ -29,7 +30,6 @@ import NotificationsPage from "./pages/NotificationsPage.jsx";
 import AcademicHistoryPage from "./pages/AcademicHistoryPage.jsx";
 import ManageAdvisorsPage from "./pages/advisors/ManageAdvisorsPage.jsx";
 import AssignAdvisorsPage from "./pages/advisors/AssignAdvisorsPage.jsx";
-import MyAdvisorPage from "./pages/MyAdvisorPage.jsx";
 import StudentListPage from "./pages/students/StudentListPage.jsx";
 import StudentWorkspace from "./pages/students/StudentWorkspace.jsx";
 import StudentOverviewSection from "./pages/students/StudentOverviewSection.jsx";
@@ -97,7 +97,7 @@ export default function App() {
                         <Route element={<ProtectedRoute allowedRoles={["advising_student"]} />}>
                             <Route path="/student/preferences" element={<SchedulingPreferencesPage />} />
                             <Route path="/student/wallet" element={<WalletPage />} />
-                            <Route path="/student/advisor" element={<MyAdvisorPage />} />
+                            <Route path="/student/advisor" element={<Navigate to="/student" replace />} />
                             <Route path="/student/history" element={<AcademicHistoryPage />} />
                             <Route path="/student/extra-hours" element={<StudentExtraHoursPage />} />
                             <Route path="/student/extra-hours/history" element={<StudentExtraHoursPage history />} />

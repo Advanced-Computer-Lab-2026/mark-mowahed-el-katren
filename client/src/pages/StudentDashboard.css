@@ -8,6 +8,8 @@
 
 .my-schedule-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: var(--space-4); align-items: start; }
 
+.my-schedule-card-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+
 .my-schedule-courses,
 .my-schedule-requests { display: grid; margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); }
 

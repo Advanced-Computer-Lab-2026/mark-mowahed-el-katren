@@ -6,8 +6,8 @@
 //
 // Needs the accounts and catalogue from `npm run seed:evaluation`, and a replica set or Atlas.
 // It only ever writes to its own students (m9.*), its own term (Winter 2029/2030) and that term's
-// offerings. It goes through the real services, so every record is one the app could have made.
-// The exception is the deferred record: Req 92 (Member 8) isn't built, so the shared factories make it.
+// offerings. Request workflows use real services. Historical gateway and deferred records use
+// shared factories with explicit fixture references; seeding never charges a payment provider.
 import "dotenv/config";
 import dns from "node:dns";
 import mongoose from "mongoose";
@@ -18,14 +18,13 @@ import ExtraHoursFinancialRecord from "../models/ExtraHoursFinancialRecord.js";
 import ExtraHoursInstallmentCharge from "../models/ExtraHoursInstallmentCharge.js";
 import ExtraHoursRequest from "../models/ExtraHoursRequest.js";
 import Notification from "../models/Notification.js";
-import SandboxGatewayPayment from "../models/SandboxGatewayPayment.js";
 import ScheduleActivity from "../models/ScheduleActivity.js";
 import StudentSchedule from "../models/StudentSchedule.js";
 import WalletTransaction from "../models/WalletTransaction.js";
 import User, { Administrator, Advisor, Coordinator, Student } from "../models/User.js";
 import { eligibleOtherOfferings, loadEligibilityContext } from "../services/courseEligibility.js";
 import { buildExtraHoursInstallmentCharge, reverseFinancialRecord } from "../services/extraHoursFinancials.js";
-import { cancelGatewayPayment, payFromWallet, startGatewayPayment, submitSandboxPayment } from "../services/extraHoursPayments.js";
+import { payFromWallet } from "../services/extraHoursPayments.js";
 import { buildExtraHoursFinancialRecord, chooseExtraHoursSettlement } from "../services/extraHoursSettlement.js";
 import { decideExtraHoursRequest, previewExtraHoursRequest, submitExtraHoursRequest, withdrawExtraHoursRequest } from "../services/extraHoursWorkflow.js";
 
@@ -44,7 +43,7 @@ const STUDENTS = [
     ["short", "Short Payer", 100, "Pay Now chosen, wallet too small, use the gateway (91)"],
     ["failed", "Failed Payer", 0, "Gateway payment failed, retry it (93)"],
     ["cancelled", "Cancelled Payer", 0, "Gateway payment cancelled, retry it (93)"],
-    ["open", "Open Payer", 0, "Gateway checkout left open (91, 93)"],
+    ["open", "Open Payer", 0, "Ready to open Stripe checkout (91, 93)"],
     ["paidwallet", "Paid Wallet Payer", 4000, "Paid from the wallet: receipt (94)"],
     ["paidgateway", "Paid Gateway Payer", 0, "Paid through the gateway: receipt (94), refundable (101, 102)"],
     ["refunded", "Refunded Payer", 0, "Paid, then refunded to the wallet (101, 127)"],
@@ -57,15 +56,12 @@ const day = (n) => new Date(Date.now() + n * 86400000);
 async function removeDemoData() {
     const students = await User.find({ email: EMAILS, role: "student" }).select("_id");
     const ids = students.map((student) => student._id);
-    const requests = await ExtraHoursRequest.find({ student: { $in: ids } }).select("paymentAttempts._id");
-    const attempts = requests.flatMap((request) => request.paymentAttempts.map((attempt) => String(attempt._id)));
     // Give back any seat taken by assigning sessions to a demo student.
     for (const schedule of await StudentSchedule.find({ student: { $in: ids } })) {
         for (const entry of schedule.entries) for (const slot of [entry.lectureSlot, entry.tutorialSlot, entry.labSlot].filter(Boolean)) {
             await CourseOffering.updateOne({ _id: entry.offering, slots: { $elemMatch: { _id: slot, assignedCount: { $gt: 0 } } } }, { $inc: { "slots.$.assignedCount": -1 } });
         }
     }
-    await SandboxGatewayPayment.deleteMany({ idempotencyKey: { $in: attempts } });
     for (const Model of [ExtraHoursInstallmentCharge, ExtraHoursFinancialRecord, ExtraHoursRequest, WalletTransaction, StudentSchedule]) await Model.deleteMany({ student: { $in: ids } });
     await ScheduleActivity.deleteMany({ student: { $in: ids } });
     await Notification.deleteMany({ recipient: { $in: ids } });
@@ -124,7 +120,7 @@ async function seed() {
     const [coordinator, administrator, advisors] = await Promise.all([
         Coordinator.findOne({ isActive: true }), Administrator.findOne({ isActive: true }), Advisor.find({ isActive: true, inAdvisingSystem: true }).sort({ fullName: 1 }).limit(2)]);
     if (!coordinator || !administrator || advisors.length < 2 || !await Course.exists({})) throw new Error("Run npm run seed:evaluation first: accounts or courses are missing.");
-    await Promise.all([ExtraHoursRequest, ExtraHoursFinancialRecord, ExtraHoursInstallmentCharge, WalletTransaction, SandboxGatewayPayment].map((Model) => Model.init()));
+    await Promise.all([ExtraHoursRequest, ExtraHoursFinancialRecord, ExtraHoursInstallmentCharge, WalletTransaction].map((Model) => Model.init()));
     await removeDemoData();
     const term = await ensureTerm(administrator);
     await ensureOfferings(term, administrator);
@@ -151,14 +147,30 @@ async function seed() {
     const { choice: _choice, deferred, dropped, ...paying } = approved;
     for (const { student, id } of Object.values(paying)) await chooseExtraHoursSettlement(student, id, { choice: "pay_now" });
 
-    const checkout = async ({ student, id }) => (await startGatewayPayment(student, id, {})).attempt.id;
-    const gateway = async (item, outcome) => submitSandboxPayment(item.student, item.id, await checkout(item), { outcome });
+    // Historical fixtures are constructed locally, never by charging Stripe.
+    // FIXTURE references are deliberately distinct from real Stripe transaction IDs.
+    async function historicalGateway(item, status) {
+        const request = await ExtraHoursRequest.findById(item.id);
+        const reference = `FIXTURE-${item.id}`;
+        request.paymentAttempts.push({ provider: "stripe", status, amount: request.totalCost, currency: request.currency,
+            finishedAt: new Date(), transactionReference: status === "succeeded" ? reference : null,
+            failureReason: status === "succeeded" ? null : "Historical test fixture. Retry on Stripe." });
+        if (status === "succeeded") {
+            await buildExtraHoursFinancialRecord({ request, paymentMethod: "gateway", transactionReference: reference, confirmedAt: new Date() }).save();
+            request.status = "paid";
+            request.history.push({ action: "paid", actor: item.student._id, fromStatus: "awaiting_payment", toStatus: "paid", reference,
+                note: "Historical demo fixture; no provider charge was made." });
+            await StudentSchedule.updateOne({ student: item.student._id, academicTerm: term._id },
+                { $addToSet: { selectedCourses: { $each: request.requestedCourses.map(course => course.offering) } }, $inc: { __v: 1 } });
+        }
+        await request.save();
+    }
     await payFromWallet(paying.paidwallet.student, paying.paidwallet.id, {});
-    await gateway(paying.paidgateway, "approve");
-    await gateway(paying.refunded, "approve");
-    await gateway(paying.failed, "decline");
-    await cancelGatewayPayment(paying.cancelled.student, paying.cancelled.id, await checkout(paying.cancelled));
-    await checkout(paying.open);
+    await historicalGateway(paying.paidgateway, "succeeded");
+    await historicalGateway(paying.refunded, "succeeded");
+    await historicalGateway(paying.failed, "failed");
+    await historicalGateway(paying.cancelled, "cancelled");
+    // The open account starts its real Stripe checkout when the student clicks Pay.
     const reverse = async ({ id }, reason) => {
         const record = await ExtraHoursFinancialRecord.findOne({ request: id });
         await reverseFinancialRecord(administrator, record.id, { reason, version: record.__v });
@@ -191,7 +203,7 @@ async function main() {
     const uri = process.env.MONGO_URI;
     if (!uri) throw new Error("MONGO_URI is not set.");
     if (process.env.NODE_ENV === "production") throw new Error("Refusing to run in production.");
-    // Demo payments always use the built-in sandbox, never Stripe.
+    // Historical fixtures never contact Stripe.
     delete process.env.STRIPE_SECRET_KEY;
     if (uri.startsWith("mongodb+srv:")) dns.setServers(["8.8.8.8", "1.1.1.1"]);
     await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });

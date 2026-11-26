@@ -187,7 +187,6 @@ What each screen was seen doing in a browser. Slow and failed loads were forced 
 | Preferences | Advising student | Shows | Recovers | Real | Real | Sidebar | Refused |
 | Academic history | Advising student, staff | Shows | Recovers | Real | Download real | Sidebar or record | Refused |
 | Wallet | Advising student | Shows | Recovers | Real | List sim | Sidebar | Refused |
-| My advisor | Advising student | Shows | Recovers | Real | Not applicable | Sidebar | Refused |
 | Notifications | All signed in | Shows | Recovers | Real | Real | Sidebar | Not applicable |
 | Profile | All signed in | Not checked | Warning only, not forced | Not applicable | Not applicable | Sidebar | Not applicable |
 | Advisor dashboard | Advisor | Shows | Recovers | Sim | Real, failure sim | Sidebar | Refused |
@@ -232,8 +231,12 @@ The team decided on 2026-11-04 not to extend override requests, restrict tutoria
 
 Implemented interfaces and integration owners are in [extra-hours-contract.md](../docs/extra-hours-contract.md); test evidence is in [verification.md](../docs/verification.md).
 
-- Advisor Your work combines pending override decisions, decision history and extra-hours updates in collapsed disclosures. No duplicate Recent notifications card; use the header bell.
-- Coordinator sees pending extra-hours work first and has full request/history links. Admin defaults to Dashboard and shows extra-hours updates only in Your work; Students and Financials remain sidebar destinations.
+- Changed 2026-11-25, on user instruction: the collapsed Your work rows became open panels under four key numbers.
+- Advisor: override and slot-change decisions, students who need the advisor next, schedule progress, extra hours, and graduation plans to finish. Decision history stays collapsed. Staff use the header bell for notifications.
+- Coordinator: one queue for extra hours, slot changes, graduation plans and exit exams, longest wait first; pending work (Req 122, always open, groups collapsed); extra-hours updates; advising progress; students per advisor; recent schedule activity.
+- Administrator: term setup checklist, extra hours, key dates, extra-hours records by status, recent schedule activity.
+- Students: credit hours, classes today, wallet balance or open swaps, and the next deadline sit above the calendar. Advising students also see which step their schedule is at and who acts next. Their advisor's name and email are in the My advisor card; the separate page and sidebar item were removed on 2026-11-25 and the old address opens My schedule. The Google Calendar card is hidden until an administrator has set it up, because the student can't act on it.
+- Known problem, not caused by this change: Approve on an advisor's override request is refused. Since 5e23735 the API needs a replacement session, which this screen doesn't send.
 - Requests are embedded in advising-student workspaces for advisor/coordinator/admin. Only coordinator decides; only advisor creates; authorization remains server-side.
 - Schedule starts with term selection for advisors/coordinators. Explicit academicTermId links open that term. No automatic latest-term data dump. FormField descriptions and token spacing prevent helper overlap.
 - Dashboard rows use pending-first sorting; counts and five visible rows have distinct meanings. No polling/manual refresh; failed loads have retry.
@@ -248,3 +251,18 @@ Implemented interfaces and integration owners are in [extra-hours-contract.md](.
 - **Dark mode:** a "Dark mode" row above Log out; the whole row is the switch, and the choice is remembered per browser. Light stays the default. The sign-in page uses the shared colors too, so it appears dark after signing out in dark mode, apart from its own brand panel.
 - **Feedback:** buttons and sidebar rows press slightly; dialogs grow in and close instantly; success and error messages after an action slide in; opened dashboard cards and the draft editor's sessions panel settle in.
 - **Limits:** a browser walkthrough of every page in dark mode hasn't been recorded yet (see verification.md).
+# 2026-11-26: Draft session assignment
+
+Selecting a new course no longer requires a separate Save draft click before assigning groups.
+Assign sessions first saves changed course selections, then reserves sessions with the returned
+version. Failures retain group choices; a completed course save stays saved if reservation fails.
+Explicit saving of an incomplete draft remains available. Build and targeted sequencing tests
+passed; browser acceptance of the updated journey remains pending.
+
+### Calendar configuration visibility ? 2026-11-26
+
+My schedule always renders the Google Calendar card, including its setup warning when OAuth is unavailable. Previously it silently disappeared for disconnected users without configuration, making Req 116 undiscoverable.
+
+### 2026-11-26 ? Rejected exit-exam history
+
+The student workspace Graduation plan tab now retains previous rejected exit-exam requests with reason, Coordinator note and date. A new submission retains that history. Pending/approved records display their actual response note when available.
