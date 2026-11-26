@@ -387,7 +387,7 @@ export async function submitMandatoryRemovalRequest(viewer, body) {
     await MandatoryCourseRemovalRequest.init();
 
     try {
-        return await MandatoryCourseRemovalRequest.create({
+        const requestDetails = {
             student: student._id,
             advisor: viewer._id,
             academicTerm: academicTerm._id,
@@ -408,7 +408,40 @@ export async function submitMandatoryRemovalRequest(viewer, body) {
                 checkedAt: new Date(),
             },
             status: "pending",
-        });
+        };
+        const dbSession = await mongoose.startSession();
+        let created;
+        try {
+            await dbSession.withTransaction(async () => {
+                const schedule = await StudentSchedule.findOne({
+                    student: student._id,
+                    academicTerm: academicTerm._id,
+                    scheduleType: "advising",
+                }).session(dbSession);
+                if (schedule?.status === "processed") {
+                    throw httpError(409, "This schedule has already been processed, so a mandatory-course removal request can't be submitted.");
+                }
+                if (schedule) {
+                    const guard = await StudentSchedule.updateOne(
+                        { _id: schedule._id, status: schedule.status, __v: schedule.__v ?? 0 },
+                        { $inc: { __v: 1 } },
+                        { session: dbSession, timestamps: false }
+                    );
+                    if (guard.modifiedCount !== 1) {
+                        throw httpError(409, "The schedule changed while this removal request was being submitted. Reload and try again.");
+                    }
+                }
+                [created] = await MandatoryCourseRemovalRequest.create([requestDetails], { session: dbSession });
+            });
+        } catch (error) {
+            if (isTransactionUnsupported(error)) {
+                throw httpError(503, "Removal requests can't be submitted atomically because the database doesn't support transactions. Nothing was saved.");
+            }
+            throw error;
+        } finally {
+            await dbSession.endSession();
+        }
+        return created;
     } catch (error) {
         if (error.code === 11000) {
             throw httpError(

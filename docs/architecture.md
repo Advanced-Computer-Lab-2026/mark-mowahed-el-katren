@@ -248,7 +248,7 @@ Model `models/ScheduleActivity.js`, created 2026-11-11 for Req 82 and agreed as 
 | `reason` | Required for `reopened`, up to 1000 characters; null otherwise |
 | `occurredAt` | Indexed with `student` and `action` |
 
-- **Versions:** `StudentSchedule.processedVersion` (default 0) counts processings. **Member 8's Req 81** should increment it when processing and write a `processed` entry with the new value, in the same transaction. Req 82 records the version it reopens; a schedule processed before versions were counted is recorded as version 1.
+- **Versions:** `StudentSchedule.processedVersion` (default 0) counts processings. Req 81 increments it and writes a `processed` entry with the new value in the same transaction. Req 82 records the version it reopens; a schedule processed before versions were counted is recorded as version 1.
 - **Readers:** Member 5's Req 123 lists entries per student and globally; Member 4's Reqs 124–126 filter by `action` and `occurredAt`, search by `studentId`, `actorName` and `actorEmail`, and export. Both are built (2026-11-16 and 2026-11-17); the contracts are below, under their own sections. Every field Req 123 lists is stored on the entry, so no joins are needed for display.
 
 ## Advising draft validation (Req 79; Member 1)
@@ -256,7 +256,7 @@ Model `models/ScheduleActivity.js`, created 2026-11-11 for Req 82 and agreed as 
 Agreed and built on 2026-11-06, API and screens. Read-only: nothing is stored, so the result always matches the saved schedule. Shown by `pages/advisingDrafts/DraftValidation.jsx` in the draft editor and on the student's Schedule tab, for advisors and coordinators.
 
 - `GET /api/advising-schedules/:scheduleId/validation`, for coordinators and advisors in the advising system, on an advising schedule in any status. It returns 200 `{ issues: [{ code, blocking, message, offeringId, courseCode }], blockingCount, checkedAt, creditHours: { total, allowed, activeExtra } }`, and 404 for a malformed or unknown ID or a normal student's schedule.
-- **Shared function:** `validateAdvisingSchedule(schedule)` and `hasBlockingIssues(result)` in `services/draftValidation.js`. Member 3's Req 80 ("no blocking validation issue remains") and Member 8's Req 81 should call these, not repeat the checks.
+- **Shared function:** `validateAdvisingSchedule(schedule)` and `hasBlockingIssues(result)` in `services/draftValidation.js`. Req 80 ("no blocking validation issue remains") and Req 81 call these, not repeat the checks.
 - **Checks**, all blocking except `mandatory_not_offered`:
   - `unpublished`: unpublished, deleted, or in another term.
   - `missing_mandatory`: a mandatory course offered this term but not in the draft. `mandatory_not_offered` (information only): a mandatory course not offered this term.
@@ -267,6 +267,14 @@ Agreed and built on 2026-11-06, API and screens. Read-only: nothing is stored, s
   - `capacity`: an assigned session with more students than seats. Assignment reserves the student's seat (Req 76).
 - An unresolved extra-hours request is not a Req 79 issue. Blocking processing for it belongs to Req 81.
 - `findAllScheduleClashes` in `utils/scheduleConflicts.js` lists every clash. `findScheduleClash`, which schedule groups use, is unchanged.
+
+## Process an advising schedule (Req 81; Member 8)
+
+`POST /api/advising-schedules/:scheduleId/process` is available to Advisors in the advising system and Coordinators. The request includes `expectedUpdatedAt` from the selected schedule. It only processes an advising schedule in `ready_for_student_review`; it re-runs Req 79 validation and returns 409 with blocking issues if any remain.
+
+Processing is refused while the same student and term have a pending slot-change request, a pending mandatory-course removal request, or an unresolved extra-hours request (`pending`, `awaiting_payment_choice`, `awaiting_payment`, or `awaiting_deferred_confirmation`). Slot-change processing increments the existing `slotChangeVersion`, preventing a concurrent request or decision from racing past the processing check. Mandatory-removal submission now transactionally increments the schedule document version and refuses a processed schedule, serializing new requests against processing.
+
+The blocker reads, schedule transition, `processedVersion` increment and `ScheduleActivity` `processed` entry are committed in one MongoDB transaction. A database without transaction support returns 503 without changing the schedule. The student is notified after commit and can view or download the final processed schedule; pre-processing slot-change requests are no longer accepted because the schedule is no longer review-ready. Reopening remains Req 82 and creates the next processable draft.
 
 ## Whole-schedule swap requests (Reqs 35-39; Member 4 owns the model)
 
@@ -408,7 +416,7 @@ own profile use, so none of the three can disagree.
   Pending`, `Pending Approval` — not parsed from the prose `blockingStep`. A swap state is
   never in this set: a swap waits on another *student*, never on staff, so swaps appear on
   the dashboard (as the requirement requires) without ever counting as work to do.
-  `Ready to Process` (Member 8's Req 81, not yet derivable) is also left out for now.
+  `Ready to Process` is also left out for now; Req 81 can process a review-ready schedule, but the Req 122 dashboard does not yet count that state as awaiting staff action.
 - **Side effect from Member 7's Req 41-48 (PR #48, 2026-11-16):** slot-change requests reuse
   `OverrideRequest` with `status: "pending"` rather than a new model, so a pending slot-change
   now also counts as `Change Request Pending` here and in the Req 6 directory (both already
@@ -654,7 +662,7 @@ Errors are `400` for an invalid body or term ID, `401` without authentication, `
 - An open whole-schedule swap sends `swap_open` to the requesting normal student. A completed swap sends `swap_completed` to both participating normal students, without identifying either student to the other.
 - Req 80 sends `advising_schedule_ready_for_review` to that schedule's advising student; Req 82 sends `advising_schedule_reopened` to the same student.
 - Extra-hours decisions, settlement choices, and available reversal actions use `notifyExtraHoursChange` for the request's student and Advisor. A newly submitted extra-hours request notifies active Coordinators (Req 120); withdrawing it notifies the student and Advisor because no Coordinator action remains. There is no current successful-payment or deferred-confirmation writer to trigger `paid`/`deferred` notices.
-- Graduation-plan and exit-exam decisions now send their Req 117 student/Advisor notifications. Slot-change decisions and schedule processing still depend on their owning workflows; do not synthesize inbox rows for absent event sources.
+- Graduation-plan and exit-exam decisions now send their Req 117 student/Advisor notifications. Req 81 sends `advising_schedule_processed` to the student after processing commits. Slot-change decisions still depend on their owning workflow.
 - Published offerings, capacity, prerequisites, and server authorization remain backend responsibilities even when the UI explains them.
 
 ## Member 5 Req 120 - Coordinator action notifications (2026-11-15)
@@ -673,7 +681,7 @@ Notifications use a unique `dedupeKey` per schedule, recipient and reminder wind
 
 `GET /api/schedule-activity?page=&limit=` lists all recorded advising schedule processing/reopening actions, newest first; `GET /api/schedule-activity/students/:studentId?page=&limit=` lists one advising student's history. Both require Coordinator or Administrator. Page defaults to 1, limit to 25 (maximum 100); invalid pagination is 400 and an invalid, missing or non-advising student is 404. Entries return student ID, term, action, schedule version, the staff name/GUC email/role snapshots, timestamp and reopening reason.
 
-The browser exposes the global paginated list at **Schedule activity** and a **Schedule activity** section in a selected advising student's staff record. The read endpoints do not add filters, search or export; those belong to Reqs 124-126, built on top of them below. Reopening continues to append its entry in the existing transaction. The processing event writer belongs to Req 81 (Member 8), which is not present in this checkout, so the readers will show processing records once that workflow writes them.
+The browser exposes the global paginated list at **Schedule activity** and a **Schedule activity** section in a selected advising student's staff record. The read endpoints do not add filters, search or export; those belong to Reqs 124-126, built on top of them below. Reopening and processing append their entries in the same transactions as their schedule changes.
 
 ## Schedule activity filter, search and export (Reqs 124-126; Member 4)
 

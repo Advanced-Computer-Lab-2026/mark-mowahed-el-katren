@@ -52,14 +52,24 @@ function appliesToMajorScope(course, major) {
  *   Management (MNGT 601), excluding German (DE 101-404) and electives, to have zero
  *   unattended/unattempted courses and at most 2 failed courses.
  */
-export async function evaluateBachelorProjectEligibility(student, academicTerm = null) {
-    const [courses, transcripts] = await Promise.all([
-        Course.find({ isActive: true, courseType: { $ne: "elective" } })
-            .select("codePrefix canonicalCode title courseType majorScope recommendedSemester majorSemesterOverrides"),
-        Transcript.find({ student: student._id })
+export async function evaluateBachelorProjectEligibility(student, academicTerm = null, { session } = {}) {
+    let coursesQuery = Course.find({ isActive: true, courseType: { $ne: "elective" } })
+        .select("codePrefix canonicalCode title courseType majorScope recommendedSemester majorSemesterOverrides");
+    let transcriptsQuery = Transcript.find({ student: student._id })
             .select("entries academicTerm")
-            .populate("academicTerm", "academicYear season"),
-    ]);
+            .populate("academicTerm", "academicYear season");
+    if (session) {
+        coursesQuery = coursesQuery.session(session);
+        transcriptsQuery = transcriptsQuery.session(session);
+    }
+    let courses;
+    let transcripts;
+    if (session) {
+        courses = await coursesQuery;
+        transcripts = await transcriptsQuery;
+    } else {
+        [courses, transcripts] = await Promise.all([coursesQuery, transcriptsQuery]);
+    }
 
     const latest = latestOutcomeByCourse(transcripts, academicTerm);
     const majorDeclared = student.major === "CS" || student.major === "DMET";

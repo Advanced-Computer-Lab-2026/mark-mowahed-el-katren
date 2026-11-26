@@ -150,6 +150,7 @@ const RULES = Object.entries({
     "PUT /advising-schedules/:id": saved("Draft schedule"),
     "POST /advising-schedules/:id/reopen": made("Schedule reopened", "Reopening the schedule failed"),
     "POST /advising-schedules/:id/ready-for-review": made("Schedule ready for student review", "Marking the schedule ready failed"),
+    "POST /advising-schedules/:id/process": made("Schedule processed", "Processing the schedule failed"),
 
     "PUT /schedules/students/:id/standard-group": made("Student assigned to group", "Group assignment failed"),
     "PUT /students/:id/advisor": made("Advisor assigned", "Advisor assignment failed"),

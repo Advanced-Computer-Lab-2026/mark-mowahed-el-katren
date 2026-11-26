@@ -51,6 +51,7 @@ export default function StudentScheduleSection() {
     const confirm = useConfirm();
     const [validation, setValidation] = useState(null);
     const [marking, setMarking] = useState(false);
+    const [processing, setProcessing] = useState(false);
     const [markResult, setMarkResult] = useState({ tone: "", message: "" });
     // Req 82: reopen dialog.
     const [reopening, setReopening] = useState(false);
@@ -157,6 +158,10 @@ export default function StudentScheduleSection() {
             reopenBlocked = `The advising deadline for ${formatTerm(draft.academicTerm)} has passed, so a reopened schedule couldn't be edited. An administrator sets advising deadlines in Academic terms.`;
         }
     }
+    const canOfferProcess = draft?.status === "ready_for_student_review";
+    const processBlocked = canOfferProcess && !student.isActive
+        ? "This student's account is deactivated, so the schedule can't be processed."
+        : "";
 
     function scheduleReopened(message) {
         setReopening(false);
@@ -183,6 +188,27 @@ export default function StudentScheduleSection() {
             if (error.response?.status === 409) setReloadKey((key) => key + 1);
         } finally {
             setMarking(false);
+        }
+    }
+
+    async function processSchedule() {
+        const confirmed = await confirm({
+            title: `Process ${student.fullName}'s schedule?`,
+            message: `This finalizes the ${formatTerm(draft.academicTerm)} schedule. ${student.fullName} will be able to view and download it, and can no longer submit pre-processing slot-change requests.`,
+            confirmLabel: "Process schedule",
+        });
+        if (!confirmed) return;
+        setProcessing(true);
+        setMarkResult({ tone: "", message: "" });
+        try {
+            const { data } = await axiosClient.post(`/advising-schedules/${draft._id}/process`, { expectedUpdatedAt: draft.updatedAt });
+            setMarkResult({ tone: "success", message: data.message });
+            setReloadKey((key) => key + 1);
+        } catch (error) {
+            setMarkResult({ tone: "error", message: loadError(error, "We could not process this schedule.") });
+            if (error.response?.status === 409) setReloadKey((key) => key + 1);
+        } finally {
+            setProcessing(false);
         }
     }
 
@@ -241,11 +267,17 @@ export default function StudentScheduleSection() {
                                 Mark ready for student review
                             </Button>
                         )}
+                        {canOfferProcess && (
+                            <Button variant="success" disabled={Boolean(processBlocked)} loading={processing} onClick={processSchedule}>
+                                Process schedule
+                            </Button>
+                        )}
                         {canOfferReopen && (
                             <Button disabled={Boolean(reopenBlocked)} onClick={() => setReopening(true)}>Reopen schedule</Button>
                         )}
                     </div>
                     {canOfferReady && readyBlocked && <p className="student-card-note student-action-help">{readyBlocked}</p>}
+                    {canOfferProcess && processBlocked && <p className="student-card-note student-action-help">{processBlocked}</p>}
                     {canOfferReopen && reopenBlocked && <p className="student-card-note student-action-help">{reopenBlocked}</p>}
                     {reopening && (
                         <ReopenScheduleDialog draft={draft} studentName={student.fullName} onClose={() => setReopening(false)} onReopened={scheduleReopened} />

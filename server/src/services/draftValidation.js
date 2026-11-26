@@ -46,18 +46,42 @@ function sessionLabel(session) {
     return `${session.courseCode} ${session.type}`;
 }
 
-export async function validateAdvisingSchedule(schedule) {
+export async function validateAdvisingSchedule(schedule, { session } = {}) {
     const { student, academicTerm: term } = schedule;
     const ids = draftOfferingIds(schedule);
 
-    const [offerings, decisions, activeRequests, termOfferings, bachelorEligibility] = await Promise.all([
-        CourseOffering.find({ _id: { $in: ids } }).populate("course"),
-        getMandatoryCourseDecisions(student._id, term),
-        ExtraHoursRequest.find({ student: student._id, academicTerm: term._id, status: { $in: ACTIVE_EXTRA_HOURS_STATUSES } })
-            .select("totalExtraHours"),
-        CourseOffering.find({ academicTerm: term._id, isPublished: true }).select("course"),
-        schedule.bachelorProject ? evaluateBachelorProjectEligibility(student, term) : null,
-    ]);
+    let offeringsQuery = CourseOffering.find({ _id: { $in: ids } }).populate("course");
+    let activeRequestsQuery = ExtraHoursRequest.find({ student: student._id, academicTerm: term._id, status: { $in: ACTIVE_EXTRA_HOURS_STATUSES } })
+        .select("totalExtraHours");
+    let termOfferingsQuery = CourseOffering.find({ academicTerm: term._id, isPublished: true }).select("course");
+    if (session) {
+        offeringsQuery = offeringsQuery.session(session);
+        activeRequestsQuery = activeRequestsQuery.session(session);
+        termOfferingsQuery = termOfferingsQuery.session(session);
+    }
+    let offerings;
+    let decisions;
+    let activeRequests;
+    let termOfferings;
+    let bachelorEligibility;
+    if (session) {
+        // MongoDB does not support parallel operations within one transaction.
+        offerings = await offeringsQuery;
+        decisions = await getMandatoryCourseDecisions(student._id, term, { session });
+        activeRequests = await activeRequestsQuery;
+        termOfferings = await termOfferingsQuery;
+        bachelorEligibility = schedule.bachelorProject
+            ? await evaluateBachelorProjectEligibility(student, term, { session })
+            : null;
+    } else {
+        [offerings, decisions, activeRequests, termOfferings, bachelorEligibility] = await Promise.all([
+            offeringsQuery,
+            getMandatoryCourseDecisions(student._id, term),
+            activeRequestsQuery,
+            termOfferingsQuery,
+            schedule.bachelorProject ? evaluateBachelorProjectEligibility(student, term) : null,
+        ]);
+    }
     const offeringsById = new Map(offerings.map((offering) => [idKey(offering._id), offering]));
     const issues = [];
 
