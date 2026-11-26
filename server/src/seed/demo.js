@@ -114,7 +114,8 @@ try {
     const seedEnv = { ...env, STRIPE_SECRET_KEY: "", SMTP_HOST: "127.0.0.1", SMTP_PORT: String(sink.address().port), SMTP_USER: "", SMTP_PASS: "", SMTP_SECURE: "false" };
     if (sprint2) {
         Object.assign(seedEnv, { STRIPE_SECRET_KEY: "", PORT: "5002", CLIENT_ORIGIN: "http://localhost:5173", TZ: "Africa/Cairo" });
-        if (!process.argv.includes("--calendar")) Object.assign(seedEnv, { GOOGLE_CALENDAR_CLIENT_ID: "", GOOGLE_CALENDAR_CLIENT_SECRET: "", GOOGLE_CALENDAR_REDIRECT_URI: "" });
+        // Manual demos retain configured Google OAuth; regression checks remain offline.
+        if (checkOnly) Object.assign(seedEnv, { GOOGLE_CALENDAR_CLIENT_ID: "", GOOGLE_CALENDAR_CLIENT_SECRET: "", GOOGLE_CALENDAR_REDIRECT_URI: "" });
     }
     for (const seed of SEEDS) {
         console.log(`[demo] ${seed[0]}`);
@@ -153,6 +154,8 @@ try {
             await new Promise((resolve) => mailViewer.listen(0, "127.0.0.1", resolve));
             console.log(`[sprint2] API http://127.0.0.1:5002/api; local email http://127.0.0.1:${mailViewer.address().port}`);
             console.log("[sprint2] Client: set VITE_API_URL=http://127.0.0.1:5002/api before npm run dev. See docs/sprint-2-manual-tests.md.");
+            const calendarReady = ["GOOGLE_CALENDAR_CLIENT_ID", "GOOGLE_CALENDAR_CLIENT_SECRET", "GOOGLE_CALENDAR_REDIRECT_URI", "CALENDAR_TOKEN_ENCRYPTION_KEY"].every((key) => Boolean(process.env[key]));
+            console.log(`[sprint2] Google Calendar: ${calendarReady ? "configuration present; connect from My schedule" : "setup incomplete; add Google OAuth credentials to server/.env"}.`);
             console.log(`[sprint2] Stripe test mode. Historical payment records are fixtures. Ctrl+C deletes this run. No configured application database is used.`);
             // The API and SMTP listeners keep this process alive.
         }

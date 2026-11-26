@@ -63,6 +63,7 @@ function ExitExamRequestPanel({ student }) {
             setState({
                 status: "ready",
                 options: {
+                    rejectedRequests: state.options?.rejectedRequests ?? [],
                     requestableCourse: null,
                     existingRequest: data.request,
                     message: "This course already has an exit-exam request awaiting a Coordinator decision.",
@@ -91,7 +92,22 @@ function ExitExamRequestPanel({ student }) {
                     <p><strong>{currentRequest.courseCode}</strong> — {currentRequest.courseTitle}</p>
                     <p><span className={statusBadge(currentRequest.status)}>{EXIT_EXAM_STATUS_LABELS[currentRequest.status]}</span></p>
                     <p>{options.message}</p>
+                    {currentRequest.responseNote && <p><strong>Coordinator response:</strong> {currentRequest.responseNote}</p>}
                 </>
+            )}
+            {options?.rejectedRequests?.length > 0 && (
+                <div aria-label="Rejected exit-exam requests">
+                    <h3>Previous rejected requests</h3>
+                    {options.rejectedRequests.map((request) => (
+                        <article key={request._id}>
+                            <p><strong>{request.courseCode}</strong> — {request.courseTitle}</p>
+                            <p><span className={statusBadge(request.status)}>{EXIT_EXAM_STATUS_LABELS[request.status]}</span></p>
+                            <p><strong>Submitted reason:</strong> {request.reason}</p>
+                            <p><strong>Coordinator response:</strong> {request.responseNote}</p>
+                            <p className="muted">Decided {formatDateTime(request.decidedAt)}</p>
+                        </article>
+                    ))}
+                </div>
             )}
             {options && !currentRequest && !options.requestableCourse && <p className="muted">{options.message || "An exit-exam request is available only when exactly one failed course remains."}</p>}
             {options?.requestableCourse && (
