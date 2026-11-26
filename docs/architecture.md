@@ -661,7 +661,7 @@ Errors are `400` for an invalid body or term ID, `401` without authentication, `
 
 An Advisor's newly submitted extra-hours request notifies every active Coordinator through `notifyExtraHoursChange`; the recipient-specific Notification rows and email are written after the request is saved. A withdrawal is no longer routed to Coordinators as actionable work; the request's student and Advisor receive the update instead. Delivery errors are reported while leaving the saved request intact.
 
-Graduation-plan and exit-exam request submissions notify active Coordinators. Mandatory-course-removal and financial-reversal request creation are still absent; the current financial reversal is a direct Coordinator/Administrator action.
+Graduation-plan, exit-exam, and mandatory-course-removal request submissions notify active Coordinators. Financial-reversal request creation is still absent; the current financial reversal is a direct Coordinator/Administrator action.
 
 ## Member 6 Req 121 - advising deadline reminders (2026-11-16)
 
@@ -754,6 +754,30 @@ Notification presentation correction (2026-11-06): list and mark-read responses 
 
 2026-11-06 regression correction: advising draft editBlockedReason now refuses non-advising or deactivated students as well as non-draft schedules and expired deadlines. The same check governs serialized canEdit and saveDraft's HTTP409 refusal; read access remains available for history. Covered by current isolated HTTP removal regressions.
 
-### 2026-11-26 ? Rejected exit-exam history
+## Advising overview, bachelor project & mandatory-course selection (Reqs 59, 60, 63; Member 2)
+
+- **Req 59 overview (`services/advisingOverview.js`, `services/bachelorProject.js`, `services/advisingAllowance.js`):**
+  `GET /api/advising-students/:id` (Advisor) and `GET /api/students/:id` (Coordinator/Administrator, for advising students) include `advisingReasons` (probation, >2 failed courses in a season, unattended courses, undeclared major, transfer), system-derived `scheduleStatus`/`workflowStatus`, `creditHourAllowance` (semesters 3–4: 34h, 5–6: 30h, 7: 28h, 8–10: 24h; probation GPA >= 3.70 reduces by 25% rounded up and disables extra-hour increases), and `bachelorProjectEligibility`.
+  Bachelor-project eligibility requires a declared CS/DMET major, all active English courses (`AS 102`, `SM 101`, `CPS 402`, `RPW 401`) passed, and all active semester 1–6 core courses for the major plus `MNGT 601` (excluding German `DE 101–404` and electives) attempted with zero unattended/unattempted courses and at most 2 failed courses.
+- **Req 60 bachelor project on schedules (`StudentSchedule.bachelorProject`, `advisingSchedules.controller.js`, `advisingCreditHours.js`, `draftValidation.js`):**
+  `PUT /api/advising-schedules/:scheduleId/bachelor-project` (`{ season: "Winter" | "Spring", expectedUpdatedAt }`) and `DELETE /api/advising-schedules/:scheduleId/bachelor-project` (`{ expectedUpdatedAt }`) allow Advisors in the advising system and Coordinators to attach/update/remove the bachelor project on an eligible student's editable draft.
+  Up to 4 accompanying courses (at most 2 `core` and at most 2 humanities: German `DE*`, Seminar, `MNGT 601`, `HUMA 1001`) are allowed; electives and other course types are excluded. When `bachelorProject` is set, standard course allowance is `0` (`allowed: 0`), and all accompanying courses count as extra hours. `ExtraHoursRequest.eligibility.isBachelorProject` adds a backward-compatible bachelor mode in `extraHoursOptions.js`, `extraHoursEligibility.js`, and `ExtraHoursRequest.js` while leaving non-bachelor extra-hours requests unchanged. `markReadyForReview` (Req 80) permits a valid bachelor-project-only schedule (0 accompanying courses).
+- **Req 63 mandatory course priority:**
+  `serializeDraft` includes `mandatoryCourses` for the draft's term (respecting `getMandatoryCourseDecisions`). On non-bachelor drafts, `saveDraft` (`PUT /api/advising-schedules/:scheduleId`) refuses (`409`) adding a non-mandatory course while any published mandatory course for that term is unselected, or when selected mandatory courses consume all available credit hours (`allowed + extra`) without settled extra hours. Removing non-mandatory courses (Req 72) and adding mandatory courses remain permitted.
+
+## Mandatory-course removal requests (Reqs 64–69; Member 2 + Req 69)
+
+- **Model (`models/MandatoryCourseRemovalRequest.js`):**
+  Ties `student`, `advisor`, `academicTerm`, and `course`, storing immutable snapshots (`studentIdNumber`, `courseCode`, `courseTitle`, `courseCreditHours`, `advisorName`, `advisorEmail`, `mandatoryBasis`, `eligibilitySnapshot`) and `status` (`"pending" | "approved" | "rejected"`), with a partial unique index enforcing at most one `"pending"` request per `(student, course, academicTerm)`.
+- **Authority integration (`services/mandatoryCourses.js`):**
+  `getMandatoryCourseDecisions(studentId, academicTerm)` checks `"approved"` `MandatoryCourseRemovalRequest` records for `(student, academicTerm)` and clears `isMandatory` (`approvedRemovalId` set) while preserving transcript `basis` (`"failed"` / `"unattended"`) so prerequisites never treat removed/deferred courses as passed.
+- **API (`/api/mandatory-removals`, `services/mandatoryRemovals.js`, `controllers/mandatoryRemovals.controller.js`):**
+  - `GET /students/:studentId/context?academicTermId=` (in-system Advisor, Coordinator, Administrator): returns terms, summary, per-case eligibility, mandatory courses for the term, and the student's removal requests.
+  - `POST /` (in-system Advisor only): validates `reasonCategory` (`first_makeup`, `second_makeup`, `deferral_over_157`, `deferral_restricted_pair`) and `reason` (1–1000 chars), active advising student, open advising deadline, current mandatory status, `second_makeup` (`1 <= failedCoursesCount <= 2`), and `deferral_over_157` (`completedCreditHours > 157`). Fires post-save `mandatory_removal_submitted` notifications to active Coordinators (Req 120).
+  - `GET /` (Coordinator only): Reqs 65–67 paginated queue ordered pending-first then newest-first, supporting search `q` (student ID, course code with/without space, advisor name or GUC email) and filters (`advisor`, `status`, `submittedDate` or `submittedFrom`/`submittedTo` in `Africa/Cairo` calendar days).
+  - `GET /:id` (in-system Advisor, Coordinator, Administrator): Req 68 request detail with populated student/advisor/term/course, stored snapshot, and `canDecide` (`coordinator` on `pending` requests).
+  - `PUT /:id/decision` (Coordinator only, Req 69): validates `action` (`"approve" | "reject"`), required trimmed `responseNote` (1–1000 chars), and optional optimistic concurrency `version`. Executes inside one MongoDB transaction (returning `503` without mutating state if transactions are unavailable, `409` on finality/concurrency conflict): updates `status` + `coordinatorDecision` (`decidedBy`, `decision`, `responseNote`, `decidedAt`) and, on approval, atomically pulls any offering of `(course, academicTerm)` from the student's unprocessed advising `"draft"` schedule (`selectedCourses` and `entries`), releasing any assigned slot `assignedCount` (`> 0`) and incrementing draft `__v` without altering `ready_for_student_review` or `processed` schedules. Rejection leaves the course mandatory and the draft untouched. Fires a post-save `mandatory_removal_approved` / `mandatory_removal_rejected` notification to the submitting Advisor via `notifyUser`.
+
+### 2026-11-26 — Rejected exit-exam history
 
 The advisor-only exit-exam options response adds rejectedRequests, ordered by decision date and ID descending, across the student history even if no course remains eligible. existingRequest still means pending/approved, so rejected history never blocks a new eligible request. Existing access guards and approved-plan selection rules are unchanged.

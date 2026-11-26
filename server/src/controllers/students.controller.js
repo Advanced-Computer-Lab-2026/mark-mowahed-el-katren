@@ -3,7 +3,8 @@ import OverrideRequest from "../models/OverrideRequest.js";
 import StudentSchedule from "../models/StudentSchedule.js";
 import { getStudentSchedulingPreferenceSummary } from "../services/schedulingPreferenceLookup.js";
 import { Advisor, Student, deriveAcademicStanding } from "../models/User.js";
-import { deriveWorkflowStatus, extraHoursForSchedule, swapsForSchedule } from "../utils/workflowStatus.js";
+import { deriveScheduleStatus, deriveWorkflowStatus, extraHoursForSchedule, swapsForSchedule } from "../utils/workflowStatus.js";
+import { getAdvisingOverviewExtras } from "../services/advisingOverview.js";
 import { getExtraHoursByStudent } from "../services/extraHoursWorkflowLookup.js";
 import { getSwapRequestsByStudent } from "../services/swapRequestWorkflowLookup.js";
 import { formatDate, notifyUser } from "../utils/notifyUser.js";
@@ -276,9 +277,12 @@ export async function getStudent(req, res, next) {
             getExtraHoursByStudent([student._id]),
             getSwapRequestsByStudent([student._id]),
         ]);
-        const schedulingPreferences = student.studentType === "advising"
-            ? await getStudentSchedulingPreferenceSummary(student._id, req.query.academicTermId, schedule?.academicTerm)
-            : null;
+        const [schedulingPreferences, advisingExtras] = student.studentType === "advising"
+            ? await Promise.all([
+                getStudentSchedulingPreferenceSummary(student._id, req.query.academicTermId, schedule?.academicTerm),
+                getAdvisingOverviewExtras(student, schedule?.academicTerm ?? null),
+            ])
+            : [null, null];
 
         const directoryRow = toStudentRow(student, schedule, pendingRequests, extraHours.get(idKey(student._id)) ?? [],
             swapRequests.get(idKey(student._id)) ?? []);
@@ -292,6 +296,12 @@ export async function getStudent(req, res, next) {
                 transferNote: student.transferNote ?? null,
                 deactivatedAt: student.deactivatedAt ?? null,
                 advisorHistory: student.advisorHistory,
+                ...(advisingExtras ? {
+                    advisingReasons: advisingExtras.advisingReasons,
+                    scheduleStatus: deriveScheduleStatus(schedule),
+                    creditHourAllowance: advisingExtras.creditHourAllowance,
+                    bachelorProjectEligibility: advisingExtras.bachelorProjectEligibility,
+                } : {}),
                 schedule: schedule
                     ? {
                         _id: schedule._id,
@@ -299,6 +309,7 @@ export async function getStudent(req, res, next) {
                         status: schedule.status,
                         academicTerm: schedule.academicTerm,
                         scheduleGroup: schedule.scheduleGroup,
+                        bachelorProject: schedule.bachelorProject ?? null,
                         courseCount: new Set(schedule.entries.map((entry) => idKey(entry.offering)))
                             .size,
                         assignedAt: schedule.assignedAt,

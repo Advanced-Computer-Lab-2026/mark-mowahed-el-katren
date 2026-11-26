@@ -31,17 +31,22 @@ export async function getAdvisingCreditHours(schedule, { offerings, activeReques
     }, 0);
     const extra = settledRequests.reduce((sum, request) => sum + request.totalExtraHours, 0);
 
-    let allowed = null;
+    let standardAllowance = null;
     try {
-        allowed = getAdvisingAllowance(schedule.student).standardAllowance;
+        standardAllowance = getAdvisingAllowance(schedule.student).standardAllowance;
     } catch {
         // Keep the draft readable; validation reports why the allowance is unavailable.
     }
+
+    const isBachelorProject = Boolean(schedule.bachelorProject);
+    const allowed = isBachelorProject ? 0 : standardAllowance;
 
     return {
         selected,
         allowed,
         extra,
         remaining: allowed === null ? null : allowed + extra - selected,
+        isBachelorProject,
+        standardAllowance,
     };
 }

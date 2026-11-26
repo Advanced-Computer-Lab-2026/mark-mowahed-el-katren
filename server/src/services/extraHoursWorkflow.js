@@ -53,6 +53,7 @@ export function extraHoursQuoteFingerprint(quote) {
             baseAllowance: eligibility.baseAllowance, standardAllowance: eligibility.standardAllowance,
             currentSelectedHours: eligibility.currentSelectedHours, existingActiveExtraHours: eligibility.existingActiveExtraHours,
             projectedTotalHours: eligibility.projectedTotalHours, maximumExtraHours: eligibility.maximumExtraHours,
+            isBachelorProject: Boolean(eligibility.isBachelorProject),
             rulesVersion: eligibility.rulesVersion,
             graduation: { studentId: graduation.studentId, academicTermId: graduation.academicTermId,
                 verified: graduation.verified, withinOneYear: graduation.withinOneYear,

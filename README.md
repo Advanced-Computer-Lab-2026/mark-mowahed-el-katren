@@ -98,6 +98,14 @@ The first run may download MongoDB (about 600 MB), so run it once on each laptop
 
 To add only the payment students to another database that already has the evaluation accounts, see the top of `server/src/seed/seed-member9.js`. It changes nothing without `--yes`.
 
+To add Member 2 + Req 69 test students (`m2.*@student.guc.edu.eg`) and an open `Winter 2028/2029` advising term on top of `npm run seed:evaluation`, run from `server/`:
+
+```bash
+npm run seed:member2              # dry-run preview (makes no changes)
+npm run seed:member2 -- --yes     # create or reset m2.* scenarios
+npm run seed:member2 -- --remove  # remove only m2.* data and unused demo term
+```
+
 ## Development accounts
 
 ### Sprint 2 manual acceptance kit

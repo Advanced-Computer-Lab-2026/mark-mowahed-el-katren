@@ -5,6 +5,7 @@ import Transcript from "../models/Transcript.js";
 import ExtraHoursRequest, { UNRESOLVED_EXTRA_HOURS_STATUSES } from "../models/ExtraHoursRequest.js";
 import { getAdvisingAllowance } from "./advisingAllowance.js";
 import { latestOutcomeByCourse } from "./academicOutcomes.js";
+import { checkBachelorCourseLimits, classifyBachelorAccompanyingCourse } from "./bachelorProject.js";
 import { extraHoursCourseIneligibility } from "./extraHoursCourseEligibility.js";
 import { extraHoursError, requireExtraHoursStudent, requireExtraHoursId } from "./extraHoursWorkflow.js";
 import { draftOfferingIds } from "../utils/schedule.js";
@@ -15,7 +16,7 @@ export async function getExtraHoursOptions(viewer, query) {
     const result = { students: students.map((student) => ({ id: student._id, fullName: student.fullName,
         studentId: student.studentId, currentSemester: student.currentSemester, gpa: student.gpa })),
         terms: [], selectedTerm: null, offerings: [], allowance: null, currentSelectedHours: 0,
-        existingActiveExtraHours: 0, unresolvedRequestId: null, canRequest: false, blockingReason: "Select a student and academic term." };
+        existingActiveExtraHours: 0, unresolvedRequestId: null, bachelorProject: null, canRequest: false, blockingReason: "Select a student and academic term." };
     if (query.studentId === undefined || query.studentId === "") return result;
     const student = await requireExtraHoursStudent(viewer, query.studentId);
     if (query.academicTermId !== undefined && query.academicTermId !== "") requireExtraHoursId(query.academicTermId, "academicTermId");
@@ -59,8 +60,26 @@ export async function getExtraHoursOptions(viewer, query) {
         .reduce((sum, request) => sum + request.totalExtraHours, 0);
     const unresolved = requests.find((request) => UNRESOLVED_EXTRA_HOURS_STATUSES.includes(request.status));
     if (unresolved) return { ...result, unresolvedRequestId: unresolved._id, blockingReason: "This student already has an unresolved request for this term." };
-    const usableAllowance = result.allowance.standardAllowance + result.existingActiveExtraHours;
+    const isBachelorProject = Boolean(schedule.bachelorProject);
+    const draftLimits = isBachelorProject
+        ? checkBachelorCourseLimits(draftOfferings.map((offering) => offering.course))
+        : null;
+    if (isBachelorProject) {
+        result.bachelorProject = {
+            season: schedule.bachelorProject.season,
+            totalUsed: draftLimits.totalCount,
+            maxTotal: 4,
+            coreUsed: draftLimits.coreCount,
+            maxCore: 2,
+            humanitiesUsed: draftLimits.humanityCount,
+            maxHumanities: 2,
+        };
+    }
+    const usableAllowance = isBachelorProject
+        ? result.existingActiveExtraHours
+        : result.allowance.standardAllowance + result.existingActiveExtraHours;
     if (result.currentSelectedHours > usableAllowance) return { ...result, blockingReason: "Remove the courses needing approval from the over-limit draft before requesting them." };
+    if (isBachelorProject && draftLimits.totalCount >= 4) return { ...result, blockingReason: "This bachelor-project draft already has the maximum of 4 accompanying courses." };
     if (usableAllowance >= 34) return { ...result, blockingReason: "The current allowance already reaches the 34-hour maximum." };
     const transcripts = await Transcript.find({ student: student._id }).populate("academicTerm", "academicYear season").populate("entries.course");
     const outcomes = latestOutcomeByCourse(transcripts, schedule.academicTerm);
@@ -68,12 +87,19 @@ export async function getExtraHoursOptions(viewer, query) {
     const offerings = await CourseOffering.find({ academicTerm: schedule.academicTerm._id, isPublished: true }).populate("course");
     result.offerings = offerings.filter((offering) => !extraHoursCourseIneligibility({
         offering, student, academicTerm: schedule.academicTerm, selectedCourseIds, outcomes, passedCodes,
-    })).map((offering) => {
+    })).filter((offering) => {
+        if (!isBachelorProject) return true;
+        const category = classifyBachelorAccompanyingCourse(offering.course);
+        if (category === "core") return draftLimits.coreCount < 2;
+        if (category === "humanity") return draftLimits.humanityCount < 2;
+        return false;
+    }).map((offering) => {
         const course = offering.course;
         const outcome = outcomes.get(String(course._id))?.entry.outcome;
         const isRepeated = ["failed", "unattended"].includes(outcome);
         return { offeringId: offering._id, courseCode: course.canonicalCode, courseName: course.title,
-            courseCreditHours: course.creditHours, isRepeated, ratePerHour: isRepeated ? 1000 : 800 };
+            courseCreditHours: course.creditHours, isRepeated, ratePerHour: isRepeated ? 1000 : 800,
+            ...(isBachelorProject && { bachelorCategory: classifyBachelorAccompanyingCourse(course) }) };
     }).sort((left, right) => left.courseCode.localeCompare(right.courseCode));
     result.canRequest = result.offerings.length > 0;
     result.blockingReason = result.canRequest ? null : "No eligible published courses are available outside this draft.";

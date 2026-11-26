@@ -193,7 +193,7 @@ export default function RemovalRequestsPage() {
                                                 <td>{formatDateTime(request.createdAt)}</td>
                                                 <td>
                                                     <Link className="btn btn-sm" to={detailPath}>
-                                                        View details
+                                                        {request.canDecide ? "Review request" : "View details"}
                                                     </Link>
                                                 </td>
                                             </tr>

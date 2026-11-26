@@ -144,6 +144,8 @@ const RULES = Object.entries({
     "DELETE /schedule-groups/:id": made("Schedule group deleted", "Schedule group deletion failed"),
 
     "POST /advising-schedules/students/:id": made("Draft schedule created", "Draft creation failed"),
+    "PUT /advising-schedules/:id/bachelor-project": made("Bachelor project saved", "Saving the bachelor project failed"),
+    "DELETE /advising-schedules/:id/bachelor-project": made("Bachelor project removed", "Removing the bachelor project failed"),
     "PUT /advising-schedules/:id/offerings/:id/sessions": saved("Sessions"),
     "PUT /advising-schedules/:id": saved("Draft schedule"),
     "POST /advising-schedules/:id/reopen": made("Schedule reopened", "Reopening the schedule failed"),
@@ -167,6 +169,7 @@ const RULES = Object.entries({
     "PUT /swap-requests/:id/withdraw": made("Swap request withdrawn", "Withdrawal failed"),
     "POST /swap-requests/:id/complete": made("Swap completed", "Swap failed"),
     "POST /mandatory-removals": made("Removal request submitted", "Removal request failed"),
+    "PUT /mandatory-removals/:id/decision": decided("Removal request", "action"),
     "PUT /preferences/me": saved("Preferences"),
 
     "POST /graduation-plans": made("Graduation plan created", "Graduation plan creation failed"),
