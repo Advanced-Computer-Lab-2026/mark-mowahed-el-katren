@@ -23,8 +23,8 @@ function assignedSummary(sessions, offeringId) {
     return `Assigned: ${ordered.map((session) => `${session.type} group ${session.groupNumber}`).join(", ")}`;
 }
 
-// Req 73: update selected and remaining totals as staff add or remove courses,
-// using course-hour values and settled extra hours supplied by the server.
+// Req 73: update selected, available extra, and remaining totals as staff
+// add or remove courses. Only settled extra hours are available to consume.
 function draftCreditHourSummary(draft, selectedOfferingIds, courses) {
     const offeringIds = new Set([
         ...selectedOfferingIds,
@@ -34,13 +34,16 @@ function draftCreditHourSummary(draft, selectedOfferingIds, courses) {
         const hours = courses.get(offeringId)?.creditHours;
         return total + (Number.isInteger(hours) ? hours : 0);
     }, 0);
-    const { allowed, extra } = draft.creditHours;
+    const { allowed, extra: settledExtra } = draft.creditHours;
+    const extra = allowed === null
+        ? null
+        : Math.max(0, settledExtra - Math.max(0, selected - allowed));
 
     return {
         selected,
         allowed,
         extra,
-        remaining: allowed === null ? null : allowed + extra - selected,
+        remaining: allowed === null ? null : allowed + settledExtra - selected,
     };
 }
 
@@ -284,12 +287,11 @@ export default function DraftEditorPage() {
             <section className="card draft-credit-summary" aria-labelledby="draft-credit-heading">
                 <div>
                     <h2 id="draft-credit-heading">Credit hours</h2>
-                    <p className="draft-note">Selected hours update as you add or remove courses. Extra hours count only after they are settled.</p>
                 </div>
-                <dl>
+                <dl aria-live="polite" aria-atomic="true">
                     <div><dt>Selected</dt><dd>{creditHourValue(creditHours.selected)}</dd></div>
                     <div><dt>Allowed</dt><dd>{creditHourValue(creditHours.allowed)}</dd></div>
-                    <div><dt>Extra</dt><dd>{creditHourValue(creditHours.extra)}</dd></div>
+                    <div><dt>Extra available</dt><dd>{creditHourValue(creditHours.extra)}</dd></div>
                     <div><dt>Remaining</dt><dd>{creditHourValue(creditHours.remaining)}</dd></div>
                 </dl>
             </section>

@@ -119,7 +119,7 @@ async function run() {
     await ExtraHoursRequest.deleteMany({ student: student._id, academicTerm: term._id, "requestedCourses.canonicalCode": "MTS 308" });
     const paid = await ExtraHoursRequest.create({
         ...requestBase, status: "paid", settlementOption: "pay_now", settlementSelectedAt: new Date(),
-        history: [{ action: "paid", toStatus: "paid", at: new Date() }],
+        history: [{ action: "paid", actor: advisor._id, toStatus: "paid", at: new Date() }],
     });
     console.log(`Database: ${database}`);
     console.log(`Advisor: ${ADVISOR_EMAIL} / ${PASSWORD}`);
