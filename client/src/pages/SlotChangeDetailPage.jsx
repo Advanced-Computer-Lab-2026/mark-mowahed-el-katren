@@ -85,7 +85,6 @@ export default function SlotChangeDetailPage() {
             }
             const { data } = await axiosClient.put(`/overrides/${id}/resolve`, body);
             setActionMessage(data.message);
-            // Reload detail
             const detailRes = await axiosClient.get(`/overrides/${id}/detail`);
             setRequest(detailRes.data.override);
         } catch (requestError) {

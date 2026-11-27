@@ -194,6 +194,33 @@ export async function reseedOverrides() {
         });
     }
 
+    // 1 pending with a ready_for_student_review schedule (Req 48 acceptance condition)
+    if (advisingStudents.length > 6 && off1) {
+        const reviewStudent = advisingStudents[6];
+        const existing = await StudentSchedule.findOne({ student: reviewStudent._id, academicTerm: term._id });
+        if (!existing) {
+            const entries = usableOfferings.map(off => buildScheduleEntry(off));
+            await StudentSchedule.create({
+                student: reviewStudent._id,
+                academicTerm: term._id,
+                scheduleType: "advising",
+                status: "ready_for_student_review",
+                entries,
+                assignedBy: pickAdvisor(advisors, 0)._id,
+                assignedAt: new Date(),
+            });
+            console.log("[reseed] Created 1 ready_for_student_review schedule for acceptance testing.");
+        }
+        const slot = g1Slot(off1, "lecture");
+        requests.push({
+            student: reviewStudent._id, course: off1.course._id, offering: off1._id,
+            academicTerm: term._id, requestKind: "slot_change", slotType: slot.type,
+            status: "pending",
+            preferenceNote: "I need a different lecture time due to a commute conflict.",
+            advisor: pickAdvisor(advisors, 0)._id, currentSlot: slot._id,
+        });
+    }
+
     if (requests.length > 0) {
         await OverrideRequest.insertMany(requests);
         console.log(`[reseed] Seeded ${requests.length} slot-change requests (term: ${term.season} ${term.academicYear}).`);
