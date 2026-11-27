@@ -44,6 +44,8 @@ startup override reseeding. Do not run the ordinary server dev command alongside
 | `npm.cmd run evaluation:reset` | Explicitly replace only this local evaluation DB, its progress, IDs and blank results |
 | `npm.cmd run evaluation:mail-test` | After SMTP setup, send one real coordinator delivery test |
 
+**Seed updated 27 November 2026** (session groups now meet as often as their hours need; Adam Fady's approved removal history restored). A database prepared earlier keeps the old data until `evaluation:reset`, which erases its progress. Details and commands: [docs/evaluation-guide.md](docs/evaluation-guide.md#seed-update-27-november-2026-what-changed-and-how-to-apply-it).
+
 A reset deletes local Calendar connections, but not events already created at Google.
 Disconnect first if testing that flow. Deadlines are set at preparation (+30 days for the
 main QA term); restarting does not move them. The installed MongoDB executable is reused
