@@ -168,9 +168,9 @@ html {
     color-scheme: dark;
 
     /* Neutral dark (changed 2026-11-27, on user request: the navy-tinted dark looked heavy).
-       Plain greys that step lighter as surfaces rise, off-white text, and light primary buttons with
-       near-black text. Teal stays the only colour accent. Measured: text 13.8-15.3:1, secondary
-       5.6-7.1:1, links 7.8:1, primary button 15.0:1, input edges 3.1:1, teal on the sidebar 8.0:1. */
+       Plain greys that step lighter as surfaces rise, off-white text, and blue primary buttons with
+       white text (see --primary below). Teal stays the only colour accent. Measured: text 13.8-15.3:1,
+       secondary 5.6-7.1:1, links 7.8:1, primary button 4.92:1, input edges 3.1:1, teal on the sidebar 8.0:1. */
     --c-canvas: #161618;
     --c-surface: #1c1c1f;
     --c-elevated: #202023;
@@ -189,9 +189,12 @@ html {
     --bg-hover: rgba(236, 236, 238, 0.06);
     --text-on-accent: #18181b;
 
-    --primary: #ececee;
-    --primary-hover: #ffffff;
-    --text-on-primary: #18181b;
+    /* Main buttons are blue with white text (changed 2026-11-27, on user request: near-white
+       didn't read as a button). White text 4.92:1 (4.64:1 hovered); against the page 3.67:1 and
+       cards 3.30:1. Also the active tab underline and the skip link. */
+    --primary: #3d6fc4;
+    --primary-hover: #4373c8;
+    --text-on-primary: #ffffff;
 
     --sidebar-bg: #1a1a1d;
     --sidebar-text: #ececee;
