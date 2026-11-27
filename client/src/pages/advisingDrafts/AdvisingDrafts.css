@@ -212,6 +212,17 @@
 .course-fit { color: var(--text-secondary); font-size: var(--text-xs); white-space: nowrap; }
 .course-fit.is-over { color: var(--danger); font-weight: 600; }
 
+/* "Semester 3" inside the folded group of earlier semesters. */
+.course-subgroup {
+    margin: 0;
+    padding: var(--space-2) var(--space-3) var(--space-1);
+    color: var(--text-secondary);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
 .course-group-more {
     display: block;
     width: 100%;

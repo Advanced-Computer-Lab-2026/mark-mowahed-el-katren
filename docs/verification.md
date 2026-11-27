@@ -41,7 +41,7 @@ Branch `feat/ui-ux-rubric-pass`. Full evidence, route matrix and limits: [uiux-r
 - **Browser sweep:** 95 route/role combinations across all five roles and unauthenticated visitors at 1440×900, before and after the changes: no console errors, no page-wide horizontal overflow, no raw `undefined`/`null` text. Targeted states: dark mode (student schedule, coordinator dashboard, extra hours), 1280×720, 1920×1080, 320 and 640 wide (no page-wide overflow), notification paging, Start a plan dialog, gateway payment selection, validation issue link.
 - **API:** 105 notifications page as 50 + 50 + 5 with 105 unique IDs (D07 fixed); `PUT /api/terms/not-an-id` returns 404 (was 500, D08 fixed); malformed course ID returns 404; malformed JSON returns a plain 400.
 - **Regression:** existing ignored backend suites 78 passed, 0 failed; `evaluation:check` fixture integrity plus 23 compact-roster HTTP checks passed.
-- **Contrast:** every new token pairing measured with the WCAG formula; the table is in the progress file. Coral fails as text (2.80 on white, 2.40 on cream) and is used only on navy.
+- **Contrast:** every new token pairing measured with the WCAG formula; the table is in the progress file. Coral fails as text (2.80 on white, 2.40 on cream) and is used only on navy. 2026-11-27: teal `#2EC4B6` replaced coral (2.17 on white, 1.86 on cream, 7.37 on navy, 8.01 on the dark sidebar); same identity-only rule.
 - **Round 2:** all 95 routes at 720 CSS px (1440 at 200% zoom) and in dark mode: 0 page-wide overflow after fixing six extra-hours pages, no console errors. Keyboard trails recorded for the sidebar, skip link, Start a plan dialog, a destructive confirmation and a notification link. Print-media renderings of a receipt, a plan and a schedule. Advisor exit-exam notification verified live to open the student's plan with the coordinator's response. Main bundle 712 → 284 kB.
 - **Regression source of truth:** `test/runRegression.local.mjs` on its own temporary replica set: 75 passed, 0 failed; helper and mail suites 14/14. A run against the `.env` MongoDB service timed out and is not counted.
 - **Not run:** Edge; screen readers; live Stripe and Google; real printer/PDF output; independent usability testing. D01–D06 remain open.
@@ -612,6 +612,12 @@ no writes). `Ready to Process` and `Reopened` remain in the `WORKFLOW_STATUSES` 
 but `Ready to Process` is still not derivable (Member 8's Req 81 not yet built), so that
 option in the directory filter still returns zero rows; this is unchanged by this slice and
 is not claimed as fixed.
+
+## Draft editor course picker (2026-11-27, on user instruction)
+
+- **Changed:** "Add courses" shows "9 of 34 hours used · 25 left"; each row says how the course fits ("fits · 11 of 34", or "2 h over"). Groups run from the student's semester down; earlier unpassed semesters share one folded group ("Earlier semesters, not yet passed (N)") with a small heading per semester, highest first. A course just added settles into Chosen courses with a short tint (a fade only under reduced motion). The "Why these courses?" note was removed earlier the same day.
+- **Checked (headless Chrome, 1440, throwaway database):** header and row hints for a semester-3 student after adding their mandatory courses; adding CPS 402 marks its new row, the animation runs and clears, and the header updates to "11 of 34 hours used · 23 left"; no page overflow or script errors.
+- **Not checked:** the earlier-semesters group with real data. In the demo data, earlier unpassed courses appear as mandatory courses rather than in this list, so no demo student showed it.
 
 ## D02: courses that need two sessions a week (2026-11-27)
 
