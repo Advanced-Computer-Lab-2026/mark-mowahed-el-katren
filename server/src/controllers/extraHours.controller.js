@@ -4,6 +4,7 @@ import ExtraHoursFinancialRecord from "../models/ExtraHoursFinancialRecord.js";
 import { Student } from "../models/User.js";
 import { buildFinancialDocument, streamFinancialDocumentPdf } from "../services/extraHoursDocuments.js";
 import { exportFinancialRecords, getFinancialRecord, listFinancialRecords, reverseFinancialRecord, serializeStaffFinancialRecord } from "../services/extraHoursFinancials.js";
+import { confirmDeferredInstallment, describeDeferredConfirmation } from "../services/extraHoursDeferred.js";
 import { getExtraHoursOptions } from "../services/extraHoursOptions.js";
 import {
     cancelGatewayPayment, getGatewayPayment, payFromWallet, serializeOwnPayment, serializePaymentAttempt,
@@ -82,7 +83,8 @@ async function serializeRequestDetail(request, viewer) {
     const view = await serializeExtraHoursRequest(request, viewer);
     const owner = viewer.permissionRole === "advising_student";
     const record = viewer.permissionRole === "advisor" ? null : await ExtraHoursFinancialRecord.findOne({ request: request._id }).select("_id");
-    return { ...view, financialRecordId: record?._id ?? null, ...(owner && { payment: await serializeOwnPayment(request, viewer) }) };
+    return { ...view, financialRecordId: record?._id ?? null,
+        ...(owner && { payment: await serializeOwnPayment(request, viewer), deferred: await describeDeferredConfirmation(request) }) };
 }
 
 export const getExtraHours = respond(async (req, res) => {
@@ -128,6 +130,15 @@ export const chooseMyExtraHoursSettlement = respond(async (req, res) => {
         message: replayed ? "Your settlement option was already confirmed. The current request status is shown below."
             : request.settlementOption === "pay_now" ? "Pay Now selected. Payment is still required before hours can be activated."
             : "Next Installment selected. Confirmation is still required before a charge or hours can be applied." });
+});
+
+// Req 92: confirming adds the approved amount to the next installment and activates the hours.
+export const confirmMyDeferredInstallment = respond(async (req, res) => {
+    const { request, replayed } = await confirmDeferredInstallment(req.user, req.params.id, req.body);
+    const notificationWarning = !replayed && await notifyExtraHoursChange(request, req.user, "deferred");
+    res.json({ request: await serializeRequestDetail(await ExtraHoursRequest.findById(request._id), req.user), replayed, notificationWarning,
+        message: replayed ? "This charge was already added to your next installment. The current request status is shown below."
+            : "Added to your next university installment. Nothing was charged now, and your approved hours and courses are active." });
 });
 
 export const listMyExtraHoursFinancialRecords = respond(async (req, res) => {

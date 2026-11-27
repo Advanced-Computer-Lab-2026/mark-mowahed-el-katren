@@ -2,7 +2,7 @@ import { Router } from "express";
 import { authenticate, requireRole, requireAdvisorInSystem } from "../middleware/auth.js";
 import { extraHoursOptions, previewExtraHours, createExtraHours, listExtraHours,
     getExtraHours, decideExtraHours, withdrawExtraHours, listMyExtraHours,
-    chooseMyExtraHoursSettlement, listMyExtraHoursFinancialRecords,
+    chooseMyExtraHoursSettlement, confirmMyDeferredInstallment, listMyExtraHoursFinancialRecords,
     listStaffExtraHoursFinancials, reverseExtraHoursFinancial,
     payExtraHoursFromWallet, startExtraHoursGatewayPayment, getExtraHoursGatewayPayment, syncExtraHoursGatewayPayment,
     cancelExtraHoursGatewayPayment, getMyFinancialDocument, downloadMyFinancialDocument,
@@ -27,6 +27,7 @@ router.get("/requests/:id", requireRole("advisor", "coordinator", "administrator
 router.put("/requests/:id/decision", requireRole("coordinator"), decideExtraHours);
 router.post("/requests/:id/withdraw", requireRole("advisor"), withdrawExtraHours);
 router.post("/requests/:id/settlement-choice", requireRole("advising_student"), chooseMyExtraHoursSettlement);
+router.post("/requests/:id/deferred-confirmation", requireRole("advising_student"), confirmMyDeferredInstallment);
 router.post("/requests/:id/payments/wallet", requireRole("advising_student"), payExtraHoursFromWallet);
 router.post("/requests/:id/payments/gateway", requireRole("advising_student"), startExtraHoursGatewayPayment);
 router.get("/requests/:id/payments/:paymentId", requireRole("advising_student"), getExtraHoursGatewayPayment);
