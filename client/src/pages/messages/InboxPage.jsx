@@ -29,7 +29,6 @@ function ReplyBox({ item, onClose }) {
     const [body, setBody] = useState("");
     const [error, setError] = useState("");
     const [sending, setSending] = useState(false);
-    const [sent, setSent] = useState(null);
     const fieldRef = useRef(null);
 
     useEffect(() => { fieldRef.current?.focus(); }, []);
@@ -44,21 +43,14 @@ function ReplyBox({ item, onClose }) {
         setSending(true);
         setError("");
         try {
-            const { data } = await axiosClient.post(`/messages/${item.relatedResourceId}/reply`, { body: body.trim() });
-            setSent(data);
+            await axiosClient.post(`/messages/${item.relatedResourceId}/reply`, { body: body.trim() });
+            // The "Reply sent" popup says the result, so the box just closes.
+            onClose();
         } catch (requestFailure) {
             setError(requestError(requestFailure, "We could not send your reply."));
         } finally {
             setSending(false);
         }
-    }
-
-    if (sent) {
-        return (
-            <Alert tone="success" onDismiss={onClose}>
-                {sent.message} <Link to={`/messages/sent/${sent.sentMessage._id}`}>View it in Sent</Link>
-            </Alert>
-        );
     }
 
     return (

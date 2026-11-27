@@ -443,6 +443,17 @@ a.bar-row,
     animation: motion-rise-in var(--motion-base) var(--ease-out);
 }
 
+/* A course just added from the picker settles into Chosen courses with a brief tint, so the
+   advisor sees where it went. */
+.draft-course-added > td {
+    animation: motion-added-row 900ms var(--ease-out);
+}
+
+@keyframes motion-added-row {
+    from { opacity: 0; transform: translateY(8px); background: var(--accent-soft); }
+    30% { opacity: 1; transform: none; background: var(--accent-soft); }
+}
+
 /* The draft editor's "Show sessions" panel, under the course that opened it. */
 .draft-sessions-row > td > * {
     animation: motion-rise-in 180ms var(--ease-out);
@@ -516,6 +527,10 @@ a.bar-row,
     }
 
     .course-group-body {
+        animation-name: motion-fade-in;
+    }
+
+    .draft-course-added > td {
         animation-name: motion-fade-in;
     }
 
@@ -640,4 +655,64 @@ a.bar-row,
     .work-row:hover > svg,
     .scr-row:hover > svg,
     .desk-section-action .btn:hover svg { transform: none; }
+}
+
+/* ---------- Remaining controls (2026-11-27, on user request: "add to the tabs and buttons that do not have animations") ----------
+   Fills the gaps only; nothing above is retuned. Same rules: wide rows fade their background,
+   tiles and small marks press slightly, chevrons turn, hover never moves. */
+
+/* Inline text links change colour instead of snapping. :where keeps it below every component rule. */
+:where(a),
+.draft-issue-link {
+    transition: color var(--motion-fast) ease;
+}
+
+/* Wide clickable rows: background fade only, as for the other rows. */
+.task-link,
+.bell-popup-item,
+.advisor-work-row {
+    transition: background var(--motion-fast) ease;
+}
+
+/* Metric tiles and the brand mark press very slightly, like the dashboard number tiles. */
+.metric-link,
+.brand-link {
+    transition:
+        background var(--motion-fast) ease,
+        color var(--motion-fast) ease,
+        transform var(--motion-press) var(--ease-out);
+}
+
+.metric-link:active,
+.brand-link:active {
+    transform: scale(0.985);
+}
+
+/* "More filters" chevron turns instead of flipping. */
+.list-toolbar-more svg {
+    transition: transform var(--motion-base) var(--ease-out);
+}
+
+/* Checkboxes and radios press like small buttons. */
+input[type="checkbox"],
+input[type="radio"] {
+    transition: transform var(--motion-press) var(--ease-out);
+}
+
+input[type="checkbox"]:active:not(:disabled),
+input[type="radio"]:active:not(:disabled) {
+    transform: scale(0.9);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .metric-link:active,
+    .brand-link:active,
+    input[type="checkbox"]:active:not(:disabled),
+    input[type="radio"]:active:not(:disabled) {
+        transform: none;
+    }
+
+    .list-toolbar-more svg {
+        transition: none;
+    }
 }

@@ -107,6 +107,8 @@ export default function DraftEditorPage() {
     const [openSessions, setOpenSessions] = useState(() => new Set());
     // The course being added or removed.
     const [saving, setSaving] = useState("");
+    // The course just added, so its row in Chosen courses can show where it went.
+    const [justAdded, setJustAdded] = useState("");
     const [saveError, setSaveError] = useState("");
     const [stale, setStale] = useState(false);
     // Courses with a session choice that hasn't been assigned yet (Req 76).
@@ -286,6 +288,7 @@ export default function DraftEditorPage() {
 
     async function addCourse(offeringId) {
         if (!(await saveCourses([...form, offeringId], offeringId))) return;
+        setJustAdded(offeringId);
         // The session choice opens under the new course. The Add button has gone, so focus moves there.
         setOpenSessions((current) => new Set(current).add(offeringId));
         requestAnimationFrame(() => {
@@ -581,7 +584,7 @@ export default function DraftEditorPage() {
                                             const code = course?.canonicalCode ?? "This course";
                                             return (
                                                 <Fragment key={offeringId}>
-                                                    <tr>
+                                                    <tr className={justAdded === offeringId ? "draft-course-added" : undefined} onAnimationEnd={() => setJustAdded("")}>
                                                         <td>
                                                             {unavailable ? <span className="muted">A course that is no longer offered</span> : courseLabel(course)}
                                                             {unavailable && <span className="field-error">Its offering was deleted. Remove it from the draft.</span>}
@@ -712,7 +715,7 @@ export default function DraftEditorPage() {
                                 <h2 id="draft-eligible-heading">Add courses</h2>
                                 {creditHours.remaining !== null && (
                                     <span className={`course-picker-hours ${creditHours.remaining < 0 ? "is-over" : ""}`}>
-                                        {creditHours.remaining >= 0 ? `${creditHours.remaining} h left` : `${-creditHours.remaining} h over`}
+                                        {creditHours.selected} of {creditHours.allowed + creditHours.extra} hours used · {creditHours.remaining >= 0 ? `${creditHours.remaining} left` : `${-creditHours.remaining} over`}
                                     </span>
                                 )}
                             </div>
@@ -732,6 +735,8 @@ export default function DraftEditorPage() {
                                     courses={pickable}
                                     currentSemester={student.currentSemester}
                                     remaining={creditHours.remaining}
+                                    used={creditHours.selected}
+                                    limit={creditHours.allowed === null ? null : creditHours.allowed + creditHours.extra}
                                     saving={saving}
                                     onAdd={addCourse}
                                 />

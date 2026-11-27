@@ -4,7 +4,6 @@ import axiosClient from "../api/axiosClient.js";
 
 const AuthContext = createContext(null);
 const TOKEN_KEY = "auth_token";
-const NOTICE_KEY = "auth_notice";
 
 export function AuthProvider({ children }) {
     const navigate = useNavigate();
@@ -67,9 +66,8 @@ export function AuthProvider({ children }) {
         try {
             if (token) await axiosClient.post("/auth/logout");
         } finally {
-            sessionStorage.setItem(NOTICE_KEY, "You have been signed out securely.");
             setSignedOutOnPurpose(true);
-            navigate("/login", { replace: true, state: { message: "You have been signed out securely." } });
+            navigate("/login", { replace: true });
             clearSession();
         }
     }
