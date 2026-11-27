@@ -15,6 +15,7 @@
         "seed:req84-95": "node src/seed/seed-req84-95.js",
         "seed:courses": "node src/seed/seed-courses.js",
         "seed:transcripts": "node src/seed/seed-transcripts.js",
+        "seed:preferences": "node src/seed/seed-scheduling-preferences.js",
         "seed:evaluation": "npm run seed && npm run seed:courses && npm run seed:transcripts"
     },
     "dependencies": {
