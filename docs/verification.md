@@ -1,5 +1,18 @@
 # Verification and unresolved questions
 
+## Evaluation seed and the D02 weekly-meetings rule (2026-11-27)
+
+Draft validation now requires a session group to meet as often as the hours need (2 hours = one weekly meeting; MATH 301's 4 lecture hours are two lectures). Two seeds still created one meeting per type:
+
+- `seed-member2.js` (`ensureOpenDemoOfferings`, rooms `M2-…`) gave every real course one lecture, tutorial and lab in group 1, so MATH 301 and similar courses showed "needs two lectures a week, but lecture group 1 has one". **Fixed:** group 1 now gets the meetings its hours need, using the same rule as `seed-demo-students.js`.
+- `seed-sprint2.js` gave the synthetic credit-hour courses QA 110–113 one meeting. **Fixed:** extra meetings are added in the evening (a separate hour per type), leaving every existing QA meeting where it was.
+- Audit on a disposable copy of the full evaluation seed (`server/test/seed-meetings-audit.local.mjs`, ignored): 271 offerings, 1,443 session groups. Before: 5 groups short (QA 110–113) besides the M2 courses the fix also covers; after: **0 short**.
+- The persistent evaluation database was prepared before this rule and still has the old one-meeting groups. Fixing the seed does not change it; see "Open" below.
+
+**Fixed: `evaluation:check` was failing** with "MandatoryCourseRemovalRequest: missing approved" (identically with and without the meeting fix). Commit 4c93a78 moved the approved removal fixture from Adam Fady (`m2.rem3fail`, kept in the 32-account roster) to Nour OverHours (`m2.rem158`, not kept), so compaction deleted it. The teammate's Nour fixture is kept; Adam again has a failed CHEMP 102 with an approved removal filed by his advisor, so the README's "approved/rejected history" is true and his pending MATH 103 and PHYS 101 cases are unchanged. After both seed fixes, `npm run evaluation:check` on a disposable database: fixture integrity passed (32 users, 15 advising, 10 normal, 271 offerings, 23 schedules) and **23/23 compact-roster HTTP checks passed**.
+
+The persistent evaluation database is not changed by seed fixes. It gets them only through `npm run evaluation:reset`, which replaces all of its records; otherwise an administrator can add the missing meetings in the offering editor.
+
 ## UI/UX rubric pass, round 8: fixes and rehearsal (2026-11-27)
 
 - Administrator overview: the setup checklist and dates now use the term open for advising, the same term as the page header (they named different terms before). Dashboards centre at wide widths (checked at 1885px). Section actions are small buttons ("Manage terms", "All records").

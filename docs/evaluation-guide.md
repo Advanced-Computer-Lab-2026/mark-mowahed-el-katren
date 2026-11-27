@@ -34,6 +34,37 @@ Email, Stripe and Google credentials are machine-local: populate server/.env pri
 
 The integration configuration statements below describe the original audited laptop, not a guarantee about a new teammate's environment. The term-date table is also that snapshot; use the newly generated dates on your laptop.
 
+## Seed update, 27 November 2026: what changed and how to apply it
+
+Two seed corrections, verified with `npm.cmd run evaluation:check` on a disposable database (fixture integrity passed with 32 accounts, 271 offerings and 23 schedules; 23/23 workflow checks passed):
+
+- **Weekly meetings per session group.** Draft validation now requires a group to meet as often as its hours need: 2 hours are one weekly meeting, so MATH 301 (4 lecture and 4 tutorial hours) needs two lectures and two tutorials a week, and an odd hour adds a meeting every other week. `seed-member2.js` (Winter 2028/2029, rooms `M2-…`) and the QA 110–113 test courses in `seed-sprint2.js` still created one meeting per type, which showed as "needs two lectures a week, but lecture group 1 has one lecture a week". Both now create the meetings the hours need. All 1,443 session groups in a fresh build meet the rule.
+- **Adam Fady's approved removal history.** A teammate's change had moved the approved removal fixture to a student who is not in the final 32 accounts, so it was deleted and `evaluation:check` failed with "MandatoryCourseRemovalRequest: missing approved". Adam again has a failed CHEMP 102 with an approved removal, alongside his rejected EDPT 201 and pending MATH 103 and PHYS 101.
+
+**A database prepared before this update keeps the old data.** Seed changes reach it only by rebuilding it, which deletes every change made in it (demo progress, new requests, payments, Google connections). Without a rebuild, an administrator can instead add the missing meetings in the offering editor (Academic setup → Course offerings → the offering → Edit → Add session with the same type and group number), but Adam's approved history will still be missing.
+
+### Commands
+
+All from `server/`, in PowerShell. Stop the running evaluation API (Ctrl+C in its terminal) before `check`, `inspect` or `reset`.
+
+| Situation | Commands |
+|---|---|
+| Confirm the seed works, without touching your database | `npm.cmd run evaluation:check` |
+| New laptop, no evaluation database yet | `npm.cmd ci` then `npm.cmd run evaluation:prepare` then `npm.cmd run evaluation:start` |
+| Existing database, take the corrected seed (erases its progress) | `npm.cmd run evaluation:reset` then `npm.cmd run evaluation:start` |
+| Existing database, keep its data | `npm.cmd run evaluation:start` (old seed data stays; fix meetings in the offering editor if needed) |
+| Look at the saved database without changing it | `npm.cmd run evaluation:inspect` |
+
+Then the client, in a second terminal from the repository root:
+
+```powershell
+cd client
+$env:VITE_API_URL = "http://127.0.0.1:5002/api"
+npm.cmd run dev -- --port 5173 --strictPort
+```
+
+`npm run seed`, `npm run seed:evaluation` and `npm run demo` are different, older scripts that write to the database in `server/.env`; do not use them for this evaluation dataset.
+
 ## 1. Verdict against the university screenshots and pasted prerequisites
 
 The compact dataset meets the requested account counts and supplies the principal schedule/request/payment/graduation starting states. It is not yet fully integration-ready: real SMTP is unconfigured; Stripe/Google configuration exists but this audit did not execute a real payment or OAuth sync. No new students were added and the audit did not change the database.
@@ -45,7 +76,7 @@ The compact dataset meets the requested account counts and supplies the principa
 | 10 electives | 10 catalogue electives, plus QA 114 as an extra test elective | PASS |
 | 5 advisors, 1 coordinator, 1 administrator | Exactly 5 + 1 + 1; all active; total 32 accounts | PASS |
 | All stakeholder roles; multiple normal/advising students | 10 normal and 15 advising | PASS |
-| Previous/current terms, prerequisites, multiple/full/conflicting slots | 241 offerings; previous/current real-course terms; QA 103 requires QA 102; QA 101 FULL is 1/1; LAST is 0/1; CLASH overlaps tutorial group 1 | PASS; QA term labels intentionally differ from actual teaching years; select exact term |
+| Previous/current terms, prerequisites, multiple/full/conflicting slots | 241 offerings in the audited snapshot (271 in a build from the 27 November seed, which adds a spring term); every session group meets as often as its hours need; previous/current real-course terms; QA 103 requires QA 102; QA 101 FULL is 1/1; LAST is 0/1; CLASH overlaps tutorial group 1 | PASS; QA term labels intentionally differ from actual teaching years; select exact term |
 | Matching/nonmatching normal schedules and existing swaps | QA 101 groups 5CS1/5CS2; QA 102 group 5CSX; 1 open, 1 completed, 1 withdrawn | PASS; matching means identical subjects and term, not identical meeting times |
 | Different advising academic situations | Farah probation/failures; Adam mandatory/removals; Yassin bachelor eligible; Maya extra hours; s2.exit one remaining failed course | PASS for requested categories; not every boundary is preseeded (two consecutive probation semesters, repeated-price/four-hour exception) |
 | No schedule / incomplete / complete draft / review / processed | 23 schedules: 13 drafts, 1 ready, 9 processed; Nora Nabil/Nora Normal/Hassan Normal clean | PASS; Karim QA draft validates with zero blockers; Seif processed QA schedule also has zero blockers |
@@ -174,7 +205,7 @@ Role: **advisor**; active: true; delivery: **[private inbox]**.
 
 Assigned students: Nora Nabil (nora.nabil@student.guc.edu.eg); Maya Hany (maya.hany@student.guc.edu.eg); Schedule Review Student (s2.review@student.guc.edu.eg); Jana Wael (jana.wael@student.guc.edu.eg); Lina Hossam (lina.hossam@student.guc.edu.eg); Exit Exam Student (s2.exit@student.guc.edu.eg); Ziad Mostafa (ziad.mostafa@student.guc.edu.eg); Karim Samir (karim.samir@student.guc.edu.eg); Seif Ashraf (seif.ashraf@student.guc.edu.eg).
 
-Best for scheduling (62, 70–82), slot changes (43–48), graduation (103–107, 110–113), exit requests (108), and own-plan privacy. Salma created Adam's MATH 103 removal request; Adam's assigned advisor is Ahmed.
+Best for scheduling (62, 70–82), slot changes (43–48), graduation (103–107, 110–113), exit requests (108), and own-plan privacy. Adam's removal requests are all filed by his assigned advisor, Ahmed (changed in the 27 November seed; the audited snapshot had Salma filing MATH 103).
 
 ### Youssef Advisor — youssef.advisor@guc.edu.eg
 
@@ -326,7 +357,7 @@ ID **66-32342** · MET/CS · semester **4** · GPA **2.90** · **Good Academic S
 
 **Best-fit requirements:** 59, 63–69, 74, 79; 120. These are recommended test opportunities, not a claim that every listed requirement has passed.
 
-**What to do:** Ahmed → Adam → Mandatory courses; use Winter 2028/2029. Mina → mandatory-removal queue: MATH 103 pending (submitted by Salma), PHYS 101 pending (submitted by Ahmed). Approve the first or reject the second with notes. CHEMP 102 approved and EDPT 201 rejected supply history. Draft is intentionally incomplete, so it should not yet be marked ready.
+**What to do:** Ahmed → Adam → Mandatory courses; use Winter 2028/2029. Mina → Requests → Mandatory-course removals: MATH 103 pending and PHYS 101 pending, both submitted by Ahmed. Approve the first or reject the second with notes. CHEMP 102 approved and EDPT 201 rejected supply history (all four failed courses are on his transcript). Draft is intentionally incomplete, so it should not yet be marked ready. In a database prepared before the 27 November seed, MATH 103 shows Salma as submitter and the CHEMP 102 approval may be missing; see "Seed update" above.
 
 **Saved schedules (1):**
 
