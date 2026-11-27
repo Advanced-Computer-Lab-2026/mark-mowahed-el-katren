@@ -6,7 +6,7 @@ import { Alert, Button, FormField, useConfirm } from "../../components/ui";
 import AssignAdvisorDialog from "../advisors/AssignAdvisorDialog.jsx";
 import EmailResultAlert from "../advisors/EmailResultAlert.jsx";
 import RecordSemesterStandingDialog from "./RecordSemesterStandingDialog.jsx";
-import { REQUEST_TYPE_LABELS, SCHEDULE_STATUS_LABELS, formatDateTime, formatTerm, workflowBadgeClass } from "./studentsShared.js";
+import { REQUEST_TYPE_LABELS, SCHEDULE_STATUS_LABELS, formatDateTime, formatTerm, workflowBadgeClass, workflowLabel } from "./studentsShared.js";
 
 function Fact({ label, children }) {
     return (
@@ -168,7 +168,7 @@ export default function StudentOverviewSection() {
             <section className="card student-card" aria-labelledby="student-status-heading">
                 <h2 id="student-status-heading">Scheduling status</h2>
                 <dl className="student-facts">
-                    <Fact label="Workflow"><span className={workflowBadgeClass(student.workflowStatus)}>{student.workflowStatus}</span></Fact>
+                    <Fact label="Workflow"><span className={workflowBadgeClass(student.workflowStatus)}>{workflowLabel(student.workflowStatus)}</span></Fact>
                     <Fact label="Waiting on">{student.blockingStep}</Fact>
                     <Fact label="Last updated">{formatDateTime(student.lastUpdatedAt)}</Fact>
                     {schedule ? <>

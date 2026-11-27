@@ -17,4 +17,7 @@
 .notification-email { display: inline-flex; align-items: center; gap: var(--space-1); justify-self: start; font-size: var(--text-xs); }
 .notification-card .btn { flex: 0 0 auto; }
 
-.notifications-limit { margin-top: var(--space-3); font-size: var(--text-sm); text-align: center; }
+.notification-open { display: inline-flex; align-items: center; gap: var(--space-1); justify-self: start; font-size: var(--text-sm); font-weight: 500; }
+.notification-open:hover { text-decoration: underline; }
+
+.notifications-more { display: grid; justify-items: center; gap: var(--space-2); margin-top: var(--space-4); font-size: var(--text-sm); }

@@ -7,7 +7,7 @@ import axiosClient from "../api/axiosClient.js";
 export const NOTIFICATIONS_CHANGED_EVENT = "notifications-changed";
 
 export default function NotificationBell() {
-    const { pathname } = useLocation();
+    const { pathname, search } = useLocation();
     const [unreadCount, setUnreadCount] = useState(0);
 
     useEffect(() => {
@@ -33,7 +33,7 @@ export default function NotificationBell() {
     const label = unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications";
 
     return (
-        <NavLink className={({ isActive }) => `header-icon-link ${isActive ? "active" : ""}`} to="/notifications" aria-label={label} title={label}>
+        <NavLink className={({ isActive }) => `header-icon-link ${isActive ? "active" : ""}`} to="/notifications" state={{ from: pathname === "/notifications" ? undefined : pathname + search }} aria-label={label} title={label}>
             <Bell size={18} aria-hidden="true" />
             {unreadCount > 0 && <span className="header-count" aria-hidden="true">{unreadCount > 99 ? "99+" : unreadCount}</span>}
         </NavLink>

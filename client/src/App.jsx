@@ -1,65 +1,67 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
+import { LoadingState } from "./components/ui";
 import Layout from "./components/Layout";
 import { useAuth } from "./auth/AuthContext.jsx";
 import { getRoleHome } from "./auth/roleHome.js";
 import { ProtectedRoute, PublicOnlyRoute } from "./auth/ProtectedRoute.jsx";
-import StudentDashboard from "./pages/StudentDashboard";
-import AdvisorDashboard from "./pages/AdvisorDashboard";
-import CoordinatorDashboard from "./pages/CoordinatorDashboard";
-import AdministratorDashboard from "./pages/admin/AdministratorDashboard.jsx";
-import ScheduleGroupDetailPage from "./pages/scheduleGroups/ScheduleGroupDetailPage.jsx";
-import ScheduleGroupEditorPage from "./pages/scheduleGroups/ScheduleGroupEditorPage.jsx";
-import ScheduleGroupListPage from "./pages/scheduleGroups/ScheduleGroupListPage.jsx";
-import HealthCheck from "./pages/HealthCheck";
+const StudentDashboard = lazy(() => import("./pages/StudentDashboard"));
+const AdvisorDashboard = lazy(() => import("./pages/AdvisorDashboard"));
+const CoordinatorDashboard = lazy(() => import("./pages/CoordinatorDashboard"));
+const AdministratorDashboard = lazy(() => import("./pages/admin/AdministratorDashboard.jsx"));
+const ScheduleGroupDetailPage = lazy(() => import("./pages/scheduleGroups/ScheduleGroupDetailPage.jsx"));
+const ScheduleGroupEditorPage = lazy(() => import("./pages/scheduleGroups/ScheduleGroupEditorPage.jsx"));
+const ScheduleGroupListPage = lazy(() => import("./pages/scheduleGroups/ScheduleGroupListPage.jsx"));
+const HealthCheck = lazy(() => import("./pages/HealthCheck"));
 import { NotFoundPage } from "./pages/RouteStatusPages.jsx";
-import LoginPage from "./pages/LoginPage.jsx";
-import ForgotPasswordPage from "./pages/ForgotPasswordPage.jsx";
-import ProfilePage from "./pages/ProfilePage.jsx";
-import SchedulingPreferencesPage from "./pages/SchedulingPreferencesPage.jsx";
-import WalletPage from "./pages/WalletPage.jsx";
-import AcademicTermsPage from "./pages/admin/AcademicTermsPage.jsx";
-import CourseDetailPage from "./pages/admin/CourseDetailPage.jsx";
-import CourseEditorPage from "./pages/admin/CourseEditorPage.jsx";
-import OfferingDetailPage from "./pages/admin/OfferingDetailPage.jsx";
-import OfferingEditorPage from "./pages/admin/OfferingEditorPage.jsx";
-import TermEditorPage from "./pages/admin/TermEditorPage.jsx";
-import CourseCatalogPage from "./pages/admin/CourseCatalogPage.jsx";
-import CourseCsvImportPage from "./pages/admin/CourseCsvImportPage.jsx";
-import CourseOfferingsPage from "./pages/admin/CourseOfferingsPage.jsx";
-import NotificationsPage from "./pages/NotificationsPage.jsx";
-import AcademicHistoryPage from "./pages/AcademicHistoryPage.jsx";
-import ManageAdvisorsPage from "./pages/advisors/ManageAdvisorsPage.jsx";
-import AssignAdvisorsPage from "./pages/advisors/AssignAdvisorsPage.jsx";
-import StudentListPage from "./pages/students/StudentListPage.jsx";
-import StudentWorkspace from "./pages/students/StudentWorkspace.jsx";
-import StudentOverviewSection from "./pages/students/StudentOverviewSection.jsx";
-import StudentScheduleSection from "./pages/students/StudentScheduleSection.jsx";
-import StudentHistorySection from "./pages/students/StudentHistorySection.jsx";
-import StudentPreferencesSection from "./pages/students/StudentPreferencesSection.jsx";
-import StudentRecordRedirect from "./pages/students/StudentRecordRedirect.jsx";
-import DraftEditorPage from "./pages/advisingDrafts/DraftEditorPage.jsx";
-import AdvisorExtraHoursRedirect from "./pages/students/AdvisorExtraHoursRedirect.jsx";
-import StudentExtraHoursSection from "./pages/students/StudentExtraHoursSection.jsx";
-import ExtraHoursRequestsPage from "./pages/extraHours/ExtraHoursRequestsPage.jsx";
-import StudentExtraHoursPage from "./pages/extraHours/StudentExtraHoursPage.jsx";
-import ExtraHoursFinancialsPage from "./pages/extraHours/ExtraHoursFinancialsPage.jsx";
-import ExtraHoursFinancialDetailPage from "./pages/extraHours/ExtraHoursFinancialDetailPage.jsx";
-import ExtraHoursCheckoutPage from "./pages/extraHours/ExtraHoursCheckoutPage.jsx";
-import StudentFinancialDocumentPage from "./pages/extraHours/StudentFinancialDocumentPage.jsx";
-import ScheduleActivityPage from "./pages/scheduleActivity/ScheduleActivityPage.jsx";
-import StudentScheduleActivitySection from "./pages/students/StudentScheduleActivitySection.jsx";
-import MySlotChangesPage from "./pages/MySlotChangesPage.jsx";
-import SlotChangeRequestsPage from "./pages/SlotChangeRequestsPage.jsx";
-import SlotChangeDetailPage from "./pages/SlotChangeDetailPage.jsx";
-import StudentMandatoryCoursesSection from "./pages/students/StudentMandatoryCoursesSection.jsx";
-import RemovalRequestsPage from "./pages/mandatoryRemovals/RemovalRequestsPage.jsx";
-import RemovalRequestDetailPage from "./pages/mandatoryRemovals/RemovalRequestDetailPage.jsx";
-import GraduationPlanListPage from "./pages/graduationPlans/GraduationPlanListPage.jsx";
-import GraduationPlanDetailPage from "./pages/graduationPlans/GraduationPlanDetailPage.jsx";
-import GraduationPlanEditorPage from "./pages/graduationPlans/GraduationPlanEditorPage.jsx";
-import MyGraduationPlanPage from "./pages/graduationPlans/MyGraduationPlanPage.jsx";
-import StudentGraduationPlanSection from "./pages/graduationPlans/StudentGraduationPlanSection.jsx";
-import ExitExamRequestsPage from "./pages/graduationPlans/ExitExamRequestsPage.jsx";
+const LoginPage = lazy(() => import("./pages/LoginPage.jsx"));
+const ForgotPasswordPage = lazy(() => import("./pages/ForgotPasswordPage.jsx"));
+const ProfilePage = lazy(() => import("./pages/ProfilePage.jsx"));
+const SchedulingPreferencesPage = lazy(() => import("./pages/SchedulingPreferencesPage.jsx"));
+const WalletPage = lazy(() => import("./pages/WalletPage.jsx"));
+const AcademicTermsPage = lazy(() => import("./pages/admin/AcademicTermsPage.jsx"));
+const CourseDetailPage = lazy(() => import("./pages/admin/CourseDetailPage.jsx"));
+const CourseEditorPage = lazy(() => import("./pages/admin/CourseEditorPage.jsx"));
+const OfferingDetailPage = lazy(() => import("./pages/admin/OfferingDetailPage.jsx"));
+const OfferingEditorPage = lazy(() => import("./pages/admin/OfferingEditorPage.jsx"));
+const TermEditorPage = lazy(() => import("./pages/admin/TermEditorPage.jsx"));
+const CourseCatalogPage = lazy(() => import("./pages/admin/CourseCatalogPage.jsx"));
+const CourseCsvImportPage = lazy(() => import("./pages/admin/CourseCsvImportPage.jsx"));
+const CourseOfferingsPage = lazy(() => import("./pages/admin/CourseOfferingsPage.jsx"));
+const NotificationsPage = lazy(() => import("./pages/NotificationsPage.jsx"));
+const AcademicHistoryPage = lazy(() => import("./pages/AcademicHistoryPage.jsx"));
+const ManageAdvisorsPage = lazy(() => import("./pages/advisors/ManageAdvisorsPage.jsx"));
+const AssignAdvisorsPage = lazy(() => import("./pages/advisors/AssignAdvisorsPage.jsx"));
+const StudentListPage = lazy(() => import("./pages/students/StudentListPage.jsx"));
+const StudentWorkspace = lazy(() => import("./pages/students/StudentWorkspace.jsx"));
+const StudentOverviewSection = lazy(() => import("./pages/students/StudentOverviewSection.jsx"));
+const StudentScheduleSection = lazy(() => import("./pages/students/StudentScheduleSection.jsx"));
+const StudentHistorySection = lazy(() => import("./pages/students/StudentHistorySection.jsx"));
+const StudentPreferencesSection = lazy(() => import("./pages/students/StudentPreferencesSection.jsx"));
+const StudentRecordRedirect = lazy(() => import("./pages/students/StudentRecordRedirect.jsx"));
+const DraftEditorPage = lazy(() => import("./pages/advisingDrafts/DraftEditorPage.jsx"));
+const AdvisorExtraHoursRedirect = lazy(() => import("./pages/students/AdvisorExtraHoursRedirect.jsx"));
+const StudentExtraHoursSection = lazy(() => import("./pages/students/StudentExtraHoursSection.jsx"));
+const ExtraHoursRequestsPage = lazy(() => import("./pages/extraHours/ExtraHoursRequestsPage.jsx"));
+const StudentExtraHoursPage = lazy(() => import("./pages/extraHours/StudentExtraHoursPage.jsx"));
+const ExtraHoursFinancialsPage = lazy(() => import("./pages/extraHours/ExtraHoursFinancialsPage.jsx"));
+const ExtraHoursFinancialDetailPage = lazy(() => import("./pages/extraHours/ExtraHoursFinancialDetailPage.jsx"));
+const ExtraHoursCheckoutPage = lazy(() => import("./pages/extraHours/ExtraHoursCheckoutPage.jsx"));
+const StudentFinancialDocumentPage = lazy(() => import("./pages/extraHours/StudentFinancialDocumentPage.jsx"));
+const ScheduleActivityPage = lazy(() => import("./pages/scheduleActivity/ScheduleActivityPage.jsx"));
+const StudentScheduleActivitySection = lazy(() => import("./pages/students/StudentScheduleActivitySection.jsx"));
+const MySlotChangesPage = lazy(() => import("./pages/MySlotChangesPage.jsx"));
+const SlotChangeRequestsPage = lazy(() => import("./pages/SlotChangeRequestsPage.jsx"));
+const SlotChangeDetailPage = lazy(() => import("./pages/SlotChangeDetailPage.jsx"));
+const StudentMandatoryCoursesSection = lazy(() => import("./pages/students/StudentMandatoryCoursesSection.jsx"));
+const RemovalRequestsPage = lazy(() => import("./pages/mandatoryRemovals/RemovalRequestsPage.jsx"));
+const RemovalRequestDetailPage = lazy(() => import("./pages/mandatoryRemovals/RemovalRequestDetailPage.jsx"));
+const GraduationPlanListPage = lazy(() => import("./pages/graduationPlans/GraduationPlanListPage.jsx"));
+const GraduationPlanDetailPage = lazy(() => import("./pages/graduationPlans/GraduationPlanDetailPage.jsx"));
+const GraduationPlanEditorPage = lazy(() => import("./pages/graduationPlans/GraduationPlanEditorPage.jsx"));
+const MyGraduationPlanPage = lazy(() => import("./pages/graduationPlans/MyGraduationPlanPage.jsx"));
+const StudentGraduationPlanSection = lazy(() => import("./pages/graduationPlans/StudentGraduationPlanSection.jsx"));
+const ExitExamRequestsPage = lazy(() => import("./pages/graduationPlans/ExitExamRequestsPage.jsx"));
 
 const studentSections = (
     <>
@@ -77,8 +79,11 @@ function HomeRedirect() {
     return <Navigate to={getRoleHome(user?.permissionRole)} replace />;
 }
 
+// Pages load on demand (2026-11-27), so signing in no longer downloads every role's screens.
+// Layout shows its own fallback inside the content area; this one covers the sign-in pages.
 export default function App() {
     return (
+        <Suspense fallback={<LoadingState label="Loading page..." />}>
         <Routes>
             <Route element={<PublicOnlyRoute />}>
                 <Route path="/login" element={<LoginPage />} />
@@ -113,7 +118,7 @@ export default function App() {
 
                     <Route element={<ProtectedRoute allowedRoles={["advisor"]} />}>
                         <Route path="/advisor" element={<AdvisorDashboard />} />
-                        <Route path="/advisor/extra-hours" element={<AdvisorExtraHoursRedirect />} />
+                        <Route path="/advisor/extra-hours" element={<ExtraHoursRequestsPage />} />
                         <Route path="/advisor/extra-hours/new" element={<AdvisorExtraHoursRedirect createMode />} />
                         <Route path="/advisor/extra-hours/:requestId" element={<AdvisorExtraHoursRedirect />} />
                         <Route path="/advisor/students" element={<StudentListPage />} />
@@ -195,5 +200,6 @@ export default function App() {
                 </Route>
             </Route>
         </Routes>
+        </Suspense>
     );
 }

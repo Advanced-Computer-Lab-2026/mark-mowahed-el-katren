@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Eye, EyeOff, Pencil, Trash2 } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import GucCalendar from "../../components/GucCalendar.jsx";
-import { Alert, Button, ErrorState, IconButton, LoadingState, PageHeader, useConfirm } from "../../components/ui";
+import { Alert, Button, ErrorState, IconButton, LoadingState, PageHeader, useConfirm, recordTitle } from "../../components/ui";
 import useLocationNotice from "../../hooks/useLocationNotice.js";
 import { courseName, formatEligibleGroup, formatTerm, requestError } from "./adminShared.js";
 import "./Admin.css";
@@ -45,7 +45,7 @@ export default function OfferingDetailPage() {
     if (!offering) {
         return (
             <div>
-                <PageHeader title="Course offering" back={back} />
+                <PageHeader title={recordTitle("Course offering", loadError?.message)} back={back} />
                 {loadError
                     ? <ErrorState message={loadError.message} onRetry={loadError.canRetry ? reload : undefined} />
                     : <LoadingState label="Loading offering..." />}

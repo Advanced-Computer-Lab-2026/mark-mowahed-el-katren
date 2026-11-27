@@ -1,11 +1,11 @@
 import { useEffect, useId, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { GraduationCap, Users } from "lucide-react";
+import { GraduationCap, Plus } from "lucide-react";
+import StartPlanDialog from "./StartPlanDialog.jsx";
 import axiosClient from "../../api/axiosClient.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import ListToolbar, { FilterSelect } from "../../components/patterns/ListToolbar.jsx";
-import SectionTabs from "../../components/patterns/SectionTabs.jsx";
-import { Alert, Button, EmptyState, ErrorState, LoadingState, PageHeader } from "../../components/ui";
+import { Alert, Button, EmptyState, ErrorState, LoadingState } from "../../components/ui";
 import useListQuery from "../../hooks/useListQuery.js";
 import useLocationNotice from "../../hooks/useLocationNotice.js";
 import {
@@ -15,6 +15,7 @@ import {
     statusBadge,
 } from "./graduationPlansShared.js";
 import "./GraduationPlans.css";
+import WorkspaceHeader from "../../components/patterns/WorkspaceHeader.jsx";
 
 function DateFilter({ label, value, onChange }) {
     const id = useId();
@@ -40,6 +41,7 @@ export default function GraduationPlanListPage() {
         load: async (params, signal) => (await axiosClient.get("/graduation-plans", { params, signal })).data.plans,
     });
     const [advisors, setAdvisors] = useState([]);
+    const [starting, setStarting] = useState(false);
 
     useEffect(() => {
         if (!coordinator) return undefined;
@@ -67,26 +69,24 @@ export default function GraduationPlanListPage() {
 
     return (
         <div className="graduation-plans-page">
-            <PageHeader
+            <WorkspaceHeader
+                workspace="graduation"
                 title="Graduation plans"
                 description={coordinator ? "Review submitted plans and confirm one-year completion." : "Continue private drafts and follow submitted plans."}
-                actions={!coordinator && <Link className="btn btn-outline-primary" to="/advisor/students"><Users size={16} aria-hidden="true" />Choose a student</Link>}
+                actions={!coordinator && <Button variant="primary" icon={Plus} onClick={() => setStarting(true)}>Start a plan</Button>}
             />
-            {coordinator && <SectionTabs label="Graduation work" items={[
-                { to: "/coordinator/graduation-plans", label: "Plans", end: true },
-                { to: "/coordinator/graduation-plans/exit-exams", label: "Exit exams" },
-            ]} />}
+            {!coordinator && starting && <StartPlanDialog open onClose={() => setStarting(false)} plannedStudentIds={new Set((query.rows ?? []).map((plan) => String(plan.student?._id)))} />}
             {notice && <Alert tone="success" onDismiss={dismissNotice}>{notice}</Alert>}
 
             <ListToolbar
                 query={query}
-                searchLabel="Search by student ID, Advisor name or GUC email"
+                searchLabel="Search by student ID, advisor name or GUC email"
                 resultLabel={resultLabel}
             >
                 <FilterSelect label="Status" value={query.filters.status} onChange={(value) => query.setFilter("status", value)}>
                     <option value="">All statuses</option>
                     {!coordinator && <option value="draft">Private draft</option>}
-                    <option value="submitted">Awaiting Coordinator</option>
+                    <option value="submitted">Awaiting coordinator</option>
                     <option value="accepted">Accepted</option>
                 </FilterSelect>
                 {coordinator && <>
@@ -107,11 +107,11 @@ export default function GraduationPlanListPage() {
             ) : rows.length === 0 ? (
                 <section className="card">
                     {query.activeCount
-                        ? <EmptyState icon={GraduationCap} title="No graduation plans match" description="Clear a filter or change your search." action={<Button onClick={query.clear}>Clear all</Button>} />
+                        ? <EmptyState icon={GraduationCap} title="No graduation plans match" description="Change your search, or use Clear filters above the list." />
                         : <EmptyState
                             icon={GraduationCap}
                             title={coordinator ? "No submitted graduation plans" : "No graduation plans yet"}
-                            description={coordinator ? "Submitted plans appear here when an Advisor finishes one." : "Open an advising student's record to start a private draft."}
+                            description={coordinator ? "Submitted plans appear here when an advisor finishes one." : "Choose Start a plan, or open an advising student's record and use its Graduation plan tab."}
                         />}
                 </section>
             ) : (

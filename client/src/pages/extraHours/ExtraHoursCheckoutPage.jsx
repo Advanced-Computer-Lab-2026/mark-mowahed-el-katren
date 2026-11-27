@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { reportSuccess } from "../../api/actionFeedback.js";
 import axiosClient from "../../api/axiosClient.js";
-import { Alert, Button, ErrorState, LoadingState, PageHeader, Sheet, SheetSection } from "../../components/ui";
+import { Alert, Button, ErrorState, LoadingState, PageHeader, Sheet, SheetSection, recordTitle } from "../../components/ui";
 import { money } from "./extraHoursShared.jsx";
 import "./ExtraHours.css";
 
@@ -65,7 +65,7 @@ export default function ExtraHoursCheckoutPage() {
 
     const payment = data?.payment;
     return <section className="extra-hours-page">
-        <PageHeader title="Stripe payment" back={{ to: requestPath, label: "Back to my request" }} />
+        <PageHeader title={recordTitle("Stripe payment", loadError)} back={{ to: requestPath, label: "Back to my request" }} />
         {loadError ? <ErrorState message={loadError} onRetry={canRetry ? () => setReload((value) => value + 1) : undefined} /> : !payment ? <LoadingState label="Checking this payment..." /> : <Sheet>
             <SheetSection title={`${money(payment.amount)} to the German University in Cairo`}>
                 <dl className="extra-hours-facts">

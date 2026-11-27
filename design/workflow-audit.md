@@ -208,7 +208,52 @@ What each screen was seen doing in a browser. Slow and failed loads were forced 
 | Very long names, emails and titles | Wrap without breaking the page. One advisor list scrolls inside its card |
 | Fresh `seed:evaluation` database | Empty states explain the next step, and the full journey works across roles |
 
-## Open problems
+## Advisor extra-hours list (2026-11-27, on user request)
+
+Advisors create extra-hours requests, so their list is now the **Extra hours** tab of the Requests workspace (`/advisor/extra-hours`, which used to redirect to the student list), beside Slot changes. It has a **Requested by: Me** filter, because advisors in the advising system can see every advising student's requests. **New request** picks the student in a dialog (`ChooseStudentDialog`, shared with Start a plan) and opens that student's request form. The overview's "Extra-hours requests you sent" now really lists only the advisor's own requests (it listed all of them before) and links to the filtered list. The overview queue's description names only what is in it ("3 schedules to prepare."), and its rows show ID, major and semester instead of repeating the action the button already states.
+
+## Course exceptions (2026-11-27, on user request: "make it better")
+
+The legacy "Override requests" card on an advising student's My schedule is now **Course exceptions**. It says what it is for and how it differs from a slot change, shows each request's reason, the advisor's response and what happens next, and lets a pending request be withdrawn. The form explains each exception type in words ("The course or section is full", "I'm missing a prerequisite", "It clashes with another course"). On the server, approving a plain exception used to fail every time; it now records the decision. The workbook has no functional requirement for this flow, so it was kept and made honest rather than extended.
+
+## Navigation by workspace (2026-11-27, on user request)
+
+| Role | Before | After |
+|---|---|---|
+| Coordinator | 10 sidebar items under four headings, plus Dark mode and Log out rows | 6 workspaces: Overview, Students, Requests, Graduation plans, Records, Administration; related pages are tabs |
+| Administrator | 7 items | 4: Overview, Students, Records, Academic setup |
+| Advisor | 4 items | 4, renamed Overview and Requests for consistency |
+| Advising student | 7 items under three headings | 3: My schedule, Payments, Academic record; Preferences and Slot-change requests are tabs of My schedule |
+| All | Profile, Dark mode and Log out as permanent rows | One account menu |
+| Lists | A ~200px filter card; three ways to clear | One toolbar row; More filters for the rest; one Clear filters |
+| Nested pages | "← Back to …" link | Breadcrumb trail of parents |
+
+Every former page keeps its address. The coordinator's extra-hours queue, which only the dashboard linked to until earlier today, is the Requests workspace's first tab.
+
+## Dashboards rebuilt as one desk (2026-11-27, on user request)
+
+| Role | Before | After |
+|---|---|---|
+| Coordinator | Four tiles (two showing 0), then seven equal panels: decisions, Req 122 pending work, extra-hours updates, advising-progress bars, per-advisor bars, recent activity. "Waiting for your decision 6" appeared as a tile, a panel title, a badge and a footer breakdown | **Waiting for your decision** (one queue, filters by kind, waiting time, "Decide"), **Setup gaps** (only non-zero, with the fix), **Student progress** (Req 122, which also covers the removed progress and per-advisor charts) |
+| Advisor | Four tiles, decisions panel, "students who need you next", progress bars, extra-hours panel, plans to finish | **Waiting for you**: decisions, then schedules to prepare, then plans to finish, in one queue; override requests are still approved or rejected in place. **Your students** as one line of linked figures. The extra-hours panel stays last |
+| Administrator | Four tiles, setup checklist, extra-hours list, key dates, status bars, recent activity | **Term setup** checklist first (to-do first), the term's **dates** in order with the next one marked, **At a glance** figures including financial records by status |
+
+Removed from dashboards because their own pages hold them: recent schedule activity (Schedule activity page) and the coordinator's extra-hours updates (Extra-hours requests and financials).
+
+## UI/UX rubric pass (2026-11-27)
+
+The full route matrix, rubric mapping, measured palette and remaining defects are in [uiux-rubric-pass-progress.md](../docs/uiux-rubric-pass-progress.md). Journey changes:
+
+| Before | After |
+|---|---|
+| Coordinator sidebar: ten flat items; the extra-hours decision queue reachable only from the dashboard | Grouped under Work, Decisions, Records and Setup; **Extra-hours requests** is its own item |
+| Advising student sidebar: seven flat items, two pairs sharing an icon | Grouped under Schedule, Payments and Progress, each item with its own icon |
+| Graduation plans list: "Choose a student" opened the whole student list | **Start a plan** picks the student in a dialog and opens the editor; Back returns to the plans list |
+| Plan and exit-exam records titled "Graduation plan" / "Exit-exam request" | Headings name the student, with **Open student record** |
+| Notifications: text only; the list stopped at 100 | Each one has an **Open …** link for the reader's role; **Show older notifications** reaches the whole history |
+| Draft validation: issues listed as text | Each course issue opens that course's sessions at its row |
+| Missing student: heading "Student" | "Student not found", with how to find the student |
+
 
 The team decided on 2026-11-04 not to extend override requests, restrict tutorial sessions by tutorial hours, or add deleting academic terms. See the [final report](final-report.md).
 
@@ -216,7 +261,7 @@ The team decided on 2026-11-04 not to extend override requests, restrict tutoria
 - Prerequisites are typed as course codes. A picker would prevent typos, which the API already rejects.
 - The back link on a student's page goes to the student list, even when they were opened from a schedule group.
 - The group list on a student's Overview shows group numbers only, so groups from different terms with the same number would look alike. The API returns only the term's ID there.
-- Secondary text on a hovered table row falls below 4.5:1 contrast. The hover colour is in the shared `base.css`, so it affects every table.
+- ~~Secondary text on a hovered table row falls below 4.5:1 contrast.~~ Resolved 2026-11-27 by the new hover tint: 6.7:1 in light, 6.0:1 in dark; a warning badge on a hovered row measures 4.7:1.
 - The student list always loads every student. Fine at today's size; large lists would need server pagination.
 
 ## Interface review against the UI/UX workshop notes (2026-11-11)

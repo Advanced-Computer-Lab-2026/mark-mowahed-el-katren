@@ -30,3 +30,13 @@ export function ErrorState({ message, onRetry }) {
         </div>
     );
 }
+
+/**
+ * The heading for a record page that could not load: "Course not found" when the server said so,
+ * otherwise the usual title. The address stays visible, so the heading carries the outcome.
+ */
+export function recordTitle(title, message) {
+    if (!message || !/not found/i.test(message)) return title;
+    const sentence = String(message).trim().replace(/\.$/, "");
+    return sentence.length <= 60 ? sentence : `${title} not found`;
+}

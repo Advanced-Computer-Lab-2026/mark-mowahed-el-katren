@@ -825,3 +825,15 @@ Notification presentation correction (2026-11-06): list and mark-read responses 
 ### 2026-11-26 — Rejected exit-exam history
 
 The advisor-only exit-exam options response adds rejectedRequests, ordered by decision date and ID descending, across the student history even if no course remains eligible. existingRequest still means pending/approved, so rejected history never blocks a new eligible request. Existing access guards and approved-plan selection rules are unchanged.
+
+
+## UI/UX rubric pass contract changes (2026-11-27)
+
+- `GET /api/notifications` accepts `page` (1-based, default 1) with `limit` (1–100, default 50) and returns `{ notifications, unreadCount, page, hasMore }`. Earlier pages repeated page 1, so older history was unreachable (audit D07). Existing callers that send no `page` get the same first page as before.
+- Notification list rows for `exit_exam_request` and `MandatoryCourseRemovalRequest` include `relatedStudentId` (looked up in one batch per type), so an advisor's link can open the record inside the student's workspace. Only the recipient's own notifications are listed, so no new data is exposed.
+- Extra-hours notifications now store `relatedResource: "extra_hours_request"` and `relatedResourceId`, so the notification can open the request. Older notifications have no link and fall back to the list.
+- `PUT /api/terms/:id` returns 404 for a malformed ID instead of a 500 (audit D08).
+- The global error handler no longer returns internal messages: an unhandled Mongoose `CastError` is a 400 ("That link or record ID is not valid."), a `ValidationError` is a 400 with only human-written messages, malformed JSON is a 400, and any other unexpected error is a 500 with a fixed message that tells the user to reload and check before retrying. Errors raised with an explicit `statusCode` keep their own message.
+- Client CSV exports (schedule activity, My schedule) neutralize spreadsheet formulas through `client/src/utils/csv.js`, matching the server financial export (audit D09).
+- Client pages are loaded with `React.lazy` per route (`App.jsx`); `Layout` holds a `Suspense` boundary around the page outlet so navigation chrome stays while a page chunk loads.
+- **Course exceptions (legacy override requests), 2026-11-27.** `POST /api/overrides` now validates its input (course and term IDs, `type` in capacity/prerequisite/time_conflict, a reason of 1–1000 characters), checks the course and term exist, and refuses a second pending exception for the same course and term with a 409. `PUT /api/overrides/:id/resolve` approves a plain exception (one with no `offering`/`currentSlot`) by recording the decision and notifying the student (`override_request_approved`); before, every such approval was refused with "does not reference a specific slot". Rejection notifies with `override_request_rejected`. Requests that do carry a session keep the old swap behaviour, and slot changes (`requestKind: "slot_change"`) are unaffected. Override withdrawal messages say "course exception", not "slot-change request".

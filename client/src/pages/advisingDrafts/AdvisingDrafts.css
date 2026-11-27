@@ -138,3 +138,8 @@
 @media (min-width: 1080px) {
     .draft-columns { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
 }
+
+/* An issue that belongs to a course opens that course's sessions (2026-11-27). */
+.draft-issue-link { padding: 0; color: var(--accent); border: 0; background: none; font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; overflow-wrap: anywhere; }
+.draft-issue-link:hover { color: var(--accent-hover); }
+.draft-course-row:focus { outline: 2px solid var(--focus-ring); outline-offset: -2px; }

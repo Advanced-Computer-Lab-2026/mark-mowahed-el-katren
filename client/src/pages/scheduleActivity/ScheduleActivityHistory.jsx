@@ -108,7 +108,7 @@ export default function ScheduleActivityHistory({ endpoint, student = null }) {
             ) : activities.length === 0 ? (
                 <div className="card">
                     {filtered
-                        ? <EmptyState icon={History} title="No activity matches these filters" description="Clear a filter or change your search." action={<Button onClick={query.clear}>Clear all</Button>} />
+                        ? <EmptyState icon={History} title="No activity matches these filters" description="Change your search, or use Clear filters above the list." />
                         : <EmptyState icon={History} title="No schedule activity yet" description="An entry appears here each time an advising schedule is processed or reopened." />}
                 </div>
             ) : (

@@ -5,7 +5,7 @@ import axiosClient from "../../api/axiosClient.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import GucCalendar from "../../components/GucCalendar.jsx";
 import FormActions from "../../components/patterns/FormActions.jsx";
-import { Alert, Button, ErrorState, FormField, IconButton, LoadingState, PageHeader, useConfirm } from "../../components/ui";
+import { Alert, Button, ErrorState, FormField, IconButton, LoadingState, PageHeader, useConfirm, recordTitle } from "../../components/ui";
 import useLocationNotice from "../../hooks/useLocationNotice.js";
 import useUnsavedChanges from "../../hooks/useUnsavedChanges.js";
 import { saveAndAssignSessions } from "./saveAndAssignSessions.js";
@@ -124,7 +124,9 @@ export default function DraftEditorPage() {
         setState((current) => (current.status === "ready" ? { ...current, draft: schedule } : current));
     }, []);
 
-    const backTo = `${basePath}/${studentId}/schedule`;
+    // Return to the Schedule tab on this draft's term, so it opens there instead of asking again (2026-11-27).
+    const draftTermId = state.status === "ready" ? (state.draft?.academicTerm?._id ?? state.draft?.academicTerm) : null;
+    const backTo = `${basePath}/${studentId}/schedule${draftTermId ? `?academicTermId=${draftTermId}` : ""}`;
     const back = { to: backTo, label: "Back to schedule" };
 
     useEffect(() => {
@@ -185,7 +187,7 @@ export default function DraftEditorPage() {
     if (!ready) {
         return (
             <div>
-                <PageHeader title="Draft schedule" back={back} />
+                <PageHeader title={recordTitle("Draft schedule", state.message)} back={back} />
                 {state.status === "error"
                     ? <ErrorState message={state.message} onRetry={state.canRetry ? () => setLoadKey((key) => key + 1) : undefined} />
                     : <LoadingState label="Loading draft schedule..." />}
@@ -306,6 +308,19 @@ export default function DraftEditorPage() {
         requestAnimationFrame(() => selectedHeadingRef.current?.focus());
     }
 
+    // A validation issue opens its course's sessions and moves there, so the fix is one step away.
+    function showIssue(item) {
+        if (writing.current) return;
+        const offeringId = String(item.offeringId);
+        setOpenSessions((current) => (current.has(offeringId) ? current : new Set(current).add(offeringId)));
+        requestAnimationFrame(() => {
+            const row = document.getElementById(`draft-course-${offeringId}`);
+            if (!row) return;
+            row.scrollIntoView({ block: "center" });
+            row.focus({ preventScroll: true });
+        });
+    }
+
     function toggleSessions(offeringId) {
         if (writing.current) return;
         setOpenSessions((current) => {
@@ -373,7 +388,7 @@ export default function DraftEditorPage() {
 
     return (
         <div className="draft-editor">
-            <PageHeader title={`Draft schedule for ${student.fullName}`} description={description} back={back} />
+            <PageHeader title={`Draft schedule for ${student.fullName}`} description={description} breadcrumbs={[{ label: "Students", to: basePath }, { label: student.fullName, to: `${basePath}/${studentId}` }, { label: "Schedule", to: backTo }]} />
             {(notice || bpNotice) && (
                 <Alert tone="success" onDismiss={() => { clearNotice(); setBpNotice(""); }}>
                     {notice || bpNotice}
@@ -522,7 +537,7 @@ export default function DraftEditorPage() {
                                             const code = course?.canonicalCode ?? "This course";
                                             return (
                                                 <Fragment key={offeringId}>
-                                                    <tr>
+                                                    <tr id={`draft-course-${offeringId}`} tabIndex={-1} className="draft-course-row">
                                                         <td>
                                                             {unavailable ? <span className="muted">A course that is no longer offered</span> : courseLabel(course)}
                                                             {unavailable && <span className="field-error">Its offering was deleted. It will be removed when you save.</span>}
@@ -737,7 +752,7 @@ export default function DraftEditorPage() {
                 <div className="draft-side">
                     {/* Req 79: issues in the saved draft, beside the courses while editing. */}
                     <div className="card draft-card">
-                        <DraftValidation scheduleId={scheduleId} savedAt={draft.updatedAt} stale={hasChanges} />
+                        <DraftValidation scheduleId={scheduleId} savedAt={draft.updatedAt} stale={hasChanges} onIssueSelect={showIssue} />
                     </div>
                     <PreferencesCard preferences={draft.schedulingPreferences} />
                 </div>

@@ -1,5 +1,51 @@
 # Verification and unresolved questions
 
+## UI/UX rubric pass, round 8: fixes and rehearsal (2026-11-27)
+
+- Administrator overview: the setup checklist and dates now use the term open for advising, the same term as the page header (they named different terms before). Dashboards centre at wide widths (checked at 1885px). Section actions are small buttons ("Manage terms", "All records").
+- Motion: page rise-in, dashboard stagger, arrow nudges, account menu. Probe: 4 staggered section animations on the coordinator overview; `motion-page-in` running immediately after navigating to Students.
+- Rehearsal on a fresh disposable sandbox with the evaluation accounts: **26/26 workflow steps pass** (course exception, slot change, exit-exam rejection, plan return, extra hours to a wallet receipt, mark ready, process, draft creation, mandatory removal, refund, course creation and search, swap withdrawal, notification link, calendar state). Full 95-route sweep: no console errors, page overflow or raw values (two flagged links are inside closed disclosures).
+- The persistent evaluation database and its running servers on 5002/5173 were not touched in any round. Server changes reach them only after `evaluation:start` is restarted.
+
+## UI/UX rubric pass, round 6: requirements through the UI (2026-11-27)
+
+Disposable sandbox only; scripted browser flows in `server/test/uiux-flows.local.mjs` (ignored). Each step checked the outcome text on the page.
+
+| Flow | Result |
+|---|---|
+| Course exception: ask → advisor approves on Overview → student sees "Approved" and what happens next | Pass (also API: bad type, bad ID, blank reason → 400; duplicate → 409; withdraw and reject wording) |
+| Slot change decided from Requests → student sees Approved | Pass |
+| Exit exam rejected with a note → advisor reads it in the student's Graduation plan tab | Pass |
+| Graduation plan returned with a note → advisor sees it on the plan | Pass |
+| Extra hours approved → student confirms Pay Now | Pass |
+| Wallet payment → receipt | Pass |
+| Draft created from a clean student → course added → saved | Pass; found and fixed: saving returned to the Schedule tab without the term |
+| Mark ready (complete draft) → student sees "Ready for student review"; incomplete draft keeps the button disabled with its reason | Pass |
+| Process schedule → student sees Processed | Pass |
+| Mandatory-course removal approved from Requests | Pass |
+| Wallet refund from Records → Refunded | Pass |
+| Course created through the form → found with the compact toolbar | Pass |
+| Swap withdrawn | Pass |
+| Notification opens the record with a breadcrumb back | Pass (checked by reading the page; the scripted text match failed on shell escaping) |
+| Calendar card when Google is not configured | Pass (states the administrator must configure it); live Google not tested |
+
+Regression after the server change: `runRegression.local.mjs` 75/75, helper and mail suites 14/14, `evaluation:check` 23/23.
+
+Not driven through the UI this round (covered by `evaluation:check` at the API level, or not testable here): swap submission and completion, CSV import, offering copy/publish, schedule-group editing, advisor assignment, term creation, schedule reopening, exit-exam approval, plan acceptance, live Stripe and Google, password-reset email.
+
+## UI/UX rubric pass (2026-11-27)
+
+Branch `feat/ui-ux-rubric-pass`. Full evidence, route matrix and limits: [uiux-rubric-pass-progress.md](uiux-rubric-pass-progress.md).
+
+- **Environment:** disposable in-memory replica set with the compact evaluation fixtures, API on 5099, static client build; headless Chrome 158 through DevTools. The persistent evaluation session (27028/5002/5173) was not touched. No Stripe, Google or real email calls.
+- **Browser sweep:** 95 route/role combinations across all five roles and unauthenticated visitors at 1440×900, before and after the changes: no console errors, no page-wide horizontal overflow, no raw `undefined`/`null` text. Targeted states: dark mode (student schedule, coordinator dashboard, extra hours), 1280×720, 1920×1080, 320 and 640 wide (no page-wide overflow), notification paging, Start a plan dialog, gateway payment selection, validation issue link.
+- **API:** 105 notifications page as 50 + 50 + 5 with 105 unique IDs (D07 fixed); `PUT /api/terms/not-an-id` returns 404 (was 500, D08 fixed); malformed course ID returns 404; malformed JSON returns a plain 400.
+- **Regression:** existing ignored backend suites 78 passed, 0 failed; `evaluation:check` fixture integrity plus 23 compact-roster HTTP checks passed.
+- **Contrast:** every new token pairing measured with the WCAG formula; the table is in the progress file. Coral fails as text (2.80 on white, 2.40 on cream) and is used only on navy.
+- **Round 2:** all 95 routes at 720 CSS px (1440 at 200% zoom) and in dark mode: 0 page-wide overflow after fixing six extra-hours pages, no console errors. Keyboard trails recorded for the sidebar, skip link, Start a plan dialog, a destructive confirmation and a notification link. Print-media renderings of a receipt, a plan and a schedule. Advisor exit-exam notification verified live to open the student's plan with the coordinator's response. Main bundle 712 → 284 kB.
+- **Regression source of truth:** `test/runRegression.local.mjs` on its own temporary replica set: 75 passed, 0 failed; helper and mail suites 14/14. A run against the `.env` MongoDB service timed out and is not counted.
+- **Not run:** Edge; screen readers; live Stripe and Google; real printer/PDF output; independent usability testing. D01–D06 remain open.
+
 ## Saved evaluation audit (2026-11-27)
 
 Read-only inspection against both university screenshots and the pasted prerequisites confirmed 32 users (15 advising, 10 normal, five advisors, coordinator and administrator), 23 schedules, 12 transcripts, 241 offerings and 90 courses including 10 catalogue electives. Audited references, seat counts and hydrated request/plan/financial validation passed; collection counts were unchanged. The private account-by-account report is `server/.evaluation/EVALUATION_GUIDE.md`, deliberately ignored because it includes real delivery destinations.

@@ -162,7 +162,8 @@ const RULES = Object.entries({
     "POST /advisors": made("Advisor added", "Adding the advisor failed"),
     "POST /advisors/remove": made("Advisor removed", "Removing the advisor failed"),
 
-    "POST /overrides": made("Override request submitted", "Override request failed"),
+    "POST /overrides": made("Exception request sent", "Exception request not sent"),
+    "PATCH /overrides/:id/withdraw": made("Exception request withdrawn", "Withdrawal failed"),
     "POST /overrides/slot-changes": made("Slot-change request submitted", "Slot-change request failed"),
     "PATCH /overrides/slot-changes/:id/withdraw": made("Slot-change request withdrawn", "Withdrawal failed"),
     "PUT /overrides/:id/resolve": decided("Request", "action"),

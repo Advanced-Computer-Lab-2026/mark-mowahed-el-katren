@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import axiosClient from "../../api/axiosClient.js";
 import FormActions from "../../components/patterns/FormActions.jsx";
-import { Button, ErrorState, FormField, LoadingState, PageHeader } from "../../components/ui";
+import { Button, ErrorState, FormField, LoadingState, PageHeader, recordTitle } from "../../components/ui";
 import useUnsavedChanges from "../../hooks/useUnsavedChanges.js";
 import { COURSE_TYPE_LABELS, MAJOR_SCOPE_LABELS, SEASONS, SEMESTERS, requestError } from "./adminShared.js";
 import "./Admin.css";
@@ -133,7 +133,7 @@ export default function CourseEditorPage() {
     if (!form) {
         return (
             <div className="admin-reading">
-                <PageHeader title="Edit course" back={back} />
+                <PageHeader title={recordTitle("Edit course", loadError?.message)} back={back} />
                 {loadError
                     ? <ErrorState message={loadError.message} onRetry={loadError.canRetry ? () => setLoadKey((key) => key + 1) : undefined} />
                     : <LoadingState label="Loading course..." />}
@@ -183,7 +183,7 @@ export default function CourseEditorPage() {
 
     return (
         <div className="admin-reading">
-            <PageHeader title={isNew ? "Add course" : `Edit ${course.canonicalCode}`} back={back} />
+            <PageHeader title={isNew ? "Add course" : `Edit ${course.canonicalCode}`} breadcrumbs={isNew ? undefined : [{ label: "Course catalogue", to: `/admin/courses${search}` }, { label: course.canonicalCode, to: backTo }]} back={back} />
             <form className="admin-editor" ref={formRef} noValidate onSubmit={submit}>
                 <section className="card admin-card" aria-labelledby="course-identity-heading">
                     <h2 id="course-identity-heading">Course</h2>

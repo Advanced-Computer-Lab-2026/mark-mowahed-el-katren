@@ -3,13 +3,13 @@ import { Link } from "react-router-dom";
 import { Users } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import ListToolbar, { FilterSelect } from "../../components/patterns/ListToolbar.jsx";
-import SectionTabs from "../../components/patterns/SectionTabs.jsx";
-import { Alert, Button, EmptyState, ErrorState, LoadingState, PageHeader } from "../../components/ui";
+import { Alert, Button, EmptyState, ErrorState, LoadingState } from "../../components/ui";
 import useListQuery from "../../hooks/useListQuery.js";
 import AssignAdvisorDialog from "./AssignAdvisorDialog.jsx";
 import EmailResultAlert from "./EmailResultAlert.jsx";
-import { ADVISOR_TABS, studentCount } from "./advisorsShared.js";
+import { studentCount } from "./advisorsShared.js";
 import "./Advisors.css";
+import WorkspaceHeader from "../../components/patterns/WorkspaceHeader.jsx";
 
 const FILTER_KEYS = ["advisor", "major", "semester"];
 const SEMESTERS = Array.from({ length: 10 }, (_, index) => index + 1);
@@ -52,8 +52,7 @@ export default function AssignAdvisorsPage() {
 
     return (
         <div>
-            <PageHeader title="Advisors" />
-            <SectionTabs label="Advisors" items={ADVISOR_TABS} />
+            <WorkspaceHeader workspace="administration" title="Advisor assignments" />
             {result && <EmailResultAlert result={result} onDismiss={() => setResult(null)} />}
 
             <ListToolbar query={query} searchLabel="Search by name, student ID or email" resultLabel={resultLabel}>
@@ -87,7 +86,7 @@ export default function AssignAdvisorsPage() {
             ) : rows.length === 0 ? (
                 <div className="card">
                     {hasFilters
-                        ? <EmptyState icon={Users} title="No students match these filters" description="Clear a filter or change your search." action={<Button onClick={query.clear}>Clear all</Button>} />
+                        ? <EmptyState icon={Users} title="No students match these filters" description="Change your search, or use Clear filters above the list." />
                         : <EmptyState icon={Users} title="There are no advising students" />}
                 </div>
             ) : (

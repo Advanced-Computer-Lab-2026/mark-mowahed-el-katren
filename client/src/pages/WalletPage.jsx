@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowDownLeft, ArrowUpRight, WalletCards } from "lucide-react";
 import axiosClient from "../api/axiosClient.js";
-import { Alert, Button, EmptyState, ErrorState, LoadingState, PageHeader } from "../components/ui";
+import { Alert, Button, EmptyState, ErrorState, LoadingState } from "../components/ui";
 import "./WalletPage.css";
+import WorkspaceHeader from "../components/patterns/WorkspaceHeader.jsx";
 
 const money = new Intl.NumberFormat("en-EG", { style: "currency", currency: "EGP" });
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -46,7 +47,7 @@ export default function WalletPage() {
 
     return (
         <div>
-            <PageHeader title="My wallet" actions={<Link className="btn" to="/student/extra-hours/history">Extra-hours financial history</Link>} />
+            <WorkspaceHeader workspace="payments" title="My wallet" />
             {loadError ? <ErrorState message={loadError} onRetry={retry} /> : !wallet ? <LoadingState label="Loading your wallet..." /> : (
                 <div className="wallet-sections">
                     <section className="card wallet-card" aria-labelledby="wallet-balance-heading">

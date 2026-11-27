@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import AcademicTerm from "../models/AcademicTerm.js";
 
 function validationError(message) {
@@ -105,6 +106,13 @@ export async function updateAcademicTerm(req, res, next) {
 
         if (!id) {
             throw validationError("Term id is required.");
+        }
+
+        // A malformed ID is a missing term, not a server error (previously a 500 with the cast message).
+        if (!mongoose.isValidObjectId(id)) {
+            const error = new Error("Academic term not found.");
+            error.statusCode = 404;
+            throw error;
         }
 
         const term = await AcademicTerm.findById(id);
