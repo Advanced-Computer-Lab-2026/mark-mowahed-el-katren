@@ -196,7 +196,6 @@ export default function StudentScheduleSection() {
         setMarkResult({ tone: "", message: "" });
         try {
             const { data } = await axiosClient.post(`/advising-schedules/${draft._id}/process`, { expectedUpdatedAt: draft.updatedAt });
-            setMarkResult({ tone: "success", message: data.message });
             setReloadKey((key) => key + 1);
         } catch (error) {
             setMarkResult({ tone: "error", message: loadError(error, "We could not process this schedule.") });

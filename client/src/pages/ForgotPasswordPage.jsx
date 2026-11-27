@@ -153,7 +153,6 @@ export default function ForgotPasswordPage() {
                                 <h2>Check your GUC email</h2>
                                 <p>Enter the code sent for <strong>{email}</strong>.</p>
                             </div>
-                            {notice && <Alert tone="info">{notice}</Alert>}
                             {previewUrl && (
                                 <Alert tone="info">
                                     This email went to a test inbox. <a href={previewUrl} target="_blank" rel="noopener noreferrer">View the email <ExternalLink size={13} aria-hidden="true" /></a>
@@ -198,7 +197,7 @@ export default function ForgotPasswordPage() {
                             <span className="success-mark"><Check size={28} /></span>
                             <h2>Password updated</h2>
                             <p>{notice}</p>
-                            <button className="btn btn-primary auth-submit" type="button" onClick={() => navigate("/login", { replace: true, state: { message: "Password updated successfully. Sign in with your new password." } })}>
+                            <button className="btn btn-primary auth-submit" type="button" onClick={() => navigate("/login", { replace: true })}>
                                 Continue to sign in <ArrowRight size={18} />
                             </button>
                         </div>

@@ -42,7 +42,6 @@ export default function RemovalRequestDetailPage({ workspace = null }) {
     const [note, setNote] = useState("");
     const [fieldError, setFieldError] = useState("");
     const [submitError, setSubmitError] = useState("");
-    const [success, setSuccess] = useState("");
     const [busy, setBusy] = useState(false);
 
     const currentId = useRef(requestId);
@@ -65,7 +64,6 @@ export default function RemovalRequestDetailPage({ workspace = null }) {
         setNote("");
         setFieldError("");
         setSubmitError("");
-        setSuccess("");
 
         axiosClient
             .get(`/mandatory-removals/${requestId}`, { signal: controller.signal })
@@ -124,7 +122,6 @@ export default function RemovalRequestDetailPage({ workspace = null }) {
         const targetId = requestId;
         setBusy(true);
         setSubmitError("");
-        setSuccess("");
         setFieldError("");
 
         try {
@@ -136,9 +133,6 @@ export default function RemovalRequestDetailPage({ workspace = null }) {
             if (currentId.current !== targetId) return;
             setRequest(data.request);
             setNote("");
-            setSuccess(
-                data.message + (data.notificationWarning ? " Some notifications could not be delivered." : "")
-            );
             window.scrollTo({ top: 0, behavior: "instant" });
         } catch (failure) {
             if (currentId.current !== targetId) return;
@@ -202,7 +196,6 @@ export default function RemovalRequestDetailPage({ workspace = null }) {
                 </div>
             ) : request && (
                 <>
-                    {success && <Alert tone="success">{success}</Alert>}
                     {submitError && <Alert tone="error">{submitError}</Alert>}
                     {request.status === "pending" && (
                         <Alert tone="warning">
@@ -210,13 +203,13 @@ export default function RemovalRequestDetailPage({ workspace = null }) {
                             {formatTerm(request.academicTerm)} until a removal request is approved.
                         </Alert>
                     )}
-                    {request.status === "approved" && !success && (
+                    {request.status === "approved" && (
                         <Alert tone="success">
                             Approved. {request.course?.canonicalCode} is no longer treated as mandatory for{" "}
                             {formatTerm(request.academicTerm)}.
                         </Alert>
                     )}
-                    {request.status === "rejected" && !success && (
+                    {request.status === "rejected" && (
                         <Alert tone="info">
                             Rejected. {request.course?.canonicalCode} remains mandatory for{" "}
                             {formatTerm(request.academicTerm)}.
