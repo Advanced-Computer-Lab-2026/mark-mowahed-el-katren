@@ -1,5 +1,41 @@
 # Architecture and integration contracts
 
+### Persistent evaluation environment (2026-11-27)
+
+The approved evaluation roster is now exactly **15 advising + 10 normal students**, with
+five advisors, a coordinator and an administrator (32 accounts). `evaluation-compact.js`
+projects shared fixture templates onto this roster, combining independent term histories
+and remapping dependent records/seat counts. Original advising login names are retained;
+academic profiles match their documented cases. Fresh preparation checks enforce the
+exact counts; normal inspection permits additional accounts created live by an evaluator.
+Three students start without schedules/requests, and a bachelor-eligible student has an
+empty draft. The compact regression exercises create/revise/resubmit paths on those same
+students. `evaluation:compact` migrates the earlier oversized local fixture once, taking
+a private EJSON backup first. Request quotes are resubmitted through real APIs after
+identity changes; stale quote fingerprints are not carried into approvable requests.
+This supersedes the earlier independent-account-per-decision approach.
+
+`src/seed/evaluation.js` owns the isolated local `university_evaluation` replica set
+on port 27028 and ignored `.evaluation/` storage. A local ownership marker/runner lock,
+fixed database name and loopback target checks bound resets to this environment.
+`prepare` refuses existing users; only explicit `reset` drops this database. `start`
+loads persisted IDs and a stable JWT secret without calling `reseedOverrides()`.
+`check` creates a separate disposable `university_evaluation_check` replica set.
+The shared seed chain is retained; `evaluation-fixtures.js` adds independent cases,
+current/historical offerings, reconciles seats, validates references and exercises real
+request APIs. Seeded history is explicitly distinguished from live provider evidence.
+
+In evaluation mode the shared mailer maps login recipients through ignored
+`.evaluation/mail-routing.json` (`allowedRecipients` plus explicit `routes`). Unmapped,
+malformed or non-allowlisted destinations fail before SMTP; real destinations are never
+added to user models/API/UI. `MAIL_FROM` overrides per-user sender addresses so SMTP uses
+an authorized identity; the existing body identifies the initiating staff member. SMTP
+timeouts, optional required TLS, transport verification and rejected-recipient handling
+are explicit. Evaluation has no Ethereal fallback. Seeding/checks use JSON capture with
+provider credentials blanked. Ordinary non-evaluation behavior is retained. Automatic
+evaluation reminder scans require `EVALUATION_REMINDERS=true`. See README for commands,
+account/scenario references and deferred real-inbox acceptance.
+
 Reviewed against selected current source on 2026-11-03. Source models/controllers define exact current fields and behavior; this document preserves integration constraints and decisions. This review is not runtime verification. Historical evidence is in [verification.md](verification.md).
 
 ## Structure

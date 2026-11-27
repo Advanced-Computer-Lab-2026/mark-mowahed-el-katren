@@ -10,6 +10,8 @@ lerna-debug.log*
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
 # Runtime data
+# Persistent local evaluation database, private delivery mapping and generated account guide.
+/server/.evaluation/
 pids
 *.pid
 *.seed

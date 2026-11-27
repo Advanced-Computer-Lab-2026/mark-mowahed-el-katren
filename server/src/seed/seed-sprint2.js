@@ -1,4 +1,4 @@
-// Called only by demo.js --sprint2, against its disposable replica set.
+// Called by disposable Sprint 2 demos and the evaluation fixture build chain.
 // Direct model writes below establish labelled test preconditions, not acceptance evidence.
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -29,11 +29,15 @@ const PASSWORD = "Password123!";
 const email = (name) => `s2.${name}@student.guc.edu.eg`;
 const day = (offset) => new Date(Date.now() + offset * 86400000);
 const id = (value) => String(value?._id ?? value);
-const outputDirectory = new URL("../../.temp/", import.meta.url);
+const outputDirectory = process.env.EVALUATION_MODE === "1" && process.env.EVALUATION_FIXTURE_OUTPUT
+    ? pathToFileURL(`${process.env.EVALUATION_FIXTURE_OUTPUT.replaceAll("\\", "/")}/`)
+    : new URL("../../.temp/", import.meta.url);
 
 function assertTarget() {
     const uri = process.env.MONGO_URI || "";
-    if (process.env.NODE_ENV === "production" || !/^mongodb:\/\/127\.0\.0\.1:\d+\/university_sprint2\?/.test(uri)) {
+    const evaluation = process.env.EVALUATION_MODE === "1"
+        && /^mongodb:\/\/127\.0\.0\.1:\d+\/university_evaluation(?:_check)?\?/.test(uri);
+    if (process.env.NODE_ENV === "production" || (!evaluation && !/^mongodb:\/\/127\.0\.0\.1:\d+\/university_sprint2\?/.test(uri))) {
         throw new Error("Use npm run demo:sprint2. This fixture only accepts the disposable local university_sprint2 database.");
     }
 }
@@ -48,12 +52,12 @@ async function seedSprint2() {
     const admin = await User.findOne({ role: "administrator" });
     assert(advisor && otherAdvisor && coordinator && admin, "Evaluation accounts required");
     const passwordHash = await User.hashPassword(PASSWORD);
-    const manifest = { generatedAt: new Date(), database: "university_sprint2", password: PASSWORD,
+    const manifest = { generatedAt: new Date(), database: mongoose.connection.name, password: PASSWORD,
         staff: { advisor: advisor.email, otherAdvisor: otherAdvisor.email, coordinator: coordinator.email, admin: admin.email },
         terms: {}, students: {}, courses: {}, schedules: {}, groups: {}, plans: {}, requests: {}, limitations: [
-            "Processed schedules and activity history are synthetic: Req 81 is absent.",
-            "Deferred settlements reuse Member 9's synthetic fixtures: Req 92 is absent.",
-            "Calendar OAuth requires a separately configured provider; this offline mode deliberately disables it.",
+            "Processed schedules and activity history are seeded starting conditions, not evidence of live processing.",
+            "Deferred settlements reuse Member 9's synthetic fixtures, not a live installment-provider transaction.",
+            "Calendar OAuth requires provider configuration and user consent; offline checks disable provider calls.",
             "QA courses and term year labels are synthetic; deadlines and teaching dates are relative to startup.",
         ] };
     const existingYears = (await AcademicTerm.find({}).select("academicYear")).map((value) => Number(value.academicYear.slice(0, 4)));
