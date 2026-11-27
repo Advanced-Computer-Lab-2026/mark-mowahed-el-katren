@@ -697,15 +697,18 @@ Errors are `400` for an invalid body or term ID, `401` without authentication, `
 
 - An open whole-schedule swap sends `swap_open` to the requesting normal student. A completed swap sends `swap_completed` to both participating normal students, without identifying either student to the other.
 - Req 80 sends `advising_schedule_ready_for_review` to that schedule's advising student; Req 82 sends `advising_schedule_reopened` to the same student.
-- Extra-hours decisions, settlement choices, and available reversal actions use `notifyExtraHoursChange` for the request's student and Advisor. A newly submitted extra-hours request notifies active Coordinators (Req 120); withdrawing it notifies the student and Advisor because no Coordinator action remains. There is no current successful-payment or deferred-confirmation writer to trigger `paid`/`deferred` notices.
-- Graduation-plan and exit-exam decisions now send their Req 117 student/Advisor notifications. Req 81 sends `advising_schedule_processed` to the student after processing commits. Slot-change decisions still depend on their owning workflow.
+- Extra-hours changes use `notifyExtraHoursChange(request, actor, action)` for the request's student and Advisor: `withdrawn`, `approved`, `rejected`, `settlement_choice`, `paid` (wallet or gateway, Member 9), `refunded` and `cancelled` (reversals). `payment_failed` goes to the student only, who is the one to retry. A newly submitted extra-hours request notifies active Coordinators instead (Req 120); withdrawing it notifies the student and Advisor because no Coordinator action remains.
+- `deferred` has its own title and message ("Extra-hours charge added to next installment") but no caller yet: nothing moves a request from `awaiting_deferred_confirmation` to `deferred` until Member 8's Req 92 (installment confirmation) is built. Req 92 must call `notifyExtraHoursChange(request, actor, "deferred")` after its transaction commits; that is the only Req 117 work left.
+- Graduation-plan and exit-exam decisions send their Req 117 student/Advisor notifications (`graduation_plan_accepted`/`graduation_plan_rejected`, `exit_exam_approved`/`exit_exam_rejected`). Req 81 sends `advising_schedule_processed` to the student after processing commits. Slot-change decisions (Member 8's Req 48 path in `resolveSlotChangeRequest`) send `slot_change_approved` or `slot_change_rejected` to the student after the decision commits.
 - Published offerings, capacity, prerequisites, and server authorization remain backend responsibilities even when the UI explains them.
 
 ## Member 5 Req 120 - Coordinator action notifications (2026-11-15)
 
 An Advisor's newly submitted extra-hours request notifies every active Coordinator through `notifyExtraHoursChange`; the recipient-specific Notification rows and email are written after the request is saved. A withdrawal is no longer routed to Coordinators as actionable work; the request's student and Advisor receive the update instead. Delivery errors are reported while leaving the saved request intact.
 
-Graduation-plan, exit-exam, and mandatory-course-removal request submissions notify active Coordinators. Financial-reversal request creation is still absent; the current financial reversal is a direct Coordinator/Administrator action.
+Graduation-plan (`graduation_plan_submitted`), exit-exam (`exit_exam_request_submitted`) and mandatory-course-removal (`mandatory_removal_submitted`) submissions notify active Coordinators. Inactive Coordinators are never notified.
+
+Financial-reversal requests are not applicable (team decision, 2026-11-27). A reversal is not a request that waits for a Coordinator: a Coordinator or Administrator reverses a financial record directly with `POST /api/extra-hours/financial-records/:id/reverse`, and the student and Advisor are notified of the result (`refunded` or `cancelled`, Req 117).
 
 ## Member 6 Req 121 - advising deadline reminders (2026-11-16)
 
@@ -717,7 +720,9 @@ Notifications use a unique `dedupeKey` per schedule, recipient and reminder wind
 
 `GET /api/schedule-activity?page=&limit=` lists all recorded advising schedule processing/reopening actions, newest first; `GET /api/schedule-activity/students/:studentId?page=&limit=` lists one advising student's history. Both require Coordinator or Administrator. Page defaults to 1, limit to 25 (maximum 100); invalid pagination is 400 and an invalid, missing or non-advising student is 404. Entries return student ID, term, action, schedule version, the staff name/GUC email/role snapshots, timestamp and reopening reason.
 
-The browser exposes the global paginated list at **Schedule activity** and a **Schedule activity** section in a selected advising student's staff record. The read endpoints do not add filters, search or export; those belong to Reqs 124-126, built on top of them below. Reopening and processing append their entries in the same transactions as their schedule changes.
+The browser exposes the global paginated list at **Schedule activity** and a **Schedule activity** section in a selected advising student's staff record. The read endpoints do not add filters, search or export; those belong to Reqs 124-126, built on top of them below.
+
+Both writers exist. Req 81's `processSchedule` appends a `processed` entry and Req 82's `reopenSchedule` appends a `reopened` entry (with the reason), each in the same transaction as its schedule change, so a refused processing or reopening leaves no entry. A processed entry's `scheduleVersion` is the schedule's new `processedVersion` (1, then 2 after a reopen and a second processing); a reopened entry carries the version it reopened.
 
 ## Schedule activity filter, search and export (Reqs 124-126; Member 4)
 

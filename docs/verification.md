@@ -273,6 +273,57 @@ real website reopening check.
 browser check. Req 81's processing workflow is absent, so processed-action rows cannot yet be
 created through the website. Reqs 124-126 (filters, search and export) remain separate work.
 
+## Reqs 117, 120, 123: completion and API test (2026-11-27)
+
+The 2026-11-15/16 gaps above are closed, apart from one dependency. Req 81 (processing), Req 48
+(slot-change decisions), Member 9's payments and Members 2/3's graduation-plan, exit-exam and
+removal workflows now produce their events. `notifyExtraHoursChange` gained a specific
+`deferred` title and message for Member 8's Req 92 to call. Financial-reversal requests were
+ruled not applicable (team decision): a reversal is a direct Coordinator/Administrator action,
+not a request that waits for a Coordinator. See architecture.md.
+
+**Verified:** the ignored suite `server/test/req117-120-123.test.mjs` passed **35/35** through
+real HTTP on a throwaway single-node replica set (port 27018, deleted afterwards). Every
+notification check asserts the exact recipient set for that one action:
+
+- **Req 117:**
+  - `swap_open` went to the requester only; `swap_completed` went to both students, without
+    names.
+  - Schedule ready, processed and reopened notices went only to the student concerned.
+  - `slot_change_approved` (naming the new group) and `slot_change_rejected` (with the note)
+    went only to the student concerned.
+  - Extra hours: `withdrawn`, `rejected`, `approved`, `settlement_choice`, `paid` (wallet),
+    `refunded` and `cancelled` went to the student and the Advisor. `payment_failed` (a
+    declined payment from a local Stripe stub) went to the student only.
+  - `graduation_plan_rejected`/`_accepted` and `exit_exam_rejected`/`_approved` went to the
+    student and the Advisor.
+- **Req 120:** extra-hours, graduation-plan (both submissions), exit-exam and mandatory-removal
+  submissions reached exactly the two active Coordinators. The inactive Coordinator received
+  nothing.
+- **Leak checks:**
+  - Another Advisor, an unrelated advising student and an uninvolved normal student received
+    nothing.
+  - Normal students received only swap notices, and advising students never received one.
+  - Coordinators received only submission notices for extra hours.
+- **Req 123:**
+  - Processing through `POST /api/advising-schedules/:id/process` wrote one `processed` entry.
+    Its student, student ID, term, version 1, actor ID, name, email, role and time were all
+    correct, and it had no reason.
+  - Processing was refused while a slot change was pending, and a repeat processing was
+    refused. Neither wrote an entry.
+  - Reopening wrote a `reopened` entry with the reason and the version it reopened.
+  - A second processing recorded version 2.
+  - The per-student reader returned the three entries newest first, with every API field. The
+    global reader returned them to an Administrator, filtered by action and searched by student
+    ID. Another student's reader was empty.
+  - Advisors, advising students and normal students got 403; a request without a token got 401.
+
+**Limits:**
+- `deferred` was exercised by writing the records Req 92 must write, then calling the notifier
+  directly. No production writer exists until Req 92 is built.
+- Email went to the Ethereal test inbox (no real SMTP).
+- No browser check was run.
+
 ## Reqs 118, 119: probation warning email and advisor-assignment notification (2026-11-13)
 
 Member 4's implementation, on branch `feat/member-4-advising-notifications`.
