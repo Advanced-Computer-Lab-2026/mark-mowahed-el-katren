@@ -6,9 +6,8 @@
 //
 // Needs the accounts and catalogue from `npm run seed:evaluation`, and a replica set or Atlas.
 // It only ever writes to its own students (m9.*), its own term (Winter 2029/2030) and that term's
-// offerings. Request workflows use real services, including the Req 92 installment confirmation.
-// Historical gateway records use shared factories with explicit fixture references; seeding never
-// charges a payment provider.
+// offerings. Request workflows use real services. Historical gateway and deferred records use
+// shared factories with explicit fixture references; seeding never charges a payment provider.
 import "dotenv/config";
 import dns from "node:dns";
 import mongoose from "mongoose";
@@ -18,15 +17,13 @@ import CourseOffering from "../models/CourseOffering.js";
 import ExtraHoursFinancialRecord from "../models/ExtraHoursFinancialRecord.js";
 import ExtraHoursInstallmentCharge from "../models/ExtraHoursInstallmentCharge.js";
 import ExtraHoursRequest from "../models/ExtraHoursRequest.js";
-import Installment from "../models/Installment.js";
 import Notification from "../models/Notification.js";
 import ScheduleActivity from "../models/ScheduleActivity.js";
 import StudentSchedule from "../models/StudentSchedule.js";
 import WalletTransaction from "../models/WalletTransaction.js";
 import User, { Administrator, Advisor, Coordinator, Student } from "../models/User.js";
 import { eligibleOtherOfferings, loadEligibilityContext } from "../services/courseEligibility.js";
-import { reverseFinancialRecord } from "../services/extraHoursFinancials.js";
-import { confirmDeferredInstallment } from "../services/extraHoursDeferred.js";
+import { buildExtraHoursInstallmentCharge, reverseFinancialRecord } from "../services/extraHoursFinancials.js";
 import { payFromWallet } from "../services/extraHoursPayments.js";
 import { buildExtraHoursFinancialRecord, chooseExtraHoursSettlement } from "../services/extraHoursSettlement.js";
 import { decideExtraHoursRequest, previewExtraHoursRequest, submitExtraHoursRequest, withdrawExtraHoursRequest } from "../services/extraHoursWorkflow.js";
@@ -52,8 +49,6 @@ const STUDENTS = [
     ["refunded", "Refunded Payer", 0, "Paid, then refunded to the wallet (101, 127)"],
     ["deferred", "Deferred Payer", 0, "Deferred to the next installment: confirmation (94)"],
     ["dropped", "Dropped Payer", 0, "Deferred charge cancelled (101, 127)"],
-    ["ready", "Ready Installment", 0, "Chose the next installment and has one open: confirm it in the browser (92)"],
-    ["noinstallment", "No Installment", 0, "Chose the next installment but has none open: confirmation is refused (92)"],
 ];
 const emailOf = (name) => `m9.${name}@student.guc.edu.eg`;
 const day = (n) => new Date(Date.now() + n * 86400000);
@@ -67,7 +62,7 @@ async function removeDemoData() {
             await CourseOffering.updateOne({ _id: entry.offering, slots: { $elemMatch: { _id: slot, assignedCount: { $gt: 0 } } } }, { $inc: { "slots.$.assignedCount": -1 } });
         }
     }
-    for (const Model of [ExtraHoursInstallmentCharge, Installment, ExtraHoursFinancialRecord, ExtraHoursRequest, WalletTransaction, StudentSchedule]) await Model.deleteMany({ student: { $in: ids } });
+    for (const Model of [ExtraHoursInstallmentCharge, ExtraHoursFinancialRecord, ExtraHoursRequest, WalletTransaction, StudentSchedule]) await Model.deleteMany({ student: { $in: ids } });
     await ScheduleActivity.deleteMany({ student: { $in: ids } });
     await Notification.deleteMany({ recipient: { $in: ids } });
     await User.deleteMany({ _id: { $in: ids } });
@@ -125,7 +120,7 @@ async function seed() {
     const [coordinator, administrator, advisors] = await Promise.all([
         Coordinator.findOne({ isActive: true }), Administrator.findOne({ isActive: true }), Advisor.find({ isActive: true, inAdvisingSystem: true }).sort({ fullName: 1 }).limit(2)]);
     if (!coordinator || !administrator || advisors.length < 2 || !await Course.exists({})) throw new Error("Run npm run seed:evaluation first: accounts or courses are missing.");
-    await Promise.all([ExtraHoursRequest, ExtraHoursFinancialRecord, ExtraHoursInstallmentCharge, Installment, WalletTransaction].map((Model) => Model.init()));
+    await Promise.all([ExtraHoursRequest, ExtraHoursFinancialRecord, ExtraHoursInstallmentCharge, WalletTransaction].map((Model) => Model.init()));
     await removeDemoData();
     const term = await ensureTerm(administrator);
     await ensureOfferings(term, administrator);
@@ -149,7 +144,7 @@ async function seed() {
     await withdrawExtraHoursRequest(withdrawn.advisor, withdrawn.id, {});
     await decideExtraHoursRequest(coordinator, rejected.id, { action: "reject", responseNote: "The course can be taken next term." });
     for (const { id } of Object.values(approved)) await decideExtraHoursRequest(coordinator, id, { action: "approve", responseNote: "Within the three-hour limit." });
-    const { choice: _choice, deferred, dropped, ready, noinstallment, ...paying } = approved;
+    const { choice: _choice, deferred, dropped, ...paying } = approved;
     for (const { student, id } of Object.values(paying)) await chooseExtraHoursSettlement(student, id, { choice: "pay_now" });
 
     // Historical fixtures are constructed locally, never by charging Stripe.
@@ -184,23 +179,17 @@ async function seed() {
 
     for (const item of [deferred, dropped]) {
         await chooseExtraHoursSettlement(item.student, item.id, { choice: "deferred_installment" });
-        // Two real installments, then the real Req 92 writer, so the charge links to one of them.
-        await Installment.create([
-            { student: item.student._id, academicTerm: term._id, sequence: 1, reference: `${SEASON} ${YEAR} installment 1 (${item.student.studentId})`, dueDate: day(-10), status: "paid" },
-            { student: item.student._id, academicTerm: term._id, sequence: 2, reference: `${SEASON} ${YEAR} installment 2 (${item.student.studentId})`, dueDate: day(60) },
-        ]);
-        await confirmDeferredInstallment(item.student, item.id, {});
+        const request = await ExtraHoursRequest.findById(item.id);
+        const record = buildExtraHoursFinancialRecord({ request, deferredChargeReference: `DEF-${item.id.slice(-8).toUpperCase()}`,
+            installment: { id: new mongoose.Types.ObjectId(), reference: `${SEASON} ${YEAR} installment 2`, dueDate: day(60) } });
+        await record.save();
+        await buildExtraHoursInstallmentCharge(record).save();
+        request.status = "deferred";
+        request.history.push({ action: "deferred", actor: item.student._id, fromStatus: "awaiting_deferred_confirmation", toStatus: "deferred", note: "Demo data: added to the next university installment." });
+        await request.save();
+        await StudentSchedule.updateOne({ student: item.student._id, academicTerm: term._id }, { $addToSet: { selectedCourses: { $each: request.requestedCourses.map((course) => course.offering) } }, $inc: { __v: 1 } });
     }
     await reverse(dropped, "The student chose not to take the course.");
-
-    // Req 92 journey, left unconfirmed on purpose. Sign in as m9.ready and confirm it on the request
-    // page; m9.noinstallment shows the refusal when the student has no open installment.
-    for (const item of [ready, noinstallment]) await chooseExtraHoursSettlement(item.student, item.id, { choice: "deferred_installment" });
-    await Installment.create([
-        { student: ready.student._id, academicTerm: term._id, sequence: 1, reference: `${SEASON} ${YEAR} installment 1 (${ready.student.studentId})`, dueDate: day(-10), status: "paid" },
-        { student: ready.student._id, academicTerm: term._id, sequence: 2, reference: `${SEASON} ${YEAR} installment 2 (${ready.student.studentId})`, dueDate: day(60) },
-        { student: ready.student._id, academicTerm: term._id, sequence: 3, reference: `${SEASON} ${YEAR} installment 3 (${ready.student.studentId})`, dueDate: day(120) },
-    ]);
 
     console.log(`\nDemo term: ${SEASON} ${YEAR}. Password for every demo student: ${PASSWORD}`);
     for (const [name, , , note] of STUDENTS) {
