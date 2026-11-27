@@ -81,6 +81,8 @@ Expected: a retry of the same semester result must not advance progression or ma
 
 Reproduction: send `{ "gpa": true }` to the semester-standing endpoint. **HTTP 200**, GPA becomes **1.00**, and the semester increments. `Number(true)` passes the range check. Expected: reject non-numeric boolean input without mutation. Evidence: `server/src/controllers/students.controller.js:374`.
 
+**Fixed, 27 November 2026 (later):** the gpa must now already be a JS `number` before any coercion or range check; a boolean, string, `null`, array or object is rejected with 400 and nothing is mutated. Verified with dedicated tests in `server/test/req118-semester-standing-d05.test.mjs` (`{ gpa: true }`, `{ gpa: [4] }`, `{ gpa: { value: 4 } }`, `{ gpa: null }`, each refused with the record unchanged). See `docs/verification.md`'s "Req 118 fixes" entry.
+
 ### D07 — Medium: older notifications cannot be retrieved
 
 **Sprint 1 Req 5 owner unassigned; Member 5 owns the related Req 117 notification experience.**
@@ -242,7 +244,7 @@ These are **not counted as confirmed workbook failures**:
 | 115 | 2 | Member 8 | Partial | Student exit history plus rejected advisor details regression. Source: graduationPlanning / graduationPlans / exitExamRequests. |
 | 116 | 2 | Member 10 | Finding D02 dependency; Google unverified | Source/page review only; execute the complete workbook action, invalid inputs and ownership boundaries before acceptance. Source: calendar.controller / calendarSync / googleCalendar. |
 | 117 | 2 | Member 5 | Finding D07 history dependency; SMTP unverified; `deferred` waits on Req 92 | Source/page review only; execute the complete workbook action, invalid inputs and ownership boundaries before acceptance. Source: notifyUser / notifications / deadline reminders. **Follow-up, later on 27 Nov:** every event is now executed through HTTP, with exact-recipient and leak assertions (`server/test/req117-120-123.test.mjs`, 35/35; see verification.md). The only event without a production writer is `deferred` (Member 8, Req 92). |
-| 118 | 2 | Member 4 | Finding D05 (fixed 27 Nov, later), D06 (open) | Duplicate and boolean GPA defects reproduced. Source: notifyUser / notifications / deadline reminders. |
+| 118 | 2 | Member 4 | Finding D05, D06 (both fixed 27 Nov, later) | Duplicate and boolean GPA defects reproduced. Source: notifyUser / notifications / deadline reminders. |
 | 119 | 2 | Member 4 | Partial | Submission/withdrawal notification assertions in smoke/compact suites. Source: notifyUser / notifications / deadline reminders. |
 | 120 | 2 | Member 5 | Partial | Pending work/notification source and emitted fixture decisions; all types not individually asserted. Source: notifyUser / notifications / deadline reminders. **Follow-up, later on 27 Nov:** each type is now individually asserted (extra hours, graduation plan, exit exam, mandatory removal; active Coordinators only), 35/35 in `server/test/req117-120-123.test.mjs`. Financial-reversal requests were ruled not applicable (direct staff action; architecture.md). |
 | 121 | 2 | Member 5 | Partial | Scheduled reminder deduplication assertions; real SMTP unverified. Source: notifyUser / notifications / deadline reminders. |
