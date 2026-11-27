@@ -434,6 +434,38 @@ export async function listOverrideRequests(req, res, next) {
             filter.slotType = req.query.slotType;
         }
 
+        // Req 45: filter by advisor
+        if (req.query.advisorId) {
+            if (!mongoose.isValidObjectId(req.query.advisorId)) {
+                throw validationError("Invalid advisor ID.");
+            }
+            filter.advisor = req.query.advisorId;
+        }
+
+        // Req 45: filter by course
+        if (req.query.courseId) {
+            if (!mongoose.isValidObjectId(req.query.courseId)) {
+                throw validationError("Invalid course ID.");
+            }
+            filter.course = req.query.courseId;
+        }
+
+        // Req 45: filter by submission date range
+        if (req.query.dateFrom || req.query.dateTo) {
+            filter.createdAt = {};
+            if (req.query.dateFrom) {
+                const from = new Date(req.query.dateFrom);
+                if (isNaN(from.getTime())) throw validationError("dateFrom must be a valid date.");
+                filter.createdAt.$gte = from;
+            }
+            if (req.query.dateTo) {
+                const to = new Date(req.query.dateTo);
+                if (isNaN(to.getTime())) throw validationError("dateTo must be a valid date.");
+                to.setHours(23, 59, 59, 999);
+                filter.createdAt.$lte = to;
+            }
+        }
+
         const overrides = await OverrideRequest.find(filter)
             .populate("student", "fullName studentId email major currentSemester")
             .populate("course", "canonicalCode title")

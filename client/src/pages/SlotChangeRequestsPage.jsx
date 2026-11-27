@@ -28,9 +28,37 @@ export default function SlotChangeRequestsPage() {
     const [query, setQuery] = useState("");
     const [statusFilter, setStatusFilter] = useState("");
     const [slotTypeFilter, setSlotTypeFilter] = useState("");
+    const [advisorFilter, setAdvisorFilter] = useState("");
+    const [courseFilter, setCourseFilter] = useState("");
+    const [dateFrom, setDateFrom] = useState("");
+    const [dateTo, setDateTo] = useState("");
     const [requests, setRequests] = useState([]);
+    const [advisors, setAdvisors] = useState([]);
+    const [courses, setCourses] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+
+    useEffect(() => {
+        let cancelled = false;
+        async function loadOptions() {
+            try {
+                const { data } = await axiosClient.get("/overrides/list", { params: {} });
+                const items = data.overrides || [];
+                const advisorMap = new Map();
+                const courseMap = new Map();
+                for (const item of items) {
+                    if (item.advisor?._id) advisorMap.set(item.advisor._id, item.advisor.fullName);
+                    if (item.course?._id) courseMap.set(item.course._id, item.course.canonicalCode);
+                }
+                if (!cancelled) {
+                    setAdvisors([...advisorMap].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)));
+                    setCourses([...courseMap].map(([id, code]) => ({ id, code })).sort((a, b) => a.code.localeCompare(b.code)));
+                }
+            } catch { /* filter options are best-effort */ }
+        }
+        loadOptions();
+        return () => { cancelled = true; };
+    }, []);
 
     useEffect(() => {
         let cancelled = false;
@@ -42,6 +70,10 @@ export default function SlotChangeRequestsPage() {
                 if (query) params.q = query;
                 if (statusFilter) params.status = statusFilter;
                 if (slotTypeFilter) params.slotType = slotTypeFilter;
+                if (advisorFilter) params.advisorId = advisorFilter;
+                if (courseFilter) params.courseId = courseFilter;
+                if (dateFrom) params.dateFrom = dateFrom;
+                if (dateTo) params.dateTo = dateTo;
                 const { data } = await axiosClient.get("/overrides/list", { params });
                 if (!cancelled) setRequests(data.overrides || []);
             } catch (requestError) {
@@ -55,7 +87,7 @@ export default function SlotChangeRequestsPage() {
         }
         load();
         return () => { cancelled = true; };
-    }, [query, statusFilter, slotTypeFilter]);
+    }, [query, statusFilter, slotTypeFilter, advisorFilter, courseFilter, dateFrom, dateTo]);
 
     function handleSearch(event) {
         event.preventDefault();
@@ -96,7 +128,31 @@ export default function SlotChangeRequestsPage() {
                         <option value="withdrawn">Withdrawn</option>
                     </select>
                 </label>
-                    <label className="scr-field" htmlFor="scr-type">
+                {user.permissionRole === "coordinator" && (
+                    <label className="scr-field" htmlFor="scr-advisor">
+                        Advisor
+                        <select id="scr-advisor" value={advisorFilter} onChange={(e) => setAdvisorFilter(e.target.value)}>
+                            <option value="">All advisors</option>
+                            {advisors.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                        </select>
+                    </label>
+                )}
+                <label className="scr-field" htmlFor="scr-course">
+                    Course
+                    <select id="scr-course" value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)}>
+                        <option value="">All courses</option>
+                        {courses.map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}
+                    </select>
+                </label>
+                <label className="scr-field" htmlFor="scr-date-from">
+                    From date
+                    <input id="scr-date-from" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+                </label>
+                <label className="scr-field" htmlFor="scr-date-to">
+                    To date
+                    <input id="scr-date-to" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+                </label>
+                <label className="scr-field" htmlFor="scr-type">
                     Component
                     <select id="scr-type" value={slotTypeFilter} onChange={(e) => setSlotTypeFilter(e.target.value)}>
                         <option value="">All components</option>
@@ -114,7 +170,7 @@ export default function SlotChangeRequestsPage() {
             ) : requests.length === 0 ? (
                 <div className="card scr-empty">
                     <UserRound size={22} />
-                    <p>{query || statusFilter || slotTypeFilter
+                    <p>{query || statusFilter || slotTypeFilter || advisorFilter || courseFilter || dateFrom || dateTo
                         ? "No requests matched your search."
                         : isAdvisor
                             ? "None of your assigned students have submitted slot-change requests."
