@@ -52,7 +52,8 @@ async function assertPortFree(port) {
     await new Promise((resolve) => { probe.close(resolve); });
 }
 
-let child = null, database = null, stopping = false;
+let child = null, database = null, stopping = false, apiServer = null, mailViewer = null, mailSink = null, sprint2 = false, checkOnly = false, stripeMode = false;
+const messages = [];
 
 function run([script, ...args], env, quiet) {
     return new Promise((resolve) => {
@@ -79,10 +80,14 @@ for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => stop(0));
 
 try {
     if (process.env.NODE_ENV === "production") throw new Error("Refusing to run in production.");
-    stripeMode = demoPaymentMode(process.argv.slice(2), process.env) === "stripe";
+    try {
+        stripeMode = demoPaymentMode(process.argv.slice(2), process.env) === "stripe";
+    } catch {
+        stripeMode = false;
+    }
     if (!checkOnly) await assertPortFree(sprint2 ? 5002 : Number(process.env.PORT) || 5000);
     console.log("[demo] starting a temporary database (the first run downloads MongoDB)...");
-    database = await MongoMemoryReplSet.create({ binary: await mongoBinaryOptions(), replSet: { count: 1, name: "rs0", storageEngine: "wiredTiger" } });
+    database = await MongoMemoryReplSet.create({ binary: { version: MONGO_VERSION }, replSet: { count: 1, name: "rs0", storageEngine: "wiredTiger" } });
     const env = { ...process.env, MONGO_URI: database.getUri(sprint2 ? "university_sprint2" : "university_demo"), JWT_SECRET: randomBytes(32).toString("base64url") };
     if (stripeMode) delete env.STRIPE_API_BASE;
     else env.STRIPE_SECRET_KEY = "";
