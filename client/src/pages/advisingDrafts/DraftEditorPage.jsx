@@ -151,7 +151,10 @@ export default function DraftEditorPage() {
                 setStale(false);
                 setSaveError("");
                 setBpError("");
-                setBpSeason(schedule.bachelorProject?.season || "Winter");
+                setBpSeason(
+                    schedule.bachelorProject?.season
+                    || (schedule.academicTerm?.season === "Spring" ? "Spring" : "Winter")
+                );
                 setState({ status: "ready", draft: schedule, eligible: eligibleResponse.data.courses });
             } catch (error) {
                 if (controller.signal.aborted) return;

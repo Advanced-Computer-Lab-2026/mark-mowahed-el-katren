@@ -98,6 +98,7 @@ export default function StudentMandatoryCoursesSection() {
     const summary = context?.summary ?? null;
     const mandatoryCourses = context?.mandatoryCourses ?? [];
     const requests = context?.requests ?? [];
+    const isAssignedAdvisor = Boolean(context?.isAssignedAdvisor);
 
     function handleTermChange(nextTermId) {
         const next = new URLSearchParams(searchParams);
@@ -174,6 +175,12 @@ export default function StudentMandatoryCoursesSection() {
                                     <dd>{summary.unattendedCoursesCount}</dd>
                                 </div>
                             </dl>
+                        )}
+
+                        {isAdvisor && !isAssignedAdvisor && (
+                            <Alert tone="info">
+                                You can view {student.fullName}&apos;s mandatory courses and requests, but only the advisor assigned to this student can submit removal requests.
+                            </Alert>
                         )}
 
                         {isAdvisor && !student.isActive && (
@@ -253,7 +260,11 @@ export default function StudentMandatoryCoursesSection() {
                                                             </Button>
                                                         ) : (
                                                             <span className="muted">
-                                                                {!student.isActive ? "Account inactive" : "Deadline passed"}
+                                                                {!isAssignedAdvisor
+                                                                    ? "Assigned advisor only"
+                                                                    : !student.isActive
+                                                                        ? "Account inactive"
+                                                                        : "Deadline passed"}
                                                             </span>
                                                         )}
                                                     </td>
@@ -277,9 +288,9 @@ export default function StudentMandatoryCoursesSection() {
                 {requests.length === 0 ? (
                     <EmptyState
                         title="No removal requests for this student"
-                        description={isAdvisor
+                        description={isAdvisor && isAssignedAdvisor
                             ? "Select an open academic term above to request the removal of a mandatory course."
-                            : "Removal requests submitted by an advisor for this student will appear here."}
+                            : "Removal requests submitted by the student's assigned advisor will appear here."}
                     />
                 ) : (
                     <div className="mr-table-wrap">

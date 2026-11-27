@@ -122,20 +122,24 @@ async function removeDemoData() {
 }
 
 async function removeDemoTermIfUnused() {
-    const term = await AcademicTerm.findOne({ academicYear: DEMO_YEAR, season: DEMO_SEASON });
-    if (!term) return false;
-    const [hasSchedule, hasTranscript, hasRemoval] = await Promise.all([
-        StudentSchedule.exists({ academicTerm: term._id }),
-        Transcript.exists({ academicTerm: term._id }),
-        MandatoryCourseRemovalRequest.exists({ academicTerm: term._id }),
-    ]);
-    if (hasSchedule || hasTranscript || hasRemoval) {
-        console.log(`${DEMO_SEASON} ${DEMO_YEAR} is referenced by non-demo records, so it was kept.`);
-        return false;
+    let removedAny = false;
+    for (const season of ["Winter", "Spring"]) {
+        const term = await AcademicTerm.findOne({ academicYear: DEMO_YEAR, season });
+        if (!term) continue;
+        const [hasSchedule, hasTranscript, hasRemoval] = await Promise.all([
+            StudentSchedule.exists({ academicTerm: term._id }),
+            Transcript.exists({ academicTerm: term._id }),
+            MandatoryCourseRemovalRequest.exists({ academicTerm: term._id }),
+        ]);
+        if (hasSchedule || hasTranscript || hasRemoval) {
+            console.log(`${season} ${DEMO_YEAR} is referenced by non-demo records, so it was kept.`);
+            continue;
+        }
+        await CourseOffering.deleteMany({ academicTerm: term._id });
+        await term.deleteOne();
+        removedAny = true;
     }
-    await CourseOffering.deleteMany({ academicTerm: term._id });
-    await term.deleteOne();
-    return true;
+    return removedAny;
 }
 
 async function ensureTerm(fields) {
@@ -244,7 +248,7 @@ async function seed() {
 
     await removeDemoData();
 
-    const [pastWinter, pastSpring, openWinter] = await Promise.all([
+    const [pastWinter, pastSpring, openWinter, openSpring] = await Promise.all([
         ensureTerm({
             academicYear: "2024/2025",
             season: "Winter",
@@ -284,12 +288,31 @@ async function seed() {
             termEndDate: new Date("2028-12-31"),
             createdBy: administrator._id,
         }),
+        ensureTerm({
+            academicYear: DEMO_YEAR,
+            season: "Spring",
+            registrationStartDate: daysFromNow(-30),
+            registrationEndDate: new Date("2029-01-15"),
+            advisingDeadline: new Date("2029-01-20"),
+            swapDeadline: new Date("2029-01-25"),
+            termStartDate: new Date("2029-02-01"),
+            teachingStartDate: new Date("2029-02-05"),
+            teachingEndDate: new Date("2029-05-31"),
+            termEndDate: new Date("2029-06-15"),
+            createdBy: administrator._id,
+        }),
     ]);
 
     const winterCatalog = allCourses.filter(
         (course) => ["Winter", "Any"].includes(course.offeringSeason) && course.courseType !== "elective"
     );
-    const offeringsByCode = await ensureOpenDemoOfferings(openWinter, administrator, winterCatalog);
+    const springCatalog = allCourses.filter(
+        (course) => ["Spring", "Any"].includes(course.offeringSeason) && course.courseType !== "elective"
+    );
+    const [offeringsByCode] = await Promise.all([
+        ensureOpenDemoOfferings(openWinter, administrator, winterCatalog),
+        ensureOpenDemoOfferings(openSpring, administrator, springCatalog),
+    ]);
     const passwordHash = await User.hashPassword(PASSWORD);
 
     const makeStudent = ({ slug, fullName, studentId, major, currentSemester, gpa, isTransfer = false, walletBalance = 0, advisor }) =>
@@ -454,7 +477,7 @@ async function seed() {
         updatedBy: primaryAdvisor._id,
     });
 
-    // 6. m2.rem158 (Req 64: >157 completed hours + 1 fail)
+    // 6. m2.rem158 (Req 64: >157 completed hours + 2 fails, assigned to secondaryAdvisor for approved Salma fixture)
     const over157Student = await makeStudent({
         slug: "rem158",
         fullName: "Nour OverHours",
@@ -462,15 +485,16 @@ async function seed() {
         major: "CS",
         currentSemester: 9,
         gpa: 2.2,
-        advisor: primaryAdvisor,
+        advisor: secondaryAdvisor,
     });
     const targetFailFor158 = requireCourse("CSEN 701");
+    const approvedFailFor158 = requireCourse("CHEMP 102");
     let completedHours = 0;
     const passedFor158 = [];
     for (const course of allCourses) {
         if (course.courseType === "elective") continue;
         if (!["BOTH", "CS"].includes(course.majorScope)) continue;
-        if (course._id.equals(targetFailFor158._id)) continue;
+        if (course._id.equals(targetFailFor158._id) || course._id.equals(approvedFailFor158._id)) continue;
         passedFor158.push(course);
         completedHours += course.creditHours;
         if (completedHours >= 162) break;
@@ -484,10 +508,28 @@ async function seed() {
         entries: [
             ...passedFor158.map((course) => ({ course: course._id, outcome: "passed", grade: 2.0 })),
             { course: targetFailFor158._id, outcome: "failed", grade: 5 },
+            { course: approvedFailFor158._id, outcome: "failed", grade: 5 },
         ],
     });
 
-    // 7. m2.rem3fail (Reqs 64-69: draft w/ reserved slots + pending/approved/rejected requests)
+    const approvedChemp = await submitMandatoryRemovalRequest(secondaryAdvisor, {
+        studentId: over157Student.id,
+        academicTermId: openWinter.id,
+        courseId: approvedFailFor158.id,
+        reasonCategory: "deferral_over_157",
+        reason: "Student exceeded 157 completed hours and deferred CHEMP 102.",
+    });
+    await decideMandatoryRemovalRequest(coordinator, approvedChemp.id, {
+        action: "approve",
+        responseNote: "Approved prior removal so CHEMP 102 is no longer mandatory.",
+        version: approvedChemp.__v,
+    });
+    await MandatoryCourseRemovalRequest.collection.updateOne(
+        { _id: approvedChemp._id },
+        { $set: { createdAt: new Date("2026-11-06T12:00:00.000Z") } }
+    );
+
+    // 7. m2.rem3fail (Reqs 64-69: 3 fails + draft w/ reserved slots + pending/rejected requests owned by primaryAdvisor)
     const removalStudent = await makeStudent({
         slug: "rem3fail",
         fullName: "Salim RemovalQueue",
@@ -500,7 +542,6 @@ async function seed() {
     const math103 = requireCourse("MATH 103");
     const phys101 = requireCourse("PHYS 101");
     const edpt201 = requireCourse("EDPT 201");
-    const chemp102 = requireCourse("CHEMP 102");
     await Transcript.create({
         student: removalStudent._id,
         academicTerm: pastWinter._id,
@@ -509,7 +550,6 @@ async function seed() {
             { course: math103._id, outcome: "failed", grade: 5 },
             { course: phys101._id, outcome: "failed", grade: 5 },
             { course: edpt201._id, outcome: "failed", grade: 5 },
-            { course: chemp102._id, outcome: "failed", grade: 5 },
         ],
     });
 
@@ -551,24 +591,6 @@ async function seed() {
         updatedBy: primaryAdvisor._id,
     });
 
-    // Historical approved + rejected requests first, then two pending requests for Req 69 UI testing.
-    const approvedChemp = await submitMandatoryRemovalRequest(secondaryAdvisor, {
-        studentId: removalStudent.id,
-        academicTermId: openWinter.id,
-        courseId: chemp102.id,
-        reasonCategory: "first_makeup",
-        reason: "Student passed the first makeup evaluation before final transcript freeze.",
-    });
-    await decideMandatoryRemovalRequest(coordinator, approvedChemp.id, {
-        action: "approve",
-        responseNote: "Approved prior removal so CHEMP 102 is no longer mandatory.",
-        version: approvedChemp.__v,
-    });
-    await MandatoryCourseRemovalRequest.collection.updateOne(
-        { _id: approvedChemp._id },
-        { $set: { createdAt: new Date("2026-11-06T12:00:00.000Z") } }
-    );
-
     const rejectedEdpt = await submitMandatoryRemovalRequest(primaryAdvisor, {
         studentId: removalStudent.id,
         academicTermId: openWinter.id,
@@ -586,7 +608,7 @@ async function seed() {
         { $set: { createdAt: new Date("2026-11-06T22:30:00.000Z") } }
     );
 
-    const pendingMath = await submitMandatoryRemovalRequest(secondaryAdvisor, {
+    const pendingMath = await submitMandatoryRemovalRequest(primaryAdvisor, {
         studentId: removalStudent.id,
         academicTermId: openWinter.id,
         courseId: math103.id,
@@ -617,7 +639,7 @@ async function seed() {
         entries: [{ course: requireCourse("CSEN 102")._id, outcome: "unattended", grade: null }],
     });
 
-    console.log(`\nMember 2 + Req 69 demo term: ${DEMO_SEASON} ${DEMO_YEAR}. Password for every demo user: ${PASSWORD}`);
+    console.log(`\nMember 2 + Req 69 open demo terms: ${DEMO_SEASON} ${DEMO_YEAR} & Spring ${DEMO_YEAR}. Password for every demo user: ${PASSWORD}`);
     for (const [slug, , studentId, summary] of DEMO_STUDENT_SPECS) {
         console.log(`  ${emailOf(slug).padEnd(36)} ${studentId}  ${summary}`);
     }
@@ -640,13 +662,13 @@ async function main() {
     if (process.argv.includes("--remove")) {
         const count = await removeDemoData();
         const removedTerm = await removeDemoTermIfUnused();
-        console.log(`Removed ${count} Member 2 demo students and their records${removedTerm ? ` (and unused ${DEMO_SEASON} ${DEMO_YEAR})` : ""}.`);
+        console.log(`Removed ${count} Member 2 demo students and their records${removedTerm ? ` (and unused ${DEMO_YEAR} demo terms)` : ""}.`);
     } else if (process.argv.includes("--yes")) {
         await seed();
     } else {
         console.log(
             `Nothing was changed. Run again with --yes to create or reset ${DEMO_STUDENT_SPECS.length} m2.* `
-            + `demo students in ${DEMO_SEASON} ${DEMO_YEAR}, or --remove to delete them.`
+            + `demo students in ${DEMO_SEASON} & Spring ${DEMO_YEAR}, or --remove to delete them.`
         );
     }
 }
