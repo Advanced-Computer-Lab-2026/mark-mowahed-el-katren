@@ -389,7 +389,9 @@ export async function recordSemesterStanding(req, res, next) {
             throw httpError(409, `${student.fullName} is not an advising student, so semester standing does not apply.`);
         }
 
-        const gpa = Number(req.body?.gpa);
+        // typeof is checked before coercion: Number(true) === 1 would otherwise pass the range
+        // check below and silently record a GPA of 1.00 for a boolean (Finding D06).
+        const gpa = typeof req.body?.gpa === "number" ? req.body.gpa : Number.NaN;
         if (!Number.isFinite(gpa) || gpa < 0.7 || gpa > 5) {
             throw httpError(400, "gpa must be a number from 0.7 to 5.");
         }

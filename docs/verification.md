@@ -431,16 +431,18 @@ counter and semester still advance each call - repeatable calls were not tested 
 degenerate case). Real email delivery - as with every other `notifyUser` call in this
 codebase, only the Ethereal test-inbox path was exercised.
 
-### Req 118 fix: double-submission no longer double-counts a semester (Finding D05, 2026-11-27)
+### Req 118 fixes: double-submission and boolean gpa input (Findings D05, D06, 2026-11-27)
 
 The gap above was a real defect: `recordSemesterStanding` took only `{ gpa }` and wrote with a
 plain `student.save()`, so a repeat of the same submission - a double-click, a retried
 request, or the dialog reopened without reloading - advanced `currentSemester` and
 `consecutiveProbationSemesters` a second time. The audit reproduced this on Farah: semester
 5 to 7 and 0 to 2 probation semesters from what should have been one real semester, which also
-fired a false "two consecutive semesters" probation-warning email.
+fired a false "two consecutive semesters" probation-warning email. A second, separate defect
+(D06) in the same validation: `Number(req.body.gpa)` coerced `true` to `1`, which passed the
+0.7-5 range check and silently recorded a GPA of 1.00 for a boolean.
 
-**Fix**, following the `expectedUpdatedAt` idiom already used elsewhere in this codebase
+**D05 fix**, following the `expectedUpdatedAt` idiom already used elsewhere in this codebase
 (`advisingReview.controller.js`, `graduationPlans.controller.js`): `GET /students/:id` now
 returns the Student document's own `updatedAt` (not the unrelated, schedule-derived
 `lastUpdatedAt` already in that payload). `PUT /:id/semester-standing` requires
@@ -451,7 +453,14 @@ A second submission's `updatedAt` no longer matches by the time it arrives, so i
 makes no change, instead of silently reapplying. `RecordSemesterStandingDialog.jsx` now sends
 `expectedUpdatedAt: student.updatedAt`.
 
-**Verified: 23 of 23 automated HTTP tests passed**, on a throwaway replica set (port 27018,
+**D06 fix:** the gpa is now required to already be a JS `number` (`typeof req.body?.gpa === "number"`)
+before anything is coerced or range-checked; a boolean, string, `null`, array or object is
+rejected with the same 400 as before, with no mutation. Numeric-string GPAs, which the
+frontend never sends (the dialog's input is always a real number by the time it reaches
+`axiosClient`), are also now rejected rather than silently accepted - this is a stricter,
+not a looser, check.
+
+**Verified: 25 of 25 automated HTTP tests passed**, on a throwaway replica set (port 27018,
 started and torn down for the run; the real database was never touched):
 - The existing `req118-semester-standing.test.mjs` suite (18/18, up from 16): all of its
   original guards and the full consecutive-probation/warning sequence still pass unchanged
@@ -459,19 +468,20 @@ started and torn down for the run; the real database was never touched):
   moved), plus two new checks added in place - a double-click on the probation-boundary
   student, and a retry of the 1st consecutive-probation submission using the version it
   actually read - each confirmed refused with 409 and the semester/counter unmoved.
-- A new, independent `req118-semester-standing-d05.test.mjs` (5/5) reproduces Farah's exact
-  scenario end to end: `GET /students/:id` exposes the version token; submitting without
+- A new, independent `req118-semester-standing-d05.test.mjs` (7/7) reproduces Farah's exact
+  D05 scenario end to end: `GET /students/:id` exposes the version token; submitting without
   `expectedUpdatedAt` is 400; the real double-submission (same stale version sent twice) is
   refused on the second call with the semester and probation counter unmoved (not the false
   5->7, 0->2); a genuine next-semester submission with the fresh version still succeeds and
-  the probation-warning fires exactly once; and a stale version is refused the same way for
-  a plain concurrent edit, not only a resubmission.
+  the probation-warning fires exactly once; a stale version is refused the same way for a
+  plain concurrent edit, not only a resubmission; and D06's boolean/array/object/null gpa
+  values are each refused with 400 and leave the record unchanged.
 - The pre-existing `req122-pending-work.test.mjs` (32/32), `req117-120-123.test.mjs` (35/35)
   and `swap-slice-a.test.mjs` (47/47) suites all still pass unchanged, confirming no
   collateral effect on other `students.controller.js` consumers or the wider app.
 - `npm run build` in `client/` passed.
 
-**Not checked:** a real browser click-through of the fix (no browser-automation tool
+**Not checked:** a real browser click-through of either fix (no browser-automation tool
 available in this session, same limitation as the original 2026-11-23 pass above).
 
 ## Reqs 124-126: schedule activity filter, search and export (2026-11-17)
