@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import OverrideRequest, { SLOT_CHANGE_TYPES } from "../models/OverrideRequest.js";
+import OverrideRequest, { OVERRIDE_TYPES, SLOT_CHANGE_TYPES } from "../models/OverrideRequest.js";
 import AcademicTerm from "../models/AcademicTerm.js";
 import Course from "../models/Course.js";
 import CourseOffering from "../models/CourseOffering.js";
@@ -73,6 +73,44 @@ function slotSummary(slot) {
         assignedCount: slot.assignedCount,
         remainingCapacity: slot.maxCapacity - slot.assignedCount,
     };
+}
+
+/**
+ * Req 119: tells the assigned advisor that their student submitted or withdrew a slot-change
+ * request. Call it only once the surrounding transaction has committed: a retried transaction
+ * body would send the email again, and an email about a change that then failed to save cannot
+ * be taken back. Returns a warning for the student's response, or null when delivery was fine.
+ */
+async function notifySlotChangeAdvisor(request, student, event) {
+    const warning = "Your request was saved, but your advisor could not be notified.";
+    if (!request.advisor) return null;
+    try {
+        const [advisor, course] = await Promise.all([
+            User.findById(request.advisor).select("fullName email"),
+            Course.findById(request.course).select("canonicalCode"),
+        ]);
+        if (!advisor) return null;
+
+        const courseLabel = course?.canonicalCode ?? "a course";
+        const who = `${student.fullName}${student.studentId ? ` (${student.studentId})` : ""}`;
+        const submitted = event === "submitted";
+        const result = await notifyUser(advisor, {
+            type: submitted ? "slot_change_submitted" : "slot_change_withdrawn",
+            title: submitted ? "New slot-change request" : "Slot-change request withdrawn",
+            message: submitted
+                ? `${who} requested a change to their ${request.slotType} session for ${courseLabel}.`
+                    + `${request.preferenceNote ? ` Preference: ${request.preferenceNote}` : ""}`
+                : `${who} withdrew their slot-change request for the ${request.slotType} session of ${courseLabel}.`,
+            sender: student,
+            relatedResource: "slot_change_request",
+            relatedResourceId: request._id,
+        });
+        return result.notificationCreated || result.emailSent ? null : warning;
+    } catch (error) {
+        // The request is already saved; reporting a failed notification must not fail the call.
+        console.error(`[notifications] could not notify the advisor of a slot change:`, error.message);
+        return warning;
+    }
 }
 
 // ─── Req 41: Advising student views their own slot-change requests ───
@@ -184,13 +222,13 @@ export async function withdrawOverrideRequest(req, res, next) {
         const { id } = req.params;
 
         if (!mongoose.isValidObjectId(id)) {
-            throw notFoundError("Slot-change request not found.");
+            throw notFoundError("Course exception request not found.");
         }
 
         const override = await OverrideRequest.findOne({ _id: id, student: req.user._id, ...LEGACY_OVERRIDE_FILTER });
 
         if (!override) {
-            throw notFoundError("Slot-change request not found.");
+            throw notFoundError("Course exception request not found.");
         }
         if (override.status !== "pending") {
             const labels = { approved: "approved", rejected: "rejected", withdrawn: "already withdrawn" };
@@ -209,15 +247,15 @@ export async function withdrawOverrideRequest(req, res, next) {
             if (advisor) {
                 const courseLabel = course ? course.canonicalCode : "a course";
                 const notifyResult = await notifyUser(advisor, {
-                    type: "slot_change_withdrawn",
-                    title: "Slot-change request withdrawn",
-                    message: `${req.user.fullName} (${req.user.studentId}) withdrew their slot-change request for ${courseLabel}.`,
+                    type: "override_request_withdrawn",
+                    title: "Override request withdrawn",
+                    message: `${req.user.fullName} (${req.user.studentId}) withdrew their override request for ${courseLabel}.`,
                 });
                 outcomeMessage = notifyResult.outcomeMessage;
             }
         }
 
-        return res.json({ message: `Slot-change request withdrawn.${outcomeMessage}`, override });
+        return res.json({ message: `Course exception request withdrawn.${outcomeMessage}`, override });
     } catch (error) {
         return next(error);
     }
@@ -227,11 +265,14 @@ export async function withdrawOverrideRequest(req, res, next) {
 
 export async function submitOverrideRequest(req, res, next) {
     try {
-        const { courseId, academicTermId, type, reason } = req.body;
+        const { courseId, academicTermId, type, reason } = req.body ?? {};
 
-        if (!courseId || !academicTermId || !type || !reason) {
-            throw validationError("courseId, academicTermId, type, and reason are required.");
-        }
+        // Validated here so the student reads a sentence, not a database message (2026-11-27).
+        if (typeof courseId !== "string" || !mongoose.isValidObjectId(courseId)) throw validationError("Choose one of your courses.");
+        if (typeof academicTermId !== "string" || !mongoose.isValidObjectId(academicTermId)) throw validationError("Your schedule's term could not be identified. Reload the page and try again.");
+        if (!OVERRIDE_TYPES.includes(type)) throw validationError("Choose the kind of exception you need.");
+        if (typeof reason !== "string" || !reason.trim()) throw validationError("Explain why you need this exception.");
+        if (reason.trim().length > 1000) throw validationError("Keep the reason to 1000 characters or fewer.");
 
         const student = await Student.findById(req.user._id);
         if (!student) {
@@ -242,13 +283,20 @@ export async function submitOverrideRequest(req, res, next) {
             throw validationError("You do not have an assigned advisor to review this request.");
         }
 
+        const [termExists, courseExists] = await Promise.all([AcademicTerm.exists({ _id: academicTermId }), Course.exists({ _id: courseId })]);
+        if (!termExists || !courseExists) throw notFoundError("That course or term no longer exists. Reload the page.");
+
+        // One open exception per course and term, so the advisor never decides the same thing twice.
+        const duplicate = await OverrideRequest.exists({ student: student._id, course: courseId, academicTerm: academicTermId, status: "pending", ...LEGACY_OVERRIDE_FILTER });
+        if (duplicate) throw httpError(409, "You already have a pending exception request for this course. Withdraw it first if you want to change it.");
+
         const override = await OverrideRequest.create({
             student: student._id,
             course: courseId,
             academicTerm: academicTermId,
             requestKind: "override",
             type,
-            reason,
+            reason: reason.trim(),
             advisor: student.advisor || null,
         });
 
@@ -261,15 +309,15 @@ export async function submitOverrideRequest(req, res, next) {
             if (advisor) {
                 const courseLabel = course ? course.canonicalCode : "a course";
                 const notifyResult = await notifyUser(advisor, {
-                    type: "slot_change_submitted",
-                    title: "New slot-change request",
-                    message: `${student.fullName} (${student.studentId}) submitted a slot-change request for ${courseLabel}. Reason: ${reason}`,
+                    type: "override_request_submitted",
+                    title: "New override request",
+                    message: `${student.fullName} (${student.studentId}) submitted an override request for ${courseLabel}. Reason: ${reason}`,
                 });
                 outcomeMessage = notifyResult.outcomeMessage;
             }
         }
 
-        res.status(201).json({ message: `Override request submitted successfully.${outcomeMessage}`, override });
+        res.status(201).json({ message: `Course exception request sent to your advisor.${outcomeMessage}`, override });
     } catch (error) {
         next(error);
     }
@@ -354,8 +402,11 @@ export async function submitSlotChangeRequest(req, res, next) {
             createdTerm = { _id: term._id, academicYear: term.academicYear, season: term.season };
         });
 
+        const notificationWarning = await notifySlotChangeAdvisor(createdRequest, req.user, "submitted");
+
         return res.status(201).json({
             message: "Your slot-change request was sent for review.",
+            notificationWarning,
             request: {
                 _id: createdRequest._id,
                 status: createdRequest.status,
@@ -395,7 +446,8 @@ export async function withdrawSlotChangeRequest(req, res, next) {
             await request.save({ session: dbSession });
             withdrawn = request;
         });
-        return res.json({ message: "Slot-change request withdrawn.", request: withdrawn });
+        const notificationWarning = await notifySlotChangeAdvisor(withdrawn, req.user, "withdrawn");
+        return res.json({ message: "Slot-change request withdrawn.", notificationWarning, request: withdrawn });
     } catch (error) {
         return next(transactionsUnavailable(error) ? slotChangeUnavailableError() : error);
     } finally {
@@ -919,18 +971,37 @@ export async function resolveOverrideRequest(req, res, next) {
             if (student) {
                 const courseLabel = override.course ? override.course.canonicalCode : "a course";
                 await notifyUser(student, {
-                    type: "slot_change_rejected",
-                    title: "Slot-change request rejected",
-                    message: `Your slot-change request for ${courseLabel} has been rejected.${override.responseNote ? ` Note: ${override.responseNote}` : ""}`,
+                    type: "override_request_rejected",
+                    title: "Course exception rejected",
+                    message: `Your exception request for ${courseLabel} was rejected.${override.responseNote ? ` Note: ${override.responseNote}` : ""}`,
                 });
             }
 
-            return res.json({ message: "Slot-change request rejected.", override });
+            return res.json({ message: "Course exception rejected.", override });
         }
 
         // ── Approval ──
+        // A course exception names no session (2026-11-27). Approving it records the advisor's
+        // decision; the advisor then places the course in the student's draft as usual. Previously
+        // this branch refused every such approval, so the dashboard's Approve could only fail.
         if (!override.offering || !override.currentSlot) {
-            throw validationError("This request does not reference a specific slot and cannot be approved with a slot swap.");
+            override.status = "approved";
+            override.resolvedBy = req.user._id;
+            override.resolvedAt = new Date();
+            override.responseNote = typeof responseNote === "string" ? responseNote.trim() || null : null;
+            await override.save();
+            const student = await User.findById(override.student).select("fullName email");
+            let outcomeMessage = "";
+            if (student) {
+                const courseLabel = override.course ? override.course.canonicalCode : "a course";
+                const notifyResult = await notifyUser(student, {
+                    type: "override_request_approved",
+                    title: "Course exception approved",
+                    message: `Your exception request for ${courseLabel} was approved. Your advisor will reflect it when preparing your schedule.${override.responseNote ? ` Note: ${override.responseNote}` : ""}`,
+                });
+                outcomeMessage = notifyResult?.outcomeMessage ?? "";
+            }
+            return res.json({ message: `Course exception approved.${outcomeMessage}`, override });
         }
 
         if (!replacementSlotId || !mongoose.isValidObjectId(replacementSlotId)) {

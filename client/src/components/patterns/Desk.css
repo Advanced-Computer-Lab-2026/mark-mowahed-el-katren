@@ -1,0 +1,115 @@
+/* Staff dashboards as one desk (Desk.jsx). One column, so the eye goes down one path:
+   work, then gaps, then figures. Nothing animates. */
+/* A dashboard is one readable column, centred in the space beside the sidebar (2026-11-27, on user
+   request: on wide screens it sat against the left edge). Layout centres constrained page roots. */
+.desk-page { max-width: 1200px; }
+.desk { display: grid; gap: var(--space-6); }
+
+.desk-section { display: grid; gap: var(--space-3); min-width: 0; scroll-margin-top: calc(var(--header-height) + var(--space-4)); }
+.desk-section-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.desk-section-head p { margin-top: 2px; color: var(--text-secondary); font-size: var(--text-sm); }
+.desk-section-action { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-size: var(--text-sm); }
+.desk-section > .alert { margin-bottom: 0; }
+
+/* ---------- Task queue ---------- */
+.task-queue { min-width: 0; }
+.task-queue > .alert { margin: var(--space-3) var(--space-4) 0; }
+
+.task-filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.task-filter button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 32px;
+    padding: 0 var(--space-3);
+    color: var(--text-secondary);
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    background: transparent;
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.task-filter button:hover { color: var(--text-primary); background: var(--bg-surface); }
+/* Selected is filled navy, so it doesn't rely on a colour change alone. */
+.task-filter button[aria-pressed="true"] { color: var(--text-on-primary); border-color: var(--primary); background: var(--primary); }
+.task-filter .num { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.task-list { margin: 0; padding: 0; list-style: none; }
+.task-row + .task-row { border-top: 1px solid var(--border-subtle); }
+
+.task-link {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    color: var(--text-primary);
+}
+
+.task-link:hover { background: var(--bg-surface); }
+.task-link:focus-visible { outline-offset: -2px; }
+.task-copy { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.task-copy strong { font-weight: 600; }
+.task-copy small { color: var(--text-secondary); font-size: var(--text-sm); }
+.task-waiting { color: var(--text-secondary); font-size: var(--text-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.task-action { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); font-size: var(--text-sm); font-weight: 600; white-space: nowrap; }
+
+.task-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    border-top: 1px solid var(--border-subtle);
+    font-size: var(--text-sm);
+}
+
+.task-queue .ui-state { padding: var(--space-5); }
+
+@media (max-width: 700px) {
+    .task-link { grid-template-columns: minmax(0, 1fr) auto; }
+    .task-waiting { grid-column: 1; grid-row: 2; }
+}
+
+/* ---------- Gaps ---------- */
+.gap-list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--bg-elevated);
+    list-style: none;
+}
+
+/* The left edge marks a gap; the sentence says what it is, so colour is never the only signal. */
+.gap-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    border-left: 3px solid var(--warning);
+    font-size: var(--text-sm);
+}
+
+.gap-list li + li { border-top: 1px solid var(--border-subtle); }
+.gap-list a { font-weight: 600; white-space: nowrap; }
+.gap-clear { display: flex; align-items: center; gap: var(--space-2); color: var(--text-secondary); font-size: var(--text-sm); }
+.gap-clear svg { flex: 0 0 auto; color: var(--success); }
+
+@media print {
+    .task-filter, .task-footer { display: none; }
+}

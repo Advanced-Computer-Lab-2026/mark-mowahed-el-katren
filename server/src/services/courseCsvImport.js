@@ -529,7 +529,7 @@ export async function importCoursesFromCsv(text) {
                 existingByCode.set(course.canonicalCode, course);
             }
             if (duplicateExistingCodes.size > 0) {
-                const error = new Error("The course catalogue contains duplicate canonical codes; repair it before importing.");
+                const error = new Error("The course catalogue already contains two courses with the same code. Fix the duplicate in the catalogue before importing.");
                 error.statusCode = 409;
                 throw error;
             }

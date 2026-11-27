@@ -6,7 +6,7 @@ import { Alert, Button, FormField, useConfirm } from "../../components/ui";
 import AssignAdvisorDialog from "../advisors/AssignAdvisorDialog.jsx";
 import EmailResultAlert from "../advisors/EmailResultAlert.jsx";
 import RecordSemesterStandingDialog from "./RecordSemesterStandingDialog.jsx";
-import { REQUEST_TYPE_LABELS, SCHEDULE_STATUS_LABELS, formatDateTime, formatTerm, workflowBadgeClass } from "./studentsShared.js";
+import { REQUEST_TYPE_LABELS, SCHEDULE_STATUS_LABELS, formatDateTime, formatTerm, workflowBadgeClass, workflowLabel } from "./studentsShared.js";
 
 function Fact({ label, children }) {
     return (
@@ -156,6 +156,8 @@ export default function StudentOverviewSection() {
     const { schedule, schedulingPreferences: preferences, pendingRequests = [], advisorHistory = [] } = student;
     const isAdvising = student.studentType === "advising";
     const canRecordStanding = (role === "coordinator" || role === "administrator") && isAdvising;
+    const allowance = student.creditHourAllowance;
+    const bachelor = student.bachelorProjectEligibility;
     const [assigningAdvisor, setAssigningAdvisor] = useState(false);
     const [advisorResult, setAdvisorResult] = useState(null);
     const [recordingStanding, setRecordingStanding] = useState(false);
@@ -166,12 +168,13 @@ export default function StudentOverviewSection() {
             <section className="card student-card" aria-labelledby="student-status-heading">
                 <h2 id="student-status-heading">Scheduling status</h2>
                 <dl className="student-facts">
-                    <Fact label="Workflow"><span className={workflowBadgeClass(student.workflowStatus)}>{student.workflowStatus}</span></Fact>
+                    <Fact label="Workflow"><span className={workflowBadgeClass(student.workflowStatus)}>{workflowLabel(student.workflowStatus)}</span></Fact>
                     <Fact label="Waiting on">{student.blockingStep}</Fact>
                     <Fact label="Last updated">{formatDateTime(student.lastUpdatedAt)}</Fact>
                     {schedule ? <>
                         <Fact label="Term">{formatTerm(schedule.academicTerm)}</Fact>
                         <Fact label="Schedule">{SCHEDULE_STATUS_LABELS[schedule.status] ?? schedule.status} · {schedule.courseCount} {schedule.courseCount === 1 ? "course" : "courses"}</Fact>
+                        {schedule.bachelorProject && <Fact label="Bachelor project">{schedule.bachelorProject.season}</Fact>}
                     </> : <Fact label="Schedule">No schedule yet</Fact>}
                     {isAdvising && (
                         <Fact label="Preferences">
@@ -215,6 +218,50 @@ export default function StudentOverviewSection() {
                     </div>
                 )}
             </section>
+
+            {isAdvising && (allowance || bachelor) && (
+                <section className="card student-card" aria-labelledby="student-eligibility-heading">
+                    <h2 id="student-eligibility-heading">Credit-hour allowance &amp; bachelor project</h2>
+                    <dl className="student-facts">
+                        {allowance && (
+                            <>
+                                <Fact label="Credit-hour allowance">
+                                    {allowance.available
+                                        ? `${allowance.standardAllowance} credit hours${allowance.isProbation ? ` (reduced 25% from ${allowance.baseAllowance} for probation)` : ""}`
+                                        : allowance.reason}
+                                </Fact>
+                                <Fact label="Extra-hours increase">
+                                    {allowance.available
+                                        ? (allowance.canReceiveIncrease
+                                            ? "Eligible to request up to 34 total hours"
+                                            : "Not eligible (probation students cannot receive extra hours)")
+                                        : "Unavailable"}
+                                </Fact>
+                            </>
+                        )}
+                        {bachelor && (
+                            <>
+                                <Fact label="Bachelor project">
+                                    <span className={bachelor.eligible ? "badge badge-success" : "badge"}>
+                                        {bachelor.eligible ? "Eligible" : "Not eligible"}
+                                    </span>
+                                </Fact>
+                                <Fact label="Eligibility check">{bachelor.summary}</Fact>
+                            </>
+                        )}
+                    </dl>
+                    {bachelor && !bachelor.eligible && bachelor.reasons?.length > 1 && (
+                        <>
+                            <h3>Blocking requirements</h3>
+                            <ul className="student-list">
+                                {bachelor.reasons.map((reason) => (
+                                    <li key={reason}>{reason}</li>
+                                ))}
+                            </ul>
+                        </>
+                    )}
+                </section>
+            )}
 
             {role === "coordinator" && student.studentType === "normal" && <GroupAssignmentCard student={student} reload={reload} />}
 

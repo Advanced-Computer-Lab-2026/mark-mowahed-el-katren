@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import axiosClient from "../../api/axiosClient.js";
 import FormActions from "../../components/patterns/FormActions.jsx";
-import { Button, ErrorState, FormField, LoadingState, PageHeader } from "../../components/ui";
+import { Button, ErrorState, FormField, LoadingState, PageHeader, recordTitle } from "../../components/ui";
 import useUnsavedChanges from "../../hooks/useUnsavedChanges.js";
 import { SEASONS, formatTerm, requestError } from "./adminShared.js";
 import "./Admin.css";
@@ -78,7 +78,7 @@ export default function TermEditorPage() {
     if (!form) {
         return (
             <div>
-                <PageHeader title="Edit academic term" back={back} />
+                <PageHeader title={recordTitle("Edit academic term", loadError?.message)} back={back} />
                 {loadError
                     ? <ErrorState message={loadError.message} onRetry={loadError.canRetry ? () => setLoadKey((key) => key + 1) : undefined} />
                     : <LoadingState label="Loading term..." />}

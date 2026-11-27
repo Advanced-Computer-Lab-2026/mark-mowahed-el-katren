@@ -1,3 +1,5 @@
+import { showFeedback } from "../../api/actionFeedback.js";
+import { csvCell as quote } from "../../utils/csv.js";
 import { formatDateTime, formatTerm } from "../students/studentsShared.js";
 
 export const ACTION_LABELS = { processed: "Schedule processed", reopened: "Schedule reopened" };
@@ -16,7 +18,6 @@ const COLUMNS = [
 
 /** Downloads schedule-activity entries as a CSV file, with the columns the history table shows. */
 export function downloadScheduleActivityCsv(activities, filename) {
-    const quote = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
     const rows = [
         COLUMNS.map(([header]) => header),
         ...activities.map((activity) => COLUMNS.map(([, read]) => read(activity))),
@@ -30,4 +31,5 @@ export function downloadScheduleActivityCsv(activities, filename) {
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
+    showFeedback({ title: "File downloaded" });
 }

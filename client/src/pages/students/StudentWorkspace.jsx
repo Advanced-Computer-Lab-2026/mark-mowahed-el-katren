@@ -4,7 +4,7 @@ import axiosClient from "../../api/axiosClient.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import SectionTabs from "../../components/patterns/SectionTabs.jsx";
 import { ErrorState, LoadingState, PageHeader } from "../../components/ui";
-import { getStudentArea, workflowBadgeClass } from "./studentsShared.js";
+import { getStudentArea, workflowBadgeClass, workflowLabel } from "./studentsShared.js";
 import "./Students.css";
 
 // One page per student: Overview, Schedule, and for advising students their history and preferences.
@@ -48,7 +48,11 @@ export default function StudentWorkspace() {
     if (!student) {
         return (
             <div>
-                <PageHeader title="Student" back={back} />
+                <PageHeader
+                    title={loading ? "Student" : error?.canRetry ? "This student could not be loaded" : "Student not found"}
+                    description={!loading && !error?.canRetry ? "The link may be out of date, or the record is not one you can open. Find the student from the list instead." : undefined}
+                    back={back}
+                />
                 {loading ? <LoadingState label="Loading student..." /> : <ErrorState message={error?.message} onRetry={error?.canRetry ? reload : undefined} />}
             </div>
         );
@@ -61,6 +65,7 @@ export default function StudentWorkspace() {
         ...(student.studentType === "advising" ? [
             { to: `${root}/history${search}`, label: "Academic history" },
             { to: `${root}/preferences${search}`, label: "Preferences" },
+            { to: `${root}/mandatory-courses${search}`, label: "Mandatory courses" },
         ] : []),
         ...(student.studentType === "advising" && ["coordinator", "administrator"].includes(user.permissionRole)
             ? [{ to: `${root}/activity${search}`, label: "Schedule activity" }]
@@ -79,7 +84,7 @@ export default function StudentWorkspace() {
                 back={back}
                 actions={<>
                     {!student.isActive && <span className="badge badge-danger">Inactive account</span>}
-                    <span className={workflowBadgeClass(student.workflowStatus)}>{student.workflowStatus}</span>
+                    <span className={workflowBadgeClass(student.workflowStatus)}>{workflowLabel(student.workflowStatus)}</span>
                 </>}
             />
             <SectionTabs label={`${student.fullName}'s record`} items={tabs} />

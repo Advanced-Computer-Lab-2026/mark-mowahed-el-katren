@@ -1,4 +1,7 @@
 import mongoose from "mongoose";
+import ExtraHoursRequest, { UNRESOLVED_EXTRA_HOURS_STATUSES } from "../models/ExtraHoursRequest.js";
+import MandatoryCourseRemovalRequest from "../models/MandatoryCourseRemovalRequest.js";
+import OverrideRequest from "../models/OverrideRequest.js";
 import ScheduleActivity from "../models/ScheduleActivity.js";
 import StudentSchedule from "../models/StudentSchedule.js";
 import { hasBlockingIssues, validateAdvisingSchedule } from "../services/draftValidation.js";
@@ -39,6 +42,133 @@ function termLabel(term) {
     return `${term.season} ${term.academicYear}`;
 }
 
+function transactionsUnavailable(error) {
+    return error?.code === 20 || error?.codeName === "IllegalOperation"
+        || /transaction numbers are only allowed|does not support transactions/i.test(error?.message ?? "");
+}
+
+function slotChangeVersionFilter(schedule) {
+    const version = schedule.slotChangeVersion ?? 0;
+    return version === 0
+        ? { $or: [{ slotChangeVersion: 0 }, { slotChangeVersion: { $exists: false } }] }
+        : { slotChangeVersion: version };
+}
+
+/**
+ * Req 81: finalize a valid schedule after student review. All blocker checks,
+ * the processed state, version bump and activity record share one transaction.
+ */
+export async function processSchedule(req, res, next) {
+    const dbSession = await mongoose.startSession();
+    try {
+        const { scheduleId } = req.params;
+        if (!mongoose.isValidObjectId(scheduleId)) throw httpError(404, "Schedule not found.");
+        const expectedUpdatedAt = readExpectedUpdatedAt(req.body);
+        let student;
+        let term;
+        let processedVersion;
+
+        await dbSession.withTransaction(async () => {
+            const schedule = await StudentSchedule.findOne({ _id: scheduleId, scheduleType: "advising" })
+                .populate("student")
+                .populate("academicTerm")
+                .session(dbSession);
+            if (!schedule?.student || !schedule.academicTerm) throw httpError(404, "Schedule not found.");
+            ({ student, academicTerm: term } = schedule);
+            if (schedule.status !== "ready_for_student_review") {
+                throw httpError(409, `Only a schedule ready for student review can be processed. This schedule is ${STATUS_PHRASES[schedule.status] ?? schedule.status}.`);
+            }
+            if (!student.isActive) throw httpError(409, "This student's account is deactivated, so the schedule can't be processed.");
+            if (expectedUpdatedAt.getTime() !== schedule.updatedAt.getTime()) {
+                throw httpError(409, "This schedule changed since you opened it. Reload it and try again.");
+            }
+
+            const pendingSlotChange = await OverrideRequest.exists({
+                student: student._id,
+                academicTerm: term._id,
+                requestKind: "slot_change",
+                status: "pending",
+            }).session(dbSession);
+            if (pendingSlotChange) throw httpError(409, "Resolve all pending slot-change requests before processing this schedule.");
+
+            const pendingRemoval = await MandatoryCourseRemovalRequest.exists({
+                student: student._id,
+                academicTerm: term._id,
+                status: "pending",
+            }).session(dbSession);
+            if (pendingRemoval) throw httpError(409, "A mandatory-course removal request is awaiting a Coordinator decision. Resolve it before processing this schedule.");
+
+            const unresolvedExtraHours = await ExtraHoursRequest.exists({
+                student: student._id,
+                academicTerm: term._id,
+                status: { $in: UNRESOLVED_EXTRA_HOURS_STATUSES },
+            }).session(dbSession);
+            if (unresolvedExtraHours) throw httpError(409, "Resolve the extra-hours approval and settlement choice before processing this schedule.");
+
+            const validation = await validateAdvisingSchedule(schedule, { session: dbSession });
+            if (hasBlockingIssues(validation)) {
+                const count = validation.blockingCount;
+                throw Object.assign(
+                    httpError(409, `${count} ${count === 1 ? "issue blocks" : "issues block"} this schedule. Fix ${count === 1 ? "it" : "them"} before processing.`),
+                    { issues: validation.issues.filter((item) => item.blocking) }
+                );
+            }
+
+            const now = new Date();
+            processedVersion = (schedule.processedVersion ?? 0) + 1;
+            const processed = await StudentSchedule.updateOne(
+                {
+                    _id: schedule._id,
+                    status: "ready_for_student_review",
+                    updatedAt: schedule.updatedAt,
+                    ...slotChangeVersionFilter(schedule),
+                },
+                {
+                    $set: { status: "processed", processedVersion, updatedBy: req.user._id },
+                    $inc: { slotChangeVersion: 1, __v: 1 },
+                },
+                { session: dbSession }
+            );
+            if (processed.modifiedCount !== 1) {
+                throw httpError(409, "This schedule changed while it was being processed. Reload it and try again.");
+            }
+
+            await ScheduleActivity.create([{
+                schedule: schedule._id,
+                student: student._id,
+                studentId: student.studentId ?? null,
+                academicTerm: term._id,
+                action: "processed",
+                scheduleVersion: processedVersion,
+                actor: req.user._id,
+                actorName: req.user.fullName,
+                actorEmail: req.user.email,
+                actorRole: req.user.role,
+                occurredAt: now,
+            }], { session: dbSession });
+        });
+
+        const { outcomeMessage } = await notifyUser(student, {
+            type: "advising_schedule_processed",
+            title: "Your advising schedule is finalized",
+            message: `Your advising schedule for ${termLabel(term)} has been processed. You can now view and download your final schedule.`,
+            sender: req.user,
+        });
+        const saved = await findDraft(scheduleId);
+        return res.status(200).json({
+            message: `The advising schedule for ${student.fullName} is processed and available to the student.${outcomeMessage ?? ""}`,
+            schedule: await serializeDraft(saved),
+        });
+    } catch (error) {
+        if (transactionsUnavailable(error)) {
+            return next(httpError(503, "Schedules can't be processed because the database doesn't support transactions. Nothing was changed. Contact the system administrator."));
+        }
+        return next(error);
+    } finally {
+        await dbSession.endSession();
+    }
+}
+
 export async function markReadyForReview(req, res, next) {
     try {
         const schedule = await findDraft(req.params.scheduleId);
@@ -51,7 +181,7 @@ export async function markReadyForReview(req, res, next) {
         if (expectedUpdatedAt.getTime() !== schedule.updatedAt.getTime()) {
             throw httpError(409, STALE_SCHEDULE_MESSAGE);
         }
-        if (schedule.selectedCourses.length === 0) {
+        if (schedule.selectedCourses.length === 0 && !schedule.bachelorProject) {
             throw httpError(409, "Add the student's courses and assign their sessions before marking the schedule ready for review.");
         }
 

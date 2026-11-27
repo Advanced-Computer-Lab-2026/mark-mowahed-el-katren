@@ -1,8 +1,3 @@
-export const ADVISOR_TABS = [
-    { to: "/coordinator/advisors", label: "Manage advisors" },
-    { to: "/coordinator/advisor-assignments", label: "Assign to students" },
-];
-
 // Same rule as the server: an exact @guc.edu.eg staff address.
 export const STAFF_EMAIL_PATTERN = /^[^\s@]+@guc\.edu\.eg$/i;
 

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Clock, CheckCircle2, XCircle, MinusCircle, AlertTriangle } from "lucide-react";
+import { useLocation, useParams } from "react-router-dom";
+import { Clock, CheckCircle2, XCircle, MinusCircle, AlertTriangle } from "lucide-react";
 import axiosClient from "../api/axiosClient.js";
-import { useConfirm } from "../components/ui/ConfirmProvider.jsx";
+import { Alert, Button, ErrorState, FormField, LoadingState, PageHeader, recordTitle, useConfirm } from "../components/ui";
 import "./SlotChangeDetailPage.css";
 
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -31,7 +31,7 @@ export default function SlotChangeDetailPage() {
     // Req 48 action state
     const [selectedSlotId, setSelectedSlotId] = useState("");
     const [responseNote, setResponseNote] = useState("");
-    const [resolving, setResolving] = useState(false);
+    const [resolving, setResolving] = useState(""); // "approve" | "reject" while saving
     const [actionMessage, setActionMessage] = useState("");
     const [actionError, setActionError] = useState("");
 
@@ -63,14 +63,14 @@ export default function SlotChangeDetailPage() {
         if (resolving) return;
         if (action === "reject") {
             const confirmed = await confirm({
-                title: "Reject request",
-                message: "Are you sure you want to reject this slot-change request?",
-                confirmLabel: "Reject",
+                title: `Reject ${request?.student?.fullName ?? "this student"}'s slot change?`,
+                message: "Their current session stays as it is, and they are notified with your note. This decision can't be changed afterwards.",
+                confirmLabel: "Reject request",
                 danger: true,
             });
             if (!confirmed) return;
         }
-        setResolving(true);
+        setResolving(action);
         setActionMessage("");
         setActionError("");
         try {
@@ -78,7 +78,7 @@ export default function SlotChangeDetailPage() {
             if (action === "approve") {
                 if (!selectedSlotId) {
                     setActionError("Select a replacement slot before approving.");
-                    setResolving(false);
+                    setResolving("");
                     return;
                 }
                 body.replacementSlotId = selectedSlotId;
@@ -89,12 +89,16 @@ export default function SlotChangeDetailPage() {
             const detailRes = await axiosClient.get(`/overrides/${id}/detail`);
             setRequest(detailRes.data.override);
         } catch (requestError) {
-            setActionError(requestError.response?.data?.message || "Could not resolve the request.");
+            setActionError(requestError.response?.data?.message || "We could not save this decision. Reload the page to see whether it was recorded before trying again.");
         } finally {
-            setResolving(false);
+            setResolving("");
         }
     }
 
+    // Back returns to the filtered list it was opened from, when there was one.
+    const { state: navState } = useLocation();
+    const fromList = typeof navState?.from === "string" && navState.from.startsWith("/staff/slot-changes") ? navState.from : "/staff/slot-changes";
+    const backLink = { to: fromList, label: "Back to slot-change requests" };
     const config = request ? (STATUS_CONFIG[request.status] || STATUS_CONFIG.pending) : STATUS_CONFIG.pending;
     const StatusIcon = config.Icon;
     const student = request?.student;
@@ -102,28 +106,22 @@ export default function SlotChangeDetailPage() {
 
     return (
         <section className="scd-page">
-            <Link className="scd-back" to="/staff/slot-changes"><ArrowLeft size={16} /> Back to slot-change requests</Link>
+            {/* Shared header, states and messages (2026-11-27), like every other record page. */}
+            <PageHeader
+                title={request ? `Slot change · ${student?.fullName ?? "Student unavailable"}` : recordTitle("Slot-change request", error)}
+                description={request ? [student?.studentId, student?.email, student?.major || "Major undeclared"].filter(Boolean).join(" · ") : undefined}
+                back={backLink}
+                actions={request && <>
+                    <span className={config.badgeClass}><StatusIcon size={14} aria-hidden="true" /> {config.label}</span>
+                    <span className="badge">{SLOT_TYPE_LABELS[request.slotType] ?? request.slotType}</span>
+                </>}
+            />
 
-            {error && <div className="scd-message scd-error" role="alert">{error}</div>}
-
-            {loading ? (
-                <div className="state" role="status">Loading request details…</div>
-            ) : request && (
+            {loading ? <LoadingState label="Loading request details..." /> : !request ? (error && <ErrorState message={error} />) : (
                 <>
-                    <header className="scd-heading">
-                        <div>
-                            <span className="scd-eyebrow">Slot-change request</span>
-                            <h1>{student?.fullName ?? "Unknown student"}</h1>
-                            <p>{[student?.studentId, student?.email, student?.major || "Major undeclared"].filter(Boolean).join(" · ")}</p>
-                        </div>
-                        <div className="scd-heading-badges">
-                            <span className={config.badgeClass}><StatusIcon size={14} /> {config.label}</span>
-                            <span className="badge badge-accent">{SLOT_TYPE_LABELS[request.slotType] ?? request.slotType}</span>
-                        </div>
-                    </header>
-
-                    {actionMessage && <div className="scd-message scd-success" role="status"><CheckCircle2 size={16} /> {actionMessage}</div>}
-                    {actionError && <div className="scd-message scd-error" role="alert">{actionError}</div>}
+                    {error && <Alert tone="error">{error}</Alert>}
+                    {actionMessage && <Alert tone="success">{actionMessage}</Alert>}
+                    {actionError && <Alert tone="error">{actionError}</Alert>}
 
                     <div className="scd-grid">
                         {/* Student info */}
@@ -282,18 +280,14 @@ export default function SlotChangeDetailPage() {
                             <h2>Resolution</h2>
                             {isPending ? (
                                 <div className="scd-resolve-panel">
-                                    <label className="scd-field" htmlFor="scd-note">
-                                        Response note (optional)
-                                        <textarea id="scd-note" rows={3} maxLength={1000} value={responseNote} onChange={(e) => setResponseNote(e.target.value)} placeholder="Add a note for the student…" disabled={resolving} />
-                                    </label>
+                                    <FormField label="Response note (optional)" description="The student sees this with the decision.">
+                                        <textarea rows={3} maxLength={1000} value={responseNote} onChange={(e) => setResponseNote(e.target.value)} disabled={resolving} />
+                                    </FormField>
                                     <div className="scd-resolve-actions">
-                                        <button className="btn btn-primary" type="button" disabled={resolving || !selectedSlotId} onClick={() => handleResolve("approve")}>
-                                            <CheckCircle2 size={16} /> {resolving ? "Approving…" : "Approve with selected slot"}
-                                        </button>
-                                        <button className="btn btn-outline-danger" type="button" disabled={resolving} onClick={() => handleResolve("reject")}>
-                                            <XCircle size={16} /> {resolving ? "Rejecting…" : "Reject"}
-                                        </button>
+                                        <Button variant="outline-danger" icon={XCircle} loading={resolving === "reject"} disabled={Boolean(resolving)} onClick={() => handleResolve("reject")}>Reject</Button>
+                                        <Button variant="primary" icon={CheckCircle2} loading={resolving === "approve"} disabled={Boolean(resolving) || !selectedSlotId} onClick={() => handleResolve("approve")}>Approve with selected slot</Button>
                                     </div>
+                                    {!selectedSlotId && <p className="field-hint">Choose a replacement session above to approve. Rejecting needs no session.</p>}
                                 </div>
                             ) : request.status === "withdrawn" ? (
                                 <p className="scd-muted">This request was withdrawn by the student.</p>

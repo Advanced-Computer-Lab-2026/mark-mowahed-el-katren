@@ -1,9 +1,12 @@
-import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeftRight, Clock, CheckCircle2, XCircle, MinusCircle, Search, UserRound } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { ArrowLeftRight, ChevronRight, Clock, CheckCircle2, XCircle, MinusCircle } from "lucide-react";
 import axiosClient from "../api/axiosClient.js";
 import { useAuth } from "../auth/AuthContext.jsx";
+import ListToolbar, { FilterSelect } from "../components/patterns/ListToolbar.jsx";
+import { Alert, Button, EmptyState, ErrorState, LoadingState } from "../components/ui";
+import useListQuery from "../hooks/useListQuery.js";
 import "./SlotChangeRequestsPage.css";
+import WorkspaceHeader from "../components/patterns/WorkspaceHeader.jsx";
 
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -20,6 +23,8 @@ const SLOT_TYPE_LABELS = {
     lab: "Lab",
 };
 
+// Uses the shared list pattern (2026-11-27): search applies as you type, filters live in the address,
+// and each row is a real link that remembers the filtered list for its Back link.
 export default function SlotChangeRequestsPage() {
     const { user } = useAuth();
     const navigate = useNavigate();
@@ -95,19 +100,20 @@ export default function SlotChangeRequestsPage() {
     }
 
     const isAdvisor = user.permissionRole === "advisor";
+    const query = useListQuery({
+        filterKeys: ["status", "slotType"],
+        load: async (params, signal) => (await axiosClient.get("/overrides/list", { params, signal })).data.overrides || [],
+    });
+    const { filters, rows } = query;
+    const count = rows?.length ?? 0;
 
     return (
         <section className="scr-page">
-            <header className="scr-heading">
-                <div>
-                    <span className="scr-eyebrow">{isAdvisor ? "Advising" : "Coordination"}</span>
-                    <h1>Slot-change requests</h1>
-                    <p>{isAdvisor
-                        ? "Requests from your assigned advising students."
-                        : "All advising-student slot-change requests."
-                    }</p>
-                </div>
-            </header>
+            <WorkspaceHeader
+                workspace="requests"
+                title="Slot-change requests"
+                description={isAdvisor ? "Requests from your assigned advising students." : "Every advising student's slot-change requests."}
+            />
 
             <form className="scr-search" onSubmit={handleSearch}>
                 <label htmlFor="scr-query">Search by student name, ID, email or course</label>
@@ -163,7 +169,7 @@ export default function SlotChangeRequestsPage() {
                 </label>
             </div>
 
-            {error && <div className="scr-message scr-error" role="alert">{error}</div>}
+            {query.error && rows && <Alert tone="error" action={<Button className="btn-sm" onClick={query.retry}>Try again</Button>}>{query.error} The results below may be out of date.</Alert>}
 
             {loading ? (
                 <div className="state" role="status">Loading requests…</div>
@@ -178,29 +184,31 @@ export default function SlotChangeRequestsPage() {
                     }</p>
                 </div>
             ) : (
-                <div className="card scr-list">
-                    {requests.map((request) => {
+                <ul className={`card scr-list${query.refreshing ? " is-refreshing" : ""}`} aria-busy={query.refreshing}>
+                    {rows.map((request) => {
                         const config = STATUS_CONFIG[request.status] || STATUS_CONFIG.pending;
                         const StatusIcon = config.Icon;
                         return (
-                            <div className="scr-row" key={request._id} role="button" tabIndex={0} onClick={() => navigate(`/staff/slot-changes/${request._id}`, { state: { from: location.pathname } })} onKeyDown={(e) => { if (e.key === "Enter") navigate(`/staff/slot-changes/${request._id}`); }}>
-                                <span className="scr-avatar" aria-hidden="true">{(request.student?.fullName || "?").split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase()}</span>
-                                <span className="scr-copy">
-                                    <strong>{request.student?.fullName ?? "Unknown"}</strong>
-                                    <small>
-                                        {[request.student?.studentId, request.course?.canonicalCode, request.course?.title].filter(Boolean).join(" · ")}
-                                        {request.preferenceNote ? ` · ${request.preferenceNote}` : ""}
-                                    </small>
-                                </span>
-                                <span className="scr-meta">
-                                    <span className={config.badgeClass}><StatusIcon size={14} /> {config.label}</span>
-                                    <span className="badge badge-accent">{SLOT_TYPE_LABELS[request.slotType] ?? request.slotType}</span>
-                                </span>
-                                <span className="scr-date">{dateTime.format(new Date(request.createdAt))}</span>
-                            </div>
+                            <li key={request._id}>
+                                <Link className="scr-row" to={`/staff/slot-changes/${request._id}`} state={{ from: pathname + search }}>
+                                    <span className="scr-copy">
+                                        <strong>{request.student?.fullName ?? "Student unavailable"}</strong>
+                                        <small>
+                                            {[request.student?.studentId, request.course?.canonicalCode, request.course?.title].filter(Boolean).join(" · ")}
+                                            {request.preferenceNote ? ` · ${request.preferenceNote}` : ""}
+                                        </small>
+                                    </span>
+                                    <span className="scr-meta">
+                                        <span className={config.badgeClass}><StatusIcon size={14} aria-hidden="true" /> {config.label}</span>
+                                        <span className="badge">{SLOT_TYPE_LABELS[request.slotType] ?? request.slotType}</span>
+                                    </span>
+                                    <span className="scr-date">{dateTime.format(new Date(request.createdAt))}</span>
+                                    <ChevronRight size={16} aria-hidden="true" />
+                                </Link>
+                            </li>
                         );
                     })}
-                </div>
+                </ul>
             )}
         </section>
     );

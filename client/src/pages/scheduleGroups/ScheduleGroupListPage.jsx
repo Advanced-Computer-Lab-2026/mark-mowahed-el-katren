@@ -3,12 +3,13 @@ import { Link, useNavigate } from "react-router-dom";
 import { LayoutGrid, Plus } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import ListToolbar, { FilterSelect } from "../../components/patterns/ListToolbar.jsx";
-import { Alert, Button, EmptyState, ErrorState, LoadingState, PageHeader } from "../../components/ui";
+import { Alert, Button, EmptyState, ErrorState, LoadingState } from "../../components/ui";
 import useListQuery from "../../hooks/useListQuery.js";
 import useLocationNotice from "../../hooks/useLocationNotice.js";
 import StatusBadge from "./StatusBadge.jsx";
 import { BASE_PATH, SEMESTERS, courseCode, formatDate, formatTerm, groupName, sortByCourse, sortGroups } from "./scheduleGroupsShared.js";
 import "./ScheduleGroups.css";
+import WorkspaceHeader from "../../components/patterns/WorkspaceHeader.jsx";
 
 const FILTER_KEYS = ["academicTermId", "major", "semester", "status"];
 
@@ -66,7 +67,7 @@ export default function ScheduleGroupListPage() {
 
     return (
         <div>
-            <PageHeader title="Schedule groups" actions={newGroupLink} />
+            <WorkspaceHeader workspace="administration" title="Schedule groups" actions={newGroupLink} />
             {notice && <Alert tone="success" onDismiss={clearNotice}>{notice}</Alert>}
 
             <ListToolbar query={query} searchLabel="Search by course or group number" resultLabel={resultLabel}>
@@ -104,7 +105,7 @@ export default function ScheduleGroupListPage() {
             ) : rows.length === 0 ? (
                 <div className="card">
                     {hasFilters
-                        ? <EmptyState icon={LayoutGrid} title="No schedule groups match these filters" description="Clear a filter or change your search." action={<Button onClick={query.clear}>Clear all</Button>} />
+                        ? <EmptyState icon={LayoutGrid} title="No schedule groups match these filters" description="Change your search, or use Clear filters above the list." />
                         : <EmptyState icon={LayoutGrid} title="There are no schedule groups yet" description="A group sets the weekly schedule for normal students in one major and semester." action={newGroupLink} />}
                 </div>
             ) : (

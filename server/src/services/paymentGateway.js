@@ -1,83 +1,7 @@
-import { randomBytes } from "node:crypto";
-import SandboxGatewayPayment from "../models/SandboxGatewayPayment.js";
-
-/**
- * Third-party payment gateways for extra-hours payments (Reqs 91, 93). Sandbox only.
- *
- * - "sandbox" (default) is built in and needs no setup. Its test checkout asks for no card details.
- * - "stripe" is Stripe Checkout in test mode, used when STRIPE_SECRET_KEY is set. Stripe's own
- *   page collects the card, so card numbers and CVVs never reach this server.
- *
- * Every provider offers createCheckout, fetchPayment, cancelCheckout and refund. Callers pass the
- * stored payment attempt. What the browser says never decides the result: fetchPayment asks the
- * gateway. It returns { state: "pending" | "succeeded" | "failed" | "cancelled", amount, currency,
- * transactionReference, reason }.
- */
-
-const CHECKOUT_MINUTES = 30;
-
+/** Stripe Checkout is the only interactive gateway. */
 function gatewayError(message, statusCode = 502) {
     return Object.assign(new Error(message), { statusCode });
 }
-
-/* ---------- Built-in sandbox ---------- */
-
-async function sandboxPayment(attempt) {
-    const payment = await SandboxGatewayPayment.findOne({ idempotencyKey: String(attempt._id) });
-    if (!payment) throw gatewayError("The payment gateway has no record of this payment. Try again.");
-    return payment;
-}
-
-const sandbox = {
-    async createCheckout({ attempt }) {
-        await SandboxGatewayPayment.init();
-        // $setOnInsert keeps a repeated request on the same checkout.
-        const payment = await SandboxGatewayPayment.findOneAndUpdate(
-            { idempotencyKey: String(attempt._id) },
-            { $setOnInsert: {
-                reference: `SBX-${randomBytes(8).toString("hex").toUpperCase()}`,
-                amount: attempt.amount, currency: attempt.currency, state: "open",
-                expiresAt: new Date(Date.now() + CHECKOUT_MINUTES * 60000),
-            } },
-            { upsert: true, new: true, setDefaultsOnInsert: true, runValidators: true }
-        );
-        // The sandbox's checkout is a page of this application, so there is no outside address.
-        return { gatewayReference: payment.reference, checkoutUrl: null };
-    },
-
-    async fetchPayment(attempt) {
-        const payment = await sandboxPayment(attempt);
-        const result = { amount: payment.amount, currency: payment.currency, transactionReference: payment.transactionReference, reason: null };
-        if (payment.state === "captured") return { ...result, state: "succeeded" };
-        if (payment.state === "declined") return { ...result, state: "failed", reason: "The payment gateway declined the payment." };
-        if (payment.state === "refunded") return { ...result, state: "failed", reason: "The gateway returned the payment." };
-        if (payment.state === "cancelled") return { ...result, state: "cancelled", reason: "The gateway payment was cancelled." };
-        if (payment.expiresAt.getTime() <= Date.now()) return { ...result, state: "cancelled", reason: "The gateway checkout expired before payment." };
-        return { ...result, state: "pending" };
-    },
-
-    async cancelCheckout(attempt) {
-        // A checkout that was already paid or declined keeps its result; the caller reads it next.
-        await SandboxGatewayPayment.updateOne({ idempotencyKey: String(attempt._id), state: "open" }, { $set: { state: "cancelled" } });
-    },
-
-    async refund(attempt) {
-        await SandboxGatewayPayment.updateOne({ idempotencyKey: String(attempt._id), state: "captured" }, { $set: { state: "refunded" } });
-    },
-};
-
-/** The choice made on the sandbox's test checkout page. Only an open, unexpired checkout accepts one. */
-export async function submitSandboxOutcome(attempt, outcome) {
-    const change = outcome === "approve"
-        ? { state: "captured", transactionReference: `SBX-TXN-${randomBytes(8).toString("hex").toUpperCase()}` }
-        : { state: "declined" };
-    await SandboxGatewayPayment.updateOne(
-        { idempotencyKey: String(attempt._id), state: "open", expiresAt: { $gt: new Date() } },
-        { $set: change }
-    );
-}
-
-/* ---------- Stripe Checkout, test mode ---------- */
 
 const STRIPE_API = "https://api.stripe.com/v1";
 // Pinned, so an account's newer default version can't change what these requests mean.
@@ -169,13 +93,9 @@ const stripe = {
     },
 };
 
-const PROVIDERS = { sandbox, stripe };
+export function activeGatewayProvider() { return "stripe"; }
 
-export function activeGatewayProvider() {
-    return process.env.STRIPE_SECRET_KEY ? "stripe" : "sandbox";
-}
-
-/** An attempt always stays with the gateway that opened it, even if the setting changes later. */
 export function gatewayFor(attempt) {
-    return PROVIDERS[attempt.provider];
+    if (attempt.provider !== "stripe") throw gatewayError("This legacy payment is no longer supported. Retry using Stripe.", 409);
+    return stripe;
 }

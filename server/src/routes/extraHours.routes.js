@@ -5,7 +5,7 @@ import { extraHoursOptions, previewExtraHours, createExtraHours, listExtraHours,
     chooseMyExtraHoursSettlement, listMyExtraHoursFinancialRecords,
     listStaffExtraHoursFinancials, reverseExtraHoursFinancial,
     payExtraHoursFromWallet, startExtraHoursGatewayPayment, getExtraHoursGatewayPayment, syncExtraHoursGatewayPayment,
-    cancelExtraHoursGatewayPayment, submitExtraHoursSandboxPayment, getMyFinancialDocument, downloadMyFinancialDocument,
+    cancelExtraHoursGatewayPayment, getMyFinancialDocument, downloadMyFinancialDocument,
     getStaffExtraHoursFinancial, exportStaffExtraHoursFinancials } from "../controllers/extraHours.controller.js";
 
 const router = Router();
@@ -32,5 +32,4 @@ router.post("/requests/:id/payments/gateway", requireRole("advising_student"), s
 router.get("/requests/:id/payments/:paymentId", requireRole("advising_student"), getExtraHoursGatewayPayment);
 router.post("/requests/:id/payments/:paymentId/check", requireRole("advising_student"), syncExtraHoursGatewayPayment);
 router.post("/requests/:id/payments/:paymentId/cancel", requireRole("advising_student"), cancelExtraHoursGatewayPayment);
-router.post("/requests/:id/payments/:paymentId/sandbox", requireRole("advising_student"), submitExtraHoursSandboxPayment);
 export default router;

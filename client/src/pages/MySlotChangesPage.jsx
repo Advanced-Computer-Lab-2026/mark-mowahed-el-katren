@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { ArrowLeftRight, Clock, CheckCircle2, XCircle, MinusCircle } from "lucide-react";
 import axiosClient from "../api/axiosClient.js";
-import { useConfirm } from "../components/ui/ConfirmProvider.jsx";
+import { Alert, Button, EmptyState, LoadingState, useConfirm } from "../components/ui";
 import "./MySlotChangesPage.css";
+import WorkspaceHeader from "../components/patterns/WorkspaceHeader.jsx";
 
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -61,9 +62,9 @@ export default function MySlotChangesPage() {
         setActionError("");
         setActionSuccess("");
         try {
-            await axiosClient.patch(`/overrides/slot-changes/${id}/withdraw`);
+            const { data } = await axiosClient.patch(`/overrides/slot-changes/${id}/withdraw`);
             setRequests((prev) => prev.map((r) => r._id === id ? { ...r, status: "withdrawn" } : r));
-            setActionSuccess("Request withdrawn.");
+            setActionSuccess(`Request withdrawn.${data.notificationWarning ? ` ${data.notificationWarning}` : ""}`);
         } catch (requestError) {
             setActionError(requestError.response?.data?.message || "Could not withdraw the request.");
         } finally {
@@ -73,37 +74,18 @@ export default function MySlotChangesPage() {
 
     return (
         <section className="slot-changes-page">
-            <header className="slot-changes-heading">
-                <div>
-                    <span className="slot-changes-eyebrow">Advising</span>
-                    <h1>My slot-change requests</h1>
-                    <p>View your slot-change requests, their statuses and advisor responses.</p>
-                </div>
-            </header>
+            {/* Shared header, messages and states (2026-11-27). */}
+            <WorkspaceHeader workspace="mySchedule" title="My slot-change requests" note="Each request's status and your advisor's or coordinator's response." />
 
-            {actionSuccess && (
-                <div className="slot-changes-message slot-changes-success" role="status">
-                    <CheckCircle2 size={16} /> {actionSuccess}
-                </div>
-            )}
-            {actionError && (
-                <div className="slot-changes-message slot-changes-error" role="alert">
-                    <span>{actionError}</span>
-                </div>
-            )}
-            {error && (
-                <div className="slot-changes-message slot-changes-error" role="alert">
-                    <span>{error}</span>
-                    <button className="btn" type="button" onClick={load}>Try again</button>
-                </div>
-            )}
+            {actionSuccess && <Alert tone="success">{actionSuccess}</Alert>}
+            {actionError && <Alert tone="error">{actionError}</Alert>}
+            {error && <Alert tone="error" action={<Button className="btn-sm" onClick={load}>Try again</Button>}>{error}</Alert>}
 
             {loading && requests.length === 0 && !error ? (
-                <div className="state" role="status">Loading your requests…</div>
+                <LoadingState label="Loading your requests..." />
             ) : !error && requests.length === 0 ? (
-                <div className="card slot-changes-empty">
-                    <ArrowLeftRight size={28} aria-hidden="true" />
-                    <p>You have no slot-change requests.</p>
+                <div className="card">
+                    <EmptyState icon={ArrowLeftRight} title="You have no slot-change requests" description="Request one from My schedule, next to the session that doesn't work for you." />
                 </div>
             ) : requests.length > 0 && (
                 <div className="slot-changes-list">
@@ -175,15 +157,7 @@ export default function MySlotChangesPage() {
                                 <div className="slot-changes-card-footer">
                                     <span className="muted">Submitted {dateTime.format(new Date(request.createdAt))}</span>
                                     {request.status === "pending" && (
-                                        <button
-                                            className="btn btn-outline-danger"
-                                            type="button"
-                                            disabled={withdrawingId === request._id}
-                                            onClick={() => handleWithdraw(request._id)}
-                                        >
-                                            <MinusCircle size={14} />
-                                            {withdrawingId === request._id ? "Withdrawing…" : "Withdraw"}
-                                        </button>
+                                        <Button variant="outline-danger" icon={MinusCircle} loading={withdrawingId === request._id} disabled={Boolean(withdrawingId)} onClick={() => handleWithdraw(request._id)}>Withdraw</Button>
                                     )}
                                 </div>
                             </article>

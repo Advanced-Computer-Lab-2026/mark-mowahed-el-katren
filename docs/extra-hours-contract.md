@@ -44,7 +44,7 @@ All routes below are under `/api/extra-hours` and require authentication. Inspec
 | POST /requests/:id/withdraw | Submitting advisor; version |
 | GET /requests/me | Advising student; all of their own requests, including pending and rejected |
 | POST /requests/:id/payments/wallet, /payments/gateway | Owning student; version (optional). The gateway call also resumes or retries |
-| GET /requests/:id/payments/:paymentId; POST .../check, .../cancel, .../sandbox | Owning student; sandbox takes outcome=approve/decline |
+| GET /requests/:id/payments/:paymentId; POST .../check, .../cancel | Owning student |
 | GET /financial-records/me/:id and .../pdf | Owning student; receipt or deferred-payment confirmation |
 | GET /financial-records/:id | Coordinator/admin; one record with its request |
 | GET /financial-records/export | Coordinator/admin; CSV of every record matching the list's search and filters |
@@ -86,7 +86,7 @@ Code: `services/extraHoursPayments.js` (rules and the only payment writer), `ser
 - **Attempts** are embedded in `ExtraHoursRequest.paymentAttempts`, so the request's version allows one open try at a time. A wallet payment is refused while a gateway try is open. No card field exists anywhere.
 - **The gateway decides.** The browser's word is never used: `check` asks the gateway and saves the result once. A payment finished without coming back is applied by the next check. A captured payment that can't be applied, or whose amount differs, is refunded at the gateway and the try is closed as failed.
 - **Failed is derived.** The stored status stays `awaiting_payment`, so the unresolved-request index, workflow labels and Req 81's blocking rule are unchanged. `settlementStatus` becomes `payment_failed` while the latest try is failed. A cancelled or expired try returns to `awaiting_payment`.
-- **Gateways.** The built-in sandbox is the default. Setting a `sk_test_` `STRIPE_SECRET_KEY` uses Stripe Checkout in test mode, with a pinned API version and currency conversion off; live keys are refused. A try stays with the gateway that opened it.
+- **Gateways.** Stripe Checkout is the only gateway. A `sk_test_` `STRIPE_SECRET_KEY` is required; missing/live keys never fall back. Old pending local attempts are cancelled and can be retried on Stripe. Historical settled records remain intact.
 - **Request IDs** are shown and searched as `EH-` plus the last eight characters (`requestReference`).
 - **Documents.** A record is a receipt only when it has `paidAt`. Otherwise it is a deferred-payment confirmation, never called a receipt, and shows nothing due once cancelled.
 - **Ownership and seats (shared with Members 3 and 6).** `applyCourseSessions` stamps `extraHoursRequest` on a new entry for a course a settled request paid for, so FR102 can remove it. A reversal now also releases the seats those sessions reserved (Req 76); before, they stayed taken.

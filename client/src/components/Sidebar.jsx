@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
-import { BookOpen, LogOut, X } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { BookOpen, X } from "lucide-react";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { getRoleHome } from "../auth/roleHome.js";
-import { APP_NAME, getInitials, getNavItems, getRoleLabel, isNavItemActive } from "./navigation.js";
-import ThemeSwitch from "./ThemeSwitch.jsx";
+import AccountMenu from "./AccountMenu.jsx";
+import { APP_NAME, getNavGroups, isNavItemActive } from "./navigation.js";
 
 export default function Sidebar({ open, onClose }) {
     const { user, logout } = useAuth();
@@ -66,31 +66,30 @@ export default function Sidebar({ open, onClose }) {
                     className={`nav-indicator${indicator.visible ? " is-visible" : ""}${indicator.sliding ? " is-sliding" : ""}`}
                     aria-hidden="true"
                 />
-                {getNavItems(user.permissionRole).map((item) => {
-                    const Icon = item.icon;
-                    const active = isNavItemActive(item, pathname);
+                {getNavGroups(user.permissionRole).map(({ group, items }) => {
+                    const links = items.map((item) => {
+                        const Icon = item.icon;
+                        const active = isNavItemActive(item, pathname);
+                        return (
+                            <Link key={item.path} to={item.path} className={`nav-item ${active ? "active" : ""}`} aria-current={active ? "page" : undefined}>
+                                <Icon size={18} aria-hidden="true" />
+                                <span>{item.label}</span>
+                            </Link>
+                        );
+                    });
+                    if (!group) return links;
+                    const headingId = `nav-group-${group.toLowerCase()}`;
                     return (
-                        <Link key={item.path} to={item.path} className={`nav-item ${active ? "active" : ""}`} aria-current={active ? "page" : undefined}>
-                            <Icon size={18} aria-hidden="true" />
-                            <span>{item.label}</span>
-                        </Link>
+                        <div className="nav-group" role="group" aria-labelledby={headingId} key={group}>
+                            <span className="nav-group-label" id={headingId}>{group}</span>
+                            {links}
+                        </div>
                     );
                 })}
             </nav>
 
             <div className="sidebar-footer">
-                <NavLink className={({ isActive }) => `sidebar-account ${isActive ? "active" : ""}`} to="/profile" aria-label={`My profile: ${user.fullName}, ${getRoleLabel(user.permissionRole)}`}>
-                    <span className="sidebar-account-avatar" aria-hidden="true">{getInitials(user.fullName)}</span>
-                    <span className="sidebar-account-copy">
-                        <strong>{user.fullName}</strong>
-                        <span>{getRoleLabel(user.permissionRole)}</span>
-                    </span>
-                </NavLink>
-                <ThemeSwitch />
-                <button className="nav-item" type="button" onClick={handleLogout} disabled={loggingOut}>
-                    <LogOut size={18} aria-hidden="true" />
-                    <span>{loggingOut ? "Signing out..." : "Log out"}</span>
-                </button>
+                <AccountMenu user={user} onLogout={handleLogout} loggingOut={loggingOut} />
             </div>
         </aside>
     );

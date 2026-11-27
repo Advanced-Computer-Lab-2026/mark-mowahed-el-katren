@@ -8,4 +8,4 @@ export { default as FormField } from "./FormField.jsx";
 export { default as IconButton } from "./IconButton.jsx";
 export { default as PageHeader } from "./PageHeader.jsx";
 export { Sheet, SheetSection } from "./Sheet.jsx";
-export { EmptyState, ErrorState, LoadingState } from "./StateViews.jsx";
+export { EmptyState, ErrorState, LoadingState, recordTitle } from "./StateViews.jsx";

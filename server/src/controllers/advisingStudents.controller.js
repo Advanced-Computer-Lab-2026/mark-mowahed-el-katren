@@ -2,6 +2,8 @@ import mongoose from "mongoose";
 import OverrideRequest, { OVERRIDE_TYPES } from "../models/OverrideRequest.js";
 import StudentSchedule, { STUDENT_SCHEDULE_STATUSES } from "../models/StudentSchedule.js";
 import { studentIdsForTranscriptReason, transcriptFlagsForStudents } from "../services/academicHistory.js";
+import { buildCreditHourAllowanceSummary, deriveAdvisingReasons } from "../services/advisingOverview.js";
+import { evaluateBachelorProjectEligibility } from "../services/bachelorProject.js";
 import { getStudentSchedulingPreferenceSummary } from "../services/schedulingPreferenceLookup.js";
 import { Student } from "../models/User.js";
 import { deriveScheduleStatus, deriveWorkflowStatus, extraHoursForSchedule } from "../utils/workflowStatus.js";
@@ -120,26 +122,6 @@ function buildStudentConditions(query, currentUserId) {
     return conditions;
 }
 
-function deriveAdvisingReasons(student, flags) {
-    const reasons = [];
-    if (student.academicStanding === "Probation") {
-        reasons.push(ADVISING_REASONS.probation.label);
-    }
-    if (student.isTransfer) {
-        reasons.push(ADVISING_REASONS.transfer.label);
-    }
-    if (!student.major) {
-        reasons.push(ADVISING_REASONS.undeclared_major.label);
-    }
-    if (flags?.unattended) {
-        reasons.push(ADVISING_REASONS.unattended.label);
-    }
-    if (flags?.failedSeason) {
-        reasons.push(ADVISING_REASONS.failed_season.label);
-    }
-    return reasons;
-}
-
 /**
  * Builds one list row for an advising student from the student document, their
  * latest schedule and their pending override requests.
@@ -148,7 +130,7 @@ function toListRow(student, schedule, pendingOverrides, flags, extraHoursRequest
     const { workflowStatus, blockingStep } = deriveWorkflowStatus({ schedule, pendingOverrides, extraHoursRequests });
 
     const updates = [student.updatedAt, schedule?.updatedAt, ...pendingOverrides.map((o) => o.updatedAt),
-        ...extraHoursForSchedule(schedule, extraHoursRequests).map((request) => request.updatedAt)]
+    ...extraHoursForSchedule(schedule, extraHoursRequests).map((request) => request.updatedAt)]
         .filter(Boolean)
         .map((date) => new Date(date).getTime());
 
@@ -162,10 +144,10 @@ function toListRow(student, schedule, pendingOverrides, flags, extraHoursRequest
         isActive: student.isActive,
         advisor: student.advisor
             ? {
-                  _id: student.advisor._id,
-                  fullName: student.advisor.fullName,
-                  email: student.advisor.email,
-              }
+                _id: student.advisor._id,
+                fullName: student.advisor.fullName,
+                email: student.advisor.email,
+            }
             : null,
         advisingReasons: deriveAdvisingReasons(student, flags),
         scheduleStatus: deriveScheduleStatus(schedule),
@@ -206,13 +188,14 @@ export async function getAdvisingStudent(req, res, next) {
                 .sort({ createdAt: -1 }),
             getExtraHoursByStudent([student._id]),
         ]);
-        const [schedulingPreferences, transcriptFlags] = await Promise.all([
+        const [schedulingPreferences, transcriptFlags, bachelorProjectEligibility] = await Promise.all([
             getStudentSchedulingPreferenceSummary(
                 student._id,
                 req.query.academicTermId,
                 schedule?.academicTerm
             ),
             transcriptFlagsForStudents([student._id]),
+            evaluateBachelorProjectEligibility(student, schedule?.academicTerm ?? null),
         ]);
 
         const row = toListRow(student, schedule, pendingOverrides, transcriptFlags.get(idKey(student._id)), extraHours.get(idKey(student._id)) ?? []);
@@ -225,15 +208,18 @@ export async function getAdvisingStudent(req, res, next) {
                 faculty: student.faculty,
                 isTransfer: student.isTransfer,
                 transferNote: student.transferNote ?? null,
+                creditHourAllowance: buildCreditHourAllowanceSummary(student),
+                bachelorProjectEligibility,
                 schedule: schedule
                     ? {
-                          _id: schedule._id,
-                          status: schedule.status,
-                          academicTerm: schedule.academicTerm,
-                          courseCount: new Set(schedule.entries.map((entry) => idKey(entry.offering))).size,
-                          readyForReviewAt: schedule.readyForReviewAt,
-                          updatedAt: schedule.updatedAt,
-                      }
+                        _id: schedule._id,
+                        status: schedule.status,
+                        academicTerm: schedule.academicTerm,
+                        bachelorProject: schedule.bachelorProject ?? null,
+                        courseCount: new Set(schedule.entries.map((entry) => idKey(entry.offering))).size,
+                        readyForReviewAt: schedule.readyForReviewAt,
+                        updatedAt: schedule.updatedAt,
+                    }
                     : null,
                 schedulingPreferences,
                 pendingRequests: pendingOverrides.map((override) => ({

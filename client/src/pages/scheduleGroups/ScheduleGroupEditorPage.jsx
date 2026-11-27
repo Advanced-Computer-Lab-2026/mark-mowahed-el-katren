@@ -354,7 +354,7 @@ export default function ScheduleGroupEditorPage() {
 
     return (
         <div className="group-editor">
-            <PageHeader title={isNew ? "New schedule group" : `Edit ${groupName(group)}`} back={back} />
+            <PageHeader title={isNew ? "New schedule group" : `Edit ${groupName(group)}`} breadcrumbs={isNew ? undefined : [{ label: "Schedule groups", to: `${BASE_PATH}${search}` }, { label: groupName(group), to: backTo }]} back={back} />
 
             {/* Groups can't be deleted, so Enter in a field must not create one by accident. */}
             <form ref={formRef} noValidate onSubmit={(event) => event.preventDefault()}>

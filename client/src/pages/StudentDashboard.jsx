@@ -4,19 +4,29 @@ import { Calendar, Download, Inbox, Plus, Printer } from "lucide-react";
 import axiosClient from "../api/axiosClient.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import GucCalendar from "../components/GucCalendar.jsx";
-import { Alert, Button, Dialog, EmptyState, ErrorState, FormField, LoadingState, PageHeader } from "../components/ui";
+import { Alert, Button, Dialog, EmptyState, ErrorState, FormField, LoadingState, useConfirm } from "../components/ui";
 import { downloadScheduleCsv, printSchedule } from "../utils/scheduleExport.js";
 import { REQUEST_TYPE_LABELS, SCHEDULE_STATUS_LABELS, formatDateTime, formatTerm } from "./students/studentsShared.js";
 import "./StudentDashboard.css";
 import ExtraHoursActionNotice from "./extraHours/ExtraHoursActionNotice.jsx";
 import CalendarSyncCard from "./calendar/CalendarSyncCard.jsx";
+import { ShowAll } from "../components/patterns/Dashboard.jsx";
 import SwapRequestsCard from "./swapRequests/SwapRequestsCard.jsx";
+import { AdvisorCard, NotificationsCard, RequestsCard, StudentSummary, TodayCard } from "./dashboards/StudentSummary.jsx";
+import WorkspaceHeader from "../components/patterns/WorkspaceHeader.jsx";
 
 const REQUEST_STATUS = {
-    pending: { label: "Waiting for your advisor", badge: "badge-warning" },
-    approved: { label: "Approved", badge: "badge-success" },
-    rejected: { label: "Rejected", badge: "badge-danger" },
+    pending: { label: "Waiting for your advisor", badge: "badge-warning", next: "Your advisor decides. Nothing changes in your schedule until then." },
+    approved: { label: "Approved", badge: "badge-success", next: "Your advisor will reflect this when preparing your schedule." },
+    rejected: { label: "Rejected", badge: "badge-danger", next: "Your schedule stays as it is." },
+    withdrawn: { label: "Withdrawn", badge: "", next: "You withdrew this request." },
 };
+// What each exception means, so the student picks the right one (2026-11-27).
+const EXCEPTION_TYPES = [
+    ["capacity", "The course or section is full", "Ask for a place even though no seats are left."],
+    ["prerequisite", "I'm missing a prerequisite", "Ask to take the course before passing what it requires."],
+    ["time_conflict", "It clashes with another course", "Ask to keep two courses whose sessions overlap."],
+];
 const SESSION_GROUPS = [["lectures", "Lecture"], ["tutorials", "Tutorial"], ["labs", "Lab"]];
 const EMPTY_REQUEST = { courseId: "", type: "capacity", reason: "" };
 
@@ -73,6 +83,8 @@ export default function StudentDashboard() {
     const [reloadKey, setReloadKey] = useState(0);
     const [notice, setNotice] = useState("");
     const [actionError, setActionError] = useState("");
+    const [withdrawingException, setWithdrawingException] = useState("");
+    const confirm = useConfirm();
     const [downloading, setDownloading] = useState(false);
 
     const [courseDetails, setCourseDetails] = useState(null);
@@ -136,7 +148,7 @@ export default function StudentDashboard() {
     if (!data) {
         return (
             <div>
-                <PageHeader title="My schedule" />
+                <WorkspaceHeader workspace="mySchedule" title="My schedule" />
                 {loadError ? <ErrorState message={loadError} onRetry={retry} /> : <LoadingState label="Loading your schedule..." />}
             </div>
         );
@@ -148,11 +160,19 @@ export default function StudentDashboard() {
     const canRequest = isAdvising && hasAdvisor && courses.length > 0;
     const showRequests = isAdvising || requests.length > 0;
 
+    // The term label can be synthetic in demonstrations; the teaching period is what the timetable covers.
+    const teachingPeriod = (() => {
+        const { teachingStartDate, teachingEndDate } = schedule?.academicTerm ?? {};
+        if (!teachingStartDate || !teachingEndDate) return null;
+        const day = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Cairo" });
+        return `Classes ${day.format(new Date(teachingStartDate))} – ${day.format(new Date(teachingEndDate))}`;
+    })();
     const description = schedule ? [
         formatTerm(schedule.academicTerm),
+        teachingPeriod,
         SCHEDULE_STATUS_LABELS[schedule.status] ?? schedule.status,
         `${totalCredits} credit ${totalCredits === 1 ? "hour" : "hours"}`,
-    ].join(" · ") : undefined;
+    ].filter(Boolean).join(" · ") : undefined;
 
     async function openCourse(offeringId) {
         if (!offeringId) return;
@@ -261,12 +281,32 @@ export default function StudentDashboard() {
                 academicTermId: schedule.academicTerm?._id ?? schedule.academicTerm,
             });
             setRequestOpen(false);
-            setNotice("Request sent. Your advisor can now review it.");
+            setNotice("Exception request sent. Your advisor decides; your schedule doesn't change until then.");
             retry();
         } catch (error) {
             setRequestFailure(requestError(error, "We could not send this request."));
         } finally {
             setSubmitting(false);
+        }
+    }
+
+    async function withdrawException(request) {
+        const confirmed = await confirm({
+            title: `Withdraw your ${request.course?.canonicalCode ?? "course"} exception request?`,
+            message: "Your advisor will no longer see it. You can send a new one afterwards.",
+            confirmLabel: "Withdraw request",
+            danger: true,
+        });
+        if (!confirmed) return;
+        setWithdrawingException(request._id);
+        try {
+            await axiosClient.patch(`/overrides/${request._id}/withdraw`);
+            setNotice("Exception request withdrawn.");
+            retry();
+        } catch (error) {
+            setActionError(requestError(error, "We could not withdraw this request."));
+        } finally {
+            setWithdrawingException("");
         }
     }
 
@@ -287,7 +327,7 @@ export default function StudentDashboard() {
         setSubmittingSlotChange(true);
         setSlotChangeFailure("");
         try {
-            await axiosClient.post("/overrides/slot-changes", {
+            const { data } = await axiosClient.post("/overrides/slot-changes", {
                 academicTermId: schedule.academicTerm?._id ?? schedule.academicTerm,
                 offeringId: slotChangeSession.offeringId,
                 slotType: slotChangeSession.type.toLowerCase(),
@@ -295,7 +335,7 @@ export default function StudentDashboard() {
             });
             setSlotChangeOpen(false);
             setSlotChangeSession(null);
-            setNotice("Your slot-change request was sent for review. Your schedule stays the same until it is approved.");
+            setNotice(`Your slot-change request was sent for review. Your schedule stays the same until it is approved.${data.notificationWarning ? ` ${data.notificationWarning}` : ""}`);
             retry();
         } catch (error) {
             setSlotChangeFailure(requestError(error, "We could not send your slot-change request."));
@@ -306,7 +346,8 @@ export default function StudentDashboard() {
 
     return (
         <div>
-            <PageHeader
+            <WorkspaceHeader
+                workspace="mySchedule"
                 title="My schedule"
                 description={description}
                 actions={processed && <>
@@ -330,6 +371,8 @@ export default function StudentDashboard() {
                 </Alert>
             )}
 
+            <StudentSummary isAdvising={isAdvising} schedule={schedule} sessions={sessions} totalCredits={totalCredits} openSwapKey={`${reloadKey}-${swapReloadKey}-${notice}`} />
+
             <div className="my-schedule">
                 <section className="card my-schedule-card" aria-labelledby="my-week-heading">
                     <h2 id="my-week-heading">Weekly schedule</h2>
@@ -340,14 +383,17 @@ export default function StudentDashboard() {
 
                 <div className="my-schedule-columns">
                     {schedule && (
-                        <section className="card my-schedule-card" aria-labelledby="my-courses-heading">
+                        <ShowAll items={courses} label="courses">{(visible, button) => <section className="card my-schedule-card" aria-labelledby="my-courses-heading">
                             <div className="my-schedule-card-head">
                                 <h2 id="my-courses-heading">My courses</h2>
-                                {!isAdvising && <Button className="btn-sm" loading={loadingSwaps} onClick={openSwaps}>See other groups</Button>}
+                                <div className="my-schedule-card-actions">
+                                    {!isAdvising && <Button className="btn-sm" loading={loadingSwaps} onClick={openSwaps}>See other groups</Button>}
+                                    {button}
+                                </div>
                             </div>
                             {courses.length === 0 ? <p className="muted">No courses in this schedule yet.</p> : (
                                 <ul className="my-schedule-courses">
-                                    {courses.map((course) => (
+                                    {visible.map((course) => (
                                         <li key={course.courseId}>
                                             <button type="button" onClick={() => openCourse(course.offeringId)}>
                                                 <strong>{course.courseCode}</strong> {course.courseName}
@@ -357,24 +403,30 @@ export default function StudentDashboard() {
                                     ))}
                                 </ul>
                             )}
-                        </section>
+                        </section>}</ShowAll>
                     )}
 
-                    <CalendarSyncCard schedule={schedule} onNotice={setNotice} />
+                    <TodayCard schedule={schedule} sessions={sessions} />
+                    {isAdvising && <RequestsCard requests={requests} slotChangeRequests={slotChangeRequests} openRequestsKey={String(reloadKey)} />}
+                    {isAdvising && <AdvisorCard advisor={user.advisor} />}
+                    <NotificationsCard />
 
                     {!isAdvising && <SwapRequestsCard hasSchedule={Boolean(schedule)} reloadKey={reloadKey + swapReloadKey} onNotice={setNotice} onScheduleChange={retry} />}
 
                     {isAdvising && schedule?.status === "ready_for_student_review" && (
-                        <section className="card my-schedule-card" aria-labelledby="slot-change-options-heading">
-                            <h2 id="slot-change-options-heading">Request a slot change</h2>
+                        <ShowAll items={sessions} label="sessions">{(visible, button) => { const closed = Date.now() > new Date(schedule.academicTerm?.advisingDeadline).getTime(); return <section className="card my-schedule-card" aria-labelledby="slot-change-options-heading">
+                            <div className="my-schedule-card-head">
+                                <h2 id="slot-change-options-heading">Request a slot change</h2>
+                                {!closed && button}
+                            </div>
                             <p className="muted">Choose an assigned session that does not work for you. Your advisor or a coordinator will review the request.</p>
-                            {Date.now() > new Date(schedule.academicTerm?.advisingDeadline).getTime() ? (
+                            {closed ? (
                                 <Alert tone="warning">The advising deadline has passed, so new slot-change requests are closed.</Alert>
                             ) : sessions.length === 0 ? (
                                 <p className="muted">There are no assigned sessions to request a change for.</p>
                             ) : (
                                 <ul className="my-slot-change-options">
-                                    {sessions.map((session) => {
+                                    {visible.map((session) => {
                                         const slotType = session.type.toLowerCase();
                                         const pending = slotChangeRequests.some((request) => request.status === "pending"
                                             && String(request.offeringId) === String(session.offeringId)
@@ -398,37 +450,53 @@ export default function StudentDashboard() {
                                 </ul>
                             )}
                             {!hasAdvisor && <p className="muted">No advisor is assigned yet; a coordinator can review your request.</p>}
-                        </section>
+                        </section>; }}</ShowAll>
                     )}
 
+                    {/* Pending first, so the short list never hides one. */}
                     {showRequests && (
-                        <section className="card my-schedule-card" aria-labelledby="my-requests-heading">
+                        <ShowAll items={[...requests].sort((a, b) => (b.status === "pending") - (a.status === "pending"))} label="course exception requests">{(visible, button) => <section className="card my-schedule-card" id="course-exceptions" aria-labelledby="my-requests-heading">
                             <div className="my-schedule-card-head">
-                                <h2 id="my-requests-heading">Override requests</h2>
-                                {canRequest && <Button className="btn-sm" variant="outline" icon={Plus} onClick={openRequest}>New request</Button>}
+                                <h2 id="my-requests-heading">Course exceptions</h2>
+                                <div className="my-schedule-card-actions">
+                                    {canRequest && <Button className="btn-sm" variant="outline" icon={Plus} onClick={openRequest}>Ask for an exception</Button>}
+                                    {button}
+                                </div>
                             </div>
-                            {isAdvising && !hasAdvisor && <p className="muted">You can send requests once a coordinator assigns you an advisor.</p>}
-                            {isAdvising && hasAdvisor && courses.length === 0 && <p className="muted">You can send requests once you have courses in your schedule.</p>}
+                            {/* Says how this differs from a slot change, so students pick the right request. */}
+                            <p className="muted my-schedule-card-note">For a full section, a missing prerequisite or a time clash. To move one of your assigned sessions, use Request a slot change instead.</p>
+                            {isAdvising && !hasAdvisor && <p className="muted">You can ask once a coordinator assigns you an advisor.</p>}
+                            {isAdvising && hasAdvisor && courses.length === 0 && <p className="muted">You can ask once you have courses in your schedule.</p>}
                             {requests.length === 0 ? (
-                                canRequest && <EmptyState icon={Inbox} title="No requests yet" description="Ask your advisor for an exception on one of your courses." />
+                                canRequest && <EmptyState icon={Inbox} title="No exception requests" description="Most students never need one." />
                             ) : (
-                                <ul className="my-schedule-requests">
-                                    {requests.map((request) => {
+                                <ul className="my-schedule-requests my-schedule-exceptions">
+                                    {visible.map((request) => {
                                         const status = REQUEST_STATUS[request.status];
                                         return (
                                             <li key={request._id}>
-                                                <div>
-                                                    <strong>{request.course?.canonicalCode ?? "Course unavailable"}</strong> · {REQUEST_TYPE_LABELS[request.type] ?? request.type}
-                                                    <small>Sent {formatDateTime(request.createdAt)}</small>
+                                                <div className="my-schedule-exception">
+                                                    <div className="my-schedule-exception-head">
+                                                        <strong>{request.course?.canonicalCode ?? "Course unavailable"}</strong>
+                                                        <span className={`badge ${status?.badge ?? ""}`}>{status?.label ?? request.status}</span>
+                                                    </div>
+                                                    <small>{EXCEPTION_TYPES.find(([value]) => value === request.type)?.[1] ?? REQUEST_TYPE_LABELS[request.type] ?? request.type} · Sent {formatDateTime(request.createdAt)}</small>
+                                                    {request.reason && <p className="my-schedule-exception-reason">{request.reason}</p>}
+                                                    {request.responseNote && <p className="my-schedule-exception-response"><strong>{request.resolvedBy?.fullName ?? "Your advisor"}:</strong> {request.responseNote}</p>}
+                                                    {status?.next && <small>{status.next}</small>}
                                                 </div>
-                                                <span className={`badge ${status?.badge ?? ""}`}>{status?.label ?? request.status}</span>
+                                                {request.status === "pending" && (
+                                                    <Button className="btn-sm" variant="outline-danger" loading={withdrawingException === request._id} disabled={Boolean(withdrawingException)} onClick={() => withdrawException(request)}>Withdraw</Button>
+                                                )}
                                             </li>
                                         );
                                     })}
                                 </ul>
                             )}
-                        </section>
+                        </section>}</ShowAll>
                     )}
+
+                    <CalendarSyncCard schedule={schedule} onNotice={setNotice} />
                 </div>
             </div>
 
@@ -450,11 +518,11 @@ export default function StudentDashboard() {
                 <Dialog
                     open
                     onClose={() => setRequestOpen(false)}
-                    title="New override request"
+                    title="Ask for a course exception"
                     busy={submitting}
                     footer={<>
                         <Button onClick={() => setRequestOpen(false)} disabled={submitting}>Cancel</Button>
-                        <Button variant="primary" type="submit" form="override-request-form" loading={submitting}>Send to advisor</Button>
+                        <Button variant="primary" type="submit" form="override-request-form" loading={submitting}>Send to my advisor</Button>
                     </>}
                 >
                     <form id="override-request-form" className="my-schedule-form" noValidate onSubmit={submitRequest}>
@@ -464,13 +532,17 @@ export default function StudentDashboard() {
                                 {courses.map((course) => <option key={course.courseId} value={course.courseId}>{course.courseCode} · {course.courseName}</option>)}
                             </select>
                         </FormField>
-                        <FormField label="Type of exception" required>
-                            <select value={requestForm.type} onChange={(event) => setRequestForm((current) => ({ ...current, type: event.target.value }))}>
-                                {Object.entries(REQUEST_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                            </select>
-                        </FormField>
-                        <FormField label="Reason" required description="Your advisor reads this when deciding." error={showReasonError && !requestForm.reason.trim() ? "Enter a reason." : undefined}>
-                            <textarea data-autofocus rows={3} value={requestForm.reason} onChange={(event) => setRequestForm((current) => ({ ...current, reason: event.target.value }))} />
+                        <fieldset className="my-schedule-exception-types">
+                            <legend>What do you need?</legend>
+                            {EXCEPTION_TYPES.map(([value, label, hint]) => (
+                                <label key={value} className={requestForm.type === value ? "is-selected" : undefined}>
+                                    <input type="radio" name="exception-type" value={value} checked={requestForm.type === value} onChange={() => setRequestForm((current) => ({ ...current, type: value }))} />
+                                    <span><strong>{label}</strong><small>{hint}</small></span>
+                                </label>
+                            ))}
+                        </fieldset>
+                        <FormField label="Reason" required description={`Your advisor reads this when deciding. ${requestForm.reason.trim().length} of 1000 characters.`} error={showReasonError && !requestForm.reason.trim() ? "Explain why you need this exception." : undefined}>
+                            <textarea data-autofocus rows={3} maxLength={1000} value={requestForm.reason} onChange={(event) => setRequestForm((current) => ({ ...current, reason: event.target.value }))} />
                         </FormField>
                     </form>
                 </Dialog>

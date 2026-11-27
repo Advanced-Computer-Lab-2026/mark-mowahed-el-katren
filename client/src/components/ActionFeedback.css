@@ -1,0 +1,83 @@
+/* Action results, bottom right (changed 2026-11-27, on user request: the old top-centre tinted
+   glass looked decorative and covered the page title). A plain white card that matches the rest
+   of the app: the coloured edge and icon say the result, and the title says it in words.
+   The newest result sits at the bottom; older ones move up. Motion is in styles/motion.css. */
+.action-feedback-region {
+    position: fixed;
+    inset: auto var(--space-5) var(--space-5) auto;
+    z-index: 70;
+    display: block;
+    width: min(380px, calc(100vw - 2 * var(--space-4)));
+    height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: none;
+    pointer-events: none;
+}
+
+/* A page with a sticky save bar keeps its buttons visible: results sit just above the bar. */
+body:has(.form-actions) .action-feedback-region { bottom: calc(var(--space-5) + 72px); }
+
+.action-feedback {
+    --tone: var(--accent);
+
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    width: 100%;
+    padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4);
+    color: var(--text-primary);
+    border: 1px solid var(--border-subtle);
+    border-left: 4px solid var(--tone);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+    /* It floats over the page, so it is one of the few things with a shadow. */
+    box-shadow: var(--shadow-dialog);
+    pointer-events: auto;
+}
+
+.action-feedback-success { --tone: var(--success); }
+.action-feedback-error { --tone: var(--danger); }
+.action-feedback-info { --tone: var(--accent); }
+.action-feedback.is-leaving { pointer-events: none; }
+
+/* Covers the gap to the popup above, so moving between them still counts as pointing at them. */
+.action-feedback::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 100%;
+    height: var(--space-2);
+}
+
+.action-feedback-icon { flex: 0 0 auto; margin-top: 1px; color: var(--tone); }
+
+.action-feedback-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+.action-feedback-text strong {
+    display: block;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.action-feedback-text p {
+    margin-top: 2px;
+    color: var(--text-secondary);
+    font-size: var(--text-sm);
+    line-height: 1.45;
+}
+
+.action-feedback .ui-icon-button {
+    width: 28px;
+    height: 28px;
+    margin: -4px 0;
+}
+
+@media print {
+    .action-feedback-region { display: none; }
+}

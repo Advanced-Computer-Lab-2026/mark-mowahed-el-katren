@@ -1,8 +1,213 @@
 # Verification and unresolved questions
 
+## UI/UX rubric pass, round 8: fixes and rehearsal (2026-11-27)
+
+- Administrator overview: the setup checklist and dates now use the term open for advising, the same term as the page header (they named different terms before). Dashboards centre at wide widths (checked at 1885px). Section actions are small buttons ("Manage terms", "All records").
+- Motion: page rise-in, dashboard stagger, arrow nudges, account menu. Probe: 4 staggered section animations on the coordinator overview; `motion-page-in` running immediately after navigating to Students.
+- Rehearsal on a fresh disposable sandbox with the evaluation accounts: **26/26 workflow steps pass** (course exception, slot change, exit-exam rejection, plan return, extra hours to a wallet receipt, mark ready, process, draft creation, mandatory removal, refund, course creation and search, swap withdrawal, notification link, calendar state). Full 95-route sweep: no console errors, page overflow or raw values (two flagged links are inside closed disclosures).
+- The persistent evaluation database and its running servers on 5002/5173 were not touched in any round. Server changes reach them only after `evaluation:start` is restarted.
+
+## UI/UX rubric pass, round 6: requirements through the UI (2026-11-27)
+
+Disposable sandbox only; scripted browser flows in `server/test/uiux-flows.local.mjs` (ignored). Each step checked the outcome text on the page.
+
+| Flow | Result |
+|---|---|
+| Course exception: ask → advisor approves on Overview → student sees "Approved" and what happens next | Pass (also API: bad type, bad ID, blank reason → 400; duplicate → 409; withdraw and reject wording) |
+| Slot change decided from Requests → student sees Approved | Pass |
+| Exit exam rejected with a note → advisor reads it in the student's Graduation plan tab | Pass |
+| Graduation plan returned with a note → advisor sees it on the plan | Pass |
+| Extra hours approved → student confirms Pay Now | Pass |
+| Wallet payment → receipt | Pass |
+| Draft created from a clean student → course added → saved | Pass; found and fixed: saving returned to the Schedule tab without the term |
+| Mark ready (complete draft) → student sees "Ready for student review"; incomplete draft keeps the button disabled with its reason | Pass |
+| Process schedule → student sees Processed | Pass |
+| Mandatory-course removal approved from Requests | Pass |
+| Wallet refund from Records → Refunded | Pass |
+| Course created through the form → found with the compact toolbar | Pass |
+| Swap withdrawn | Pass |
+| Notification opens the record with a breadcrumb back | Pass (checked by reading the page; the scripted text match failed on shell escaping) |
+| Calendar card when Google is not configured | Pass (states the administrator must configure it); live Google not tested |
+
+Regression after the server change: `runRegression.local.mjs` 75/75, helper and mail suites 14/14, `evaluation:check` 23/23.
+
+Not driven through the UI this round (covered by `evaluation:check` at the API level, or not testable here): swap submission and completion, CSV import, offering copy/publish, schedule-group editing, advisor assignment, term creation, schedule reopening, exit-exam approval, plan acceptance, live Stripe and Google, password-reset email.
+
+## UI/UX rubric pass (2026-11-27)
+
+Branch `feat/ui-ux-rubric-pass`. Full evidence, route matrix and limits: [uiux-rubric-pass-progress.md](uiux-rubric-pass-progress.md).
+
+- **Environment:** disposable in-memory replica set with the compact evaluation fixtures, API on 5099, static client build; headless Chrome 158 through DevTools. The persistent evaluation session (27028/5002/5173) was not touched. No Stripe, Google or real email calls.
+- **Browser sweep:** 95 route/role combinations across all five roles and unauthenticated visitors at 1440×900, before and after the changes: no console errors, no page-wide horizontal overflow, no raw `undefined`/`null` text. Targeted states: dark mode (student schedule, coordinator dashboard, extra hours), 1280×720, 1920×1080, 320 and 640 wide (no page-wide overflow), notification paging, Start a plan dialog, gateway payment selection, validation issue link.
+- **API:** 105 notifications page as 50 + 50 + 5 with 105 unique IDs (D07 fixed); `PUT /api/terms/not-an-id` returns 404 (was 500, D08 fixed); malformed course ID returns 404; malformed JSON returns a plain 400.
+- **Regression:** existing ignored backend suites 78 passed, 0 failed; `evaluation:check` fixture integrity plus 23 compact-roster HTTP checks passed.
+- **Contrast:** every new token pairing measured with the WCAG formula; the table is in the progress file. Coral fails as text (2.80 on white, 2.40 on cream) and is used only on navy.
+- **Round 2:** all 95 routes at 720 CSS px (1440 at 200% zoom) and in dark mode: 0 page-wide overflow after fixing six extra-hours pages, no console errors. Keyboard trails recorded for the sidebar, skip link, Start a plan dialog, a destructive confirmation and a notification link. Print-media renderings of a receipt, a plan and a schedule. Advisor exit-exam notification verified live to open the student's plan with the coordinator's response. Main bundle 712 → 284 kB.
+- **Regression source of truth:** `test/runRegression.local.mjs` on its own temporary replica set: 75 passed, 0 failed; helper and mail suites 14/14. A run against the `.env` MongoDB service timed out and is not counted.
+- **Not run:** Edge; screen readers; live Stripe and Google; real printer/PDF output; independent usability testing. D01–D06 remain open.
+
+## Saved evaluation audit (2026-11-27)
+
+Read-only inspection against both university screenshots and the pasted prerequisites confirmed 32 users (15 advising, 10 normal, five advisors, coordinator and administrator), 23 schedules, 12 transcripts, 241 offerings and 90 courses including 10 catalogue electives. Audited references, seat counts and hydrated request/plan/financial validation passed; collection counts were unchanged. The private account-by-account report is `server/.evaluation/EVALUATION_GUIDE.md`, deliberately ignored because it includes real delivery destinations.
+
+Remaining qualifications: SMTP is deferred and unconfigured; Stripe and Google settings exist but live provider flows were not exercised by this audit, and this database has no connected Google account. Official curriculum completeness is not independently established. Financial history has only five records on one confirmation day; activity history covers multiple dates but one student/advisor pair. Some decision demonstrations require sequential resubmission. This is not a new full Sprint 1 browser regression pass.
+
+Seed dependency tracing found ten evaluation build files, five other active/optional utilities and two legacy evaluation archive candidates. No files were deleted. Package aliases `seed:req36` and `seed:req84-95` point to missing files and must not be used as evaluation instructions.
+
+## Compact evaluation roster (2026-11-27)
+
+User corrected the requested scope to exactly **15 advising students and 10 normal
+students**. The earlier 163-account inventory below is historical and no longer the
+intended evaluation dataset. Retained five advisors, one coordinator and one administrator
+give **32 accounts total**. The original ten advising login names are retained, with
+profiles selected for the documented scenarios. Related histories share students across
+independent academic terms. Nora Nabil, Nora Normal and Hassan Normal start without
+schedules/requests; Yassin has an empty bachelor-project draft for live work.
+
+`evaluation:check` passed exact fresh-roster assertions, status/seat/reference checks
+and **23 compact-roster HTTP checks**, including clean draft creation, ready/process,
+three slot-change decisions, exit rejection/readback/resubmission/approval, graduation
+return/resubmit/accept, swaps, insufficient/sufficient wallets and approval/settlement of
+the remapped extra-hours request. Financial records and request snapshots validate
+against retained students/schedules. The combined-seed bachelor's synthetic prerequisites
+are completed explicitly and eligibility is asserted. A stale quote discovered while
+combining records was fixed by withdrawing/resubmitting through normal request APIs.
+All these checks use a disposable copy with captured email and no provider calls.
+
+The README and generated account/result files now document the compact roster instead
+of directing testers to removed accounts. SMTP delivery remains deferred by the user.
+The saved local database was migrated successfully after an EJSON backup: **32 users,
+15 advising, 10 normal, 23 schedules and 12 transcripts**. Reopening it with
+`evaluation:inspect` passed persistence/reference/capacity checks. accounts.csv contains
+exactly 25 students plus seven staff, and private routing now covers 32 identities across
+the same ten inboxes. No reset is needed to apply this change locally.
+
+## Persistent evaluation dataset and private email routing (2026-11-27)
+
+Implemented on `feat/DB` following approval of a separate persistent local database.
+Preparation reused the original account/course/transcript seeds and shared Member 2,
+Member 9, cohort and Sprint 2 builders. The local database was actually populated:
+163 users (106 advising, 50 normal, 5 advisors, 1 coordinator, 1 administrator),
+76 non-QA catalogue courses (75 base plus the existing synthetic-code Seminar),
+10 electives, 14 QA courses, 241 offerings, 88 schedules and 358 transcripts.
+Catalogue completeness is relative to repository data, not independently verified
+against a newly supplied official curriculum. Synthetic provider history remains labelled.
+
+Evidence from this change:
+
+- `npm.cmd run evaluation:check`: passed fixture inventory/state/seat/reference checks,
+  the existing **43 HTTP checks**, and **6 additional HTTP workflow checks**. New checks
+  cover complete draft → ready → processed, graduation accept/return, slot withdrawal,
+  and insufficient-wallet refusal without balance/request mutation. Request setup also
+  exercises submit/approve/reject/withdraw/complete APIs on separate students. Reminder
+  deduplication, pagination and financial fixture assertions passed. Checks use a separate
+  disposable database, captured mail and no external provider calls.
+- `npm.cmd run evaluation:inspect`: passed after preparation stopped/reopened MongoDB;
+  original manifest IDs and record counts were retained, and references/capacities matched.
+- `npm.cmd run evaluation:start -- --smoke`, with `EVALUATION_PORT=5012`: passed persistent
+  app startup, login/auth readback for coordinator, administrator, advisor and normal student,
+  and Calendar status readback; shut down cleanly without consuming pending cases.
+- Repeating `evaluation:prepare` on populated data refused before running seed scripts.
+  The destructive reset was not needed to verify the final prepared dataset.
+- Six ignored local tests in `server/test/evaluationMail.test.mjs` passed: normalization/
+  deduplication, unmapped/injected/non-allowlisted recipient refusal, no Ethereal fallback,
+  no-network fixture capture, SMTP protocol delivery with mapped recipient/authorized sender,
+  and propagation of SMTP recipient rejection. These use a local SMTP fixture, not a real inbox.
+- Private routing verified for all 163 seeded identities across exactly ten inboxes; the
+  coordinator uses the user-designated priority inbox. Database files, mappings, credentials
+  and local tests are Git-ignored. No real recipient addresses were added to tracked source.
+- Client production build passed (existing large-bundle warning); changed server modules
+  passed syntax checks and `git diff --check` passed.
+
+Real SMTP configuration/delivery is **deferred at the user's explicit request**. No real
+evaluation email was sent. Stripe and Google configuration were retained and startup
+reported them present, but fresh hosted payment/consent/event delivery were not performed
+in this task. The README contains commands, exact accounts, cases and remaining integration
+acceptance steps. This evidence is not a claim that every sprint requirement passed.
+
+## Draft course auto-save before session assignment (2026-11-26)
+
+Implemented the fixes.md item in DraftEditorPage/DraftCourseSessions. A course-selection PUT
+precedes session assignment only when selections changed; its returned updatedAt is used for
+the session PUT. A failed course save stops the chain. Successful course saves remain saved if
+the subsequent seat assignment fails, and unchanged assigned slots no longer reset pending
+radio choices when the draft response arrives. Shared write and per-action synchronous guards
+prevent concurrent UI writes/double clicks; backend contracts and seat transactions are unchanged.
+
+Four local ignored Node tests passed (`server/test/draftAutoSave.test.mjs`): awaited sequencing
+and new version, failed/stale course saves preventing reservation, and assignment failure with
+retry using the saved version. Client production build passed (2,128 modules, existing chunk-size
+warning). These tests use a controlled HTTP-client substitute; no live API/database or browser
+journey was run for this change. Manual acceptance: add a new course, choose groups and Assign
+without Save draft; repeat with a blocked course PUT, stale version, and failed session PUT.
+Confirm choices remain, retries work, and rapid clicks create no duplicate reservation.
+
 ## Status of this document
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
+
+## Member 2: Mandatory courses, bachelor project & removal requests (Reqs 59, 60, 63, 64–68; 2026-11-25)
+
+### Backend HTTP & service verification (executed against isolated throwaway Atlas databases, dropped after each run)
+- **Reqs 64–68 (60 of 60 passed):** Verified via isolated Node HTTP suite against the real Express app:
+  - Auth/RBAC (`401` unauthenticated; `403` for normal/advising students, coordinator, administrator, and out-of-system advisor on `POST /api/mandatory-removals`; `403` for non-coordinators on `GET /api/mandatory-removals`; `403` for students and out-of-system advisor on context).
+  - Req 64 validation and academic bounds: malformed IDs (`400`), unknown case (`400`), blank/`>1000` char explanation (`400`), normal/missing student (`404`), deactivated student (`409`), closed advising deadline (`409`), non-mandatory/cleared/future-term course (`409`), `first_makeup` (`201`), `second_makeup` (`0` failed -> `409`, `1–2` failed -> `201`, `3` failed -> `409`), `deferral_over_157` (`157`h -> `409`, `158`h -> `201`), `deferral_restricted_pair` (`201`), concurrent `POST` race (one `201`, one `409`), re-submission after `rejected` (`201`), refusal after `approved` (`409`), post-save Coordinator in-app `Notification` creation, and `validateAdvisingSchedule` clearing `missing_mandatory` after an approved removal without marking the course passed for prerequisites.
+  - Reqs 65–68 queue & detail: pending-first/newest-first ordering, pagination without overlap, search by student ID / course code (with or without space) / advisor name / advisor email / regex characters, filters by `advisor` ObjectId / `status` / `Africa/Cairo` date boundaries (`2026-11-06 00:00:00` to `23:59:59.999`), invalid/inverted date `400`s, detail reads for Coordinator/Advisor/Administrator, and `404` on malformed/missing IDs.
+- **Reqs 59, 60, 63 (22 of 22 passed):** Verified via isolated Node HTTP suite against the real Express app:
+  - Req 59: Advisor (`GET /api/advising-students/:id`), Coordinator (`GET /api/students/:id`), and Administrator (`GET /api/students/:id`) receive `advisingReasons` (all 5 reasons verified), `creditHourAllowance` (sem 1–2 unavailable, sem 3=34, sem 5 probation=23, sem 7=28, sem 8 probation=18, GPA `3.69` vs `3.70` boundary), `scheduleStatus`, and `bachelorProjectEligibility` (German excluded, `MNGT 601` + sem 1–6 core + all 4 English including `RPW 401` enforced, `<=2` failed allowed, `3` failed or any unattended/missing refused).
+  - Req 60: `PUT` & `DELETE /api/advising-schedules/:id/bachelor-project` (`Winter`/`Spring` allowed, `Summer` `400`, Admin `403`, stale `409`, ineligible `409`), `POST /ready-for-review` allowed on valid bachelor-project-only draft, accompanying course save blocked without settled extra hours (`409`), bachelor-mode `GET /extra-hours/options` + `POST /preview` + `POST /requests` + Coordinator approval + settled (`paid`) draft save & `validateAdvisingSchedule` pass (2 core + 2 humanities, >2 core & electives rejected `400`), and non-bachelor extra-hours `+3` cap regression (`409`).
+  - Req 63: `mandatoryCourses` returned in draft serializer, adding non-mandatory course while offered mandatory courses unselected refused (`409`), selecting mandatory courses succeeds (`200`), adding non-mandatory course when mandatory consumes all allowed hours refused (`409`) and allowed after settled extra hours (`200`), Req 72 optional removal (`200`) & mandatory protection (`409`) preserved, and approved mandatory removal clears course from `mandatoryCourses`.
+- **Client production build & static UI check:** `npm run build` in `client/` succeeded cleanly (`2120` modules transformed, 0 errors); zero hex colors, inline visual styles, `window.alert`/`window.confirm`, or hardcoded font sizes in touched/new client files. Also resolved pre-existing merge conflict markers in `server/src/app.js` and `client/src/App.jsx`.
+- **Req 69 & `seed-member2` additive test seed (15 of 15 passed; 2026-11-26):** Verified via isolated Node HTTP suite against the real Express app and a throwaway Atlas database (dropped after the run):
+  - `npm run seed:member2` dry-run (zero mutations), `--yes` (8 scoped `m2.*` students, `Winter 2028/2029` offerings, draft schedules, 4 removal requests), idempotent re-run, and `--remove` (cleanly deletes all `m2.*` students/records and unused demo terms while preserving `seed:evaluation` accounts/catalogue).
+  - Seeded scenarios verified via HTTP API for Reqs 59, 60, 63, 64, and 65–68 (probation 23h cap + 4 advising reasons, bachelor eligibility & boundaries, Req 60 Winter/Spring project + extra-hours options, Req 63 24h mandatory priority, `>157` credit-hour deferral, `second_makeup` 3-fail block, Cairo day-boundary filters `2026-11-06`/`2026-11-07`).
+  - Req 69 `PUT /api/mandatory-removals/:id/decision`: auth/RBAC (`401` unauthenticated; `403` for advisor/admin/student), `404` on invalid/missing ID, `400` on invalid action / blank or `>1000`-char note / negative version, `409` on stale version / re-decision / concurrent `Promise.all` approve-vs-reject race (1x `200`, 1x `409`), approval removes course from mandatory list and unprocessed draft (`selectedCourses` and `entries`) and decrements reserved slot `assignedCount` atomically to `0`, processed schedules stay untouched on approval, rejection leaves course mandatory and in draft, resubmission succeeds after rejection, and submitting Advisors receive in-app notifications.
+  - Client production build (`npm --prefix client run build`) succeeded cleanly (`2120` modules transformed, 0 errors) and static UI scan on `client/src/pages/mandatoryRemovals/*` reported 0 violations.
+- **Not verified:** Live Chrome browser walkthrough (Chrome DevTools remote debugging `DevToolsActivePort` was not enabled in the user's browser) and `SMTP` real email delivery (`SMTP_HOST=127.0.0.1` stubbed in tests).
+
+## Action popups on the whole site (2026-11-25)
+
+On `feat/ui-motion`, against the real API on the temporary demo database; no shared database was used and no server code changed. `vite build` passes.
+
+- **Coverage:** a script matched all 63 changing calls in `client/src` to a named popup; none fell back to the general message.
+- **Browser (headless Chrome, 1440 light and 1280x720 dark): 28 of 28 checks passed.** Sandbox payments from the wallet and the gateway: successful, declined, cancelled, no connection, and one report only when returning from a gateway page. Also sign-in, wrong password, sign-out, a term save, a refused save, a CSV download, popups above a dialog, the limit of three, hovering and the 4-second close. Opening pages, reading data and cancelled requests showed none.
+- **Look and motion (same day):** 29 of 29 checks passed in headless Chrome. Text was measured against the rendered glass: 4.74:1 or better on a white page in light, and 4.98:1 or better over a bright blue button in dark. Entrance settled in 281ms, the exit finished in 227ms, the other popups slid without overlapping, reduced motion only fades, and reduced transparency is solid.
+- **Found, not fixed:** on the demo, the server sometimes took 3 to 12 seconds to answer a payment. The popup appears only with the answer. Later runs failed one to three checks for this reason, because the test waited 8 seconds; two full runs passed. The cause was not confirmed.
+- **Not tested:** clicking through every one of the 63 actions, Stripe's own page, the Google Calendar return, a screen reader, and browsers other than Chrome.
+
+## Req 119 moved onto Req 40's slot-change endpoints (2026-11-25)
+
+Member 4, branch `fix/member-4-slot-change-notifications`.
+
+**Defect found by source review, not by a test.** Req 119's advisor notification was written on
+2026-11-17 against `POST /api/overrides` and `PATCH /api/overrides/:id/withdraw`. Req 40
+(2026-11-24) then moved slot changes to `requestKind: "slot_change"` and
+`/api/overrides/slot-changes`, which is what the student UI calls, so from 2026-11-24 until this
+fix **submitting or withdrawing a slot change notified nobody** and Req 119 was unmet. The
+2026-11-17 entry below, recorded before Req 40 existed, was accurate when written and is
+superseded for the submit/withdraw half.
+
+**Backend: 27 of 27 automated HTTP tests passed**, `node test/req119-124-126.test.mjs`
+(gitignored), against the real Express app on a throwaway one-member replica set, started for
+the run and torn down afterwards (process killed, data directory deleted, port confirmed closed,
+the real MongoDB service and the running `npm run demo` instance both confirmed untouched).
+Transactions are now genuinely required, because Req 40's endpoints use them.
+
+- Submit and withdraw each create exactly one notification for the assigned advisor, with the
+  student name and ID, course code, session type and preference note, stamped `senderRole:
+  "student"` and tagged `relatedResource: "slot_change_request"`.
+- A refused duplicate withdrawal (409) creates no second notification.
+- A slot-change request with no assigned advisor is saved with no notification and no warning.
+- The separate override-request path notifies under `override_request_submitted` and no longer
+  describes itself as a slot change; its count and the slot-change count stay independent.
+- Regression: the Req 118 suite (16/16) and Req 122 suite (32/32) still pass unchanged, and
+  `npm run build` passes in `client/`.
+
+**Not verified:** no browser click-through yet - this is the next thing to do, using the demo
+accounts. Nothing here exercises the two UI messages that surface `notificationWarning`, the
+notification bell, or the email body itself; `npm run demo` routes email to a local sink that
+delivers nothing, so email must be checked outside the demo. Delivery-failure behaviour (the
+warning string) is also untested: every test run delivered successfully.
 
 ## Req 36 implementation (2026-11-15)
 
@@ -17,6 +222,13 @@ the flow for submitting a request.
 browser checks were run. In particular, identity isolation, role rejection, live schedule
 eligibility, stale requests, deadline behavior, completion conflicts and the 1280/1920 browser
 layout still need verification.
+
+## Member 9 after the built-in sandbox was removed (2026-11-26)
+
+- **Requirement check:** Req 91 asks for a sandbox gateway; Stripe Checkout in test mode meets it, so no built-in gateway is needed. Stripe is the only gateway on `main` at e838a93.
+- **API suite (local, ignored):** 54 of 54 on e838a93 against a throwaway replica set. Every gateway check now runs through the Stripe code against a local stand-in for Stripe's API: paying, a declined card followed by cancel (reported as failed), cancelling, retrying, expired checkouts, a payment that finished on Stripe without the student returning, refunds when a payment can't be applied or doesn't match, parallel checks, a missing or live key (503, nothing charged), and the removed `/sandbox` endpoint (404). Old sandbox attempts: an open one is closed and retried on Stripe; a paid one still refunds to the wallet without contacting a gateway.
+- **Removed:** the client's leftover popup entry for the `/sandbox` endpoint. `paymentAttempts.provider` still accepts `sandbox` so older saved records load.
+- **Not rerun:** real Stripe calls and browser checks. A declined card on Stripe's own page is still untested by hand.
 
 ## Stripe test mode with a real sandbox account (2026-11-25)
 
@@ -107,6 +319,57 @@ real website reopening check.
 browser check. Req 81's processing workflow is absent, so processed-action rows cannot yet be
 created through the website. Reqs 124-126 (filters, search and export) remain separate work.
 
+## Reqs 117, 120, 123: completion and API test (2026-11-27)
+
+The 2026-11-15/16 gaps above are closed, apart from one dependency. Req 81 (processing), Req 48
+(slot-change decisions), Member 9's payments and Members 2/3's graduation-plan, exit-exam and
+removal workflows now produce their events. `notifyExtraHoursChange` gained a specific
+`deferred` title and message for Member 8's Req 92 to call. Financial-reversal requests were
+ruled not applicable (team decision): a reversal is a direct Coordinator/Administrator action,
+not a request that waits for a Coordinator. See architecture.md.
+
+**Verified:** the ignored suite `server/test/req117-120-123.test.mjs` passed **35/35** through
+real HTTP on a throwaway single-node replica set (port 27018, deleted afterwards). Every
+notification check asserts the exact recipient set for that one action:
+
+- **Req 117:**
+  - `swap_open` went to the requester only; `swap_completed` went to both students, without
+    names.
+  - Schedule ready, processed and reopened notices went only to the student concerned.
+  - `slot_change_approved` (naming the new group) and `slot_change_rejected` (with the note)
+    went only to the student concerned.
+  - Extra hours: `withdrawn`, `rejected`, `approved`, `settlement_choice`, `paid` (wallet),
+    `refunded` and `cancelled` went to the student and the Advisor. `payment_failed` (a
+    declined payment from a local Stripe stub) went to the student only.
+  - `graduation_plan_rejected`/`_accepted` and `exit_exam_rejected`/`_approved` went to the
+    student and the Advisor.
+- **Req 120:** extra-hours, graduation-plan (both submissions), exit-exam and mandatory-removal
+  submissions reached exactly the two active Coordinators. The inactive Coordinator received
+  nothing.
+- **Leak checks:**
+  - Another Advisor, an unrelated advising student and an uninvolved normal student received
+    nothing.
+  - Normal students received only swap notices, and advising students never received one.
+  - Coordinators received only submission notices for extra hours.
+- **Req 123:**
+  - Processing through `POST /api/advising-schedules/:id/process` wrote one `processed` entry.
+    Its student, student ID, term, version 1, actor ID, name, email, role and time were all
+    correct, and it had no reason.
+  - Processing was refused while a slot change was pending, and a repeat processing was
+    refused. Neither wrote an entry.
+  - Reopening wrote a `reopened` entry with the reason and the version it reopened.
+  - A second processing recorded version 2.
+  - The per-student reader returned the three entries newest first, with every API field. The
+    global reader returned them to an Administrator, filtered by action and searched by student
+    ID. Another student's reader was empty.
+  - Advisors, advising students and normal students got 403; a request without a token got 401.
+
+**Limits:**
+- `deferred` was exercised by writing the records Req 92 must write, then calling the notifier
+  directly. No production writer exists until Req 92 is built.
+- Email went to the Ethereal test inbox (no real SMTP).
+- No browser check was run.
+
 ## Reqs 118, 119: probation warning email and advisor-assignment notification (2026-11-13)
 
 Member 4's implementation, on branch `feat/member-4-advising-notifications`.
@@ -167,6 +430,59 @@ fixed by killing and restarting the dev server in a clean shell.
 counter and semester still advance each call - repeatable calls were not tested as a
 degenerate case). Real email delivery - as with every other `notifyUser` call in this
 codebase, only the Ethereal test-inbox path was exercised.
+
+### Req 118 fixes: double-submission and boolean gpa input (Findings D05, D06, 2026-11-27)
+
+The gap above was a real defect: `recordSemesterStanding` took only `{ gpa }` and wrote with a
+plain `student.save()`, so a repeat of the same submission - a double-click, a retried
+request, or the dialog reopened without reloading - advanced `currentSemester` and
+`consecutiveProbationSemesters` a second time. The audit reproduced this on Farah: semester
+5 to 7 and 0 to 2 probation semesters from what should have been one real semester, which also
+fired a false "two consecutive semesters" probation-warning email. A second, separate defect
+(D06) in the same validation: `Number(req.body.gpa)` coerced `true` to `1`, which passed the
+0.7-5 range check and silently recorded a GPA of 1.00 for a boolean.
+
+**D05 fix**, following the `expectedUpdatedAt` idiom already used elsewhere in this codebase
+(`advisingReview.controller.js`, `graduationPlans.controller.js`): `GET /students/:id` now
+returns the Student document's own `updatedAt` (not the unrelated, schedule-derived
+`lastUpdatedAt` already in that payload). `PUT /:id/semester-standing` requires
+`expectedUpdatedAt` in the body - 400 if missing, after the existing studentType/gpa/semester
+checks so their error codes are unchanged - and writes with an atomic
+`Student.findOneAndUpdate({ _id, updatedAt: expectedUpdatedAt }, ...)` instead of `save()`.
+A second submission's `updatedAt` no longer matches by the time it arrives, so it gets 409 and
+makes no change, instead of silently reapplying. `RecordSemesterStandingDialog.jsx` now sends
+`expectedUpdatedAt: student.updatedAt`.
+
+**D06 fix:** the gpa is now required to already be a JS `number` (`typeof req.body?.gpa === "number"`)
+before anything is coerced or range-checked; a boolean, string, `null`, array or object is
+rejected with the same 400 as before, with no mutation. Numeric-string GPAs, which the
+frontend never sends (the dialog's input is always a real number by the time it reaches
+`axiosClient`), are also now rejected rather than silently accepted - this is a stricter,
+not a looser, check.
+
+**Verified: 25 of 25 automated HTTP tests passed**, on a throwaway replica set (port 27018,
+started and torn down for the run; the real database was never touched):
+- The existing `req118-semester-standing.test.mjs` suite (18/18, up from 16): all of its
+  original guards and the full consecutive-probation/warning sequence still pass unchanged
+  (the version check sits after them in the validation order, so none of their error codes
+  moved), plus two new checks added in place - a double-click on the probation-boundary
+  student, and a retry of the 1st consecutive-probation submission using the version it
+  actually read - each confirmed refused with 409 and the semester/counter unmoved.
+- A new, independent `req118-semester-standing-d05.test.mjs` (7/7) reproduces Farah's exact
+  D05 scenario end to end: `GET /students/:id` exposes the version token; submitting without
+  `expectedUpdatedAt` is 400; the real double-submission (same stale version sent twice) is
+  refused on the second call with the semester and probation counter unmoved (not the false
+  5->7, 0->2); a genuine next-semester submission with the fresh version still succeeds and
+  the probation-warning fires exactly once; a stale version is refused the same way for a
+  plain concurrent edit, not only a resubmission; and D06's boolean/array/object/null gpa
+  values are each refused with 400 and leave the record unchanged.
+- The pre-existing `req122-pending-work.test.mjs` (32/32), `req117-120-123.test.mjs` (35/35)
+  and `swap-slice-a.test.mjs` (47/47) suites all still pass unchanged, confirming no
+  collateral effect on other `students.controller.js` consumers or the wider app.
+- `npm run build` in `client/` passed.
+
+**Not checked:** a real browser click-through of either fix (no browser-automation tool
+available in this session, same limitation as the original 2026-11-23 pass above).
 
 ## Reqs 124-126: schedule activity filter, search and export (2026-11-17)
 
@@ -248,6 +564,57 @@ no writes). `Ready to Process` and `Reopened` remain in the `WORKFLOW_STATUSES` 
 but `Ready to Process` is still not derivable (Member 8's Req 81 not yet built), so that
 option in the directory filter still returns zero rows; this is unchanged by this slice and
 is not claimed as fixed.
+
+## Schedule activity page layout (2026-11-26)
+
+On a throwaway local database with 65 entries, in headless Chrome at 1280, 1440 and 1920, light and dark.
+
+- **Changed:** the page and the student record's Schedule activity tab use `ListToolbar` and `useListQuery` like the other lists, at full width, with the same columns grouped. The page had no padding, its own controls and a Search button, and a table wider than its column.
+- **Checked:** paging, action, dates, search (one request per pause), reload, no matches, clear, an empty history, and no sideways scrolling. Advisors and students still get 403.
+- **Defect fixed:** in a student record, the student list's search and page filtered that student's history. The record now uses its own names in the address, and Clear all keeps the list's filters.
+- **Shared changes:** `useListQuery` takes `searchKey`, its `clear` removes only its own filters, and being on page 2 no longer counts as a filter. `FilterDate` is new, and date filters in other toolbars now match the selects. The student, financials, graduation-plan and schedule-group lists were cleared once each and still work.
+- **Not tested:** a screen reader, the CSV download, and a failed load.
+
+## Demo students and course groups (2026-11-25)
+
+`seed-demo-students.js`, on a throwaway local replica set, through the real API.
+
+- **Curriculum:** all 58 rows of the team's sheet match the catalogue on hours, prerequisites, major and semester after the seed's corrections.
+- **Offerings:** 45 in Winter 2027/2028, 41 in Spring 2026/2027 and the 15 in Winter 2029/2030 have at least three lecture groups and four tutorial and lab groups of every type they need. No room is booked twice.
+- **Schedule groups:** 54 published, no clashes. All 36 normal students with a schedule see it, with two other groups to swap into; seats match the students assigned.
+- **Advising:** for all 32 students a draft was created, filled, given sessions, validated with no blocking issue and marked ready, and the student could open it.
+- **Limits:** one session of each type per course, so four hours of a type are one double session, and three hours are one single session. The weekly calendar shows a double session only in its first period. Advising students start at semester 3, because the allowance isn't defined below it. Past terms were added for transcripts, so term lists are longer.
+- **Browser:** `npm run demo` on another port; the draft editor's groups (including a full one) and a normal student's schedule were viewed in headless Chrome at 1440. Nothing else was.
+- **Defect found, not fixed:** no screen can add a mandatory course to a draft. The API accepts it, and the checks above used the API, but the draft editor leaves mandatory courses out of its list. So the probation, unattended and failed students can't be finished in the website unless a removal is approved.
+
+## Three rows and View all on every dashboard (2026-11-25)
+
+On `feat/ui-motion` from `main` at 1208577, on a throwaway local database with no `.env` loaded; swap requests used mocked responses.
+
+- **Browser (headless Chrome, 1440; coordinator and student also at 1280 dark):** every list on the five dashboards shows at most three rows. Each in-place button opened to its full count and closed back to three. No script errors or page overflow.
+- **Found and fixed:** keyboard focus was lost while extra hours loaded, and rejected override requests hid pending ones.
+- **Not tested:** a screen reader, more than 100 extra-hours requests, and the swap lists with real records.
+
+## Dashboards for every role (2026-11-25)
+
+On `feat/ui-motion` from `main` at 3103e1d. Everything ran on a throwaway local MongoDB 7.0 replica set with a separate API and client, and no `.env` loaded.
+
+- **Browser (headless Chrome; 1280, 1440 and 1920 wide; light, and dark at 1440):** advisor, coordinator, administrator, normal student, and advising students with no schedule, one ready for review and one processed. No script errors or page overflow.
+- **Numbers:** all 30 linked numbers and bars open a list with exactly that count.
+- **Permissions:** `/api/terms/current` answers 401 signed out and 200 for all five roles; `/api/terms` stays 403 for everyone but administrators.
+- **Failures:** with one source blocked at a time, only that panel fails, with a retry.
+- **Advisor:** rejecting updates the count and history and moves focus to the panel heading. An advisor outside the advising system (simulated profile response) sees an explanation and no refused requests.
+- **Keyboard:** Tab reaches the numbers, then the rows, with a visible outline (checked on the administrator dashboard).
+- **Contrast, calculated from the rendered tokens:** every text pairing on the new panels is 4.52:1 or better in both themes. Badges on hovered rows were 4.12:1 to 4.43:1 in the first draft; the row hover color was changed. Badges on hovered **table** rows still use `--bg-hover`, where the lowest pairing is 4.12:1; that is older and not fixed.
+- **Defect found, not fixed:** Approve on an advisor's override request answers 400, because since 5e23735 the API needs a replacement session that the dashboard has never sent.
+- **Defect found, not fixed:** `server.js` calls `reseedOverrides()` at every start, which deletes every override request in the connected database.
+- **Not tested:** a screen reader, browser zoom, real Google Calendar setup, a normal student with a schedule group and open swaps, very long names, and large numbers of records. The "Now" label and the next-day classes list weren't seen; "Next" was.
+
+## Visual refinements: type scale, cards, figures (2026-11-20)
+
+- **Changed:** `h1` 24px and `h2` 18px globally; cards white with a border and no shadow; default button hover darkens instead of turning white; `--text-muted` now uses the secondary color; tabular figures in tables, `dd`, badges, the wallet balance, extra-hours totals and list counts; calendar and header-badge sizes moved onto `--text-*`; sign-in radii and weights matched to the app (control heights unchanged). Removed unused `--transition` and `--shadow-card` tokens.
+- **Checked:** `npm run build` in `client/` passes. Contrast was not rechecked: the button hover is a new color, and card backgrounds and muted text changed.
+- **Not verified:** no page has been viewed in a browser after these changes. Pages to check first: headings on pages whose `h2` had no override (now 18px instead of 20px), every card in dark mode, and the sign-in pages.
 
 ## Motion, sliding sidebar highlight and dark mode (2026-11-12)
 
@@ -973,3 +1340,33 @@ Evidence logs: server/test/exam-results.local.txt, exam-replica.local.txt and ex
 ### Member 8: credit-hour summary and slot-change request submission (2026-11-23)
 
 On `feat/member-8-credit-hour-summary`, added server-calculated credit-hour summary fields to advising draft responses and implemented Req 40 submission plus its shared request-kind contract with the existing Member 7 slot-change screens. Backend `node --check`, direct credit-summary smoke check, and Mongoose validation for both new slot-change and legacy override documents passed. Client production build passed (2095 modules; existing >500 kB chunk warning), and `git diff --check` passed. Endpoint/API and browser journeys were not run: the API was unavailable and no local MongoDB service was listening. The ordinary server startup calls `reseedOverrides()` and deletes override requests, so it was not started against the configured database. No seed was run, no live data changed, and no visual browser verification is claimed. Req 81 processing integration and Member 4's submission/withdrawal notifications remain outside this slice.
+# 2026-11-26 — Stripe-only gateway follow-up
+
+- Removed the local gateway implementation, model, checkout controls and outcome API. Stripe is the only provider for new attempts even when no key is configured; missing credentials produce an error. Legacy pending attempts close and can be retried on Stripe; settled history is preserved.
+- Replaced gateway seed execution with explicit historical FIXTURE records, so seeding never creates external payments. Both demo launchers were restarted; their disposable data reset.
+- Verified authenticated retry through both running APIs (5000 and 5002): provider Stripe, real `cs_test_` session, checkout.stripe.com URL, removed local outcome endpoint returns 404, and cancellation succeeds through Stripe.
+- Eight focused tests, 37 Sprint 2 HTTP checks and fixture assertions passed. Client production build passed with the existing chunk-size warning. Completed card entry/settlement is still not claimed by these checks.
+
+# 2026-11-26 — Stripe default for manual demos (superseded by Stripe-only follow-up)
+
+- `demo` and `demo:sprint2` now require a Stripe test key and select Stripe for new gateway attempts. Missing/live keys fail startup; `--sandbox` is the explicit offline option. `check:sprint2` and fixture construction remain local and deterministic. Existing seeded attempts retain their original provider.
+- Eight focused launcher/autosave tests passed. Sprint 2 fixture assertions and all 37 HTTP smoke checks passed. Client production build passed (existing bundle-size warning).
+- Broader local eligibility, draft removal, workflow and financial regression run against a fresh temporary replica set: 75 reported tests passed. Three historical workflow assertions were updated to current contracts (own pending requests are visible; payment step is available); cross-student access remains denied.
+- Using the configured ignored test key, the real Stripe API passed hosted checkout creation for EGP 3,200, idempotent creation, pending readback, amount/currency verification, cancellation and repeated cancellation. Test sessions were expired afterward. No secret was printed or committed.
+- Browser limitation: fresh headless Chrome loaded the Stripe-hosted EGP 3,200 checkout summary, but the automation could not access the card fields inside Stripe's secure embedded form. Successful/declined card submission, return to the app and final receipt are **not verified** by this run. Follow the Stripe card steps in `sprint-2-manual-tests.md` for that acceptance check. These results are not an all-requirements acceptance pass.
+
+### 2026-11-26 ? Member 10 calendar configuration
+
+Manual Sprint 2 demos now retain Google OAuth configuration; `demo:member10` reuses the existing graduation/exit-exam and processed-schedule fixtures. Regression mode still blanks OAuth credentials. Local ignored `.env` has a callback for port 5002 and a generated 32-byte encryption key. Google client ID and secret were absent, so real OAuth consent and synchronization remain blocked on configuration. No successful Google connection is claimed. Launcher syntax, encryption round-trip/user binding and ignored-secret status were checked; the running demo must restart after credentials are supplied.
+
+### 2026-11-26 ? User-reported Member 10 acceptance
+
+User reports all Member 10 requirements except Req 116 passed: 104, 105, 106, 107, 109, 110, 111, 112, 113 and 114. These are user-reported manual results, not a new automated acceptance run. Google OAuth client credentials were saved to ignored local configuration; configuration and encryption checks pass with the port-5002 callback. Provider consent/sync remain unverified and the running server needs configuration reload.
+
+### 2026-11-26 ? Calendar panel and exit-exam follow-up
+
+User reports rejected exit-exam details visible only in notifications. Recorded in fixes.md as open, qualifying the prior Member 10 acceptance statement. Running port-5002 API reported calendar configured=false despite saved local credentials. Removed the silent CalendarSyncCard suppression so missing configuration displays the existing setup warning. Local client API points to 5002; Sprint 2 demo restarted to load OAuth configuration (disposable data resets).
+
+### 2026-11-26 ? Rejected exit-exam history
+
+Applied the rejected exit-exam visibility item from fixes.md. Isolated Sprint 2 checks cover Mina rejection ? Ahmed readback, retry while retaining history, refusal of student access to advisor options, and absence of rejected requests from approved plan options. Client build passed with existing size warning. Live demo was not restarted to avoid discarding the user?s test progress; browser acceptance remains pending.

@@ -6,9 +6,11 @@ import {
     getOfferingSessions,
     listDraftTerms,
     listEligibleCourses,
+    removeBachelorProject,
     saveDraft,
+    setBachelorProject,
 } from "../controllers/advisingSchedules.controller.js";
-import { markReadyForReview, reopenSchedule } from "../controllers/advisingReview.controller.js";
+import { markReadyForReview, processSchedule, reopenSchedule } from "../controllers/advisingReview.controller.js";
 import { assignCourseSessions } from "../controllers/advisingSessions.controller.js";
 import { authenticate, requireAdvisorInSystem } from "../middleware/auth.js";
 
@@ -34,6 +36,8 @@ router.post("/students/:studentId", createDraft);
 
 router.get("/:scheduleId", getDraft);
 router.put("/:scheduleId", saveDraft);
+router.put("/:scheduleId/bachelor-project", setBachelorProject);
+router.delete("/:scheduleId/bachelor-project", removeBachelorProject);
 router.get("/:scheduleId/eligible-courses", listEligibleCourses);
 router.get("/:scheduleId/validation", getDraftValidation);
 router.get("/:scheduleId/offerings/:offeringId/sessions", getOfferingSessions);
@@ -41,6 +45,8 @@ router.get("/:scheduleId/offerings/:offeringId/sessions", getOfferingSessions);
 router.put("/:scheduleId/offerings/:offeringId/sessions", assignCourseSessions);
 // Req 80 (Member 3): mark a complete, valid draft ready for the student to review.
 router.post("/:scheduleId/ready-for-review", markReadyForReview);
+// Req 81 (Member 8): finalize a valid schedule after review and record its processed version.
+router.post("/:scheduleId/process", processSchedule);
 // Req 82 (Member 3): reopen a processed schedule with a reason; it returns to draft.
 router.post("/:scheduleId/reopen", reopenSchedule);
 

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { Bell, Check, CheckCheck, ExternalLink } from "lucide-react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { ArrowRight, Bell, Check, CheckCheck, ExternalLink } from "lucide-react";
+import { useAuth } from "../auth/AuthContext.jsx";
+import { notificationDestination } from "./notificationDestinations.js";
 import axiosClient from "../api/axiosClient.js";
 import { NOTIFICATIONS_CHANGED_EVENT } from "../components/NotificationBell.jsx";
 import { Alert, Button, EmptyState, ErrorState, LoadingState, PageHeader } from "../components/ui";
+import useReturnLink from "../hooks/useReturnLink.js";
 import "./NotificationsPage.css";
 
-const PAGE_LIMIT = 100;
+const PAGE_LIMIT = 50;
 
 function formatType(type) {
     const text = type.replaceAll("_", " ");
@@ -23,6 +26,8 @@ function requestError(error, fallback) {
 }
 
 export default function NotificationsPage() {
+    const returnLink = useReturnLink();
+    const location = useLocation();
     const [searchParams, setSearchParams] = useSearchParams();
     const unreadOnly = searchParams.get("filter") === "unread";
     const listRef = useRef(null);
@@ -34,6 +39,12 @@ export default function NotificationsPage() {
     const [savingId, setSavingId] = useState("");
     const [markingAll, setMarkingAll] = useState(false);
     const [reloadKey, setReloadKey] = useState(0);
+    const { user } = useAuth();
+    // Older pages are appended on request; the first page reloads with the filter.
+    const [page, setPage] = useState(1);
+    const [hasMore, setHasMore] = useState(false);
+    const [loadingOlder, setLoadingOlder] = useState(false);
+    const [olderError, setOlderError] = useState("");
     const reload = useCallback(() => setReloadKey((key) => key + 1), []);
 
     useEffect(() => {
@@ -49,6 +60,9 @@ export default function NotificationsPage() {
                 });
                 setNotifications(data.notifications);
                 setUnreadCount(data.unreadCount);
+                setPage(1);
+                setHasMore(Boolean(data.hasMore));
+                setOlderError("");
             } catch (error) {
                 if (!controller.signal.aborted) setLoadError(requestError(error, "We could not load your notifications."));
             } finally {
@@ -60,9 +74,33 @@ export default function NotificationsPage() {
         return () => controller.abort();
     }, [reloadKey, unreadOnly]);
 
+    async function loadOlder() {
+        setLoadingOlder(true);
+        setOlderError("");
+        try {
+            const next = page + 1;
+            const { data } = await axiosClient.get("/notifications", {
+                params: { limit: PAGE_LIMIT, page: next, ...(unreadOnly ? { unreadOnly: "true" } : {}) },
+            });
+            // A notification may shift pages if a new one arrived; never show it twice.
+            setNotifications((current) => {
+                const seen = new Set(current.map((item) => item._id));
+                return [...current, ...data.notifications.filter((item) => !seen.has(item._id))];
+            });
+            setUnreadCount(data.unreadCount);
+            setPage(next);
+            setHasMore(Boolean(data.hasMore));
+        } catch (error) {
+            setOlderError(requestError(error, "We could not load older notifications."));
+        } finally {
+            setLoadingOlder(false);
+        }
+    }
+
     function setFilter(unread) {
         setActionError("");
-        setSearchParams(unread ? { filter: "unread" } : {}, { replace: true });
+        // Keep where the page was opened from, so "Back to ..." still returns there.
+        setSearchParams(unread ? { filter: "unread" } : {}, { replace: true, state: location.state });
     }
 
     async function markRead(id) {
@@ -102,6 +140,7 @@ export default function NotificationsPage() {
         <div className="notifications-page">
             <PageHeader
                 title="Notifications"
+                back={returnLink}
                 description={notifications ? `${unreadCount} unread` : undefined}
                 actions={<Button icon={CheckCheck} loading={markingAll} disabled={unreadCount === 0} onClick={markAllRead}>Mark all as read</Button>}
             />
@@ -133,7 +172,15 @@ export default function NotificationsPage() {
                                 </div>
                                 <h2>{notification.title}</h2>
                                 <p>{notification.message}</p>
-                                {notification.senderName && <small>From {notification.senderName} ({notification.senderEmail})</small>}
+                                {notification.senderName && <small>From {notification.senderName}{notification.senderEmail ? ` (${notification.senderEmail})` : ""}</small>}
+                                {(() => {
+                                    const destination = notificationDestination(notification, user?.permissionRole);
+                                    return destination && (
+                                        <Link className="notification-open" to={destination.to}>
+                                            {destination.label} <ArrowRight size={13} aria-hidden="true" />
+                                        </Link>
+                                    );
+                                })()}
                                 {notification.emailPreviewUrl && (
                                     <a className="notification-email" href={notification.emailPreviewUrl} target="_blank" rel="noopener noreferrer">
                                         View the email <ExternalLink size={13} aria-hidden="true" />
@@ -147,7 +194,14 @@ export default function NotificationsPage() {
                     ))}
                 </ul>
             )}
-            {notifications?.length === PAGE_LIMIT && <p className="muted notifications-limit">Showing the {PAGE_LIMIT} most recent notifications.</p>}
+            {notifications && notifications.length > 0 && (
+                <div className="notifications-more">
+                    {olderError && <Alert tone="error">{olderError}</Alert>}
+                    {hasMore
+                        ? <Button loading={loadingOlder} onClick={loadOlder}>Show older notifications</Button>
+                        : <p className="muted">{notifications.length === 1 ? "This is your only notification." : `All ${notifications.length} notifications are shown.`}</p>}
+                </div>
+            )}
         </div>
     );
 }

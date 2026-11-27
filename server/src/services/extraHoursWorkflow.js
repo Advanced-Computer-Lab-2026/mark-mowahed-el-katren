@@ -53,6 +53,7 @@ export function extraHoursQuoteFingerprint(quote) {
             baseAllowance: eligibility.baseAllowance, standardAllowance: eligibility.standardAllowance,
             currentSelectedHours: eligibility.currentSelectedHours, existingActiveExtraHours: eligibility.existingActiveExtraHours,
             projectedTotalHours: eligibility.projectedTotalHours, maximumExtraHours: eligibility.maximumExtraHours,
+            isBachelorProject: Boolean(eligibility.isBachelorProject),
             rulesVersion: eligibility.rulesVersion,
             graduation: { studentId: graduation.studentId, academicTermId: graduation.academicTermId,
                 verified: graduation.verified, withinOneYear: graduation.withinOneYear,
@@ -224,15 +225,20 @@ export async function notifyExtraHoursChange(request, actor, action) {
             rejected: `A coordinator rejected ${subject}. Open the request to read the response note.`,
             settlement_choice: `${student?.fullName ?? "The student"} chose ${request.settlementOption === "pay_now" ? "Pay Now" : "the next university installment"} for ${subject}. Settlement is still pending, so the hours aren't active yet.`,
             paid: `The payment for ${subject} succeeded. The extra hours are active and the courses were added to the draft schedule.`,
+            // Req 117: sent by the Req 92 installment confirmation once it moves the request to "deferred".
+            deferred: `The charge for ${subject} was added to the student's next university installment. Nothing is charged now, and the extra hours are active.`,
             payment_failed: `The gateway payment for ${subject} failed. No hours or courses were applied. You can retry it from the request.`,
             refunded: `The payment for ${subject} was refunded to the student's wallet, and its extra hours were revoked.`,
             cancelled: `The unpaid installment charge for ${subject} was cancelled, and its extra hours were revoked.`,
         };
-        const title = { settlement_choice: "Extra-hours settlement option confirmed", paid: "Extra-hours payment received", payment_failed: "Extra-hours payment failed" }[action]
+        const title = { settlement_choice: "Extra-hours settlement option confirmed", paid: "Extra-hours payment received",
+            deferred: "Extra-hours charge added to next installment", payment_failed: "Extra-hours payment failed" }[action]
             ?? `Extra-hours request ${action}`;
         const message = messages[action] ?? `There is an update to ${subject}.`;
         const results = await Promise.allSettled(recipients.map((recipient) => notifyUser(recipient, {
             type: `extra_hours_${action}`, title, message, sender: actor,
+            // Lets the notification open this request (2026-11-27). Older notifications have no link and fall back to the list.
+            relatedResource: "extra_hours_request", relatedResourceId: request._id,
         })));
         return results.some((result) => result.status === "rejected"
             || !result.value?.emailSent || !result.value?.notificationCreated);

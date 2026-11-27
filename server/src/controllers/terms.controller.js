@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import AcademicTerm from "../models/AcademicTerm.js";
 
 function validationError(message) {
@@ -23,6 +24,26 @@ export async function listAcademicTerms(req, res, next) {
     try {
         const terms = await AcademicTerm.find().sort({ academicYear: -1, season: 1 });
         return res.json({ terms });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+const TERM_DATE_FIELDS = "academicYear season termStartDate termEndDate teachingStartDate teachingEndDate advisingDeadline swapDeadline";
+
+/**
+ * The terms a dashboard needs, for any signed-in user: the one running now, and the ones whose
+ * advising and swap deadlines come next. Each is null when no term qualifies.
+ */
+export async function getCurrentTerms(req, res, next) {
+    try {
+        const now = new Date();
+        const [runningTerm, advisingTerm, swapTerm] = await Promise.all([
+            AcademicTerm.findOne({ termStartDate: { $lte: now }, termEndDate: { $gte: now } }).select(TERM_DATE_FIELDS),
+            AcademicTerm.findOne({ advisingDeadline: { $gt: now } }).sort({ advisingDeadline: 1 }).select(TERM_DATE_FIELDS),
+            AcademicTerm.findOne({ swapDeadline: { $gt: now } }).sort({ swapDeadline: 1 }).select(TERM_DATE_FIELDS),
+        ]);
+        return res.json({ runningTerm, advisingTerm, swapTerm });
     } catch (error) {
         return next(error);
     }
@@ -85,6 +106,13 @@ export async function updateAcademicTerm(req, res, next) {
 
         if (!id) {
             throw validationError("Term id is required.");
+        }
+
+        // A malformed ID is a missing term, not a server error (previously a 500 with the cast message).
+        if (!mongoose.isValidObjectId(id)) {
+            const error = new Error("Academic term not found.");
+            error.statusCode = 404;
+            throw error;
         }
 
         const term = await AcademicTerm.findById(id);
