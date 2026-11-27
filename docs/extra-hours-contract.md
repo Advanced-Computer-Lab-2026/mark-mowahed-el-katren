@@ -23,7 +23,7 @@ Current implementation, 2026-11-06. Covers FR72, 83, 85, 87, 90, 96, 97, 100 and
 | Student chooses installment | awaiting_payment_choice | awaiting_deferred_confirmation | Saves choice; no ledger charge yet |
 | Successful wallet or gateway payment (FR91) | awaiting_payment | paid | Wallet debit if any, financial record and draft courses, in one transaction |
 | Failed or cancelled gateway payment (FR93) | awaiting_payment | awaiting_payment | Attempt and history only. No record, charge or activation; may be retried |
-| Future installment confirmation writer | awaiting_deferred_confirmation | deferred | Real outstanding ledger charge, financial record and activation atomically |
+| Student confirms the installment charge (FR92) | awaiting_deferred_confirmation | deferred | Next open `Installment`, financial record, outstanding ledger charge and draft courses, in one transaction. No wallet or gateway |
 | Staff refunds eligible paid record | paid | refunded | One wallet credit, revoke owned draft additions, retain audit |
 | Staff cancels eligible unpaid charge | deferred | cancelled | Cancel outstanding ledger line, revoke additions, no wallet credit |
 
@@ -49,6 +49,7 @@ All routes below are under `/api/extra-hours` and require authentication. Inspec
 | GET /financial-records/:id | Coordinator/admin; one record with its request |
 | GET /financial-records/export | Coordinator/admin; CSV of every record matching the list's search and filters |
 | POST /requests/:id/settlement-choice | Owning student; choice=pay_now/deferred_installment, version |
+| POST /requests/:id/deferred-confirmation | Owning student; version (optional). Replays safely when already deferred. 409 when no open installment, stale, or the hours no longer fit the draft; 503 without transactions |
 | GET /financial-records/me | Student; own history |
 | GET /financial-records | Coordinator/admin; search (student ID, request ID, transaction or deferred-charge reference), studentId, startDate, endDate, settlementOption, status, page, limit |
 | POST /financial-records/:id/reverse | Coordinator/admin; reason (1-500 characters), version |
@@ -68,7 +69,7 @@ Reuse `ExtraHoursRequest`, `ExtraHoursFinancialRecord`, `ExtraHoursInstallmentCh
 - Request stores course/price/eligibility snapshots, coordinator response, settlement choice, history and version. Quote fingerprints detect changed drafts, eligibility and prices.
 - Financial record stores original amount/currency, settlement option, request/student/term, real payment or installment references, original recordedAt and reversal audit. A later-paid installment retains its original deferred confirmation date and paid ledger history.
 - `buildExtraHoursFinancialRecord(...)` returns an **unsaved** document. Input: request, paymentMethod, transactionReference or deferredChargeReference, real installment {id, reference, dueDate}, confirmedAt. It does not pay, confirm, save or activate.
-- `buildExtraHoursInstallmentCharge(record)` likewise returns an **unsaved** child ledger document. The real billing parent remains Member 8's integration responsibility.
+- `buildExtraHoursInstallmentCharge(record)` likewise returns an **unsaved** child ledger document. The billing parent is the `Installment` model (below).
 - Activation writers must update request state, financial evidence and draft additions in a single transaction. Add offerings to `selectedCourses`; where session entries are added, stamp `entries[].extraHoursRequest` with the owning request. Do not invent slot IDs or infer ownership from a matching course. Atomic provider confirmation/idempotency is the payment owner's responsibility.
 - Reversal requires a matching request/record and an advising draft. Processed/review-ready schedules, ambiguous course ownership, missing/mismatched installment links and unsafe remaining hour totals are refused. The transaction rolls back wallet, ledger, request, record and schedule changes together. Standalone MongoDB returns HTTP503 without partial writes.
 - Paid reversal creates one positive `refund_credit` WalletTransaction with student, relatedEntityType=request, relatedEntityId, amount, currency and balanceAfter. Unpaid cancellation creates no wallet credit. Keep original payment and paid installment history.
@@ -90,7 +91,19 @@ Code: `services/extraHoursPayments.js` (rules and the only payment writer), `ser
 - **Request IDs** are shown and searched as `EH-` plus the last eight characters (`requestReference`).
 - **Documents.** A record is a receipt only when it has `paidAt`. Otherwise it is a deferred-payment confirmation, never called a receipt, and shows nothing due once cancelled.
 - **Ownership and seats (shared with Members 3 and 6).** `applyCourseSessions` stamps `extraHoursRequest` on a new entry for a course a settled request paid for, so FR102 can remove it. A reversal now also releases the seats those sessions reserved (Req 76); before, they stayed taken.
-- **Member 8's FR92** still owes the deferred writer. Deferred lists, confirmations and cancellation were tested with records built by the shared factories.
+- **Member 8's FR92** is the deferred writer; see the next section. Pay Now never accepts a deferred request (`assertPayable`).
+
+## Installment confirmation (Member 8, FR92)
+
+Code: `models/Installment.js`, `services/extraHoursDeferred.js` (rules and the only deferred writer). `activateCourses` and `checkStillApplies` are exported from Member 9's `extraHoursPayments.js` and shared unchanged; **Member 9 should review that export.**
+
+- **Installment source (team decision pending).** No billing system existed, so `Installment` (student, academicTerm, sequence, unique reference, dueDate, status open/paid/cancelled) is a new local model. Nothing in the app creates installments yet: the registrar's process, or a seed, must. A request cannot be confirmed for a student/term with none. Teams may replace the source later; `findNextOpenInstallment` is the single lookup.
+- **"Next installment"** is the earliest `open` installment of the request's term whose due date has not passed.
+- **One writer.** `confirmDeferredInstallment` re-checks eligibility and the draft, picks the installment, saves the financial record (`paymentMethod: installment_ledger`, `deferredChargeReference: DEF-<request id>`), the outstanding `ExtraHoursInstallmentCharge`, the draft `selectedCourses` and the `deferred` request status with history, all in one transaction. Without transactions it answers 503 and changes nothing. The amount always comes from the approved request.
+- **Idempotency.** A repeat on a `deferred` request replays. Unique indexes on request, record and reference stop a second charge.
+- **Not atomic across systems.** The installment sits in the same database, so the transaction covers it. A future external billing system would need its own idempotency and rollback contract.
+- **Reversal** is unchanged: cancelling an unpaid deferred record cancels the charge, revokes owned additions and never credits the wallet. It does not alter the `Installment`, which holds no balance.
+- Request detail adds `deferred: { canConfirm, installment, blockedReason }` for the owning student; `settlementNextStep.available` is now true.
 
 ## UI agreement
 
@@ -116,4 +129,4 @@ Priority integration discussion: Members 1, 2, 3, 5, 8, 9 and 10. All frontend o
 
 ## Testing and remaining limits
 
-[README.md](../README.md) contains the ordered test scenario and existing evaluation accounts. The single local seed and server/test folder remain ignored by user preference; they are not available in a fresh clone. Synthetic settled records are fixtures, not payment-provider integration. [verification.md](verification.md) records actual dated runs, fixes and caveats. Installment confirmation, approved mandatory-removal integration and durable notification delivery must not be described as completed here. Graduation evidence is now production code, but it remains unverified unless the same student has a recent accepted plan containing the requested term.
+[README.md](../README.md) contains the ordered test scenario and existing evaluation accounts. The single local seed and server/test folder remain ignored by user preference; they are not available in a fresh clone. Synthetic settled records are fixtures, not payment-provider integration. [verification.md](verification.md) records actual dated runs, fixes and caveats. Installment confirmation (FR92) is implemented but has had only the checks recorded in [verification.md](verification.md); its installment source is a new local model awaiting team agreement. Approved mandatory-removal integration and durable notification delivery must not be described as completed here. Graduation evidence is now production code, but it remains unverified unless the same student has a recent accepted plan containing the requested term.

@@ -1370,3 +1370,11 @@ User reports rejected exit-exam details visible only in notifications. Recorded 
 ### 2026-11-26 ? Rejected exit-exam history
 
 Applied the rejected exit-exam visibility item from fixes.md. Isolated Sprint 2 checks cover Mina rejection ? Ahmed readback, retry while retaining history, refusal of student access to advisor options, and absence of rejected requests from approved plan options. Client build passed with existing size warning. Live demo was not restarted to avoid discarding the user?s test progress; browser acceptance remains pending.
+
+### 2026-11-27 - Req 92 installment confirmation (Member 8)
+
+Implemented `POST /api/extra-hours/requests/:id/deferred-confirmation`, the `Installment` model, `services/extraHoursDeferred.js` and the student confirmation panel on the request detail page (see extra-hours-contract.md, "Installment confirmation").
+
+- **Run:** `node --check` on every changed server file; importing the routes, service and model (the new route is registered); `npm run build` in `client/` passed.
+- **Not run:** no server, database, seed or browser was started, so the transaction, replay, 409/503 paths and the UI were **not exercised**. Req 92 is not verified. `seed-member9.js` now creates real installments, confirms the deferred and dropped students through the real writer, and adds `m9.ready` and `m9.noinstallment` left unconfirmed for browser checks; it was syntax-checked only, not executed.
+- **Open:** no process creates installments outside the seed; the team has not agreed the installment source; Member 9 has not reviewed the `activateCourses`/`checkStillApplies` exports; the Req 92 -> 89 dependency in the workbook is still unconfirmed; `sprint-2-manual-tests.md` E08/F09 still describe Req 92 as missing. `checkStillApplies` messages end "before paying", which reads oddly for an installment.

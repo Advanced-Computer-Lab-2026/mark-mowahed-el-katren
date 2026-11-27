@@ -187,8 +187,8 @@ export async function serializeExtraHoursRequest(request, viewer) {
                 ? "The last payment did not go through. The extra hours stay inactive until a payment succeeds."
                 : "Payment is still due. The extra hours stay inactive until a payment succeeds.",
         } : request.status === "awaiting_deferred_confirmation" ? {
-            kind: "installment_confirmation", available: false,
-            message: "Installment confirmation is not available yet. Your choice is saved; no charge has been added and hours remain inactive.",
+            kind: "installment_confirmation", available: true,
+            message: "Confirm the charge to add it to your next university installment. Until you confirm, no charge is added and the extra hours stay inactive.",
         } : null,
         withdrawnAt: request.withdrawnAt, createdAt: request.createdAt, updatedAt: request.updatedAt,
         history: request.history.map((event) => ({ id: event._id, action: event.action, actor: person(event.actor),

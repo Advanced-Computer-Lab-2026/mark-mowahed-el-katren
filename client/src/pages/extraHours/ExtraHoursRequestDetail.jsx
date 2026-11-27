@@ -48,16 +48,19 @@ export default function ExtraHoursRequestDetail({ workspace = null }) {
     async function act(action) {
         if (inFlight.current || busy || !request) return;
         if (["approve", "reject"].includes(action) && !note.trim()) { setFieldError("Enter a response note explaining your decision."); document.getElementById("eh-decision-note")?.focus(); return; }
-        if (["reject", "withdraw", "settlement"].includes(action) && !await confirm({
-            title: action === "reject" ? `Reject extra hours for ${request.student?.fullName}?` : action === "withdraw" ? "Withdraw this extra-hours request?" : "Confirm settlement option?",
-            message: action === "settlement" ? `${choice === "pay_now" ? "Pay Now" : "Next University Installment"} · ${money(request.totalCost)}. This choice cannot be switched. No charge or hours are applied by choosing alone.` : "This action is final. A new request can be submitted afterward.",
-            confirmLabel: action === "reject" ? "Reject request" : action === "withdraw" ? "Withdraw request" : "Confirm choice", danger: action !== "settlement",
+        if (["reject", "withdraw", "settlement", "deferred"].includes(action) && !await confirm({
+            title: action === "reject" ? `Reject extra hours for ${request.student?.fullName}?` : action === "withdraw" ? "Withdraw this extra-hours request?" : action === "deferred" ? "Add to your next installment?" : "Confirm settlement option?",
+            message: action === "settlement" ? `${choice === "pay_now" ? "Pay Now" : "Next University Installment"} · ${money(request.totalCost)}. This choice cannot be switched. No charge or hours are applied by choosing alone.`
+                : action === "deferred" ? `${money(request.totalCost)} will be added to ${request.deferred?.installment?.reference}, due ${dateTime(request.deferred?.installment?.dueDate)}. Nothing is charged now. Your approved hours and courses become active immediately.`
+                : "This action is final. A new request can be submitted afterward.",
+            confirmLabel: action === "reject" ? "Reject request" : action === "withdraw" ? "Withdraw request" : action === "deferred" ? "Add to installment" : "Confirm choice", danger: !["settlement", "deferred"].includes(action),
         })) return;
         if (inFlight.current) return;
         inFlight.current = true;
         const id = requestId; setBusy(true); setError(""); setSuccess(""); clearNotice();
         try {
             const { data } = action === "withdraw" ? await axiosClient.post(`/extra-hours/requests/${id}/withdraw`, { version: request.version })
+                : action === "deferred" ? await axiosClient.post(`/extra-hours/requests/${id}/deferred-confirmation`, { version: request.version })
                 : action === "settlement" ? await axiosClient.post(`/extra-hours/requests/${id}/settlement-choice`, { choice, version: request.version })
                     : await axiosClient.put(`/extra-hours/requests/${id}/decision`, { action, responseNote: note, version: request.version });
             if (current.current !== id) return;
@@ -87,6 +90,12 @@ export default function ExtraHoursRequestDetail({ workspace = null }) {
                     {!student && <p><Link to={`${user.permissionRole === "advisor" ? "/advisor" : "/staff"}/students/${request.student?.id}/schedule?academicTermId=${request.academicTerm?.id}`}>Open term schedule</Link></p>}
                 </SheetSection>
                 {student && request.payment?.canPay && <ExtraHoursPaymentSection request={request} search={search} onChanged={applyPayment} onReload={refresh} />}
+                {student && request.deferred && <SheetSection title="Add to next university installment">
+                    {request.deferred.installment && <p>Next installment: <strong>{request.deferred.installment.reference}</strong>, due {dateTime(request.deferred.installment.dueDate)}.</p>}
+                    <p>Confirming adds {money(request.totalCost)} to that installment and activates your approved hours and courses right away. It is not charged to your wallet or a payment gateway.</p>
+                    {request.deferred.blockedReason && <Alert tone="warning">{request.deferred.blockedReason}</Alert>}
+                    <Button variant="primary" loading={busy} disabled={!request.deferred.canConfirm} onClick={() => act("deferred")}>Add to my next installment</Button>
+                </SheetSection>}
                 {request.canDecide && <SheetSection title="Coordinator decision"><form className="eh-section-form" noValidate onSubmit={(event) => { event.preventDefault(); act("approve"); }}>
                     <p className="muted">Approval rechecks eligibility and pricing. The student must settle the charge before hours activate.</p>
                     <FormField label="Response note" required error={fieldError}><textarea id="eh-decision-note" rows={3} maxLength={1000} value={note} disabled={busy} onChange={(event) => { setNote(event.target.value); setFieldError(""); }} /></FormField>

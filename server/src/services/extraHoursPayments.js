@@ -54,7 +54,7 @@ export function openAttempt(request) {
 
 // The approved courses must still fit the student's draft. The approved price stands; only
 // eligibility, hours and the draft are checked again.
-async function checkStillApplies(request, session = null) {
+export async function checkStillApplies(request, session = null) {
     try {
         await calculateExtraHoursEligibilityAndPricing({
             studentId: request.student?._id ?? request.student, academicTermId: request.academicTerm?._id ?? request.academicTerm,
@@ -94,7 +94,8 @@ async function debitWallet({ viewer, request, at, session }) {
 }
 
 // Adds the paid courses to the draft (Req 91). Sessions and seats come later, from Req 76.
-async function activateCourses(request, session) {
+// Shared with the Req 92 installment confirmation (extraHoursDeferred.js).
+export async function activateCourses(request, session) {
     const schedule = await StudentSchedule.findOne({ student: request.student, academicTerm: request.academicTerm, scheduleType: "advising", status: "draft" }).session(session);
     const updated = schedule && await StudentSchedule.updateOne({ _id: schedule._id, status: "draft", __v: schedule.__v },
         { $addToSet: { selectedCourses: { $each: request.requestedCourses.map((item) => item.offering) } }, $inc: { __v: 1 } }, { session });

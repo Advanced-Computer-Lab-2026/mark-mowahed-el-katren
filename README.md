@@ -79,6 +79,8 @@ are shown in the UI. Accounts cover both CS/DMET and good standing/probation.
 | m9.wallet | Awaiting payment; sufficient wallet balance. Pay once, inspect receipt and updated balance. |
 | m9.short | Awaiting payment; wallet too small. Attempt wallet payment: no state/balance change; then use Stripe. |
 | m9.failed | Failed historical gateway attempt; retry with Stripe, demonstrate decline/cancel/retry/success. |
+| m9.ready | Req 92: chose the next installment and has open installments. Open the request, confirm the charge once: status Deferred, charge linked to installment 2, courses active, wallet unchanged. |
+| m9.noinstallment | Req 92: chose the next installment but has no installment. The Confirm button is disabled with the reason; nothing changes. |
 
 For graduation creation, start from **Students → student → Graduation plan**, not the
 plan list. The list contains existing plans only. Nora provides a clean new-plan workspace

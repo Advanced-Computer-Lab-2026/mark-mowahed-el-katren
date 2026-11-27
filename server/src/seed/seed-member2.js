@@ -16,6 +16,7 @@ import Course from "../models/Course.js";
 import CourseOffering from "../models/CourseOffering.js";
 import ExtraHoursFinancialRecord from "../models/ExtraHoursFinancialRecord.js";
 import ExtraHoursInstallmentCharge from "../models/ExtraHoursInstallmentCharge.js";
+import Installment from "../models/Installment.js";
 import ExtraHoursRequest from "../models/ExtraHoursRequest.js";
 import MandatoryCourseRemovalRequest from "../models/MandatoryCourseRemovalRequest.js";
 import Notification from "../models/Notification.js";
@@ -98,6 +99,7 @@ async function removeDemoData() {
 
     for (const Model of [
         ExtraHoursInstallmentCharge,
+        Installment,
         ExtraHoursFinancialRecord,
         ExtraHoursRequest,
         MandatoryCourseRemovalRequest,
