@@ -1,28 +1,31 @@
-/* Top center, just under the top bar. Clicks pass through everywhere except the popups.
-   Their movement is in styles/motion.css. */
+/* Action results, bottom right (changed 2026-11-27, on user request: the old top-centre tinted
+   glass looked decorative and covered the page title). A plain white card that matches the rest
+   of the app: the coloured edge and icon say the result, and the title says it in words.
+   The newest result sits at the bottom; older ones move up. Motion is in styles/motion.css. */
 .action-feedback-region {
     position: fixed;
-    inset: calc(var(--header-height) + var(--space-3)) auto auto 50%;
+    inset: auto var(--space-5) var(--space-5) auto;
     z-index: 70;
     display: block;
-    width: min(420px, calc(100vw - 2 * var(--space-4)));
+    width: min(380px, calc(100vw - 2 * var(--space-4)));
     height: 0;
     margin: 0;
     padding: 0;
     overflow: visible;
     border: 0;
     background: none;
-    transform: translateX(-50%);
     pointer-events: none;
 }
 
-/* Tinted glass: the page stays faintly visible through it, and the color says the result. */
+/* A page with a sticky save bar keeps its buttons visible: results sit just above the bar. */
+body:has(.form-actions) .action-feedback-region { bottom: calc(var(--space-5) + 72px); }
+
 .action-feedback {
-    --tint: var(--feedback-info);
+    --tone: var(--accent);
 
     position: absolute;
-    top: 0;
-    left: 50%;
+    right: 0;
+    bottom: 0;
     display: flex;
     align-items: center;
     gap: var(--space-2);
@@ -39,27 +42,22 @@
     pointer-events: auto;
 }
 
-.action-feedback-success { --tint: var(--feedback-success); }
-.action-feedback-error { --tint: var(--feedback-error); }
-.action-feedback-info { --tint: var(--feedback-info); }
+.action-feedback-success { --tone: var(--success); }
+.action-feedback-error { --tone: var(--danger); }
+.action-feedback-info { --tone: var(--accent); }
 .action-feedback.is-leaving { pointer-events: none; }
 
-/* Covers the gap to the next popup, so moving between them still counts as pointing at them. */
+/* Covers the gap to the popup above, so moving between them still counts as pointing at them. */
 .action-feedback::after {
     content: "";
     position: absolute;
-    inset: 100% 0 auto;
+    inset: auto 0 100%;
     height: var(--space-2);
 }
 
-.action-feedback-icon { flex: 0 0 auto; }
+.action-feedback-icon { flex: 0 0 auto; margin-top: 1px; color: var(--tone); }
 
-.action-feedback-text {
-    flex: 1;
-    min-width: 0;
-    padding-block: var(--space-1);
-    overflow-wrap: anywhere;
-}
+.action-feedback-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 /* Kept quiet (2026-11-27, on user instruction): body-sized text, the reason a step smaller.
    Light text on color needs a little more tracking and line height than on the page. */

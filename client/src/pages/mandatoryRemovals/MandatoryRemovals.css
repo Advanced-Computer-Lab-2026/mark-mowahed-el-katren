@@ -158,6 +158,26 @@
     text-decoration: underline;
 }
 
+.mr-section-form {
+    display: grid;
+    gap: var(--space-3);
+    max-width: var(--page-width-form);
+    min-width: 0;
+}
+
+.mr-decision-help {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: var(--text-sm);
+}
+
+.mr-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-2);
+}
+
 .mr-dialog-form {
     display: grid;
     gap: var(--space-4);

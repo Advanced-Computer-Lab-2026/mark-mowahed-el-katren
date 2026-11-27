@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Alert, Button, ErrorState, LoadingState, PageHeader } from "../components/ui";
+import { Alert, Button, ErrorState, LoadingState } from "../components/ui";
 import AcademicHistoryView from "./AcademicHistoryView.jsx";
 import { downloadTranscript, useAcademicHistory } from "./academicHistoryShared.js";
+import WorkspaceHeader from "../components/patterns/WorkspaceHeader.jsx";
 
 export default function AcademicHistoryPage() {
     const [academicYear, setAcademicYear] = useState("");
@@ -25,7 +26,7 @@ export default function AcademicHistoryPage() {
 
     return (
         <div>
-            <PageHeader title="Academic history" />
+            <WorkspaceHeader workspace="academicRecord" title="Academic history" />
             {downloadError && <Alert tone="error" onDismiss={() => setDownloadError("")}>{downloadError}</Alert>}
             {error && history && (
                 <Alert tone="error" action={<Button className="btn-sm" onClick={retry}>Try again</Button>}>{error} The courses below may be out of date.</Alert>

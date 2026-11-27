@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
-import { Panel, ShowAll } from "../../components/patterns/Dashboard.jsx";
+import { ShowAll } from "../../components/patterns/Dashboard.jsx";
+import MetricStrip from "../../components/patterns/MetricStrip.jsx";
 import { FilterSelect } from "../../components/patterns/ListToolbar.jsx";
 import { Alert, Button, EmptyState, LoadingState } from "../../components/ui";
-import { formatDateTime, workflowBadgeClass } from "../students/studentsShared.js";
+import { formatDateTime, workflowBadgeClass, workflowLabel } from "../students/studentsShared.js";
 import "./PendingWorkSection.css";
 
 // Req 122: every student's workflow status, blocking step and requests awaiting action,
@@ -44,7 +45,7 @@ function GroupDisclosure({ group }) {
                             {student.fullName}
                             <small>{student.studentId}</small>
                         </div>
-                        <span className={workflowBadgeClass(student.workflowStatus)}>{student.workflowStatus}</span>
+                        <span className={workflowBadgeClass(student.workflowStatus)}>{workflowLabel(student.workflowStatus)}</span>
                         <span className="pending-work-blocking">{student.blockingStep}</span>
                         <span className="pending-work-updated">{formatDateTime(student.lastUpdatedAt)}</span>
                     </li>
@@ -53,7 +54,7 @@ function GroupDisclosure({ group }) {
             </>}</ShowAll>
             {link && (
                 <div className="pending-work-group-actions">
-                    <Link to={link}>Open in the student directory</Link>
+                    <Link to={link}>Open {group.label.toLowerCase()} in the student list</Link>
                 </div>
             )}
         </details>
@@ -85,44 +86,36 @@ export default function PendingWorkSection() {
     }, [groupBy, retryKey]);
 
     return (
-        <ShowAll key={groupBy} items={data?.groups ?? []} label="groups">{(visibleGroups, button) => <Panel title="Pending work" count={data ? `${data.totals.awaitingAction} awaiting action` : null} action={button}>
-            <div className="pending-work-body">
-                <div className="pending-work-toolbar">
-                    <p className="muted">
-                        Every student's workflow status, grouped by student type, request type or advisor.
-                        Statuses are derived from completed actions and cannot be edited here.
-                    </p>
-                    <FilterSelect label="Group by" value={groupBy} onChange={setGroupBy}>
-                        {GROUP_BY_OPTIONS.map(([value, label]) => (
-                            <option key={value} value={value}>{label}</option>
-                        ))}
-                    </FilterSelect>
-                </div>
-
-                {error && (
-                    <Alert tone="error" action={<Button onClick={() => setRetryKey((key) => key + 1)}>Try again</Button>}>
-                        {error}{data && " Displayed results may be out of date."}
-                    </Alert>
-                )}
-                {!data && !error && <LoadingState label="Loading pending work..." />}
-
-                {data && (
-                    <>
-                        <p className="pending-work-totals">
-                            {data.totals.students} students &middot; {data.totals.awaitingAction} awaiting action
-                            &middot; {data.totals.openSwaps} open swap{data.totals.openSwaps === 1 ? "" : "s"}
-                            &middot; {data.totals.completedSwaps} completed swap{data.totals.completedSwaps === 1 ? "" : "s"}
-                        </p>
-                        {data.groups.length === 0 ? (
-                            <EmptyState title="No students yet" />
-                        ) : (
-                            <div className="pending-work-groups">
-                                {visibleGroups.map((group) => <GroupDisclosure key={group.key} group={group} />)}
-                            </div>
-                        )}
-                    </>
-                )}
+        <div className="card pending-work">
+            <div className="pending-work-toolbar">
+                <FilterSelect label="Group by" value={groupBy} onChange={setGroupBy}>
+                    {GROUP_BY_OPTIONS.map(([value, label]) => (
+                        <option key={value} value={value}>{label}</option>
+                    ))}
+                </FilterSelect>
             </div>
-        </Panel>}</ShowAll>
+
+            <div className="pending-work-metrics">
+                <MetricStrip plain label="Student progress totals" items={[
+                    { key: "students", label: "Students", value: data?.totals.students, to: "/staff/students" },
+                    { key: "awaiting", label: "Awaiting action", value: data?.totals.awaitingAction, tone: data?.totals.awaitingAction > 0 ? "warning" : undefined },
+                    { key: "open", label: "Open swaps", value: data?.totals.openSwaps },
+                    { key: "completed", label: "Completed swaps", value: data?.totals.completedSwaps },
+                ]} />
+            </div>
+
+            {error && (
+                <Alert tone="error" action={<Button className="btn-sm" onClick={() => setRetryKey((key) => key + 1)}>Try again</Button>}>
+                    {error}{data && " Displayed results may be out of date."}
+                </Alert>
+            )}
+            {!data && !error && <LoadingState label="Loading student progress..." />}
+
+            {data && (data.groups.length === 0
+                ? <EmptyState title="No students yet" />
+                : <div className="pending-work-groups">
+                    {data.groups.map((group) => <GroupDisclosure key={group.key} group={group} />)}
+                </div>)}
+        </div>
     );
 }

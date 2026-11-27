@@ -3,11 +3,12 @@ import { Link, useNavigate } from "react-router-dom";
 import { Copy, Layers, Plus } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import ListToolbar, { FilterSelect } from "../../components/patterns/ListToolbar.jsx";
-import { Alert, Button, EmptyState, ErrorState, LoadingState, PageHeader } from "../../components/ui";
+import { Alert, Button, EmptyState, ErrorState, LoadingState } from "../../components/ui";
 import useListQuery from "../../hooks/useListQuery.js";
 import { SEMESTERS, defaultTerm, formatEligibleGroup, formatTerm, sortTerms } from "./adminShared.js";
 import CopyOfferingsDialog from "./CopyOfferingsDialog.jsx";
 import "./Admin.css";
+import WorkspaceHeader from "../../components/patterns/WorkspaceHeader.jsx";
 
 const FILTER_KEYS = ["academicTermId", "status", "major", "semester"];
 const SLOT_LABELS = { lecture: "lecture", tutorial: "tutorial", lab: "lab" };
@@ -83,7 +84,7 @@ export default function CourseOfferingsPage() {
 
     return (
         <div>
-            <PageHeader title="Course offerings" actions={terms?.length > 0 && <>{copyOfferings}{addOffering}</>} />
+            <WorkspaceHeader workspace="academicSetup" title="Course offerings" actions={terms?.length > 0 && <>{copyOfferings}{addOffering}</>} />
 
             <ListToolbar query={query} searchLabel="Search by course code or name" resultLabel={resultLabel}>
                 <FilterSelect label="Term" value={selectedTermId} onChange={setter("academicTermId")}>
@@ -122,7 +123,7 @@ export default function CourseOfferingsPage() {
             ) : rows.length === 0 ? (
                 <div className="card">
                     {hasNarrowing
-                        ? <EmptyState icon={Layers} title="No offerings match these filters" description="Clear a filter or change your search." action={<Button onClick={query.clear}>Clear all</Button>} />
+                        ? <EmptyState icon={Layers} title="No offerings match these filters" description="Change your search, or use Clear filters above the list." />
                         : <EmptyState icon={Layers} title="This term has no offerings yet" description={copyOfferings ? "Add the courses this term will run, or copy them from an earlier term." : "Add the courses this term will run."} action={addOffering} />}
                 </div>
             ) : (

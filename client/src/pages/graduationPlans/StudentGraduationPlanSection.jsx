@@ -63,9 +63,10 @@ function ExitExamRequestPanel({ student }) {
             setState({
                 status: "ready",
                 options: {
+                    rejectedRequests: state.options?.rejectedRequests ?? [],
                     requestableCourse: null,
                     existingRequest: data.request,
-                    message: "This course already has an exit-exam request awaiting a Coordinator decision.",
+                    message: "This course already has an exit-exam request awaiting a coordinator decision.",
                 },
             });
             setOpen(false);
@@ -91,13 +92,28 @@ function ExitExamRequestPanel({ student }) {
                     <p><strong>{currentRequest.courseCode}</strong> — {currentRequest.courseTitle}</p>
                     <p><span className={statusBadge(currentRequest.status)}>{EXIT_EXAM_STATUS_LABELS[currentRequest.status]}</span></p>
                     <p>{options.message}</p>
+                    {currentRequest.responseNote && <p><strong>Coordinator response:</strong> {currentRequest.responseNote}</p>}
                 </>
+            )}
+            {options?.rejectedRequests?.length > 0 && (
+                <div aria-label="Rejected exit-exam requests">
+                    <h3>Previous rejected requests</h3>
+                    {options.rejectedRequests.map((request) => (
+                        <article key={request._id}>
+                            <p><strong>{request.courseCode}</strong> — {request.courseTitle}</p>
+                            <p><span className={statusBadge(request.status)}>{EXIT_EXAM_STATUS_LABELS[request.status]}</span></p>
+                            <p><strong>Submitted reason:</strong> {request.reason}</p>
+                            <p><strong>Coordinator response:</strong> {request.responseNote}</p>
+                            <p className="muted">Decided {formatDateTime(request.decidedAt)}</p>
+                        </article>
+                    ))}
+                </div>
             )}
             {options && !currentRequest && !options.requestableCourse && <p className="muted">{options.message || "An exit-exam request is available only when exactly one failed course remains."}</p>}
             {options?.requestableCourse && (
                 <>
                     <p><strong>{options.requestableCourse.canonicalCode}</strong> — {options.requestableCourse.title}</p>
-                    <p className="muted">Request an exit exam only when this failed course has no valid placement in the next Winter, Spring or Summer terms. The Coordinator reviews your explanation.</p>
+                    <p className="muted">Request an exit exam only when this failed course has no valid placement in the next Winter, Spring or Summer terms. The coordinator reviews your explanation.</p>
                     <Button variant="primary" icon={Plus} onClick={() => { setReason(""); setReasonError(""); setRequestErrorMessage(""); setOpen(true); }}>Request exit exam</Button>
                 </>
             )}
@@ -162,7 +178,7 @@ export default function StudentGraduationPlanSection() {
                     <EmptyState
                         icon={GraduationCap}
                         title="No graduation plan yet"
-                        description="Start a private draft for this advising student. It remains visible only to you until you submit it for Coordinator review."
+                        description="Start a private draft for this advising student. It remains visible only to you until you submit it for coordinator review."
                         action={<Link className="btn btn-primary" to={`/advisor/graduation-plans/new?studentId=${student._id}`}><Plus size={16} aria-hidden="true" />Start private draft</Link>}
                     />
                 </section>

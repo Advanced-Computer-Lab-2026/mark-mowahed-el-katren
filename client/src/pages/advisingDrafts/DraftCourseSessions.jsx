@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import axiosClient from "../../api/axiosClient.js";
 import { Alert, Button, useConfirm } from "../../components/ui";
 import {
@@ -42,7 +42,8 @@ export default function DraftCourseSessions({
     draft,
     canAssign = false,
     assignHint = "",
-    onAssigned,
+    busy = false,
+    onAssign,
     onReload,
     onDirtyChange,
     onPreviewChange,
@@ -56,10 +57,11 @@ export default function DraftCourseSessions({
     const [assigning, setAssigning] = useState(false);
     const [assignError, setAssignError] = useState({ message: "", stale: false });
     const confirm = useConfirm();
+    const assigningRef = useRef(false);
 
     useEffect(() => {
         setChoice(saved);
-    }, [saved]);
+    }, [saved.lectureSlot, saved.tutorialSlot, saved.labSlot]);
 
     // Seats change whenever the draft is written, so they reload along with it.
     useEffect(() => {
@@ -121,6 +123,7 @@ export default function DraftCourseSessions({
 
     // `choose(null)` puts every type back to what is saved.
     function choose(field, slotId) {
+        if (assigningRef.current || busy) return;
         setAssignError({ message: "", stale: false });
         setChoice((current) => (field === null ? saved : { ...current, [field]: slotId }));
     }
@@ -143,23 +146,24 @@ export default function DraftCourseSessions({
     }
 
     async function assign(next = choice) {
+        if (assigningRef.current || busy) return;
+        assigningRef.current = true;
         setAssignError({ message: "", stale: false });
-        if (!(await confirmRemovals(next))) return;
-        setAssigning(true);
         try {
-            const { data } = await axiosClient.put(`/advising-schedules/${scheduleId}/offerings/${offeringId}/sessions`, {
+            if (!(await confirmRemovals(next))) return;
+            setAssigning(true);
+            await onAssign(offeringId, {
                 lectureSlot: next.lectureSlot || null,
                 tutorialSlot: next.tutorialSlot || null,
                 labSlot: next.labSlot || null,
-                expectedUpdatedAt: draft.updatedAt,
             });
-            onAssigned?.(data.schedule);
         } catch (error) {
             const message = requestError(error, `We could not assign the sessions of ${courseCode}.`);
             setAssignError({ message, stale: error.response?.status === STALE_STATUS && message.startsWith(STALE_TEXT) });
             // A full or deleted session means the seats on screen are out of date.
             if (error.response) setReloadKey((key) => key + 1);
         } finally {
+            assigningRef.current = false;
             setAssigning(false);
         }
     }
@@ -252,7 +256,7 @@ export default function DraftCourseSessions({
                         </ul>
                     );
                     return canAssign && sessions.length > 0 ? (
-                        <fieldset key={key} className="draft-session-fieldset">
+                        <fieldset key={key} className="draft-session-fieldset" disabled={busy || assigning}>
                             <legend>{label}</legend>
                             {list}
                         </fieldset>
@@ -293,14 +297,14 @@ export default function DraftCourseSessions({
                         variant="primary"
                         className="btn-sm"
                         loading={assigning}
-                        disabled={!dirty || clashes.length > 0}
+                        disabled={busy || !dirty || clashes.length > 0}
                         onClick={() => assign()}
                     >
                         {actionLabel}
                     </Button>
-                    {dirty && <Button className="btn-sm" disabled={assigning} onClick={() => choose(null)}>Undo changes</Button>}
+                    {dirty && <Button className="btn-sm" disabled={busy || assigning} onClick={() => choose(null)}>Undo changes</Button>}
                     {!dirty && assignedCount > 1 && (
-                        <Button className="btn-sm" disabled={assigning} onClick={() => assign(EMPTY_CHOICE)}>Remove all sessions</Button>
+                        <Button className="btn-sm" disabled={busy || assigning} onClick={() => assign(EMPTY_CHOICE)}>Remove all sessions</Button>
                     )}
                     <span className="draft-note">
                         {clashes.length > 0

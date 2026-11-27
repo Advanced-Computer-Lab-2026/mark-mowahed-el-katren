@@ -1,13 +1,13 @@
 import mongoose from "mongoose";
 
-// Shared extra-hours line-item ledger. Member 8 must post this alongside the
-// financial record and request in the SAME transaction as installment activation.
+// Shared extra-hours line-item ledger. services/extraHoursDeferred.js (Req 92) posts this
+// alongside the financial record and request in the SAME transaction as activation.
 const schema = new mongoose.Schema({
     financialRecord: { type: mongoose.Schema.Types.ObjectId, ref: "ExtraHoursFinancialRecord", required: true, unique: true, immutable: true },
     request: { type: mongoose.Schema.Types.ObjectId, ref: "ExtraHoursRequest", required: true, unique: true, immutable: true },
     student: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, immutable: true },
     academicTerm: { type: mongoose.Schema.Types.ObjectId, ref: "AcademicTerm", required: true, immutable: true },
-    installmentId: { type: mongoose.Schema.Types.ObjectId, required: true, immutable: true },
+    installmentId: { type: mongoose.Schema.Types.ObjectId, ref: "Installment", required: true, immutable: true },
     reference: { type: String, required: true, trim: true, maxlength: 200, unique: true, immutable: true },
     amount: { type: Number, required: true, min: 0.01, immutable: true },
     currency: { type: String, enum: ["EGP"], required: true, default: "EGP", immutable: true },

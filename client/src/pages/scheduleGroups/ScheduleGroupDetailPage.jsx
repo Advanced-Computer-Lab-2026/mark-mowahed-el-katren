@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Pencil, Trash2 } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import GucCalendar from "../../components/GucCalendar.jsx";
-import { Alert, Button, ErrorState, LoadingState, PageHeader, useConfirm } from "../../components/ui";
+import { Alert, Button, ErrorState, LoadingState, PageHeader, useConfirm, recordTitle } from "../../components/ui";
 import StatusBadge from "./StatusBadge.jsx";
 import { BASE_PATH, SLOT_TYPES, buildSessions, courseCode, courseName, formatMajor, formatGroupSessions, formatSeats, formatTerm, groupMeetings, groupName, idOf, markClashes, requestError } from "./scheduleGroupsShared.js";
 import "./ScheduleGroups.css";
@@ -137,7 +137,7 @@ export default function ScheduleGroupDetailPage() {
     if (!group) {
         return (
             <div>
-                <PageHeader title="Schedule group" back={back} />
+                <PageHeader title={recordTitle("Schedule group", loadError?.message)} back={back} />
                 {loadError
                     ? <ErrorState message={loadError.message} onRetry={loadError.canRetry ? reload : undefined} />
                     : <LoadingState label="Loading schedule group..." />}

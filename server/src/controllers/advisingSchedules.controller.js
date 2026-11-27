@@ -11,6 +11,13 @@ import {
 } from "../services/courseEligibility.js";
 import { validateAdvisingSchedule } from "../services/draftValidation.js";
 import { getAdvisingCreditHours } from "../services/advisingCreditHours.js";
+import {
+    BACHELOR_PROJECT_SEASONS,
+    checkBachelorCourseLimits,
+    classifyBachelorAccompanyingCourse,
+    evaluateBachelorProjectEligibility,
+} from "../services/bachelorProject.js";
+import { getMandatoryCourseDecisions } from "../services/mandatoryCourses.js";
 import { getStudentSchedulingPreferenceSummary } from "../services/schedulingPreferenceLookup.js";
 import { buildSessions, draftOfferingIds, groupMeetings, groupRepresentatives, groupSessions, requiredSessions } from "../utils/schedule.js";
 
@@ -105,6 +112,7 @@ export async function findDraft(scheduleId) {
         .populate("updatedBy", "fullName")
         .populate("readyForReviewBy", "fullName")
         .populate("reopenedBy", "fullName")
+        .populate("bachelorProject.addedBy", "fullName")
         .populate({ path: "entries.offering", populate: { path: "course" } });
     if (!schedule || !schedule.student || !schedule.academicTerm) {
         throw httpError(404, DRAFT_NOT_FOUND);
@@ -138,19 +146,95 @@ function selectedCourseView(offeringId, offering, academicTermId, context) {
         prerequisites: course.prerequisites,
         isPublished: offering.isPublished,
         isMandatory: isMandatoryCandidate(course, context),
+        bachelorCategory: classifyBachelorAccompanyingCourse(course),
         available: true,
     };
 }
 
+async function loadOfferedMandatoryByCourseId(termId, decisions) {
+    const mandatoryCourseIds = [];
+    for (const [courseId, decision] of decisions) {
+        if (decision.isMandatory) {
+            mandatoryCourseIds.push(courseId);
+        }
+    }
+    if (mandatoryCourseIds.length === 0) {
+        return new Map();
+    }
+    const offerings = await CourseOffering.find({
+        academicTerm: termId,
+        isPublished: true,
+        course: { $in: mandatoryCourseIds },
+    }).populate("course");
+    const byCourseId = new Map();
+    for (const offering of offerings) {
+        if (!offering.course) continue;
+        const key = idKey(offering.course._id);
+        if (!byCourseId.has(key)) {
+            byCourseId.set(key, offering);
+        }
+    }
+    return byCourseId;
+}
+
 export async function serializeDraft(schedule) {
     const term = schedule.academicTerm;
-    const [offerings, context] = await Promise.all([
+    const [offerings, context, decisions, bachelorProjectEligibility] = await Promise.all([
         loadSelectedOfferings(draftOfferingIds(schedule)),
         loadEligibilityContext(schedule.student, term),
+        getMandatoryCourseDecisions(schedule.student._id, term),
+        evaluateBachelorProjectEligibility(schedule.student, term),
     ]);
-    const schedulingPreferences = await getStudentSchedulingPreferenceSummary(schedule.student._id, term._id);
-    const creditHours = await getAdvisingCreditHours(schedule, { offerings: [...offerings.values()] });
+    const [schedulingPreferences, creditHours, mandatoryOfferingsByCourse] = await Promise.all([
+        getStudentSchedulingPreferenceSummary(schedule.student._id, term._id),
+        getAdvisingCreditHours(schedule, { offerings: [...offerings.values()] }),
+        loadOfferedMandatoryByCourseId(term._id, decisions),
+    ]);
     const blockedReason = editBlockedReason(schedule);
+
+    const selectedCourseIds = new Set(
+        [...offerings.values()]
+            .filter((offering) => offering?.course && offering.academicTerm.equals(term._id))
+            .map((offering) => idKey(offering.course._id))
+    );
+
+    const mandatoryCourses = [];
+    for (const [courseId, decision] of decisions) {
+        if (!decision.isMandatory) continue;
+        const offering = mandatoryOfferingsByCourse.get(courseId) ?? null;
+        const courseObj = offering?.course;
+        mandatoryCourses.push({
+            courseId,
+            offeringId: offering ? idKey(offering._id) : null,
+            canonicalCode: decision.canonicalCode ?? courseObj?.canonicalCode ?? null,
+            title: decision.title ?? courseObj?.title ?? null,
+            creditHours: decision.creditHours ?? courseObj?.creditHours ?? 0,
+            basis: decision.basis,
+            sourceTerm: decision.sourceTerm ?? null,
+            prerequisites: courseObj?.prerequisites ?? [],
+            recommendedSemester: courseObj
+                ? (context.major ? courseObj.recommendedSemesterFor(context.major) : courseObj.recommendedSemester)
+                : null,
+            isOfferedInTerm: Boolean(offering),
+            inDraft: selectedCourseIds.has(courseId),
+            bachelorCategory: courseObj ? classifyBachelorAccompanyingCourse(courseObj) : null,
+        });
+    }
+    mandatoryCourses.sort((left, right) => (left.canonicalCode ?? "").localeCompare(right.canonicalCode ?? ""));
+
+    const bachelorProject = schedule.bachelorProject
+        ? {
+            season: schedule.bachelorProject.season,
+            addedAt: schedule.bachelorProject.addedAt ?? null,
+            addedBy: schedule.bachelorProject.addedBy
+                ? { _id: schedule.bachelorProject.addedBy._id, fullName: schedule.bachelorProject.addedBy.fullName }
+                : null,
+        }
+        : null;
+    const activeDraftCourses = [...offerings.values()]
+        .filter((offering) => offering?.course && offering.academicTerm.equals(term._id))
+        .map((offering) => offering.course);
+    const bachelorCourseSummary = bachelorProject ? checkBachelorCourseLimits(activeDraftCourses) : null;
 
     return {
         _id: schedule._id,
@@ -179,6 +263,10 @@ export async function serializeDraft(schedule) {
         },
         schedulingPreferences,
         creditHours,
+        bachelorProject,
+        bachelorProjectEligibility,
+        bachelorCourseSummary,
+        mandatoryCourses,
         selectedCourses: schedule.selectedCourses.map((id) =>
             selectedCourseView(id, offerings.get(idKey(id)), term._id, context)
         ),
@@ -317,22 +405,25 @@ export async function listEligibleCourses(req, res, next) {
         ]);
         const selected = new Set(schedule.selectedCourses.map(idKey));
 
-        const courses = eligibleOtherOfferings(offerings, context, selected).map((offering) => {
-            const { course } = offering;
-            // Groups offered of each type; a group meeting twice a week is one choice (D02).
-            const count = (type) => groupRepresentatives(offering, type).length;
-            return {
-                offeringId: offering._id,
-                courseId: course._id,
-                canonicalCode: course.canonicalCode,
-                title: course.title,
-                creditHours: course.creditHours,
-                courseType: course.courseType,
-                recommendedSemester: context.major ? course.recommendedSemesterFor(context.major) : course.recommendedSemester,
-                prerequisites: course.prerequisites,
-                sessionCounts: { lecture: count("lecture"), tutorial: count("tutorial"), lab: count("lab") },
-            };
-        });
+        const courses = eligibleOtherOfferings(offerings, context, selected)
+            .filter((offering) => !schedule.bachelorProject || classifyBachelorAccompanyingCourse(offering.course) !== "other")
+            .map((offering) => {
+                const { course } = offering;
+                // Groups offered of each type; a group meeting twice a week is one choice (D02).
+                const count = (type) => groupRepresentatives(offering, type).length;
+                return {
+                    offeringId: offering._id,
+                    courseId: course._id,
+                    canonicalCode: course.canonicalCode,
+                    title: course.title,
+                    creditHours: course.creditHours,
+                    courseType: course.courseType,
+                    bachelorCategory: classifyBachelorAccompanyingCourse(course),
+                    recommendedSemester: context.major ? course.recommendedSemesterFor(context.major) : course.recommendedSemester,
+                    prerequisites: course.prerequisites,
+                    sessionCounts: { lecture: count("lecture"), tutorial: count("tutorial"), lab: count("lab") },
+                };
+            });
 
         return res.status(200).json({ courses });
     } catch (error) {
@@ -527,6 +618,66 @@ export async function saveDraft(req, res, next) {
             }
         }
 
+        // Req 60 & Req 63: enforce mandatory-course priority and bachelor-project limits on newly added courses.
+        const newlyAddedOfferings = kept
+            .filter((id) => !previous.has(idKey(id)))
+            .map((id) => offerings.get(idKey(id)))
+            .filter((offering) => offering?.course);
+
+        if (newlyAddedOfferings.length > 0) {
+            const keptIds = [...new Set([
+                ...kept.map(idKey),
+                ...schedule.entries.map((entry) => idKey(entry.offering)).filter(Boolean),
+            ])];
+            const allKeptMap = await loadSelectedOfferings(keptIds);
+            const allKeptOfferings = [...allKeptMap.values()].filter((offering) => offering?.course);
+            const creditHours = await getAdvisingCreditHours(schedule, { offerings: allKeptOfferings });
+
+            if (schedule.bachelorProject) {
+                const limits = checkBachelorCourseLimits(allKeptOfferings.map((offering) => offering.course));
+                if (!limits.valid) {
+                    throw httpError(409, limits.errors[0]);
+                }
+                const keptTotalHours = allKeptOfferings.reduce((sum, offering) => sum + offering.course.creditHours, 0);
+                if (keptTotalHours > creditHours.extra) {
+                    throw httpError(
+                        409,
+                        `Courses taken with the bachelor project are treated as extra hours. This draft would use ${keptTotalHours} credit hours, while only ${creditHours.extra} approved extra ${creditHours.extra === 1 ? "hour is" : "hours are"} settled.`
+                    );
+                }
+            } else {
+                context ??= await loadEligibilityContext(schedule.student, term);
+                const newlyAddedNonMandatory = newlyAddedOfferings.filter(
+                    (offering) => !isMandatoryCandidate(offering.course, context)
+                );
+                if (newlyAddedNonMandatory.length > 0) {
+                    const decisions = await getMandatoryCourseDecisions(schedule.student._id, term);
+                    const offeredMandatory = await loadOfferedMandatoryByCourseId(term._id, decisions);
+                    const keptCourseIds = new Set(allKeptOfferings.map((offering) => idKey(offering.course._id)));
+                    const missingOffered = [...offeredMandatory.entries()]
+                        .filter(([courseId]) => !keptCourseIds.has(courseId))
+                        .map(([, offering]) => offering.course.canonicalCode)
+                        .sort();
+                    if (missingOffered.length > 0) {
+                        throw httpError(
+                            409,
+                            `Select all offered mandatory courses (${missingOffered.join(", ")}) before adding other courses.`
+                        );
+                    }
+                    const selectedMandatoryHours = allKeptOfferings
+                        .filter((offering) => isMandatoryCandidate(offering.course, context))
+                        .reduce((sum, offering) => sum + offering.course.creditHours, 0);
+                    const usableAllowed = creditHours.allowed === null ? null : creditHours.allowed + creditHours.extra;
+                    if (usableAllowed !== null && selectedMandatoryHours >= usableAllowed) {
+                        throw httpError(
+                            409,
+                            `Mandatory courses already use ${selectedMandatoryHours} of ${usableAllowed} available credit hours. No other course may be added without approved and settled extra hours.`
+                        );
+                    }
+                }
+            }
+        }
+
         // The updatedAt filter makes the check and the write one step, so two saves can't both win.
         // __v changes with every draft write, so an extra-hours request can tell the draft changed (Req 87).
         const updated = await StudentSchedule.findOneAndUpdate(
@@ -543,6 +694,108 @@ export async function saveDraft(req, res, next) {
             : "Draft saved.";
         const saved = await findDraft(updated._id);
         return res.status(200).json({ message, schedule: await serializeDraft(saved) });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Req 60: bachelor project on an advising draft                       */
+/* ------------------------------------------------------------------ */
+
+export async function setBachelorProject(req, res, next) {
+    try {
+        const schedule = await findDraft(req.params.scheduleId);
+        const season = req.body?.season;
+        if (typeof season !== "string" || !BACHELOR_PROJECT_SEASONS.includes(season)) {
+            throw httpError(400, "Choose Winter or Spring for the bachelor project.");
+        }
+        const expectedUpdatedAt = readExpectedUpdatedAt(req.body);
+
+        const blockedReason = editBlockedReason(schedule);
+        if (blockedReason) {
+            throw httpError(409, blockedReason);
+        }
+        if (expectedUpdatedAt.getTime() !== schedule.updatedAt.getTime()) {
+            throw httpError(409, "Someone else saved this draft since you opened it. Reload it to see their changes.");
+        }
+
+        const eligibility = await evaluateBachelorProjectEligibility(schedule.student, schedule.academicTerm);
+        if (!eligibility.eligible) {
+            throw httpError(409, `${schedule.student.fullName} is not eligible for the bachelor project: ${eligibility.summary}`);
+        }
+
+        const existingOfferings = await loadSelectedOfferings(draftOfferingIds(schedule));
+        const existingCourses = [...existingOfferings.values()]
+            .filter((offering) => offering?.course && offering.academicTerm.equals(schedule.academicTerm._id))
+            .map((offering) => offering.course);
+        const limits = checkBachelorCourseLimits(existingCourses);
+        if (!limits.valid) {
+            throw httpError(409, limits.errors[0]);
+        }
+
+        const hadProject = Boolean(schedule.bachelorProject);
+        const updated = await StudentSchedule.findOneAndUpdate(
+            { _id: schedule._id, status: "draft", updatedAt: schedule.updatedAt },
+            {
+                $set: {
+                    bachelorProject: {
+                        season,
+                        addedAt: schedule.bachelorProject?.addedAt ?? new Date(),
+                        addedBy: req.user._id,
+                    },
+                    updatedBy: req.user._id,
+                },
+                $inc: { __v: 1 },
+            },
+            { new: true, runValidators: true }
+        );
+        if (!updated) {
+            throw httpError(409, "Someone else saved this draft since you opened it. Reload it to see their changes.");
+        }
+
+        const saved = await findDraft(updated._id);
+        const message = hadProject
+            ? `Bachelor project season updated to ${season}.`
+            : `Bachelor project (${season}) added to the draft.`;
+        return res.status(200).json({ message, schedule: await serializeDraft(saved) });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+export async function removeBachelorProject(req, res, next) {
+    try {
+        const schedule = await findDraft(req.params.scheduleId);
+        const expectedUpdatedAt = readExpectedUpdatedAt({
+            expectedUpdatedAt: req.body?.expectedUpdatedAt ?? req.query?.expectedUpdatedAt,
+        });
+
+        const blockedReason = editBlockedReason(schedule);
+        if (blockedReason) {
+            throw httpError(409, blockedReason);
+        }
+        if (expectedUpdatedAt.getTime() !== schedule.updatedAt.getTime()) {
+            throw httpError(409, "Someone else saved this draft since you opened it. Reload it to see their changes.");
+        }
+        if (!schedule.bachelorProject) {
+            throw httpError(409, "This draft does not have a bachelor project to remove.");
+        }
+
+        const updated = await StudentSchedule.findOneAndUpdate(
+            { _id: schedule._id, status: "draft", updatedAt: schedule.updatedAt },
+            { $set: { bachelorProject: null, updatedBy: req.user._id }, $inc: { __v: 1 } },
+            { new: true }
+        );
+        if (!updated) {
+            throw httpError(409, "Someone else saved this draft since you opened it. Reload it to see their changes.");
+        }
+
+        const saved = await findDraft(updated._id);
+        return res.status(200).json({
+            message: "Bachelor project removed from the draft.",
+            schedule: await serializeDraft(saved),
+        });
     } catch (error) {
         return next(error);
     }

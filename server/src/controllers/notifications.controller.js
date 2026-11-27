@@ -1,13 +1,33 @@
 import mongoose from "mongoose";
 import Notification from "../models/Notification.js";
 import ExtraHoursRequest from "../models/ExtraHoursRequest.js";
+import ExitExamRequest from "../models/ExitExamRequest.js";
+import MandatoryCourseRemovalRequest from "../models/MandatoryCourseRemovalRequest.js";
+
+// Records whose page lives inside a student's record. The recipient already received this notification,
+// so returning the related student's ID only lets the "Open" link reach that record (2026-11-27).
+const STUDENT_SCOPED = {
+    exit_exam_request: ExitExamRequest,
+    MandatoryCourseRemovalRequest,
+};
+
+async function attachRelatedStudents(rows) {
+    for (const [resource, Model] of Object.entries(STUDENT_SCOPED)) {
+        const matching = rows.filter((row) => row.relatedResource === resource && row.relatedResourceId);
+        if (!matching.length) continue;
+        const records = await Model.find({ _id: { $in: matching.map((row) => row.relatedResourceId) } }).select("student").lean();
+        const students = new Map(records.map((record) => [String(record._id), record.student ? String(record.student) : null]));
+        for (const row of matching) row.relatedStudentId = students.get(String(row.relatedResourceId)) ?? null;
+    }
+    return rows;
+}
 
 const LIST_LIMIT = 100;
 
 // Older notifications stored the request ObjectId in their prose. Resolve only
 // recipient-owned notifications, in one batch, without rewriting audit history.
 async function presentNotifications(notifications) {
-    const rows = notifications.map((notification) => notification.toJSON());
+    const rows = await attachRelatedStudents(notifications.map((notification) => notification.toJSON()));
     const legacyPattern = /\bExtra-hours request ([a-f0-9]{24})\b/i;
     const legacy = rows.filter((row) => row.type.startsWith("extra_hours_") && legacyPattern.test(row.message));
     if (!legacy.length) return rows;
@@ -38,12 +58,17 @@ export async function listNotifications(req, res, next) {
         }
         const requestedLimit = Number.parseInt(req.query.limit, 10);
         const limit = Math.min(Math.max(requestedLimit || 50, 1), LIST_LIMIT);
-        const notifications = await Notification.find(filter).sort({ createdAt: -1, _id: -1 }).limit(limit);
+        // Pages reach the complete history (previously page 2 repeated page 1). Fetch one extra row to know whether more exist.
+        const requestedPage = Number.parseInt(req.query.page, 10);
+        const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, 10000) : 1;
+        const rows = await Notification.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit + 1);
+        const hasMore = rows.length > limit;
+        const notifications = hasMore ? rows.slice(0, limit) : rows;
         const unreadCount = await Notification.countDocuments({
             recipient: req.user._id,
             isRead: { $ne: true },
         });
-        return res.json({ notifications: await presentNotifications(notifications), unreadCount });
+        return res.json({ notifications: await presentNotifications(notifications), unreadCount, page, hasMore });
     } catch (error) {
         return next(error);
     }

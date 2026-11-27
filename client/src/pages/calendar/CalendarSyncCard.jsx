@@ -138,9 +138,6 @@ export default function CalendarSyncCard({ schedule, onChanged }) {
     const processed = schedule?.status === "processed";
     const busy = Boolean(action);
 
-    // Only an administrator can set this up, so there is nothing here for the student to do or read.
-    if (!calendar.connected && !calendar.configured && !callbackNotice && !actionError) return null;
-
     return (
         <section className="card calendar-sync-card" aria-labelledby="calendar-sync-heading">
             <div className="calendar-sync-card-head">

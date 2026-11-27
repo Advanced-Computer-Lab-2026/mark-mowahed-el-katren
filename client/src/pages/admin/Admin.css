@@ -64,3 +64,14 @@
 .admin-copy-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); }
 .admin-copy-list small { display: block; color: var(--text-secondary); font-size: var(--text-xs); overflow-wrap: anywhere; }
 .admin-copy-codes { font-size: var(--text-sm); overflow-wrap: anywhere; }
+
+/* Session rows (2026-11-27): rooms are long identifiers, groups and capacities are short numbers.
+   Below this width the table scrolls inside its card (.admin-list-wrap) instead of clipping a field. */
+.admin-sessions-table { min-width: 1080px; }
+.admin-sessions-table th:nth-child(1) { width: 120px; }
+.admin-sessions-table th:nth-child(2) { width: 80px; }
+.admin-sessions-table th:nth-child(3) { width: 132px; }
+.admin-sessions-table th:nth-child(4),
+.admin-sessions-table th:nth-child(5) { width: 156px; }
+.admin-sessions-table th:nth-child(7) { width: 104px; }
+.admin-sessions-table th:nth-child(8) { width: 48px; }

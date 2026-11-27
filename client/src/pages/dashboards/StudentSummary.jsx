@@ -154,7 +154,7 @@ export function RequestsCard({ requests, slotChangeRequests, openRequestsKey }) 
                     <ul className="student-summary-list">
                         <li><Link to="/student/slot-changes">Slot changes</Link><strong>{pending(slotChangeRequests)}</strong></li>
                         <li><Link to="/student/extra-hours">Extra hours</Link><strong>{records.filter((request) => OPEN_EXTRA_HOURS.has(request.status)).length}</strong></li>
-                        <li><a href="#override-requests">Override requests</a><strong>{pending(requests)}</strong></li>
+                        <li><a href="#course-exceptions">Course exceptions</a><strong>{pending(requests)}</strong></li>
                     </ul>
                 )}
             </PanelContent>

@@ -103,17 +103,27 @@ export default function ExtraHoursRequestForm({ workspace = null }) {
         } finally { inFlight.current = false; if (currentView.current === view) setBusy(""); }
     }
 
+    const isBachelor = Boolean(options?.bachelorProject);
     const selectedOfferings = options?.offerings.filter((item) => Object.hasOwn(selected, item.offeringId)) || [];
     const projected = (options?.currentSelectedHours || 0) + selectedOfferings.reduce((sum, item) => sum + item.courseCreditHours, 0);
-    const usable = (options?.allowance?.standardAllowance || 0) + (options?.existingActiveExtraHours || 0);
+    const usable = isBachelor ? (options?.existingActiveExtraHours || 0) : ((options?.allowance?.standardAllowance || 0) + (options?.existingActiveExtraHours || 0));
     const needed = Math.max(0, projected - usable);
     const allocated = Object.values(selected).reduce((sum, value) => sum + (Number(value) || 0), 0);
+    const totalBachelorCount = (options?.bachelorProject?.totalUsed || 0) + selectedOfferings.length;
+    const coreBachelorCount = (options?.bachelorProject?.coreUsed || 0) + selectedOfferings.filter((item) => item.bachelorCategory === "core").length;
+    const humanityBachelorCount = (options?.bachelorProject?.humanitiesUsed || 0) + selectedOfferings.filter((item) => item.bachelorCategory === "humanity").length;
+    const bachelorCapMessage = !isBachelor ? ""
+        : coreBachelorCount > 2 ? "At most 2 core courses may be taken with the bachelor project."
+        : humanityBachelorCount > 2 ? "At most 2 humanities courses may be taken with the bachelor project."
+        : totalBachelorCount > 4 ? "At most 4 courses may be taken with the bachelor project."
+        : "";
     const allocationMessage = projected > 34 ? "The projected schedule exceeds the 34-hour maximum. Remove a course."
+        : bachelorCapMessage ? bachelorCapMessage
         : selectedOfferings.length === 0 ? "Select at least one eligible course."
         : needed === 0 ? "These courses fit the available allowance. Add them through the normal draft workflow."
         : allocated !== needed ? `Allocate exactly ${needed} extra hours across the selected courses.`
         : !reason.trim() ? "Enter a reason before previewing your request." : "Ready to check eligibility and calculate the charge.";
-    const validAllocation = selectedOfferings.length > 0 && allocated === needed && needed > 0 && projected <= 34 && Boolean(reason.trim());
+    const validAllocation = selectedOfferings.length > 0 && !bachelorCapMessage && allocated === needed && needed > 0 && projected <= 34 && Boolean(reason.trim());
 
     return <section className="extra-hours-page">{workspace ? <header className="ui-page-header"><Link className="ui-page-back" to={back}><ArrowLeft size={16} aria-hidden="true" /> Back to requests</Link><h2>Request extra hours</h2></header> : <PageHeader title="Request extra hours" back={{ to: back, label: "Back to requests" }} />}
 <div className="eh-dialog-content">
@@ -141,7 +151,12 @@ export default function ExtraHoursRequestForm({ workspace = null }) {
             </Alert>}
             {options?.canRequest && <fieldset disabled={Boolean(busy)} className="extra-hours-fieldset">
                 <legend>Courses and requested extra hours</legend>
-                <div className="eh-hour-strip"><span>Standard <strong>{options.allowance.standardAllowance}h</strong></span><span>Already active <strong>+{options.existingActiveExtraHours}h</strong></span><span>Draft <strong>{options.currentSelectedHours}h</strong></span></div>
+                {isBachelor && <Alert tone="info">Bachelor project ({options.bachelorProject.season}) active: up to 2 core and 2 humanities courses (max 4 total; currently {options.bachelorProject.coreUsed}/2 core, {options.bachelorProject.humanitiesUsed}/2 humanities) count as extra hours.</Alert>}
+                <div className="eh-hour-strip">
+                    {isBachelor ? <span>Course allowance <strong>0h (Bachelor project)</strong></span> : <span>Standard <strong>{options.allowance.standardAllowance}h</strong></span>}
+                    <span>Already active <strong>+{options.existingActiveExtraHours}h</strong></span>
+                    <span>Draft <strong>{options.currentSelectedHours}h</strong></span>
+                </div>
                 <p className="muted">Choose courses outside the draft. Allocate only the hours above your available allowance; each extra hour uses the shown course rate.</p>
                 <div className="extra-hours-table-wrap"><table className="table">
                     <thead><tr><th scope="col">Select course</th><th scope="col">Full hours</th><th scope="col">Rate / extra hour</th><th scope="col">Requested extra hours</th></tr></thead>

@@ -7,6 +7,7 @@ import Transcript from "../models/Transcript.js";
 import ExtraHoursRequest, { UNRESOLVED_EXTRA_HOURS_STATUSES } from "../models/ExtraHoursRequest.js";
 import { getAdvisingAllowance } from "./advisingAllowance.js";
 import { latestOutcomeByCourse } from "./academicOutcomes.js";
+import { checkBachelorCourseLimits } from "./bachelorProject.js";
 import { getGraduationWindow } from "./graduationEligibility.js";
 import { extraHoursCourseIneligibility } from "./extraHoursCourseEligibility.js";
 import { draftOfferingIds } from "../utils/schedule.js";
@@ -93,7 +94,11 @@ export function createExtraHoursCalculator({ assessGraduation = getGraduationWin
             selectedCourseIds.add(String(course._id));
             currentSelectedHours += course.creditHours;
         }
-        if (currentSelectedHours > allowance.standardAllowance + existingActiveExtraHours) {
+        const isBachelorProject = Boolean(schedule.bachelorProject);
+        const usableStartingAllowance = isBachelorProject
+            ? existingActiveExtraHours
+            : allowance.standardAllowance + existingActiveExtraHours;
+        if (currentSelectedHours > usableStartingAllowance) {
             fail(409, "The existing draft already exceeds its usable allowance. Remove the courses needing approval before requesting them.");
         }
 
@@ -140,31 +145,54 @@ export function createExtraHoursCalculator({ assessGraduation = getGraduationWin
         const totalCourseCreditHours = requestedCourses.reduce((sum, item) => sum + item.courseCreditHours, 0);
         const totalExtraHours = requestedCourses.reduce((sum, item) => sum + item.requestedExtraHours, 0);
         const projectedTotalHours = currentSelectedHours + totalCourseCreditHours;
-        const neededExtraHours = Math.max(0, projectedTotalHours - allowance.standardAllowance - existingActiveExtraHours);
-        if (neededExtraHours === 0) fail(400, "These courses fit the current allowance; an extra-hours request is unnecessary.");
-        if (totalExtraHours !== neededExtraHours) fail(400, `Requested extra hours must equal the additional schedule overflow (${neededExtraHours} hours).`);
-        if (projectedTotalHours > 34 || allowance.standardAllowance + existingActiveExtraHours + totalExtraHours > 34) {
-            fail(400, "Total usable and scheduled hours cannot exceed 34.");
-        }
 
-        const graduation = await assessGraduation({ student, academicTerm, session });
-        if (!graduation || graduation.studentId !== String(student._id) || graduation.academicTermId !== String(academicTerm._id)
-            || typeof graduation.verified !== "boolean" || typeof graduation.withinOneYear !== "boolean"
-            || typeof graduation.source !== "string" || !graduation.source.trim()
-            || (graduation.verified && (typeof graduation.reference !== "string" || !graduation.reference.trim()))
-            || (graduation.withinOneYear && !graduation.verified)) {
-            fail(409, "Graduation assessment must contain verified, student- and term-specific evidence.");
-        }
-        const graduationSnapshot = {
-            studentId: graduation.studentId, academicTermId: graduation.academicTermId,
-            verified: graduation.verified, withinOneYear: graduation.withinOneYear,
-            source: graduation.source, reference: graduation.reference ?? null,
-        };
-        const maximumExtraHours = Math.min(34 - allowance.standardAllowance,
-            graduation.verified && graduation.withinOneYear ? 34 : 3);
-        if (existingActiveExtraHours + totalExtraHours > maximumExtraHours) {
-            if (!graduation.verified) fail(409, "Graduation within one year must be verified before granting more than three cumulative extra hours.");
-            fail(400, "A student not graduating within one year may receive at most three cumulative extra hours above the standard allowance.");
+        let maximumExtraHours;
+        let graduationSnapshot;
+        if (isBachelorProject) {
+            const draftCourseDocs = draftOfferings.map((offering) => offering.course);
+            const requestedCourseDocs = selections.map((selection) => byId.get(selection.offeringId).course);
+            const limits = checkBachelorCourseLimits([...draftCourseDocs, ...requestedCourseDocs]);
+            if (!limits.valid) fail(400, limits.errors[0]);
+            if (totalExtraHours !== totalCourseCreditHours) {
+                fail(400, `All courses taken with the bachelor project count as extra hours (${totalCourseCreditHours} hours required).`);
+            }
+            if (projectedTotalHours > 34 || existingActiveExtraHours + totalExtraHours > 34) {
+                fail(400, "Total usable and scheduled hours cannot exceed 34.");
+            }
+            maximumExtraHours = 34;
+            const graduation = await assessGraduation({ student, academicTerm, session });
+            graduationSnapshot = {
+                studentId: String(student._id), academicTermId: String(academicTerm._id),
+                verified: Boolean(graduation?.verified), withinOneYear: Boolean(graduation?.withinOneYear),
+                source: graduation?.source || "bachelor-project-flow", reference: graduation?.reference ?? null,
+            };
+        } else {
+            const neededExtraHours = Math.max(0, projectedTotalHours - allowance.standardAllowance - existingActiveExtraHours);
+            if (neededExtraHours === 0) fail(400, "These courses fit the current allowance; an extra-hours request is unnecessary.");
+            if (totalExtraHours !== neededExtraHours) fail(400, `Requested extra hours must equal the additional schedule overflow (${neededExtraHours} hours).`);
+            if (projectedTotalHours > 34 || allowance.standardAllowance + existingActiveExtraHours + totalExtraHours > 34) {
+                fail(400, "Total usable and scheduled hours cannot exceed 34.");
+            }
+
+            const graduation = await assessGraduation({ student, academicTerm, session });
+            if (!graduation || graduation.studentId !== String(student._id) || graduation.academicTermId !== String(academicTerm._id)
+                || typeof graduation.verified !== "boolean" || typeof graduation.withinOneYear !== "boolean"
+                || typeof graduation.source !== "string" || !graduation.source.trim()
+                || (graduation.verified && (typeof graduation.reference !== "string" || !graduation.reference.trim()))
+                || (graduation.withinOneYear && !graduation.verified)) {
+                fail(409, "Graduation assessment must contain verified, student- and term-specific evidence.");
+            }
+            graduationSnapshot = {
+                studentId: graduation.studentId, academicTermId: graduation.academicTermId,
+                verified: graduation.verified, withinOneYear: graduation.withinOneYear,
+                source: graduation.source, reference: graduation.reference ?? null,
+            };
+            maximumExtraHours = Math.min(34 - allowance.standardAllowance,
+                graduation.verified && graduation.withinOneYear ? 34 : 3);
+            if (existingActiveExtraHours + totalExtraHours > maximumExtraHours) {
+                if (!graduation.verified) fail(409, "Graduation within one year must be verified before granting more than three cumulative extra hours.");
+                fail(400, "A student not graduating within one year may receive at most three cumulative extra hours above the standard allowance.");
+            }
         }
 
         return {
@@ -178,6 +206,7 @@ export function createExtraHoursCalculator({ assessGraduation = getGraduationWin
                 gpa: student.gpa, currentSemester: student.currentSemester,
                 baseAllowance: allowance.baseAllowance, standardAllowance: allowance.standardAllowance,
                 currentSelectedHours, existingActiveExtraHours, projectedTotalHours, maximumExtraHours,
+                isBachelorProject,
                 graduation: graduationSnapshot, checkedAt: new Date(), rulesVersion: allowance.rulesVersion,
             },
         };

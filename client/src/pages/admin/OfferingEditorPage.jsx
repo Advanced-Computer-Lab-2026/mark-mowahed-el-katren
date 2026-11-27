@@ -257,7 +257,7 @@ export default function OfferingEditorPage() {
 
     return (
         <div>
-            <PageHeader title={title} description={isNew ? undefined : `${courseName(offering.course)} · ${formatTerm(offering.academicTerm)}`} back={back} />
+            <PageHeader title={title} description={isNew ? undefined : `${courseName(offering.course)} · ${formatTerm(offering.academicTerm)}`} breadcrumbs={isNew ? undefined : [{ label: "Course offerings", to: `/admin/offerings${search}` }, { label: offering.course?.canonicalCode ?? "Offering", to: backTo }]} back={back} />
             <form className="admin-editor" ref={formRef} noValidate onSubmit={submit}>
                 {isNew && (
                     <section className="card admin-card" aria-labelledby="offering-course-heading">
@@ -310,7 +310,7 @@ export default function OfferingEditorPage() {
                 <section className="card admin-card" aria-labelledby="offering-slots-heading">
                     <h2 id="offering-slots-heading">Sessions</h2>
                     <div className="admin-list-wrap">
-                        <table className="table admin-list admin-rows">
+                        <table className="table admin-list admin-rows admin-sessions-table">
                             <thead>
                                 <tr>
                                     <th scope="col">Type</th>

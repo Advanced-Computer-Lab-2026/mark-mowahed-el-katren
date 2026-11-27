@@ -1,11 +1,11 @@
 export const PLAN_STATUS_LABELS = {
     draft: "Private draft",
-    submitted: "Awaiting Coordinator",
+    submitted: "Awaiting coordinator",
     accepted: "Accepted",
 };
 
 export const EXIT_EXAM_STATUS_LABELS = {
-    pending: "Awaiting Coordinator",
+    pending: "Awaiting coordinator",
     approved: "Approved",
     rejected: "Rejected",
 };

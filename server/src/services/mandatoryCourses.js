@@ -9,23 +9,36 @@ import { latestOutcomeByCourse } from "./academicOutcomes.js";
  * `isMandatory` for that term while preserving the transcript `basis` so
  * passed-course prerequisite checks never treat a deferred/removed course as passed.
  */
-export async function getMandatoryCourseDecisions(studentId, academicTerm) {
+export async function getMandatoryCourseDecisions(studentId, academicTerm, { session } = {}) {
     const termId = academicTerm?._id ?? null;
-    const [transcripts, approvedRemovals] = await Promise.all([
-        Transcript.find({ student: studentId })
-            .select("entries academicTerm")
-            .populate("academicTerm", "academicYear season")
-            .populate("entries.course", "canonicalCode title creditHours"),
-        termId
-            ? MandatoryCourseRemovalRequest.find({
+    let transcriptQuery = Transcript.find({ student: studentId })
+        .select("entries academicTerm")
+        .populate("academicTerm", "academicYear season")
+        .populate("entries.course", "canonicalCode title creditHours");
+    let removalQuery = termId
+        ? MandatoryCourseRemovalRequest.find({
                 student: studentId,
                 academicTerm: termId,
                 status: "approved",
             })
                 .select("course _id")
-                .sort({ createdAt: -1 })
-            : [],
-    ]);
+            .sort({ createdAt: -1 })
+        : null;
+    if (session) {
+        transcriptQuery = transcriptQuery.session(session);
+        if (termId) removalQuery = removalQuery.session(session);
+    }
+    let transcripts;
+    let approvedRemovals;
+    if (session) {
+        transcripts = await transcriptQuery;
+        approvedRemovals = termId ? await removalQuery : [];
+    } else {
+        [transcripts, approvedRemovals] = await Promise.all([
+            transcriptQuery,
+            termId ? removalQuery : Promise.resolve([]),
+        ]);
+    }
 
     const approvedByCourseId = new Map();
     for (const removal of approvedRemovals) {

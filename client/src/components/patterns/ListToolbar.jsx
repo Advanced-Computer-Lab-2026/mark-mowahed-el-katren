@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { Children, Fragment, isValidElement, useId, useState } from "react";
 import { ChevronDown, Search, X } from "lucide-react";
 import { Button, IconButton } from "../ui";
 import "./ListToolbar.css";
@@ -23,23 +23,28 @@ export function FilterDate({ label, value, min, max, onChange }) {
     );
 }
 
-/**
- * Pass the result of useListQuery as `query`, and FilterSelects or FilterDates as children.
- * A list with many filters shows only the most used ones as children and puts the rest in
- * `moreFilters`, behind one "All filters" button. `chips` lists what is applied, so a filter
- * behind the button is never hidden: `{ key, label, onRemove }`.
+/*
+ * One compact row above a list (2026-11-27, on user request; it was a card about 200px tall):
+ * search, then filters, then the result count, page actions and one "Clear filters" that appears
+ * only when something is filtered. The search box has its own clear icon. Behaviour is unchanged:
+ * pass the result of useListQuery as `query`, and FilterSelects or FilterDates as children.
  */
-export default function ListToolbar({ query, searchLabel, resultLabel, actions, children, moreFilters, moreActiveCount = 0, chips }) {
+/** Filters as a flat list: pages often wrap role-specific filters in a fragment. */
+function flatten(children) {
+    return Children.toArray(children).flatMap((child) => (isValidElement(child) && child.type === Fragment ? flatten(child.props.children) : child ? [child] : []));
+}
+
+export default function ListToolbar({ query, searchLabel, resultLabel, actions, children, visibleFilters = 3 }) {
     const searchId = useId();
     const moreId = useId();
+    // Lists with many filters show the first few; the rest open on request, and open by themselves
+    // when one of them is in use, so an active filter is never hidden.
+    const filters = flatten(children);
+    const shown = filters.slice(0, visibleFilters);
+    const extra = filters.slice(visibleFilters);
+    const extraActive = extra.filter((filter) => filter.props?.value).length;
     const [moreOpen, setMoreOpen] = useState(false);
-    const chipsRef = useRef(null);
-
-    // The chip's button is about to disappear, so keep the keyboard in the chip list.
-    function removeChip(chip) {
-        chip.onRemove();
-        requestAnimationFrame(() => chipsRef.current?.focus());
-    }
+    const showExtra = moreOpen || extraActive > 0;
 
     function handleSubmit(event) {
         event.preventDefault();
@@ -47,64 +52,42 @@ export default function ListToolbar({ query, searchLabel, resultLabel, actions, 
     }
 
     return (
-        <section className="card list-toolbar" aria-label="Search and filters">
+        <section className="list-toolbar" aria-label="Search and filters">
             <form className="list-toolbar-search" role="search" onSubmit={handleSubmit}>
-                <label htmlFor={searchId}>{searchLabel}</label>
+                {/* The label stays for screen readers; the placeholder repeats it, so the field still says what it searches. */}
+                <label className="sr-only" htmlFor={searchId}>{searchLabel}</label>
                 <div className="list-toolbar-input">
                     <Search size={16} aria-hidden="true" />
                     <input
                         id={searchId}
                         type="search"
                         maxLength={100}
+                        placeholder={searchLabel}
                         value={query.searchText}
                         onChange={(event) => query.setSearchText(event.target.value)}
                     />
                     {query.searchText && <IconButton icon={X} size={14} label="Clear search" onClick={() => query.setSearchText("")} />}
                 </div>
             </form>
-            {(children || moreFilters) && (
-                <div className="list-toolbar-filters">
-                    {children}
-                    {moreFilters && (
-                        <div className="list-filter">
-                            <span className="list-filter-label" aria-hidden="true">More</span>
-                            <button type="button" className="list-more-toggle" aria-expanded={moreOpen} aria-controls={moreId} onClick={() => setMoreOpen((open) => !open)}>
-                                <span>All filters{moreActiveCount > 0 ? ` (${moreActiveCount})` : ""}</span>
-                                <ChevronDown size={16} aria-hidden="true" />
-                            </button>
-                        </div>
-                    )}
-                </div>
+            {shown}
+            {extra.length > 0 && (
+                <Button
+                    className="list-toolbar-more"
+                    icon={ChevronDown}
+                    aria-expanded={showExtra}
+                    aria-controls={moreId}
+                    disabled={extraActive > 0}
+                    onClick={() => setMoreOpen((current) => !current)}
+                >
+                    {showExtra ? "Fewer filters" : `More filters (${extra.length})`}
+                </Button>
             )}
-            {moreFilters && moreOpen && <div className="list-toolbar-more" id={moreId} role="group" aria-label="More filters">{moreFilters}</div>}
-            {chips ? (
-                <div className="list-toolbar-footer">
-                    <div className="list-active" ref={chipsRef} tabIndex={-1} role="group" aria-label="Active filters">
-                        {chips.length > 0 && <span className="list-active-label">Active filters</span>}
-                        {chips.map((chip) => (
-                            <button type="button" className="list-chip" key={chip.key} title={chip.label} aria-label={`Remove filter: ${chip.label}`} onClick={() => removeChip(chip)}>
-                                <span>{chip.label}</span>
-                                <X size={14} aria-hidden="true" />
-                            </button>
-                        ))}
-                        {query.activeCount > 0 && <button type="button" className="list-clear" onClick={query.clear}>Clear all</button>}
-                    </div>
-                    <div className="list-toolbar-actions">
-                        <span className="list-toolbar-count" role="status">{resultLabel}</span>
-                        {actions}
-                    </div>
-                </div>
-            ) : (
-                <div className="list-toolbar-footer">
-                    <span className="list-toolbar-count" role="status">{resultLabel}</span>
-                    <div className="list-toolbar-actions">
-                        {actions}
-                        <Button variant="tertiary" icon={X} onClick={query.clear} disabled={query.activeCount === 0}>
-                            Clear all{query.activeCount > 0 ? ` (${query.activeCount})` : ""}
-                        </Button>
-                    </div>
-                </div>
-            )}
+            {extra.length > 0 && showExtra && <div className="list-toolbar-extra" id={moreId}>{extra}</div>}
+            <div className="list-toolbar-end">
+                <span className="list-toolbar-count" role="status">{resultLabel}</span>
+                {query.activeCount > 0 && <Button className="btn-sm" icon={X} onClick={query.clear}>Clear filters</Button>}
+                {actions}
+            </div>
         </section>
     );
 }

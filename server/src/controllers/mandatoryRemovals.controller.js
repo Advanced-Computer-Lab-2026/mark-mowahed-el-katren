@@ -1,8 +1,10 @@
 import {
+    decideMandatoryRemovalRequest,
     findMandatoryRemovalRequest,
     getStudentMandatoryContext,
     httpError,
     listMandatoryRemovalRequests,
+    notifyRemovalDecided,
     notifyRemovalSubmitted,
     serializeMandatoryRemovalRequest,
     submitMandatoryRemovalRequest,
@@ -36,15 +38,37 @@ export const createRemovalRequest = handle(async (req, res) => {
     res.status(201).json({
         message: "Mandatory-course removal request submitted.",
         notificationWarning,
-        request: await serializeMandatoryRemovalRequest(request),
+        request: await serializeMandatoryRemovalRequest(request, req.user),
     });
 });
 
 export const listRemovalRequests = handle(async (req, res) => {
-    res.json(await listMandatoryRemovalRequests(req.query));
+    res.json(await listMandatoryRemovalRequests(req.query, req.user));
 });
 
 export const getRemovalRequest = handle(async (req, res) => {
     const request = await findMandatoryRemovalRequest(req.params.id);
-    res.json({ request: await serializeMandatoryRemovalRequest(request) });
+    res.json({ request: await serializeMandatoryRemovalRequest(request, req.user) });
+});
+
+export const decideRemovalRequest = handle(async (req, res) => {
+    const { request, removedFromDraft, releasedSeatsCount } = await decideMandatoryRemovalRequest(
+        req.user,
+        req.params.id,
+        req.body
+    );
+    const notificationWarning = await notifyRemovalDecided(request, req.user, { removedFromDraft });
+    const message = request.status === "approved"
+        ? removedFromDraft
+            ? `Approved. ${request.courseCode} was removed from the mandatory list and the student's unprocessed draft schedule.`
+            : `Approved. ${request.courseCode} was removed from the mandatory list.`
+        : `Rejected. ${request.courseCode} remains mandatory for this student.`;
+
+    res.json({
+        message,
+        notificationWarning,
+        removedFromDraft,
+        releasedSeatsCount,
+        request: await serializeMandatoryRemovalRequest(request, req.user),
+    });
 });

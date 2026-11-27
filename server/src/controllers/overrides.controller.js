@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import OverrideRequest, { SLOT_CHANGE_TYPES } from "../models/OverrideRequest.js";
+import OverrideRequest, { OVERRIDE_TYPES, SLOT_CHANGE_TYPES } from "../models/OverrideRequest.js";
 import AcademicTerm from "../models/AcademicTerm.js";
 import Course from "../models/Course.js";
 import CourseOffering from "../models/CourseOffering.js";
@@ -223,13 +223,13 @@ export async function withdrawOverrideRequest(req, res, next) {
         const { id } = req.params;
 
         if (!mongoose.isValidObjectId(id)) {
-            throw notFoundError("Slot-change request not found.");
+            throw notFoundError("Course exception request not found.");
         }
 
         const override = await OverrideRequest.findOne({ _id: id, student: req.user._id, ...LEGACY_OVERRIDE_FILTER });
 
         if (!override) {
-            throw notFoundError("Slot-change request not found.");
+            throw notFoundError("Course exception request not found.");
         }
         if (override.status !== "pending") {
             const labels = { approved: "approved", rejected: "rejected", withdrawn: "already withdrawn" };
@@ -256,7 +256,7 @@ export async function withdrawOverrideRequest(req, res, next) {
             }
         }
 
-        return res.json({ message: `Slot-change request withdrawn.${outcomeMessage}`, override });
+        return res.json({ message: `Course exception request withdrawn.${outcomeMessage}`, override });
     } catch (error) {
         return next(error);
     }
@@ -266,11 +266,14 @@ export async function withdrawOverrideRequest(req, res, next) {
 
 export async function submitOverrideRequest(req, res, next) {
     try {
-        const { courseId, academicTermId, type, reason } = req.body;
+        const { courseId, academicTermId, type, reason } = req.body ?? {};
 
-        if (!courseId || !academicTermId || !type || !reason) {
-            throw validationError("courseId, academicTermId, type, and reason are required.");
-        }
+        // Validated here so the student reads a sentence, not a database message (2026-11-27).
+        if (typeof courseId !== "string" || !mongoose.isValidObjectId(courseId)) throw validationError("Choose one of your courses.");
+        if (typeof academicTermId !== "string" || !mongoose.isValidObjectId(academicTermId)) throw validationError("Your schedule's term could not be identified. Reload the page and try again.");
+        if (!OVERRIDE_TYPES.includes(type)) throw validationError("Choose the kind of exception you need.");
+        if (typeof reason !== "string" || !reason.trim()) throw validationError("Explain why you need this exception.");
+        if (reason.trim().length > 1000) throw validationError("Keep the reason to 1000 characters or fewer.");
 
         const student = await Student.findById(req.user._id);
         if (!student) {
@@ -281,13 +284,20 @@ export async function submitOverrideRequest(req, res, next) {
             throw validationError("You do not have an assigned advisor to review this request.");
         }
 
+        const [termExists, courseExists] = await Promise.all([AcademicTerm.exists({ _id: academicTermId }), Course.exists({ _id: courseId })]);
+        if (!termExists || !courseExists) throw notFoundError("That course or term no longer exists. Reload the page.");
+
+        // One open exception per course and term, so the advisor never decides the same thing twice.
+        const duplicate = await OverrideRequest.exists({ student: student._id, course: courseId, academicTerm: academicTermId, status: "pending", ...LEGACY_OVERRIDE_FILTER });
+        if (duplicate) throw httpError(409, "You already have a pending exception request for this course. Withdraw it first if you want to change it.");
+
         const override = await OverrideRequest.create({
             student: student._id,
             course: courseId,
             academicTerm: academicTermId,
             requestKind: "override",
             type,
-            reason,
+            reason: reason.trim(),
             advisor: student.advisor || null,
         });
 
@@ -308,7 +318,7 @@ export async function submitOverrideRequest(req, res, next) {
             }
         }
 
-        res.status(201).json({ message: `Override request submitted successfully.${outcomeMessage}`, override });
+        res.status(201).json({ message: `Course exception request sent to your advisor.${outcomeMessage}`, override });
     } catch (error) {
         next(error);
     }
@@ -475,6 +485,38 @@ export async function listOverrideRequests(req, res, next) {
                 throw validationError(`Choose a lecture, tutorial or lab session.`);
             }
             filter.slotType = req.query.slotType;
+        }
+
+        // Req 45: filter by advisor
+        if (req.query.advisorId) {
+            if (!mongoose.isValidObjectId(req.query.advisorId)) {
+                throw validationError("Invalid advisor ID.");
+            }
+            filter.advisor = req.query.advisorId;
+        }
+
+        // Req 45: filter by course
+        if (req.query.courseId) {
+            if (!mongoose.isValidObjectId(req.query.courseId)) {
+                throw validationError("Invalid course ID.");
+            }
+            filter.course = req.query.courseId;
+        }
+
+        // Req 45: filter by submission date range
+        if (req.query.dateFrom || req.query.dateTo) {
+            filter.createdAt = {};
+            if (req.query.dateFrom) {
+                const from = new Date(req.query.dateFrom);
+                if (isNaN(from.getTime())) throw validationError("dateFrom must be a valid date.");
+                filter.createdAt.$gte = from;
+            }
+            if (req.query.dateTo) {
+                const to = new Date(req.query.dateTo);
+                if (isNaN(to.getTime())) throw validationError("dateTo must be a valid date.");
+                to.setHours(23, 59, 59, 999);
+                filter.createdAt.$lte = to;
+            }
         }
 
         const overrides = await OverrideRequest.find(filter)
@@ -934,18 +976,37 @@ export async function resolveOverrideRequest(req, res, next) {
             if (student) {
                 const courseLabel = override.course ? override.course.canonicalCode : "a course";
                 await notifyUser(student, {
-                    type: "slot_change_rejected",
-                    title: "Slot-change request rejected",
-                    message: `Your slot-change request for ${courseLabel} has been rejected.${override.responseNote ? ` Note: ${override.responseNote}` : ""}`,
+                    type: "override_request_rejected",
+                    title: "Course exception rejected",
+                    message: `Your exception request for ${courseLabel} was rejected.${override.responseNote ? ` Note: ${override.responseNote}` : ""}`,
                 });
             }
 
-            return res.json({ message: "Slot-change request rejected.", override });
+            return res.json({ message: "Course exception rejected.", override });
         }
 
         // ── Approval ──
+        // A course exception names no session (2026-11-27). Approving it records the advisor's
+        // decision; the advisor then places the course in the student's draft as usual. Previously
+        // this branch refused every such approval, so the dashboard's Approve could only fail.
         if (!override.offering || !override.currentSlot) {
-            throw validationError("This request does not reference a specific slot and cannot be approved with a slot swap.");
+            override.status = "approved";
+            override.resolvedBy = req.user._id;
+            override.resolvedAt = new Date();
+            override.responseNote = typeof responseNote === "string" ? responseNote.trim() || null : null;
+            await override.save();
+            const student = await User.findById(override.student).select("fullName email");
+            let outcomeMessage = "";
+            if (student) {
+                const courseLabel = override.course ? override.course.canonicalCode : "a course";
+                const notifyResult = await notifyUser(student, {
+                    type: "override_request_approved",
+                    title: "Course exception approved",
+                    message: `Your exception request for ${courseLabel} was approved. Your advisor will reflect it when preparing your schedule.${override.responseNote ? ` Note: ${override.responseNote}` : ""}`,
+                });
+                outcomeMessage = notifyResult?.outcomeMessage ?? "";
+            }
+            return res.json({ message: `Course exception approved.${outcomeMessage}`, override });
         }
 
         if (!replacementSlotId || !mongoose.isValidObjectId(replacementSlotId)) {

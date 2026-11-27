@@ -1,4 +1,144 @@
+[Evaluation setup and complete account guide](docs/evaluation-guide.md) — team-safe instructions for the compact 32-account database.
+
 # mark-mowahed-el-katren
+
+## Persistent evaluation database — compact roster
+
+The evaluation starts with exactly **15 advising students and 10 normal students**, plus
+**5 advisors, 1 coordinator and 1 administrator: 32 accounts total**. Related cases share
+students across independent terms. Do not reset between ordinary demonstrations: reject
+and resubmit requests where appropriate, and use the clean accounts for live creation.
+
+The original ten advising login names are retained. Their academic profiles/assignments
+are matched to the cases below; do not use the old large-roster guide. All passwords are
+**Password123!**. The full current roster is in ignored `server/.evaluation/accounts.csv`.
+
+### Start, persist and reset
+
+The compact database is prepared locally. Stop any old demo on port 5002, then from server/:
+
+```powershell
+npm.cmd run evaluation:start
+```
+
+From client/ in a second terminal:
+
+```powershell
+$env:VITE_API_URL = "http://127.0.0.1:5002/api"
+npm.cmd run dev -- --port 5173 --strictPort
+```
+
+Open **http://localhost:5173**. Log out of any previous demo first. Separate browser
+profiles allow simultaneous staff/student logins. Ctrl+C preserves records and Google
+connections. The launcher uses its own local MongoDB replica set on **27028**, database
+**university_evaluation**, and ignores the application's normal MONGO_URI. It bypasses
+startup override reseeding. Do not run the ordinary server dev command alongside it.
+
+| Command in server/ | Purpose |
+|---|---|
+| `npm.cmd run evaluation:prepare` | First preparation only; refuses populated evaluation data |
+| `npm.cmd run evaluation:start` | Resume persisted work without reseeding |
+| `npm.cmd run evaluation:inspect` | With evaluation stopped, inspect saved records and references |
+| `npm.cmd run evaluation:check` | Test the compact roster in a disposable copy; no external provider calls |
+| `npm.cmd run evaluation:compact` | One-time migration from the previous oversized roster; makes a private EJSON backup first; already applied locally |
+| `npm.cmd run evaluation:reset` | Explicitly replace only this local evaluation DB, its progress, IDs and blank results |
+| `npm.cmd run evaluation:mail-test` | After SMTP setup, send one real coordinator delivery test |
+
+A reset deletes local Calendar connections, but not events already created at Google.
+Disconnect first if testing that flow. Deadlines are set at preparation (+30 days for the
+main QA term); restarting does not move them. The installed MongoDB executable is reused
+without touching its Windows service/data. On a new machine use npm.cmd ci, then prepare;
+if MongoDB is not installed, the existing development dependency downloads an executable.
+
+### Staff and advising students
+
+Staff: mina.coordinator@guc.edu.eg, nadia.admin@guc.edu.eg, and advisors
+ahmed.advisor@guc.edu.eg, mariam.advisor@guc.edu.eg, omar.advisor@guc.edu.eg,
+salma.advisor@guc.edu.eg, youssef.advisor@guc.edu.eg.
+
+All student logins below end in **@student.guc.edu.eg**. Use Salma unless Ahmed is named.
+Select the fixture's term in Schedule: the main QA term is in manifest.json, payment cases
+use Winter 2029/2030, and bachelor/mandatory cases use Winter 2028/2029. Current real-course
+normal schedules use Winter 2026/2027. QA year labels are synthetic; actual teaching dates
+are shown in the UI. Accounts cover both CS/DMET and good standing/probation.
+
+| Advising login | Starting state and live demonstration |
+|---|---|
+| nora.nabil | **Clean workspace:** no schedule or requests, preferences supplied. Advisor → Students → Nora → Schedule → create a draft; select courses and assign sessions live. |
+| karim.samir | Complete valid QA draft: mark ready → inspect as student → process. Also has a paid wallet receipt in the payment term. |
+| farah.tarek | Probation, failed/unattended courses and allowance restrictions. Ahmed → Students → Farah. |
+| yassin.adel | Bachelor-eligible with an empty draft; Ahmed can add the project and build the accompanying schedule live. |
+| maya.hany | Incomplete QA 101/QA 104 draft: assign lecture/tutorial/lab and mandatory lecture. Separate pending extra-hours request: Mina approves/rejects; Maya chooses settlement. Rejected/withdrawn/refunded history. |
+| adam.fady | Ahmed's mandatory-removal cases: Mina approves pending MATH 103 or rejects PHYS 101; approved/rejected history already exists. |
+| jana.wael | Incomplete private graduation draft: edit/save/reload; coordinator cannot see it before submission. Cancelled deferred-charge history. |
+| seif.ashraf | Submitted graduation plan: return with a note, revise/resubmit, then accept. Also a processed timetable with history and paid gateway receipt. |
+| lina.hossam | Accepted graduation plan visible to the student; deferred-payment confirmation. |
+| ziad.mostafa | Inactive-account refusal; holds the single FULL lecture seat. Leave this reservation untouched for capacity tests. |
+| s2.exit | One pending exit-exam request and rejected history. Mina can reject → Salma revises/resubmits → Mina approves. No need for separate students per decision. |
+| s2.review | Ready schedule with three pending requests: approve lecture, reject tutorial, withdraw lab as the student. Earlier approved/rejected/withdrawn history exists. |
+| m9.wallet | Awaiting payment; sufficient wallet balance. Pay once, inspect receipt and updated balance. |
+| m9.short | Awaiting payment; wallet too small. Attempt wallet payment: no state/balance change; then use Stripe. |
+| m9.failed | Failed historical gateway attempt; retry with Stripe, demonstrate decline/cancel/retry/success. |
+| s2.instready | Req 92: chose the next installment and has open installments. Open the request, confirm the charge once: status Deferred, charge linked to installment 2, courses active, wallet unchanged. |
+| s2.instnone | Req 92: chose the next installment but has no installment. The Confirm button is disabled with the reason; nothing changes. |
+
+For graduation creation, start from **Students → student → Graduation plan**, not the
+plan list. The list contains existing plans only. Nora provides a clean new-plan workspace
+as well as clean scheduling; use Jana/Seif/Lina for manageable near-graduation cases.
+Review available alternatives in slot changes: the lecture's current group is 2, so group
+1 is the alternative for approval. A pending decision is consumed when performed; use the
+same student's resubmission flow for another decision instead of expecting a second copy.
+
+### Normal students
+
+| Normal login | Starting state and live demonstration |
+|---|---|
+| nora.normal | **Clean:** no schedule/requests; semester 3 CS. Mina: Students → Overview → Schedule group → Assign to group → Assign student. |
+| hassan.normal | **Clean:** no schedule/requests; semester 6 CS. Mina can assign a matching schedule group from the student's Overview. |
+| eval.current-normal | Current real-course timetable, print and Google Calendar synchronization. |
+| s2.normalone | Group 5CS1, no swap yet. Submit a new request for 5CS2 live. |
+| s2.normaltwo | Group 5CS2, matching counterpart for a 5CS1 swap. |
+| s2.normalwrong | Different courses: cannot complete an incompatible swap. |
+| eval.swap-open | Existing open swap and withdrawn history. Complete with a matching peer OR withdraw; a new request can then be submitted. |
+| eval.swap-completed | Completed swap history. |
+| eval.swap-completer | Counterpart to the completed swap. |
+| sem3.dmet.a | DMET semester 3 with a processed real-course timetable. |
+
+### Data and remaining integration checks
+
+The catalogue retains 75 repository courses (10 electives), the shared Seminar fixture
+(CSEN 1010 is a synthetic code), and 14 labelled QA courses. It is repository curriculum
+coverage, not a fresh certification against an official curriculum. Offerings, published
+and draft groups, full/conflicting alternatives, previous/current terms and report history
+remain available without adding more students. Search/export can reuse histories across
+dates and statuses for the same students. Cases are preconditions, not a full-sprint pass.
+
+Ignored local references: accounts.csv (all 32 identities and scenarios), manifest.json
+(IDs/terms), inventory.json (counts/statuses), fixtures/sprint2-results.csv (blank results),
+mail-routing.json (private recipient routing). The migration saves before-compact-*.ejson
+for recovery; those private archives contain the old roster but are not active DB accounts.
+
+Real SMTP delivery remains **deferred at the user's request**. Ten private inboxes remain
+mapped, with the coordinator on the designated priority inbox. Login/visible identities
+are unchanged by delivery routing. Configure SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS
+and an authorized MAIL_FROM in ignored server/.env later; restart and run mail-test.
+Port 465 uses implicit TLS; other ports use STARTTLS when advertised; SMTP_REQUIRE_TLS=true
+makes TLS mandatory. Staff identity is included in the body; SMTP uses its authorized sender.
+Missing/unmapped recipients fail closed and evaluation never falls back to Ethereal.
+SMTP acceptance is not proof that a message reached an inbox; inspect inbox/spam manually.
+
+Preparation, compaction and checks capture mail locally and do not contact Stripe/Google.
+Scheduled reminders are off unless EVALUATION_REMINDERS=true is explicitly configured.
+To add a new account live, add its private delivery route before email testing. In-app
+notifications remain available if SMTP is unconfigured. Do not display/commit private maps.
+
+Stripe remains the only gateway using the existing ignored test key. Historical paid,
+failed and deferred records do not prove live integration. Make a fresh checkout and check
+the amount, return, single receipt and pi_ reference. Google retains the existing OAuth
+credentials and port-5002 callback: use eval.current-normal → My schedule → Google Calendar,
+connect, sync, enable GUC Schedule in Google, inspect the teaching dates, sync again for
+no duplicates, then disconnect. Restart should preserve the connection. External consent,
+event delivery and real inbox acceptance still require live provider testing.
 
 ## Run locally
 
@@ -81,13 +221,13 @@ Do not commit any of these values. The client secret and encryption key belong o
 
 ## Payment gateway
 
-Extra-hours payments (Reqs 91, 93) use a built-in sandbox gateway and need no setup. To use Stripe Checkout in test mode instead, set `STRIPE_SECRET_KEY` to a `sk_test_` key in `server/.env`. Live keys are refused. Stripe's test cards are 4242424242424242 (succeeds) and 4000000000000002 (declined), with any future expiry and CVC. Card details are entered only on Stripe's page and never reach this server. Payments need transactions, so use a replica set or Atlas.
+The demo launchers default to Stripe Checkout in test mode. Set `STRIPE_SECRET_KEY` to a `sk_test_` key in the ignored `server/.env`; missing or live keys stop the demo with a setup message. Stripe's test cards are 4242424242424242 (succeeds) and 4000000000000002 (declined), with any future expiry and CVC. Card details are entered only on Stripe's page and never reach this server. Payments need transactions, so use a replica set or Atlas. Stripe is the only gateway in ordinary server startup too; missing credentials produce an error.
 
-To try it: an advisor submits extra hours for an advising student with a draft, the coordinator approves them, and the student opens **Extra hours**, chooses **Pay Now**, then pays. The sandbox page can approve, decline or cancel. A wallet has no top-up: refund a paid record from **Extra-hours financials** to give a student a balance.
+To try it: an advisor submits extra hours for an advising student with a draft, the coordinator approves them, and the student opens **Extra hours**, chooses **Pay Now**, then pays. Stripe hosts the card form. A wallet has no top-up: refund a paid record from **Extra-hours financials** to give a student a balance.
 
 ## Same demo on any computer
 
-Use this to test with the same accounts and data on every laptop. It needs only Node and the code: no Atlas, MongoDB installation or `.env`.
+Use this to test with the same accounts and data on every laptop. It needs Node, the code and a Stripe test key in `server/.env`; no Atlas or MongoDB installation is required.
 
 ```
 cd server && npm install && npm run demo
@@ -96,17 +236,46 @@ cd client && npm install && npm run dev      # in a second terminal
 
 `npm run demo` starts the API on a temporary database with the accounts below, plus Member 9's payment students (`m9.wallet@student.guc.edu.eg`, `m9.failed@student.guc.edu.eg` and others; it prints the list) and 70 students from semesters 1 to 10, with several groups for every course ([docs/demo-students.md](docs/demo-students.md)). Every password is `Password123!`. It never uses `MONGO_URI`, so it can't change a shared database. Ctrl+C stops it and deletes the data, so each start is fresh, and you need to log in again.
 
-The first run downloads MongoDB (about 600 MB), so run it once on each laptop before testing day; later runs need no download. Payments use the built-in sandbox unless `server/.env` has a Stripe test key. Never commit that key.
+The first run may download MongoDB (about 600 MB), so run it once on each laptop before testing day; later runs need no download. New gateway payments use Stripe. The local sandbox checkout has been removed. Never commit a key.
 
 To add only the payment students to another database that already has the evaluation accounts, see the top of `server/src/seed/seed-member9.js`. It changes nothing without `--yes`.
 
+To add Member 2 + Req 69 test students (`m2.*@student.guc.edu.eg`) and an open `Winter 2028/2029` advising term on top of `npm run seed:evaluation`, run from `server/`:
+
+```bash
+npm run seed:member2              # dry-run preview (makes no changes)
+npm run seed:member2 -- --yes     # create or reset m2.* scenarios
+npm run seed:member2 -- --remove  # remove only m2.* data and unused demo term
+```
+
 ## Development accounts
+
+### Sprint 2 manual acceptance kit
+
+For Stripe-hosted test checkout, configure `STRIPE_SECRET_KEY` with a test key in the ignored
+`server/.env` and run `npm.cmd run demo:sprint2` (`demo:sprint2:stripe` remains an alias). Fixture construction remains local;
+new manual gateway attempts use Stripe. Client API address remains port 5002. Restarting the
+demo resets the disposable data. Never commit a secret key.
+
+Run `npm.cmd run demo:sprint2` in `server/` for a disposable replica set with the evaluation
+accounts, payment fixtures, and dedicated Sprint 2 students, courses and workflows. It starts
+the API at `http://127.0.0.1:5002/api`; set the client's `VITE_API_URL` to that address before
+starting Vite. It never uses the configured application database. Email stays in a local viewer,
+new gateway payments use Stripe, and Ctrl+C deletes the run. Historical seeded receipts are explicitly marked FIXTURE records. `check:sprint2` constructs historical fixtures locally and does not make gateway calls.
+
+Use the [Sprint 2 manual suite](docs/sprint-2-manual-tests.md) for exact launch commands,
+accounts, fixture keys, requirement coverage, ordered cases, role/failure/race checks and the
+optional real Google Calendar test. Each launch writes IDs/accounts to
+`server/.temp/sprint2-manifest.json` and a blank spreadsheet to `server/.temp/sprint2-results.csv`.
+Save completed results elsewhere before resetting. `npm.cmd run check:sprint2` validates a
+separate disposable seed through fixture assertions and HTTP smoke checks; it is not a manual
+acceptance pass. Use `npm` instead of `npm.cmd` outside Windows.
 
 To create development accounts and a clean test environment, run `npm run seed:evaluation` from the `server` directory. This command chains three seed scripts together (`seed`, `seed:courses`, and `seed:transcripts`) to populate the database with exactly 10 advising students (with proper majors, GPA, and derived academic standing), 5 advisors, 1 coordinator, 1 administrator, and the complete MET curriculum of 75 courses (core and electives, with prerequisites and assumed offering seasons (odd semesters Winter, even semesters Spring, electives Spring)).
 
 The seed clears the collections before inserting test data. All seeded accounts use the development-only password `Password123!`; do not use it outside local testing.
 
-Member 5's website test data and step-by-step scenarios are in the [Member 5 test guide](docs/member-5-test-guide.md). Run `npm run seed:req36` or `npm run seed:req84-95` from `server/` to create the corresponding additive website fixture.
+Member 5's historical scenarios are in the [Member 5 test guide](docs/member-5-test-guide.md). Its `seed:req36` and `seed:req84-95` commands currently point to missing files; use the prepared evaluation accounts instead. The local [private evaluation account guide](server/.evaluation/EVALUATION_GUIDE.md) documents all 32 accounts, test opportunities, delivery destinations and seed dependencies. It is deliberately ignored by Git because it contains private mail routing.
 
 
 ## Project documentation
@@ -122,7 +291,9 @@ Member 5's website test data and step-by-step scenarios are in the [Member 5 tes
 
 Run scripts from server/ and inspect their targets before use. seed:evaluation can remove existing data; it is not a routine startup command. It does not create a complete schedule/offering scenario.
 
-The maintained helper `node src/seed/seed-advising-schedules.js` creates/updates sample advising schedules and requires existing suitable data, including a published offering. It writes to the configured database; inspect the script before using it.
+The legacy helper `node src/seed/seed-advising-schedules.js` creates/updates sample advising schedules and requires existing suitable data, including a published offering. It is superseded for the evaluation workflow and writes to the configured database; do not run it on the prepared evaluation data.
+
+`npm run seed:preferences` (or `node src/seed/seed-scheduling-preferences.js`) upserts scheduling preferences for four advising students (Nora, Karim, Farah, Yassin) in the latest Spring term. Non-destructive: it updates existing preference documents or creates new ones. Requires existing users and terms from seed:evaluation.
 
 The old hard-coded update_student.js/create_swap_group.js and personal-path extract.py scripts were removed during cleanup. Their source remains in Git history. Use maintained models, documented seeds and configurable development utilities for future fixtures.
 
@@ -199,3 +370,9 @@ Karim also has a Winter 2028/2029 draft for probation refusal. Salma and Ahmed e
 13. **Final UI/permission/error sweep.** Check advisor Your work collapsed/expanded with real override rows and history; admin should show only the extra-hours disclosure, with financial/student navigation in the sidebar. Notifications belong to the bell, not another advisor dashboard card. Test 1280 and 1920 widths, keyboard Tab/Enter/Space/Escape, long reasons, back links and no horizontal clipping of actions. Disconnect the API while a form/dialog is open: failure should preserve entered reason and permit retry. Try financial staff URLs as students/advisors, coordinator decisions as admin, another student's choice/history, and direct mutation replay from a stale tab. Confirm there are no false success messages. Account for the merged policy: an in-system advisor viewing another advising student is allowed; withdrawing another advisor's request is not.
 
 **Limits and honest completion criteria.** The seed simulates confirmed payments/deferred charges to test FR97/100/102; it does not implement FR91/92 providers. Graduation verification is still external, so a genuinely verified graduating student's >3-hour exception cannot be proved through this seeded UI; refusal while unverified is testable. GPA=3.70 exact-boundary and mixed-rate allocation cases remain service-level tests; the unchanged evaluation accounts provide Karim=3.71 and Yassin=3.69. The seed is not evidence that every prerequisite, transcript or completed schedule is academically valid: its incomplete drafts intentionally support focused tests. A passing checklist needs both correct UI states and persisted effects, including no mutation on failures. Reset only when you deliberately want to restart; the ordered independent fixtures avoid most resets.
+
+### Member 10 testing
+
+Run `npm.cmd run demo:member10` in `server/` and point Vite at `http://127.0.0.1:5002/api`. This reuses the Sprint 2 fixtures, including `s2.graduate`, `s2.planprivate`, `s2.plansubmit`, `s2.planaccept`, `s2.exit`, `s2.exitreject`, and processed schedules for `s2.normalone` and `s2.reopen`. Password: `Password123!`. Reusing these fixtures keeps the graduation prerequisites and schedule contracts consistent; no separate destructive seed is needed.
+
+Manual demos preserve Google OAuth settings. For this launcher register `http://127.0.0.1:5002/api/calendar/google/callback` and set the same `GOOGLE_CALENDAR_REDIRECT_URI` in ignored `server/.env`, alongside the Google client ID/secret and token-encryption key described above. A seed cannot supply Google credentials or user consent. Restarting the demo resets local data; connect from My schedule after logging in. Use cases G01?G08, X01?X04 and K01?K04 in the manual suite. `check:sprint2` remains offline for Google.

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Check, Pencil, Send, Trash2, X } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
-import { Alert, Button, ErrorState, FormField, LoadingState, PageHeader, useConfirm } from "../../components/ui";
+import { Alert, Button, ErrorState, FormField, LoadingState, PageHeader, useConfirm, recordTitle } from "../../components/ui";
 import GraduationPlanView from "./GraduationPlanView.jsx";
 import { planBasePath, requestError } from "./graduationPlansShared.js";
 import "./GraduationPlans.css";
@@ -84,7 +84,7 @@ export default function GraduationPlanDetailPage() {
         if (decision === "rejected") {
             const approved = await confirm({
                 title: "Return this graduation plan?",
-                message: "The plan will become a private draft visible only to its creating Advisor until it is corrected and resubmitted.",
+                message: "The plan will become a private draft visible only to its creating advisor until it is corrected and resubmitted.",
                 confirmLabel: "Return as draft",
                 danger: true,
             });
@@ -116,18 +116,19 @@ export default function GraduationPlanDetailPage() {
 
     const back = { to: basePath, label: "Back to graduation plans" };
     if (state.status === "loading") return <div className="graduation-plan-detail"><PageHeader title="Graduation plan" back={back} /><LoadingState label="Loading graduation plan..." /></div>;
-    if (state.status === "error") return <div className="graduation-plan-detail"><PageHeader title="Graduation plan" back={back} /><ErrorState message={state.message} onRetry={state.retry ? retry : undefined} /></div>;
+    if (state.status === "error") return <div className="graduation-plan-detail"><PageHeader title={recordTitle("Graduation plan", state.message)} back={back} /><ErrorState message={state.message} onRetry={state.retry ? retry : undefined} /></div>;
 
     const { plan } = state;
     const editable = !coordinator && plan.canEdit;
     return (
         <div className="graduation-plan-detail">
             <PageHeader
-                title="Graduation plan"
+                title={`Graduation plan · ${plan.student.fullName}`}
                 back={back}
-                actions={editable && <>
-                    <Link className="btn btn-primary" to={`/advisor/graduation-plans/${plan._id}/edit`}><Pencil size={16} aria-hidden="true" />Edit draft</Link>
-                    <Button className="btn-outline-danger" icon={Trash2} loading={action === "delete"} disabled={Boolean(action) && action !== "delete"} onClick={deletePlan}>Delete draft</Button>
+                actions={<>
+                    {editable && <Button variant="outline-danger" icon={Trash2} loading={action === "delete"} disabled={Boolean(action) && action !== "delete"} onClick={deletePlan}>Delete draft</Button>}
+                    <Link className="btn" to={coordinator ? `/staff/students/${plan.student._id}` : `/advisor/students/${plan.student._id}/graduation-plan`}>Open student record</Link>
+                    {editable && <Link className="btn btn-outline-primary" to={`/advisor/graduation-plans/${plan._id}/edit`}><Pencil size={16} aria-hidden="true" />Edit draft</Link>}
                 </>}
             />
             {actionError && <Alert tone="error" onDismiss={() => setActionError("")}>{actionError}</Alert>}
@@ -142,7 +143,7 @@ export default function GraduationPlanDetailPage() {
                         <ul className="graduation-plan-issues">{plan.submissionIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul>
                     </> : <>
                         <Alert tone="success">Every remaining course is assigned, prerequisites and seasons are ordered correctly, and each term is within its credit-hour limit.</Alert>
-                        <Button variant="primary" icon={Send} loading={action === "submit"} disabled={Boolean(action) && action !== "submit"} onClick={submitPlan}>Submit for Coordinator review</Button>
+                        <Button variant="primary" icon={Send} loading={action === "submit"} disabled={Boolean(action) && action !== "submit"} onClick={submitPlan}>Submit for coordinator review</Button>
                     </>}
                 </section>
             )}
@@ -151,12 +152,12 @@ export default function GraduationPlanDetailPage() {
                 <section className="card graduation-plan-decision" aria-labelledby="graduation-decision-heading">
                     <h2 id="graduation-decision-heading">Coordinator decision</h2>
                     <form noValidate onSubmit={(event) => event.preventDefault()}>
-                        <FormField label="Response note" required error={noteError} description="The student and creating Advisor receive this response.">
+                        <FormField label="Response note" required error={noteError} description="The student and the creating advisor receive this response.">
                             <textarea maxLength={1000} value={responseNote} onChange={(event) => { setResponseNote(event.target.value); if (noteError) setNoteError(""); }} />
                         </FormField>
                         <div className="graduation-plan-actions">
+                            <Button variant="outline-danger" icon={X} loading={action === "rejected"} disabled={Boolean(action) && action !== "rejected"} onClick={() => decide("rejected")}>Return for changes</Button>
                             <Button variant="primary" icon={Check} loading={action === "accepted"} disabled={Boolean(action) && action !== "accepted"} onClick={() => decide("accepted")}>Accept plan</Button>
-                            <Button className="btn-outline-danger" icon={X} loading={action === "rejected"} disabled={Boolean(action) && action !== "rejected"} onClick={() => decide("rejected")}>Return for changes</Button>
                         </div>
                     </form>
                 </section>

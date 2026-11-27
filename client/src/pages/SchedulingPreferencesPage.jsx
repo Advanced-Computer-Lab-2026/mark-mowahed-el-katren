@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ClipboardList, Plus, Trash2 } from "lucide-react";
 import axiosClient from "../api/axiosClient.js";
 import FormActions from "../components/patterns/FormActions.jsx";
-import { Alert, Button, EmptyState, ErrorState, FormField, IconButton, LoadingState, PageHeader, useConfirm } from "../components/ui";
+import { Alert, Button, EmptyState, ErrorState, FormField, IconButton, LoadingState, useConfirm } from "../components/ui";
 import useUnsavedChanges from "../hooks/useUnsavedChanges.js";
 import "./SchedulingPreferencesPage.css";
+import WorkspaceHeader from "../components/patterns/WorkspaceHeader.jsx";
 
 const DAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
 const TYPES = [
@@ -128,7 +129,7 @@ export default function SchedulingPreferencesPage() {
     if (loadError && !terms) {
         return (
             <div className="preferences-page">
-                <PageHeader title="Scheduling preferences" />
+                <WorkspaceHeader workspace="mySchedule" title="Scheduling preferences" />
                 <ErrorState message={loadError} onRetry={() => setReloadKey((key) => key + 1)} />
             </div>
         );
@@ -136,7 +137,7 @@ export default function SchedulingPreferencesPage() {
     if (!terms) {
         return (
             <div className="preferences-page">
-                <PageHeader title="Scheduling preferences" />
+                <WorkspaceHeader workspace="mySchedule" title="Scheduling preferences" />
                 <LoadingState label="Loading your preferences..." />
             </div>
         );
@@ -144,7 +145,7 @@ export default function SchedulingPreferencesPage() {
     if (terms.length === 0) {
         return (
             <div className="preferences-page">
-                <PageHeader title="Scheduling preferences" />
+                <WorkspaceHeader workspace="mySchedule" title="Scheduling preferences" />
                 <div className="card"><EmptyState icon={ClipboardList} title="No academic terms yet" description="You can add preferences once a term is open." /></div>
             </div>
         );
@@ -224,7 +225,7 @@ export default function SchedulingPreferencesPage() {
 
     return (
         <div className="preferences-page">
-            <PageHeader title="Scheduling preferences" description="Your advisor considers these when feasible. They don't override academic or scheduling rules." />
+            <WorkspaceHeader workspace="mySchedule" title="Scheduling preferences" note="Your advisor considers these when feasible. They don't override academic or scheduling rules." />
             {loadError && <Alert tone="error" action={<Button className="btn-sm" onClick={() => setReloadKey((key) => key + 1)}>Try again</Button>}>{loadError}</Alert>}
             {closed && <Alert tone="info">The advising deadline for {formatTerm(selectedTerm)} has passed, so these preferences can only be viewed.</Alert>}
 

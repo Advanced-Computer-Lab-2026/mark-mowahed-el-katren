@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { CalendarDays, Plus } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
-import { EmptyState, ErrorState, LoadingState, PageHeader } from "../../components/ui";
+import { EmptyState, ErrorState, LoadingState } from "../../components/ui";
 import { formatDate, formatTerm, isCurrentTerm, requestError, sortTerms } from "./adminShared.js";
 import "./Admin.css";
+import WorkspaceHeader from "../../components/patterns/WorkspaceHeader.jsx";
 
 function DateRange({ start, end }) {
     return <>{formatDate(start)}<small>to {formatDate(end)}</small></>;
@@ -32,7 +33,7 @@ export default function AcademicTermsPage() {
 
     return (
         <div>
-            <PageHeader title="Academic terms" actions={newTerm} />
+            <WorkspaceHeader workspace="academicSetup" title="Academic terms" actions={newTerm} />
 
             {error ? (
                 <ErrorState message={error} onRetry={retry} />

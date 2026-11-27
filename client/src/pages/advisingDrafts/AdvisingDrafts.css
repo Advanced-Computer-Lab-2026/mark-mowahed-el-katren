@@ -16,7 +16,12 @@
 .draft-card h2 { font-size: var(--text-lg); }
 .draft-card h2:focus { outline: none; }
 .draft-card h3 { font-size: var(--text-sm); }
+.draft-card-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
 .draft-note { color: var(--text-secondary); font-size: var(--text-sm); }
+.draft-inline-link { font-size: var(--text-sm); text-decoration: underline; justify-self: start; }
+.draft-bachelor-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
+.draft-bachelor-controls .form-field { min-width: 180px; }
+.draft-bachelor-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 .draft-table-wrap { overflow-x: auto; }
 .draft-table { min-width: 640px; font-size: var(--text-sm); }
@@ -130,7 +135,7 @@
 }
 
 /* Preferences stay beside the courses, so they're in view while choosing. */
-@media (min-width: 1440px) {
+@media (min-width: 1080px) {
     .draft-columns { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
 }
 
@@ -224,3 +229,7 @@
 .course-group-more:hover { background: var(--bg-hover); }
 .course-picker-empty { padding: var(--space-3); text-align: center; }
 
+/* An issue that belongs to a course opens that course's sessions (2026-11-27). */
+.draft-issue-link { padding: 0; color: var(--accent); border: 0; background: none; font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; overflow-wrap: anywhere; }
+.draft-issue-link:hover { color: var(--accent-hover); }
+.draft-course-row:focus { outline: 2px solid var(--focus-ring); outline-offset: -2px; }

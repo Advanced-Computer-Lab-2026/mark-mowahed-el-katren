@@ -26,7 +26,7 @@ function validateForm({ reasonCategory, reason }) {
 }
 
 /**
- * Req 64: short focused dialog for an Advisor to request removal of a mandatory course.
+ * Req 64: short focused dialog for an advisor to request removal of a mandatory course.
  * Preserves typed values if submission fails and blocks duplicate submits.
  */
 export default function RequestRemovalDialog({

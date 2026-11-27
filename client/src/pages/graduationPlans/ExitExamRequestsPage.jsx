@@ -3,8 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Check, ClipboardList, X } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import ListToolbar, { FilterSelect } from "../../components/patterns/ListToolbar.jsx";
-import SectionTabs from "../../components/patterns/SectionTabs.jsx";
-import { Alert, Button, EmptyState, ErrorState, FormField, LoadingState, PageHeader, useConfirm } from "../../components/ui";
+import { Alert, Button, EmptyState, ErrorState, FormField, LoadingState, PageHeader, useConfirm, recordTitle } from "../../components/ui";
 import useListQuery from "../../hooks/useListQuery.js";
 import {
     EXIT_EXAM_STATUS_LABELS,
@@ -13,6 +12,7 @@ import {
     statusBadge,
 } from "./graduationPlansShared.js";
 import "./GraduationPlans.css";
+import WorkspaceHeader from "../../components/patterns/WorkspaceHeader.jsx";
 
 function DateFilter({ label, value, onChange }) {
     const id = useId();
@@ -40,10 +40,10 @@ function ExitExamList() {
     const resultLabel = query.initialLoading ? "Loading..." : query.refreshing ? "Updating..." : rows ? `${rows.length} ${rows.length === 1 ? "request" : "requests"}${query.activeCount ? " match" : ""}` : "";
 
     return <>
-        <ListToolbar query={query} searchLabel="Search by student ID, Advisor, GUC email or course code" resultLabel={resultLabel}>
+        <ListToolbar query={query} searchLabel="Search by student ID, advisor, GUC email or course code" resultLabel={resultLabel}>
             <FilterSelect label="Status" value={query.filters.status} onChange={(value) => query.setFilter("status", value)}>
                 <option value="">All statuses</option>
-                <option value="pending">Awaiting Coordinator</option>
+                <option value="pending">Awaiting coordinator</option>
                 <option value="approved">Approved</option>
                 <option value="rejected">Rejected</option>
             </FilterSelect>
@@ -57,8 +57,8 @@ function ExitExamList() {
         {query.error && rows && <Alert tone="error" action={<Button className="btn-sm" onClick={query.retry}>Try again</Button>}>{query.error} The list below may be out of date.</Alert>}
         {query.initialLoading ? <LoadingState label="Loading exit-exam requests..." /> : !rows ? <ErrorState message={query.error} onRetry={query.retry} /> : rows.length === 0 ? (
             <section className="card">{query.activeCount
-                ? <EmptyState icon={ClipboardList} title="No exit-exam requests match" description="Clear a filter or change your search." action={<Button onClick={query.clear}>Clear all</Button>} />
-                : <EmptyState icon={ClipboardList} title="No exit-exam requests yet" description="Requests submitted by Advisors appear here for a Coordinator decision." />}</section>
+                ? <EmptyState icon={ClipboardList} title="No exit-exam requests match" description="Change your search, or use Clear filters above the list." />
+                : <EmptyState icon={ClipboardList} title="No exit-exam requests yet" description="Requests submitted by advisors appear here for a coordinator decision." />}</section>
         ) : (
             <div className={`card graduation-plans-table-wrap ${query.refreshing ? "is-refreshing" : ""}`} aria-busy={query.refreshing}>
                 <table className="table graduation-plans-table">
@@ -77,7 +77,6 @@ function ExitExamList() {
 }
 
 function ExitExamDetail({ requestId }) {
-    const navigate = useNavigate();
     const confirm = useConfirm();
     const [state, setState] = useState({ status: "loading" });
     const [responseNote, setResponseNote] = useState("");
@@ -112,7 +111,7 @@ function ExitExamDetail({ requestId }) {
         if (decision === "rejected") {
             const approved = await confirm({
                 title: "Reject this exit-exam request?",
-                message: "The Advisor must place the failed course in a valid graduation-plan term before submitting the plan.",
+                message: "The advisor must place the failed course in a valid graduation-plan term before submitting the plan.",
                 confirmLabel: "Reject request",
                 danger: true,
             });
@@ -139,10 +138,13 @@ function ExitExamDetail({ requestId }) {
 
     const back = { to: "/coordinator/graduation-plans/exit-exams", label: "Back to exit-exam requests" };
     if (state.status === "loading") return <><PageHeader title="Exit-exam request" back={back} /><LoadingState label="Loading exit-exam request..." /></>;
-    if (state.status === "error") return <><PageHeader title="Exit-exam request" back={back} /><ErrorState message={state.message} onRetry={state.retry ? retry : undefined} /></>;
+    if (state.status === "error") return <><PageHeader title={recordTitle("Exit-exam request", state.message)} back={back} /><ErrorState message={state.message} onRetry={state.retry ? retry : undefined} /></>;
     const { request } = state;
     return <>
-        <PageHeader title="Exit-exam request" back={back} actions={<span className={statusBadge(request.status)}>{EXIT_EXAM_STATUS_LABELS[request.status]}</span>} />
+        <PageHeader title={`Exit-exam request · ${request.student.fullName}`} back={back} actions={<>
+            <span className={statusBadge(request.status)}>{EXIT_EXAM_STATUS_LABELS[request.status]}</span>
+            <Link className="btn" to={`/staff/students/${request.student._id}`}>Open student record</Link>
+        </>} />
         {actionError && <Alert tone="error" onDismiss={() => setActionError("")}>{actionError}</Alert>}
         {actionWarning && <Alert tone="warning" onDismiss={() => setActionWarning("")}>{actionWarning}</Alert>}
         <section className="card graduation-plan-assignments">
@@ -159,12 +161,12 @@ function ExitExamDetail({ requestId }) {
         {request.status === "pending" && <section className="card graduation-plan-decision">
             <h2>Coordinator decision</h2>
             <form noValidate onSubmit={(event) => event.preventDefault()}>
-                <FormField label="Response note" required error={noteError} description="The student and Advisor receive this response.">
+                <FormField label="Response note" required error={noteError} description="The student and their advisor receive this response.">
                     <textarea maxLength={1000} value={responseNote} onChange={(event) => { setResponseNote(event.target.value); if (noteError) setNoteError(""); }} />
                 </FormField>
                 <div className="graduation-plan-actions">
+                    <Button variant="outline-danger" icon={X} loading={action === "rejected"} disabled={Boolean(action) && action !== "rejected"} onClick={() => decide("rejected")}>Reject request</Button>
                     <Button variant="primary" icon={Check} loading={action === "approved"} disabled={Boolean(action) && action !== "approved"} onClick={() => decide("approved")}>Approve exit exam</Button>
-                    <Button className="btn-outline-danger" icon={X} loading={action === "rejected"} disabled={Boolean(action) && action !== "rejected"} onClick={() => decide("rejected")}>Reject request</Button>
                 </div>
             </form>
         </section>}
@@ -175,11 +177,7 @@ export default function ExitExamRequestsPage() {
     const { requestId } = useParams();
     return (
         <div className="graduation-plans-page">
-            {!requestId && <PageHeader title="Graduation plans" description="Decide exit-exam requests before reviewing plans that depend on them." />}
-            {!requestId && <SectionTabs label="Graduation work" items={[
-                { to: "/coordinator/graduation-plans", label: "Plans", end: true },
-                { to: "/coordinator/graduation-plans/exit-exams", label: "Exit exams" },
-            ]} />}
+            {!requestId && <WorkspaceHeader workspace="graduation" title="Exit-exam requests" note="Decide exit-exam requests before the plans that depend on them." />}
             {requestId ? <ExitExamDetail requestId={requestId} /> : <ExitExamList />}
         </div>
     );

@@ -18,7 +18,13 @@
 .admin-setup-done { color: var(--success); }
 .admin-setup-todo { color: var(--warning); }
 
-.admin-dates { display: grid; gap: var(--space-2); margin: 0; padding: 0 var(--space-4) var(--space-4); font-size: var(--text-sm); }
-.admin-dates > div { display: flex; justify-content: space-between; gap: var(--space-3); }
-.admin-dates dt { color: var(--text-secondary); }
-.admin-dates dd { margin: 0; }
+
+/* Term dates in order, the next one marked (2026-11-27). */
+.admin-date-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin: 0; padding: 0; }
+.admin-date-grid > div { display: grid; gap: 2px; padding: var(--space-3) var(--space-4); border-left: 1px solid var(--border-subtle); }
+.admin-date-grid > div:first-child { border-left: 0; }
+.admin-date-grid dt { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); color: var(--text-secondary); font-size: var(--text-sm); }
+.admin-date-grid dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.admin-date-grid .is-next { background: var(--bg-surface); }
+.admin-setup-arrow { color: var(--text-secondary); }
+.admin-setup-row:hover .admin-setup-arrow { color: var(--accent); }

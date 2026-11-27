@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { GraduationCap } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
-import { EmptyState, ErrorState, LoadingState, PageHeader } from "../../components/ui";
+import { EmptyState, ErrorState, LoadingState } from "../../components/ui";
 import GraduationPlanView from "./GraduationPlanView.jsx";
 import { EXIT_EXAM_STATUS_LABELS, formatDateTime, requestError, statusBadge } from "./graduationPlansShared.js";
 import "./GraduationPlans.css";
+import WorkspaceHeader from "../../components/patterns/WorkspaceHeader.jsx";
 
 export default function MyGraduationPlanPage() {
     const [state, setState] = useState({ status: "loading" });
@@ -34,7 +35,7 @@ export default function MyGraduationPlanPage() {
 
     return (
         <div className="my-graduation-plan">
-            <PageHeader title="My graduation plan" description="Your accepted graduation plan and exit-exam request decisions." />
+            <WorkspaceHeader workspace="academicRecord" title="My graduation plan" note="Your accepted graduation plan and exit-exam request decisions." />
             {state.status === "loading" && <LoadingState label="Loading your graduation plan and exit-exam requests..." />}
             {state.status === "error" && <ErrorState message={state.message} onRetry={retry} />}
             {state.status === "ready" && <>
@@ -53,7 +54,7 @@ export default function MyGraduationPlanPage() {
                                     <p><strong>Advisor's explanation:</strong> {request.reason}</p>
                                     {request.responseNote
                                         ? <p><strong>Coordinator response:</strong> {request.responseNote}</p>
-                                        : <p className="muted">The Coordinator has not responded yet.</p>}
+                                        : <p className="muted">The coordinator has not responded yet.</p>}
                                 </li>
                             ))}
                         </ol>
@@ -61,7 +62,7 @@ export default function MyGraduationPlanPage() {
                 </section>
                 {state.plan
                     ? <GraduationPlanView plan={state.plan} showPeople={false} />
-                    : <section className="card"><EmptyState icon={GraduationCap} title="No accepted graduation plan yet" description="Your Advisor prepares and submits the plan. It appears here after the Coordinator accepts it." /></section>}
+                    : <section className="card"><EmptyState icon={GraduationCap} title="No accepted graduation plan yet" description="Your advisor prepares and submits the plan. It appears here after the coordinator accepts it." /></section>}
             </>}
         </div>
     );

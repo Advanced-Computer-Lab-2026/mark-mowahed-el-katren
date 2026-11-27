@@ -9,6 +9,7 @@ import "./AdvisingDrafts.css";
 const GROUPS = [
     { label: "Offerings", codes: ["unpublished"] },
     { label: "Mandatory courses", codes: ["missing_mandatory"] },
+    { label: "Bachelor project", codes: ["bachelor_project"] },
     { label: "Prerequisites", codes: ["prerequisite"] },
     { label: "Credit hours", codes: ["credit_hours"] },
     { label: "Sessions", codes: ["missing_session", "session_missing"] },
@@ -32,7 +33,7 @@ function summary(result) {
  * `onChecked(result | null)` reports each result (null while checking or after a failure), so
  * Req 80's "Mark ready for student review" can explain why it isn't available.
  */
-export default function DraftValidation({ scheduleId, savedAt, stale = false, headingLevel = 2, onChecked }) {
+export default function DraftValidation({ scheduleId, savedAt, stale = false, headingLevel = 2, onChecked, onIssueSelect }) {
     const [state, setState] = useState({ status: "loading" });
     const [retryKey, setRetryKey] = useState(0);
     const Heading = `h${headingLevel}`;
@@ -78,7 +79,9 @@ export default function DraftValidation({ scheduleId, savedAt, stale = false, he
                                 {issues.map((item, index) => (
                                     <li key={`${item.code}-${index}`}>
                                         <span className={item.blocking ? "badge badge-danger" : "badge"}>{item.blocking ? "Blocking" : "Information"}</span>
-                                        <span>{item.message}</span>
+                                        {onIssueSelect && item.offeringId
+                                            ? <button type="button" className="draft-issue-link" onClick={() => onIssueSelect(item)}>{item.message}</button>
+                                            : <span>{item.message}</span>}
                                     </li>
                                 ))}
                             </ul>

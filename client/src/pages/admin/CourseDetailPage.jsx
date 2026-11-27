@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Pencil, Trash2 } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
-import { Alert, Button, ErrorState, LoadingState, PageHeader, useConfirm } from "../../components/ui";
+import { Alert, Button, ErrorState, LoadingState, PageHeader, useConfirm, recordTitle } from "../../components/ui";
 import { COURSE_TYPE_LABELS, MAJOR_SCOPE_LABELS, requestError } from "./adminShared.js";
 import "./Admin.css";
 
@@ -39,7 +39,7 @@ export default function CourseDetailPage() {
     if (!course) {
         return (
             <div className="admin-reading">
-                <PageHeader title="Course" back={back} />
+                <PageHeader title={recordTitle("Course", loadError?.message)} back={back} />
                 {loadError
                     ? <ErrorState message={loadError.message} onRetry={loadError.canRetry ? reload : undefined} />
                     : <LoadingState label="Loading course..." />}

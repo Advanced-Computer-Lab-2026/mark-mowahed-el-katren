@@ -104,7 +104,6 @@ const RULES = Object.entries({
         paymentFailure,
     ),
     "POST /extra-hours/requests/:id/payments/gateway": made(paymentResult, paymentFailure),
-    "POST /extra-hours/requests/:id/payments/:id/sandbox": made(paymentResult, paymentFailure),
     "POST /extra-hours/requests/:id/payments/:id/check": made(
         (result) => paymentResult(result) ?? { tone: "info", title: "Payment not finished yet" },
         "Payment check failed",
@@ -119,6 +118,7 @@ const RULES = Object.entries({
     "POST /extra-hours/requests": made("Extra-hours request submitted", "Extra-hours request failed"),
     "POST /extra-hours/requests/:id/withdraw": made("Extra-hours request withdrawn", "Withdrawal failed"),
     "POST /extra-hours/requests/:id/settlement-choice": made("Settlement option confirmed", "Confirming the settlement option failed"),
+    "POST /extra-hours/requests/:id/deferred-confirmation": made("Added to your next installment", "Adding the charge to your installment failed"),
     "PUT /extra-hours/requests/:id/decision": decided("Extra-hours request", "action"),
 
     "POST /terms": made("Academic term created", "Term creation failed"),
@@ -149,10 +149,13 @@ const RULES = Object.entries({
     "DELETE /schedule-groups/:id": made("Schedule group deleted", "Schedule group deletion failed"),
 
     "POST /advising-schedules/students/:id": made("Draft schedule created", "Draft creation failed"),
+    "PUT /advising-schedules/:id/bachelor-project": made("Bachelor project saved", "Saving the bachelor project failed"),
+    "DELETE /advising-schedules/:id/bachelor-project": made("Bachelor project removed", "Removing the bachelor project failed"),
     "PUT /advising-schedules/:id/offerings/:id/sessions": saved("Sessions"),
     "PUT /advising-schedules/:id": saved("Draft schedule"),
     "POST /advising-schedules/:id/reopen": made("Schedule reopened", "Reopening the schedule failed"),
     "POST /advising-schedules/:id/ready-for-review": made("Schedule ready for student review", "Marking the schedule ready failed"),
+    "POST /advising-schedules/:id/process": made("Schedule processed", "Processing the schedule failed"),
 
     "PUT /schedules/students/:id/standard-group": made("Student assigned to group", "Group assignment failed"),
     "PUT /students/:id/advisor": made("Advisor assigned", "Advisor assignment failed"),
@@ -165,7 +168,8 @@ const RULES = Object.entries({
     "POST /advisors/remove": made("Advisor removed", "Removing the advisor failed"),
     "POST /messages": made("Message sent", "Sending the message failed"),
 
-    "POST /overrides": made("Override request submitted", "Override request failed"),
+    "POST /overrides": made("Exception request sent", "Exception request not sent"),
+    "PATCH /overrides/:id/withdraw": made("Exception request withdrawn", "Withdrawal failed"),
     "POST /overrides/slot-changes": made("Slot-change request submitted", "Slot-change request failed"),
     "PATCH /overrides/slot-changes/:id/withdraw": made("Slot-change request withdrawn", "Withdrawal failed"),
     "PUT /overrides/:id/resolve": decided("Request", "action"),
@@ -173,6 +177,7 @@ const RULES = Object.entries({
     "PUT /swap-requests/:id/withdraw": made("Swap request withdrawn", "Withdrawal failed"),
     "POST /swap-requests/:id/complete": made("Swap completed", "Swap failed"),
     "POST /mandatory-removals": made("Removal request submitted", "Removal request failed"),
+    "PUT /mandatory-removals/:id/decision": decided("Removal request", "action"),
     "PUT /preferences/me": saved("Preferences"),
 
     "POST /graduation-plans": made("Graduation plan created", "Graduation plan creation failed"),

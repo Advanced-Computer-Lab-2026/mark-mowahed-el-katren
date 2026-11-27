@@ -188,26 +188,23 @@ textarea {
 }
 
 /* ---------- Action popups ---------- */
-/* Transitions rather than keyframes: results can arrive quickly, and a popup that is still
-   moving retargets instead of starting over. It comes from the top bar and leaves the same
-   way, about twice as fast, and the others slide into the space instead of jumping. */
+/* Bottom right (2026-11-27). A short rise and fade in, a quicker fade out; the others glide to
+   their new place. Transitions rather than keyframes, so a quick second result retargets. */
 
 .action-feedback {
     opacity: 1;
-    translate: -50% var(--y, 0px);
-    scale: 1;
-    transform-origin: top center;
+    translate: 0 var(--y, 0px);
+    /* Only this element moves, so only it is promoted (gsap-performance). */
+    will-change: translate, opacity;
     transition:
-        translate 280ms var(--ease-out),
-        scale 280ms var(--ease-out),
-        opacity 200ms var(--ease-out);
+        translate 220ms var(--ease-out),
+        opacity 180ms var(--ease-out);
 }
 
 @starting-style {
     .action-feedback {
         opacity: 0;
-        translate: -50% calc(-100% - var(--space-3));
-        scale: 0.96;
+        translate: 0 calc(var(--y, 0px) + 12px);
     }
 }
 
@@ -551,7 +548,11 @@ a.bar-row,
 
     /* Popups fade in their place; nothing slides, grows or draws. */
     .action-feedback {
-        transition: opacity 200ms ease;
+        transition: opacity 180ms ease;
+    }
+
+    @starting-style {
+        .action-feedback { translate: 0 var(--y, 0px); }
     }
 
     .action-feedback.is-leaving,
@@ -572,4 +573,71 @@ a.bar-row,
     .btn-spinner {
         animation: none;
     }
+}
+
+/* ---------- Visible, restrained motion (2026-11-27, on user request: "I can't find any animation") ----------
+   Still purposeful and quick: it ties new content to the action that opened it. Only transform and
+   opacity move (the gsap-performance checklist). Reduced motion keeps short fades or nothing. */
+
+@keyframes motion-page-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+}
+
+/* A new page rises in. Layout adds .page-enter to <main> when the path changes. */
+.layout-content.page-enter > * {
+    animation: motion-page-in 240ms var(--ease-out) both;
+}
+
+/* Dashboard sections arrive one after another, once, when the page opens. */
+.desk > * {
+    animation: motion-page-in 280ms var(--ease-out) both;
+}
+.desk > :nth-child(2) { animation-delay: 50ms; }
+.desk > :nth-child(3) { animation-delay: 100ms; }
+.desk > :nth-child(4) { animation-delay: 150ms; }
+.desk > :nth-child(n + 5) { animation-delay: 200ms; }
+
+/* Arrows lean toward where the link goes. */
+.metric-arrow,
+.task-action svg,
+.admin-setup-arrow,
+.work-row > svg,
+.scr-row > svg,
+.desk-section-action .btn svg {
+    transition: transform 160ms var(--ease-out), color 160ms ease;
+}
+.metric-link:hover .metric-arrow,
+.metric-link:focus-visible .metric-arrow { transform: translate(2px, -2px); }
+.task-link:hover .task-action svg,
+.task-link:focus-visible .task-action svg,
+.admin-setup-row:hover .admin-setup-arrow,
+.work-row:hover > svg,
+.scr-row:hover > svg,
+.desk-section-action .btn:hover svg { transform: translateX(3px); }
+
+/* The account menu rises out of the account button. */
+.account-menu {
+    transform-origin: bottom center;
+    animation: motion-page-in 160ms var(--ease-out) both;
+}
+
+/* Filter chips and tabs: the selected state settles instead of snapping. */
+.task-filter button,
+.section-tab {
+    transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .layout-content.page-enter > *,
+    .desk > *,
+    .account-menu { animation-name: motion-fade-in; animation-duration: 120ms; animation-delay: 0ms; }
+    .metric-link:hover .metric-arrow,
+    .metric-link:focus-visible .metric-arrow,
+    .task-link:hover .task-action svg,
+    .task-link:focus-visible .task-action svg,
+    .admin-setup-row:hover .admin-setup-arrow,
+    .work-row:hover > svg,
+    .scr-row:hover > svg,
+    .desk-section-action .btn:hover svg { transform: none; }
 }

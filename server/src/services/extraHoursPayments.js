@@ -9,7 +9,7 @@ import { calculateExtraHoursEligibilityAndPricing } from "./extraHoursEligibilit
 import { isTransactionUnavailable } from "./extraHoursFinancials.js";
 import { buildExtraHoursFinancialRecord } from "./extraHoursSettlement.js";
 import { extraHoursError, requireExtraHoursId } from "./extraHoursWorkflow.js";
-import { activeGatewayProvider, gatewayFor, submitSandboxOutcome } from "./paymentGateway.js";
+import { activeGatewayProvider, gatewayFor } from "./paymentGateway.js";
 
 /**
  * Paying an approved extra-hours amount now (Reqs 91, 93). The amount always comes from the
@@ -54,7 +54,7 @@ export function openAttempt(request) {
 
 // The approved courses must still fit the student's draft. The approved price stands; only
 // eligibility, hours and the draft are checked again.
-async function checkStillApplies(request, session = null) {
+export async function checkStillApplies(request, session = null) {
     try {
         await calculateExtraHoursEligibilityAndPricing({
             studentId: request.student?._id ?? request.student, academicTermId: request.academicTerm?._id ?? request.academicTerm,
@@ -94,7 +94,8 @@ async function debitWallet({ viewer, request, at, session }) {
 }
 
 // Adds the paid courses to the draft (Req 91). Sessions and seats come later, from Req 76.
-async function activateCourses(request, session) {
+// Shared with the Req 92 installment confirmation (extraHoursDeferred.js).
+export async function activateCourses(request, session) {
     const schedule = await StudentSchedule.findOne({ student: request.student, academicTerm: request.academicTerm, scheduleType: "advising", status: "draft" }).session(session);
     const updated = schedule && await StudentSchedule.updateOne({ _id: schedule._id, status: "draft", __v: schedule.__v },
         { $addToSet: { selectedCourses: { $each: request.requestedCourses.map((item) => item.offering) } }, $inc: { __v: 1 } }, { session });
@@ -185,6 +186,12 @@ export async function startGatewayPayment(viewer, id, body) {
     let request = await findOwnRequest(viewer, id);
     assertPayable(request);
     let attempt = openAttempt(request);
+    if (attempt && attempt.provider !== "stripe") {
+        const retired = await closeAttempt(viewer, id, attempt._id, "cancelled", "Legacy checkout retired. Retry payment using Stripe.");
+        request = retired.request;
+        attempt = null;
+        body = { ...body, version: request.__v };
+    }
     if (attempt) {
         // It may have been finished at the gateway without coming back here.
         if (attempt.gatewayReference) {
@@ -255,6 +262,7 @@ export async function getGatewayPayment(viewer, id, attemptId) {
 export async function syncGatewayPayment(viewer, id, attemptId) {
     const { request, attempt } = await findAttempt(viewer, id, attemptId);
     if (attempt.status !== "pending" || !attempt.gatewayReference) return { request, attempt, changed: false };
+    if (attempt.provider !== "stripe") return closeAttempt(viewer, id, attempt._id, "cancelled", "Legacy checkout retired. Retry payment using Stripe.");
     const gateway = gatewayFor(attempt);
     const payment = await gateway.fetchPayment(attempt);
     if (payment.state === "pending") return { request, attempt, changed: false };
@@ -282,17 +290,8 @@ export async function syncGatewayPayment(viewer, id, attemptId) {
 export async function cancelGatewayPayment(viewer, id, attemptId) {
     const { request, attempt } = await findAttempt(viewer, id, attemptId);
     if (attempt.status !== "pending") return { request, attempt, changed: false };
-    if (!attempt.gatewayReference) return closeAttempt(viewer, id, attempt._id, "cancelled", "The gateway payment was cancelled.");
+    if (attempt.provider !== "stripe" || !attempt.gatewayReference) return closeAttempt(viewer, id, attempt._id, "cancelled", "The gateway payment was cancelled.");
     await gatewayFor(attempt).cancelCheckout(attempt);
-    return syncGatewayPayment(viewer, id, attemptId);
-}
-
-/** The sandbox checkout page's choice, then the normal check with the gateway. */
-export async function submitSandboxPayment(viewer, id, attemptId, body) {
-    if (!["approve", "decline"].includes(body?.outcome)) throw extraHoursError(400, "Choose approve or decline.");
-    const { attempt } = await findAttempt(viewer, id, attemptId);
-    if (attempt.provider !== "sandbox") throw extraHoursError(409, "This payment is completed on the payment gateway's own page.");
-    await submitSandboxOutcome(attempt, body.outcome);
     return syncGatewayPayment(viewer, id, attemptId);
 }
 
@@ -301,7 +300,7 @@ export function serializePaymentAttempt(attempt, requestId) {
         id: attempt._id, provider: attempt.provider, status: attempt.status, amount: attempt.amount, currency: attempt.currency,
         gatewayReference: attempt.gatewayReference, transactionReference: attempt.transactionReference,
         startedAt: attempt.startedAt, finishedAt: attempt.finishedAt, failureReason: attempt.failureReason,
-        // Where to finish an open payment: the gateway's page, or the sandbox page in this application.
+        // Only Stripe provides an interactive checkout.
         checkoutUrl: attempt.status === "pending" ? attempt.checkoutUrl : null,
         checkoutPath: `/student/extra-hours/${requestId}/payment/${attempt._id}`,
     };

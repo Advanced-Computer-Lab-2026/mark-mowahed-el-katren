@@ -15,7 +15,7 @@ function loadError(error, fallback) {
     return error.response?.data?.message || (error.response ? fallback : "We could not reach the server.");
 }
 
-// Reqs 62 and 74 for Advisors and Coordinators: what an advising student's draft holds, and the way into it.
+// Reqs 62 and 74 for advisors and Coordinators: what an advising student's draft holds, and the way into it.
 function DraftSummary({ draft }) {
     if (draft.selectedCourses.length === 0) return <p className="student-card-note">No courses chosen yet.</p>;
     return (
@@ -49,6 +49,7 @@ export default function StudentScheduleSection() {
     const confirm = useConfirm();
     const [validation, setValidation] = useState(null);
     const [marking, setMarking] = useState(false);
+    const [processing, setProcessing] = useState(false);
     const [markResult, setMarkResult] = useState({ tone: "", message: "" });
     // Req 82: reopen dialog.
     const [reopening, setReopening] = useState(false);
@@ -137,7 +138,7 @@ export default function StudentScheduleSection() {
     const canOfferReady = draft?.status === "draft" && draft.canEdit;
     let readyBlocked = "";
     if (canOfferReady) {
-        if (draft.selectedCourses.length === 0) readyBlocked = "Add the student's courses and assign their sessions first.";
+        if (draft.selectedCourses.length === 0 && !draft.bachelorProject) readyBlocked = "Add the student's courses and assign their sessions first.";
         else if (!validation) readyBlocked = "Checking the draft...";
         else if (validation.blockingCount > 0) {
             readyBlocked = `Fix the ${validation.blockingCount} blocking ${validation.blockingCount === 1 ? "issue" : "issues"} under Validation first.`;
@@ -153,6 +154,10 @@ export default function StudentScheduleSection() {
             reopenBlocked = `The advising deadline for ${formatTerm(draft.academicTerm)} has passed, so a reopened schedule couldn't be edited. An administrator sets advising deadlines in Academic terms.`;
         }
     }
+    const canOfferProcess = draft?.status === "ready_for_student_review";
+    const processBlocked = canOfferProcess && !student.isActive
+        ? "This student's account is deactivated, so the schedule can't be processed."
+        : "";
 
     function scheduleReopened() {
         setReopening(false);
@@ -180,6 +185,27 @@ export default function StudentScheduleSection() {
         }
     }
 
+    async function processSchedule() {
+        const confirmed = await confirm({
+            title: `Process ${student.fullName}'s schedule?`,
+            message: `This finalizes the ${formatTerm(draft.academicTerm)} schedule. ${student.fullName} will be able to view and download it, and can no longer submit pre-processing slot-change requests.`,
+            confirmLabel: "Process schedule",
+        });
+        if (!confirmed) return;
+        setProcessing(true);
+        setMarkResult({ tone: "", message: "" });
+        try {
+            const { data } = await axiosClient.post(`/advising-schedules/${draft._id}/process`, { expectedUpdatedAt: draft.updatedAt });
+            setMarkResult({ tone: "success", message: data.message });
+            setReloadKey((key) => key + 1);
+        } catch (error) {
+            setMarkResult({ tone: "error", message: loadError(error, "We could not process this schedule.") });
+            if (error.response?.status === 409) setReloadKey((key) => key + 1);
+        } finally {
+            setProcessing(false);
+        }
+    }
+
     return (
         <>
             <section className="card student-card" aria-labelledby="student-schedule-heading">
@@ -187,10 +213,16 @@ export default function StudentScheduleSection() {
                 <h2 id="student-schedule-heading">{formatTerm(schedule.academicTerm)}</h2>
                 <p className="student-card-note">
                     Status: {SCHEDULE_STATUS_LABELS[schedule.status] ?? schedule.status}
+                    {schedule.bachelorProject ? ` · Bachelor project (${schedule.bachelorProject.season})` : ""}
                     {draft?.updatedBy ? ` · Last saved ${formatDateTime(draft.updatedAt)} by ${draft.updatedBy.fullName}` : ""}
                 </p>
 
                 {draft && <>
+                    {draft.bachelorProject && (
+                        <Alert tone="info">
+                            Bachelor project ({draft.bachelorProject.season}) is included. Up to 2 core and 2 humanities courses (max 4) may accompany it and are treated as extra hours.
+                        </Alert>
+                    )}
                     <h3>Chosen courses</h3>
                     <DraftSummary draft={draft} />
                     {draft.status === "draft" && !draft.canEdit && <Alert tone="warning">{draft.editBlockedReason}</Alert>}
@@ -229,11 +261,17 @@ export default function StudentScheduleSection() {
                                 Mark ready for student review
                             </Button>
                         )}
+                        {canOfferProcess && (
+                            <Button variant="success" disabled={Boolean(processBlocked)} loading={processing} onClick={processSchedule}>
+                                Process schedule
+                            </Button>
+                        )}
                         {canOfferReopen && (
                             <Button disabled={Boolean(reopenBlocked)} onClick={() => setReopening(true)}>Reopen schedule</Button>
                         )}
                     </div>
                     {canOfferReady && readyBlocked && <p className="student-card-note student-action-help">{readyBlocked}</p>}
+                    {canOfferProcess && processBlocked && <p className="student-card-note student-action-help">{processBlocked}</p>}
                     {canOfferReopen && reopenBlocked && <p className="student-card-note student-action-help">{reopenBlocked}</p>}
                     {reopening && (
                         <ReopenScheduleDialog draft={draft} studentName={student.fullName} onClose={() => setReopening(false)} onReopened={scheduleReopened} />

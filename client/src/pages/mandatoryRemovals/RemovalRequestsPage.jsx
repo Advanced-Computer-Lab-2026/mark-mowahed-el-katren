@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { FileMinus2 } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import ListToolbar, { FilterSelect } from "../../components/patterns/ListToolbar.jsx";
-import { Alert, Button, EmptyState, ErrorState, FormField, LoadingState, PageHeader } from "../../components/ui";
+import { Alert, Button, EmptyState, ErrorState, FormField, LoadingState } from "../../components/ui";
 import useListQuery from "../../hooks/useListQuery.js";
 import {
     RemovalStatusBadge,
@@ -13,6 +13,7 @@ import {
     formatTerm,
 } from "./mandatoryRemovalsShared.jsx";
 import "./MandatoryRemovals.css";
+import WorkspaceHeader from "../../components/patterns/WorkspaceHeader.jsx";
 
 const FILTER_KEYS = ["advisor", "status", "submittedFrom", "submittedTo", "page"];
 
@@ -69,7 +70,8 @@ export default function RemovalRequestsPage() {
 
     return (
         <section className="mr-page">
-            <PageHeader
+            <WorkspaceHeader
+                workspace="requests"
                 title="Mandatory-course removal requests"
                 description="Pending requests appear first. Submission dates use whole days in Africa/Cairo."
             />
@@ -140,8 +142,7 @@ export default function RemovalRequestsPage() {
                             <EmptyState
                                 icon={FileMinus2}
                                 title="No removal requests match these filters"
-                                description="Clear a filter or change your search."
-                                action={<Button onClick={query.clear}>Clear all</Button>}
+                                description="Change your search, or use Clear filters above the list."
                             />
                         ) : (
                             <EmptyState
@@ -193,7 +194,7 @@ export default function RemovalRequestsPage() {
                                                 <td>{formatDateTime(request.createdAt)}</td>
                                                 <td>
                                                     <Link className="btn btn-sm" to={detailPath}>
-                                                        View details
+                                                        {request.canDecide ? "Review request" : "View details"}
                                                     </Link>
                                                 </td>
                                             </tr>

@@ -7,6 +7,7 @@ import MandatoryCourseRemovalRequest, {
     REMOVAL_REASON_LABELS,
     REMOVAL_REQUEST_STATUSES,
 } from "../models/MandatoryCourseRemovalRequest.js";
+import StudentSchedule from "../models/StudentSchedule.js";
 import User, { Advisor, Student } from "../models/User.js";
 import { getMandatoryCourseDecisions, summarizeMandatoryContext } from "./mandatoryCourses.js";
 import { notifyUser } from "../utils/notifyUser.js";
@@ -87,6 +88,15 @@ function advisingDeadlinePassed(term) {
     return Date.now() > new Date(term.advisingDeadline).getTime();
 }
 
+function isAssignedAdvisor(student, viewer) {
+    return Boolean(
+        viewer?.permissionRole === "advisor"
+        && viewer.inAdvisingSystem
+        && student?.advisor
+        && student.advisor.equals(viewer._id)
+    );
+}
+
 export function evaluateReasonEligibility({ completedCreditHours, failedCoursesCount }) {
     return {
         first_makeup: {
@@ -123,7 +133,7 @@ function personView(user, fallbackName = null, fallbackEmail = null) {
     };
 }
 
-export async function serializeMandatoryRemovalRequest(request) {
+export async function serializeMandatoryRemovalRequest(request, viewer = null) {
     await request.populate([
         { path: "student", select: "fullName studentId email major currentSemester gpa academicStanding isActive" },
         { path: "advisor", select: "fullName email" },
@@ -154,6 +164,7 @@ export async function serializeMandatoryRemovalRequest(request) {
         id: request._id,
         version: request.__v,
         status: request.status,
+        canDecide: Boolean(viewer && viewer.permissionRole === "coordinator" && request.status === "pending"),
         student: {
             id: studentDoc?._id ?? request.student,
             fullName: studentDoc?.fullName ?? "Student",
@@ -233,12 +244,16 @@ export async function getStudentMandatoryContext(viewer, studentId, academicTerm
         isOpen: !advisingDeadlinePassed(term),
     }));
 
-    const requests = await Promise.all(rawRequests.map((reqDoc) => serializeMandatoryRemovalRequest(reqDoc)));
+    const requests = await Promise.all(
+        rawRequests.map((reqDoc) => serializeMandatoryRemovalRequest(reqDoc, viewer))
+    );
+    const isStudentAssignedAdvisor = isAssignedAdvisor(student, viewer);
 
     if (!selectedTerm) {
         return {
             terms: termViews,
             selectedTerm: null,
+            isAssignedAdvisor: isStudentAssignedAdvisor,
             summary: null,
             reasonEligibility: null,
             mandatoryCourses: [],
@@ -272,6 +287,8 @@ export async function getStudentMandatoryContext(viewer, studentId, academicTerm
         let requestBlockedReason = null;
         if (!isAdvisorInSystem) {
             requestBlockedReason = "Only an advisor in the advising system can submit removal requests.";
+        } else if (!isStudentAssignedAdvisor) {
+            requestBlockedReason = "Only the advisor assigned to this student can submit removal requests.";
         } else if (!student.isActive) {
             requestBlockedReason = "This student's account is deactivated, so removal requests can't be submitted.";
         } else if (deadlinePassed) {
@@ -309,6 +326,7 @@ export async function getStudentMandatoryContext(viewer, studentId, academicTerm
             advisingDeadline: selectedTerm.advisingDeadline,
             isOpen: !deadlinePassed,
         },
+        isAssignedAdvisor: isStudentAssignedAdvisor,
         summary,
         reasonEligibility,
         mandatoryCourses,
@@ -341,6 +359,9 @@ export async function submitMandatoryRemovalRequest(viewer, body) {
 
     if (!student || student.studentType !== "advising") {
         throw httpError(404, "Advising student not found.");
+    }
+    if (!isAssignedAdvisor(student, viewer)) {
+        throw httpError(403, "Only the advisor assigned to this student can submit mandatory-course removal requests.");
     }
     if (!student.isActive) {
         throw httpError(409, "This student's account is deactivated, so removal requests can't be submitted.");
@@ -383,7 +404,7 @@ export async function submitMandatoryRemovalRequest(viewer, body) {
     await MandatoryCourseRemovalRequest.init();
 
     try {
-        return await MandatoryCourseRemovalRequest.create({
+        const requestDetails = {
             student: student._id,
             advisor: viewer._id,
             academicTerm: academicTerm._id,
@@ -404,7 +425,40 @@ export async function submitMandatoryRemovalRequest(viewer, body) {
                 checkedAt: new Date(),
             },
             status: "pending",
-        });
+        };
+        const dbSession = await mongoose.startSession();
+        let created;
+        try {
+            await dbSession.withTransaction(async () => {
+                const schedule = await StudentSchedule.findOne({
+                    student: student._id,
+                    academicTerm: academicTerm._id,
+                    scheduleType: "advising",
+                }).session(dbSession);
+                if (schedule?.status === "processed") {
+                    throw httpError(409, "This schedule has already been processed, so a mandatory-course removal request can't be submitted.");
+                }
+                if (schedule) {
+                    const guard = await StudentSchedule.updateOne(
+                        { _id: schedule._id, status: schedule.status, __v: schedule.__v ?? 0 },
+                        { $inc: { __v: 1 } },
+                        { session: dbSession, timestamps: false }
+                    );
+                    if (guard.modifiedCount !== 1) {
+                        throw httpError(409, "The schedule changed while this removal request was being submitted. Reload and try again.");
+                    }
+                }
+                [created] = await MandatoryCourseRemovalRequest.create([requestDetails], { session: dbSession });
+            });
+        } catch (error) {
+            if (isTransactionUnsupported(error)) {
+                throw httpError(503, "Removal requests can't be submitted atomically because the database doesn't support transactions. Nothing was saved.");
+            }
+            throw error;
+        } finally {
+            await dbSession.endSession();
+        }
+        return created;
     } catch (error) {
         if (error.code === 11000) {
             throw httpError(
@@ -479,7 +533,7 @@ function readWholeNumber(query, name, fallback, maximum) {
     return Number(value);
 }
 
-export async function listMandatoryRemovalRequests(query) {
+export async function listMandatoryRemovalRequests(query, viewer = null) {
     const page = readWholeNumber(query, "page", 1, 100000);
     const limit = readWholeNumber(query, "limit", 25, 100);
     const status = readScalar(query, "status");
@@ -591,7 +645,7 @@ export async function listMandatoryRemovalRequests(query) {
         MandatoryCourseRemovalRequest.countDocuments({ ...filter, status: "pending" }),
     ]);
 
-    const records = await Promise.all(rows.map((doc) => serializeMandatoryRemovalRequest(doc)));
+    const records = await Promise.all(rows.map((doc) => serializeMandatoryRemovalRequest(doc, viewer)));
     return {
         records,
         pagination: {
@@ -614,4 +668,196 @@ export async function findMandatoryRemovalRequest(id) {
         throw httpError(404, "Mandatory-course removal request not found.");
     }
     return request;
+}
+
+function isTransactionUnsupported(error) {
+    return error?.code === 20
+        || error?.codeName === "IllegalOperation"
+        || /Transaction numbers are only allowed/i.test(error?.message ?? "");
+}
+
+/**
+ * Req 69: Coordinator approves or rejects a pending mandatory-course removal request
+ * with a required response note. Approval removes the course from the mandatory list
+ * and atomically pulls matching offerings and reserved slots from any unprocessed draft.
+ */
+export async function decideMandatoryRemovalRequest(viewer, id, body) {
+    if (viewer.permissionRole !== "coordinator") {
+        throw httpError(403, "Only coordinators can decide mandatory-course removal requests.");
+    }
+    if (typeof id !== "string" || !mongoose.isValidObjectId(id)) {
+        throw httpError(404, "Mandatory-course removal request not found.");
+    }
+
+    const action = body?.action;
+    if (!["approve", "reject"].includes(action)) {
+        throw httpError(400, "Decision action must be approve or reject.");
+    }
+
+    const responseNote = typeof body?.responseNote === "string" ? body.responseNote.trim() : "";
+    if (!responseNote || responseNote.length > 1000) {
+        throw httpError(400, "A response note of 1 to 1000 characters is required.");
+    }
+
+    const version = body?.version;
+    if (version !== undefined && (!Number.isSafeInteger(version) || version < 0)) {
+        throw httpError(400, "The request version is invalid. Reload the page and try again.");
+    }
+
+    const dbSession = await mongoose.startSession();
+    let outcome = null;
+
+    try {
+        await dbSession.withTransaction(async () => {
+            const request = await MandatoryCourseRemovalRequest.findById(id).session(dbSession);
+            if (!request) {
+                throw httpError(404, "Mandatory-course removal request not found.");
+            }
+            if (request.status !== "pending") {
+                throw httpError(409, "This mandatory-course removal request has already received a final decision.");
+            }
+            if (version !== undefined && request.__v !== version) {
+                throw httpError(409, "This request changed before your decision was saved. Reload it before continuing.");
+            }
+
+            const nextStatus = action === "approve" ? "approved" : "rejected";
+            request.status = nextStatus;
+            request.coordinatorDecision = {
+                decidedBy: viewer._id,
+                decision: nextStatus,
+                responseNote,
+                decidedAt: new Date(),
+            };
+            await request.save({ session: dbSession });
+
+            let removedFromDraft = false;
+            let releasedSeatsCount = 0;
+
+            if (action === "approve") {
+                const offerings = await CourseOffering.find({
+                    course: request.course,
+                    academicTerm: request.academicTerm,
+                })
+                    .select("_id")
+                    .session(dbSession);
+                const offeringIds = offerings.map((item) => item._id);
+
+                if (offeringIds.length > 0) {
+                    const draft = await StudentSchedule.findOne({
+                        student: request.student,
+                        academicTerm: request.academicTerm,
+                        scheduleType: "advising",
+                        status: "draft",
+                    }).session(dbSession);
+
+                    if (draft) {
+                        const offeringIdSet = new Set(offeringIds.map((oid) => String(oid)));
+                        const hasSelected = (draft.selectedCourses ?? []).some((oid) => offeringIdSet.has(String(oid)));
+                        const matchingEntries = (draft.entries ?? []).filter((entry) =>
+                            offeringIdSet.has(String(entry.offering))
+                        );
+
+                        if (hasSelected || matchingEntries.length > 0) {
+                            for (const entry of matchingEntries) {
+                                const slotIds = [entry.lectureSlot, entry.tutorialSlot, entry.labSlot].filter(Boolean);
+                                for (const slotId of slotIds) {
+                                    const releaseResult = await CourseOffering.updateOne(
+                                        {
+                                            _id: entry.offering,
+                                            slots: { $elemMatch: { _id: slotId, assignedCount: { $gt: 0 } } },
+                                        },
+                                        { $inc: { "slots.$.assignedCount": -1 } },
+                                        { session: dbSession }
+                                    );
+                                    releasedSeatsCount += releaseResult.modifiedCount ?? 0;
+                                }
+                            }
+
+                            const pullResult = await StudentSchedule.updateOne(
+                                { _id: draft._id, status: "draft" },
+                                {
+                                    $pull: {
+                                        selectedCourses: { $in: offeringIds },
+                                        entries: { offering: { $in: offeringIds } },
+                                    },
+                                    $set: { updatedBy: viewer._id },
+                                    $inc: { __v: 1 },
+                                },
+                                { session: dbSession }
+                            );
+                            if ((pullResult.modifiedCount ?? 0) === 0) {
+                                throw httpError(
+                                    409,
+                                    "The student's draft schedule changed during approval. Reload and try again."
+                                );
+                            }
+                            removedFromDraft = true;
+                        }
+                    }
+                }
+            }
+
+            outcome = { request, removedFromDraft, releasedSeatsCount };
+        });
+    } catch (error) {
+        if (isTransactionUnsupported(error)) {
+            throw httpError(
+                503,
+                "This database configuration does not support atomic removal decisions. Enable a MongoDB replica set before deciding requests."
+            );
+        }
+        if (error?.name === "VersionError") {
+            throw httpError(409, "This request changed before your decision was saved. Reload it before continuing.");
+        }
+        throw error;
+    } finally {
+        await dbSession.endSession();
+    }
+
+    return outcome;
+}
+
+/**
+ * Post-save Req 69/120 notification to the submitting advisor. Never throws or rolls back.
+ */
+export async function notifyRemovalDecided(request, actor, { removedFromDraft = false } = {}) {
+    try {
+        const advisorId = request.advisor?._id ?? request.advisor;
+        const [advisor, student, term] = await Promise.all([
+            Advisor.findOne({ _id: advisorId, isActive: true }),
+            Student.findById(request.student).select("fullName studentId"),
+            AcademicTerm.findById(request.academicTerm).select("academicYear season"),
+        ]);
+
+        if (!advisor) {
+            return true;
+        }
+
+        const who = student
+            ? `${student.fullName}${student.studentId ? ` (${student.studentId})` : ""}`
+            : (request.studentIdNumber || "a student");
+        const termText = term ? termLabel(term) : "the selected term";
+        const approved = request.status === "approved";
+
+        const result = await notifyUser(advisor, {
+            type: approved ? "mandatory_removal_approved" : "mandatory_removal_rejected",
+            title: `Mandatory-course removal request ${approved ? "approved" : "rejected"}: ${request.courseCode}`,
+            message: approved
+                ? `${actor.fullName} approved the removal of mandatory course ${request.courseCode} (${request.courseTitle}) `
+                    + `for ${who} in ${termText}.`
+                    + (removedFromDraft ? " It was also removed from the student's unprocessed draft schedule." : "")
+                    + ` Note: ${request.coordinatorDecision?.responseNote ?? ""}`
+                : `${actor.fullName} rejected the removal of mandatory course ${request.courseCode} (${request.courseTitle}) `
+                    + `for ${who} in ${termText}; it remains mandatory. `
+                    + `Note: ${request.coordinatorDecision?.responseNote ?? ""}`,
+            sender: actor,
+            relatedResource: "MandatoryCourseRemovalRequest",
+            relatedResourceId: request._id,
+        });
+
+        return !result?.emailSent || !result?.notificationCreated;
+    } catch (error) {
+        console.error("[mandatory-removal decision notification]", error.message);
+        return true;
+    }
 }

@@ -2,10 +2,11 @@ import { Link, useNavigate } from "react-router-dom";
 import { BookOpen, FileUp, Plus } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import ListToolbar, { FilterSelect } from "../../components/patterns/ListToolbar.jsx";
-import { Alert, Button, EmptyState, ErrorState, LoadingState, PageHeader } from "../../components/ui";
+import { Alert, Button, EmptyState, ErrorState, LoadingState } from "../../components/ui";
 import useListQuery from "../../hooks/useListQuery.js";
 import { COURSE_TYPE_LABELS, MAJOR_SCOPE_LABELS, SEASONS } from "./adminShared.js";
 import "./Admin.css";
+import WorkspaceHeader from "../../components/patterns/WorkspaceHeader.jsx";
 
 const FILTER_KEYS = ["courseType", "majorScope", "offeringSeason", "status"];
 
@@ -44,7 +45,8 @@ export default function CourseCatalogPage() {
 
     return (
         <div>
-            <PageHeader
+            <WorkspaceHeader
+                workspace="academicSetup"
                 title="Course catalogue"
                 actions={<>
                     <Link className="btn btn-outline-primary" to="/admin/courses/import"><FileUp size={16} aria-hidden="true" /> Import CSV</Link>
@@ -86,7 +88,7 @@ export default function CourseCatalogPage() {
             ) : rows.length === 0 ? (
                 <div className="card">
                     {hasFilters
-                        ? <EmptyState icon={BookOpen} title="No courses match these filters" description="Clear a filter or change your search." action={<Button onClick={query.clear}>Clear all</Button>} />
+                        ? <EmptyState icon={BookOpen} title="No courses match these filters" description="Change your search, or use Clear filters above the list." />
                         : <EmptyState icon={BookOpen} title="The catalogue is empty" description="Add a course, or import several from a CSV file." action={addCourse} />}
                 </div>
             ) : (

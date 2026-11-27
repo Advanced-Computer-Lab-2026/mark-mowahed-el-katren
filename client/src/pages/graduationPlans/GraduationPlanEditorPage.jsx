@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import axiosClient from "../../api/axiosClient.js";
 import FormActions from "../../components/patterns/FormActions.jsx";
-import { Alert, Button, ErrorState, FormField, LoadingState, PageHeader } from "../../components/ui";
+import { Alert, Button, ErrorState, FormField, LoadingState, PageHeader, recordTitle } from "../../components/ui";
 import useUnsavedChanges from "../../hooks/useUnsavedChanges.js";
 import { formatTerm, requestError } from "./graduationPlansShared.js";
 import "./GraduationPlans.css";
@@ -105,7 +105,8 @@ export default function GraduationPlanEditorPage() {
         }
     }
 
-    const back = {
+    const fromList = searchParams.get("from") === "plans";
+    const back = fromList && creating ? { to: "/advisor/graduation-plans", label: "Back to graduation plans" } : {
         to: creating && requestedStudentId
             ? `/advisor/students/${requestedStudentId}/graduation-plan`
             : creating
@@ -114,7 +115,7 @@ export default function GraduationPlanEditorPage() {
         label: creating && requestedStudentId ? "Back to student" : creating ? "Back to students" : "Back to plan",
     };
     if (state.status === "loading") return <div className="graduation-plan-editor"><PageHeader title="Graduation plan" back={back} /><LoadingState label="Loading graduation plan..." /></div>;
-    if (state.status === "error") return <div className="graduation-plan-editor"><PageHeader title="Graduation plan" back={back} /><ErrorState message={state.message} /></div>;
+    if (state.status === "error") return <div className="graduation-plan-editor"><PageHeader title={recordTitle("Graduation plan", state.message)} back={back} /><ErrorState message={state.message} /></div>;
     if (state.status === "blocked") return <div className="graduation-plan-editor"><PageHeader title="Graduation plan" back={back} /><Alert tone="warning">{state.message}</Alert></div>;
 
     const { options } = state;
