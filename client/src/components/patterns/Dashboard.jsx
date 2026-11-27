@@ -60,7 +60,7 @@ export function Panel({ id, title, count, description, action, footer, headingRe
 /** The small button at the top right of a list that shows more than SHOWN rows. */
 export function ViewAllButton({ count, label, open, onToggle }) {
     return (
-        <Button className="btn-sm" aria-expanded={open} aria-label={open ? `Show less: ${label}` : `View all ${count} ${label}`} onClick={onToggle}>
+        <Button variant="tertiary" className="btn-sm" aria-expanded={open} aria-label={open ? `Show less: ${label}` : `View all ${count} ${label}`} onClick={onToggle}>
             {open ? "Show less" : `View all ${count}`}
         </Button>
     );
@@ -69,7 +69,7 @@ export function ViewAllButton({ count, label, open, onToggle }) {
 /** The same control when a page already lists exactly these records. */
 export function ViewAllLink({ count, label, to }) {
     if (count <= SHOWN) return null;
-    return <Link className="btn btn-sm" to={to} aria-label={`View all ${count} ${label}`}>View all {count}</Link>;
+    return <Link className="btn btn-tertiary btn-sm" to={to} aria-label={`View all ${count} ${label}`}>View all {count}</Link>;
 }
 
 /**

@@ -4,7 +4,6 @@ import { Eye, EyeOff, Pencil, Trash2 } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import GucCalendar from "../../components/GucCalendar.jsx";
 import { Alert, Button, ErrorState, IconButton, LoadingState, PageHeader, useConfirm } from "../../components/ui";
-import useLocationNotice from "../../hooks/useLocationNotice.js";
 import { courseName, formatEligibleGroup, formatTerm, requestError } from "./adminShared.js";
 import "./Admin.css";
 
@@ -20,7 +19,6 @@ export default function OfferingDetailPage() {
     const { search } = useLocation();
     const navigate = useNavigate();
     const confirm = useConfirm();
-    const [notice, clearNotice] = useLocationNotice();
     const [offering, setOffering] = useState(null);
     const [loadError, setLoadError] = useState(null);
     const [reloadKey, setReloadKey] = useState(0);
@@ -61,7 +59,6 @@ export default function OfferingDetailPage() {
     function startAction(name) {
         setBusy(name);
         setResult(null);
-        clearNotice();
     }
 
     async function togglePublished() {
@@ -70,7 +67,7 @@ export default function OfferingDetailPage() {
         try {
             await axiosClient.put(`/offerings/${offering._id}/${action}`);
             setOffering((current) => ({ ...current, isPublished: !current.isPublished }));
-            setResult({ tone: "success", text: offering.isPublished ? `${code} is unpublished. It can't be added to schedule groups.` : `${code} is published. It can now be added to schedule groups.` });
+            setResult(null);
         } catch (error) {
             setResult({ tone: "error", text: requestError(error, `We could not ${action} this offering.`) });
         } finally {
@@ -89,7 +86,7 @@ export default function OfferingDetailPage() {
         startAction("delete");
         try {
             await axiosClient.delete(`/offerings/${offering._id}`);
-            navigate(`/admin/offerings${search}`, { state: { notice: `The ${code} offering was deleted.` } });
+            navigate(`/admin/offerings${search}`);
         } catch (error) {
             setResult({ tone: "error", text: requestError(error, "We could not delete this offering.") });
             setBusy("");
@@ -109,7 +106,7 @@ export default function OfferingDetailPage() {
         try {
             await axiosClient.delete(`/offerings/${offering._id}/slots/${slot._id}`);
             setOffering((current) => ({ ...current, slots: current.slots.filter((item) => item._id !== slot._id) }));
-            setResult({ tone: "success", text: `${label} was deleted.` });
+            setResult(null);
         } catch (error) {
             setResult({ tone: "error", text: requestError(error, "We could not delete this session.") });
         } finally {
@@ -139,9 +136,8 @@ export default function OfferingDetailPage() {
                     {assigned === 0 && <Button className="btn-outline-danger" icon={Trash2} loading={busy === "delete"} disabled={Boolean(busy)} onClick={deleteOffering}>Delete</Button>}
                 </>}
             />
-            {notice && !result && <Alert tone="success" onDismiss={clearNotice}>{notice}</Alert>}
             {result && <Alert tone={result.tone} onDismiss={() => setResult(null)}>{result.text}</Alert>}
-            {!offering.isPublished && !result && !notice && <Alert tone="info">This offering is not published, so it can't be added to schedule groups yet.</Alert>}
+            {!offering.isPublished && !result && <Alert tone="info">This offering is not published, so it can't be added to schedule groups yet.</Alert>}
             {assigned > 0 && <Alert tone="info">This offering can't be deleted while students are assigned to its sessions.</Alert>}
 
             <div className="admin-sections">

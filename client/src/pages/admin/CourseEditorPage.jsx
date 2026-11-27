@@ -169,7 +169,7 @@ export default function CourseEditorPage() {
             const { data } = isNew
                 ? await axiosClient.post("/courses", buildPayload(form))
                 : await axiosClient.put(`/courses/${courseId}`, buildPayload(form));
-            navigate(`/admin/courses/${data.course._id}${search}`, { replace: true, state: { notice: isNew ? "Course created." : "Changes saved." } });
+            navigate(`/admin/courses/${data.course._id}${search}`, { replace: true });
         } catch (error) {
             const message = requestError(error, "We could not save this course.");
             // Put the API's answer on the field it is about, where one is clear.

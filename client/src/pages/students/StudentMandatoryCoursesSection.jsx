@@ -31,7 +31,6 @@ export default function StudentMandatoryCoursesSection() {
     const [error, setError] = useState("");
     const [reloadKey, setReloadKey] = useState(0);
     const [activeCourse, setActiveCourse] = useState(null);
-    const [notice, setNotice] = useState("");
 
     const isAdvisor = user.permissionRole === "advisor";
 
@@ -104,25 +103,15 @@ export default function StudentMandatoryCoursesSection() {
         if (nextTermId) next.set("academicTermId", nextTermId);
         else next.delete("academicTermId");
         setSearchParams(next);
-        setNotice("");
     }
 
     function handleSubmitted(data) {
         setActiveCourse(null);
-        setNotice(
-            data.message
-            + (data.notificationWarning ? " Some coordinator notifications could not be delivered." : "")
-        );
         setReloadKey((value) => value + 1);
     }
 
     return (
         <section className="mr-page" aria-busy={loading}>
-            {notice && (
-                <Alert tone="success" onDismiss={() => setNotice("")}>
-                    {notice}
-                </Alert>
-            )}
 
             {error && (
                 <Alert tone="error" action={<Button className="btn-sm" onClick={() => setReloadKey((value) => value + 1)}>Try again</Button>}>

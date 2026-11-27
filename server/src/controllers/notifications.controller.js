@@ -30,6 +30,12 @@ export async function listNotifications(req, res, next) {
         if (req.query.unreadOnly === "true") {
             filter.isRead = { $ne: true };
         }
+        // Inbox search: the subject, the text and who sent it.
+        const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 100) : "";
+        if (q) {
+            const pattern = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+            filter.$or = [{ title: pattern }, { message: pattern }, { senderName: pattern }, { senderEmail: pattern }];
+        }
         const requestedLimit = Number.parseInt(req.query.limit, 10);
         const limit = Math.min(Math.max(requestedLimit || 50, 1), LIST_LIMIT);
         const notifications = await Notification.find(filter).sort({ createdAt: -1, _id: -1 }).limit(limit);
@@ -50,6 +56,40 @@ export async function getUnreadCount(req, res, next) {
             isRead: { $ne: true },
         });
         return res.json({ unreadCount });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+async function findOwnNotification(req) {
+    if (!mongoose.isValidObjectId(req.params.id)) return null;
+    return Notification.findOne({ _id: req.params.id, recipient: req.user._id });
+}
+
+// One inbox item, for a link straight to it. Only the recipient can open it.
+export async function getNotification(req, res, next) {
+    try {
+        const notification = await findOwnNotification(req);
+        if (!notification) {
+            return res.status(404).json({ message: "Notification not found." });
+        }
+        return res.json({ notification: (await presentNotifications([notification]))[0] });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+export async function markNotificationUnread(req, res, next) {
+    try {
+        const notification = await findOwnNotification(req);
+        if (!notification) {
+            return res.status(404).json({ message: "Notification not found." });
+        }
+        if (notification.isRead) {
+            notification.set({ isRead: false, readAt: null });
+            await notification.save();
+        }
+        return res.json({ notification: (await presentNotifications([notification]))[0] });
     } catch (error) {
         return next(error);
     }

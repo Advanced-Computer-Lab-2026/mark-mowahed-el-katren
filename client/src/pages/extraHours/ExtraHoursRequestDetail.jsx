@@ -5,7 +5,6 @@ import axiosClient from "../../api/axiosClient.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import { Alert, Button, EmptyState, ErrorState, FormField, LoadingState, PageHeader, Sheet, SheetSection, useConfirm } from "../../components/ui";
 import useUnsavedChanges from "../../hooks/useUnsavedChanges.js";
-import useLocationNotice from "../../hooks/useLocationNotice.js";
 import ExtraHoursPaymentSection from "./ExtraHoursPaymentSection.jsx";
 import { ExtraHoursQuote, RequestStatus, dateTime, displayStatus, money } from "./extraHoursShared.jsx";
 import "./ExtraHours.css";
@@ -17,8 +16,7 @@ export default function ExtraHoursRequestDetail({ workspace = null }) {
     const confirm = useConfirm();
     const [request, setRequest] = useState(null), [loading, setLoading] = useState(true), [error, setError] = useState("");
     const [note, setNote] = useState(""), [choice, setChoice] = useState(""), [busy, setBusy] = useState(false), [fieldError, setFieldError] = useState("");
-    const [notice, clearNotice] = useLocationNotice();
-    const [success, setSuccess] = useState(""), [reload, setReload] = useState(0);
+    const [reload, setReload] = useState(0);
     const current = useRef(requestId); current.current = requestId;
     const inFlight = useRef(false);
     const student = user.permissionRole === "advising_student";
@@ -26,7 +24,7 @@ export default function ExtraHoursRequestDetail({ workspace = null }) {
     useUnsavedChanges(!busy && Boolean(request?.canDecide && note.trim() || request?.canChooseSettlement && choice));
     useEffect(() => {
         const controller = new AbortController();
-        setLoading(true); setError(""); setRequest(null); setNote(""); setChoice(""); setSuccess("");
+        setLoading(true); setError(""); setRequest(null); setNote(""); setChoice("");
         axiosClient.get(`/extra-hours/requests/${requestId}`, { signal: controller.signal })
             .then(({ data }) => { if (!controller.signal.aborted) {
                 if (workspace && data.request.student?.id !== workspace.student._id) setError("This request belongs to a different student. Open it from that student record.");
@@ -39,11 +37,11 @@ export default function ExtraHoursRequestDetail({ workspace = null }) {
     // After a payment action: the API's updated request, or a fresh read when the action failed.
     function applyPayment(next, message) {
         if (current.current !== next.id) return;
-        clearNotice(); setError(""); setRequest(next); setSuccess(message);
+        setError(""); setRequest(next);
         if (message) window.scrollTo({ top: 0, behavior: "instant" });
     }
     async function refresh() {
-        try { const { data } = await axiosClient.get(`/extra-hours/requests/${requestId}`); if (current.current === requestId) { setSuccess(""); clearNotice(); setRequest(data.request); } } catch { /* Keep the current context for retry. */ }
+        try { const { data } = await axiosClient.get(`/extra-hours/requests/${requestId}`); if (current.current === requestId) { setRequest(data.request); } } catch { /* Keep the current context for retry. */ }
     }
     async function act(action) {
         if (inFlight.current || busy || !request) return;
@@ -55,13 +53,13 @@ export default function ExtraHoursRequestDetail({ workspace = null }) {
         })) return;
         if (inFlight.current) return;
         inFlight.current = true;
-        const id = requestId; setBusy(true); setError(""); setSuccess(""); clearNotice();
+        const id = requestId; setBusy(true); setError("");
         try {
             const { data } = action === "withdraw" ? await axiosClient.post(`/extra-hours/requests/${id}/withdraw`, { version: request.version })
                 : action === "settlement" ? await axiosClient.post(`/extra-hours/requests/${id}/settlement-choice`, { choice, version: request.version })
                     : await axiosClient.put(`/extra-hours/requests/${id}/decision`, { action, responseNote: note, version: request.version });
             if (current.current !== id) return;
-            setRequest(data.request); setNote(""); setChoice(""); setSuccess(data.message + (data.notificationWarning ? " Some notifications could not be delivered." : ""));
+            setRequest(data.request); setNote(""); setChoice("");
             window.scrollTo({ top: 0, behavior: "instant" });
         } catch (failure) {
             if (current.current !== id) return;
@@ -71,7 +69,6 @@ export default function ExtraHoursRequestDetail({ workspace = null }) {
     }
     return <section className="extra-hours-page">
         {workspace ? <header className="ui-page-header"><Link className="ui-page-back" to={base + search}><ArrowLeft size={16} aria-hidden="true" /> Back to requests</Link><div className="ui-page-header-row"><h2>Extra-hours request</h2>{request && <RequestStatus status={displayStatus(request)} />}</div></header> : <PageHeader title={request ? `Extra hours · ${request.student?.fullName || "Student"}` : "Extra-hours request"} back={{ to: base + search, label: student ? "Back to my extra hours" : "Back to requests" }} actions={request && <RequestStatus status={displayStatus(request)} />} />}
-        {(success || notice) && <Alert tone="success">{success || notice}</Alert>}
         {error && (request ? <Alert tone="error">{error}</Alert> : <ErrorState message={error} onRetry={() => setReload((value) => value + 1)} />)}
         {loading ? <LoadingState label="Loading request..." /> : request && <>
             {/* What happens next comes first, above the record. */}

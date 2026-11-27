@@ -25,10 +25,10 @@
     left: 50%;
     display: flex;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-2);
     width: max-content;
     max-width: 100%;
-    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+    padding: 6px 6px 6px var(--space-3);
     color: var(--feedback-text);
     border: 1px solid var(--feedback-rim);
     border-radius: var(--radius-float);
@@ -61,35 +61,37 @@
     overflow-wrap: anywhere;
 }
 
-/* A clear step between the result and its reason. Light text on color needs a little more
-   tracking and line height than the same text on the page. */
+/* Kept quiet (2026-11-27, on user instruction): body-sized text, the reason a step smaller.
+   Light text on color needs a little more tracking and line height than on the page. */
 .action-feedback-text strong {
     display: block;
-    font-size: var(--text-lg);
-    font-weight: 600;
-    line-height: 1.3;
+    font-size: var(--text-sm);
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: 0.005em;
     text-wrap: balance;
 }
 
 .action-feedback-text p {
-    margin-top: 2px;
-    font-size: var(--text-sm);
+    margin-top: 1px;
+    font-size: 0.8125rem;
+    opacity: 0.9;
     line-height: 1.5;
     letter-spacing: 0.005em;
     text-wrap: pretty;
 }
 
 /* With a reason, the icon and button line up with the title's first line. */
-.action-feedback.has-detail { align-items: flex-start; padding-block: var(--space-3); }
+.action-feedback.has-detail { align-items: flex-start; padding-block: var(--space-2); }
 .action-feedback.has-detail .action-feedback-icon { margin-top: 5px; }
 .action-feedback.has-detail .ui-icon-button { margin-block: 0; }
 
 .action-feedback .ui-icon-button {
-    width: 32px;
-    height: 32px;
+    width: 26px;
+    height: 26px;
     color: inherit;
-    border-radius: 10px;
-    opacity: 0.85;
+    border-radius: 8px;
+    opacity: 0.7;
 }
 
 .action-feedback .ui-icon-button:hover,

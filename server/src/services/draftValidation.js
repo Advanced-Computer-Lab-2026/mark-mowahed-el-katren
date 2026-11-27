@@ -3,7 +3,7 @@ import ExtraHoursRequest from "../models/ExtraHoursRequest.js";
 import { getAdvisingAllowance } from "./advisingAllowance.js";
 import { getMandatoryCourseDecisions } from "./mandatoryCourses.js";
 import { findAllScheduleClashes } from "../utils/scheduleConflicts.js";
-import { draftOfferingIds } from "../utils/schedule.js";
+import { draftOfferingIds, groupMeetings, groupSessions, requiredSessions } from "../utils/schedule.js";
 import { ACTIVE_EXTRA_HOURS_STATUSES } from "./advisingCreditHours.js";
 
 /**
@@ -17,6 +17,16 @@ import { ACTIVE_EXTRA_HOURS_STATUSES } from "./advisingCreditHours.js";
  */
 
 // Extra hours count once the request is settled (paid or deferred), as in extraHoursOptions.js.
+/** How often a type meets: "two lectures a week", "one lecture a week and one every other week". */
+function describeSessions(count, type) {
+    const words = ["no", "one", "two", "three", "four", "five", "six"];
+    const whole = Math.floor(count);
+    const half = count > whole;
+    const weekly = whole > 0 ? `${words[whole] ?? whole} ${type}${whole === 1 ? "" : "s"} a week` : "";
+    if (!half) return weekly || `no ${type}s`;
+    return weekly ? `${weekly} and one every other week` : `one ${type} every other week`;
+}
+
 const SESSION_TYPES = [
     { type: "lecture", field: "lectureSlot", hours: "lectureHours" },
     { type: "tutorial", field: "tutorialSlot", hours: "tutorialHours" },
@@ -136,12 +146,21 @@ export async function validateAdvisingSchedule(schedule) {
                 }
                 continue;
             }
-            const slot = offering.slots.id(slotId);
+            const meetings = groupMeetings(offering, slotId);
+            const slot = meetings[0];
             if (!slot || slot.type !== type) {
                 issues.push(issue("session_missing", `${code}'s assigned ${type} session no longer exists.`, { offering, courseCode: code }));
                 continue;
             }
-            assigned.push({ offering, courseCode: code, type, slot, day: slot.day, startTime: slot.startTime, endTime: slot.endTime });
+            // D02: the group must meet as often as the hours need (4 lecture hours: two lectures a week).
+            const needed = requiredSessions(offering.course[hours]);
+            const provided = groupSessions(offering, slot);
+            if (provided < needed) {
+                issues.push(issue("missing_session", `${code} needs ${describeSessions(needed, type)}, but ${type} group ${slot.groupNumber} has ${describeSessions(provided, type)}. An administrator needs to add the missing meeting to the group.`, { offering, courseCode: code }));
+            }
+            for (const meeting of meetings) {
+                assigned.push({ offering, courseCode: code, type, slot, day: meeting.day, startTime: meeting.startTime, endTime: meeting.endTime });
+            }
         }
     }
 
@@ -153,7 +172,8 @@ export async function validateAdvisingSchedule(schedule) {
     }
 
     // Capacity: an assigned session reserves the student's seat (Req 76), so only more than full is a problem.
-    for (const session of assigned) {
+    // A group's meetings share one seat count, so each group is checked once.
+    for (const session of assigned.filter((item, index) => assigned.findIndex((other) => other.slot === item.slot) === index)) {
         if (session.slot.assignedCount > session.slot.maxCapacity) {
             issues.push(issue("capacity", `${sessionLabel(session)} group ${session.slot.groupNumber} has more students than seats (${session.slot.assignedCount} of ${session.slot.maxCapacity}).`, {
                 offering: session.offering, courseCode: session.courseCode,

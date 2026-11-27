@@ -31,7 +31,6 @@ export default function MySlotChangesPage() {
     const [error, setError] = useState("");
     const [withdrawingId, setWithdrawingId] = useState(null);
     const [actionError, setActionError] = useState("");
-    const [actionSuccess, setActionSuccess] = useState("");
 
     async function load() {
         setLoading(true);
@@ -59,11 +58,9 @@ export default function MySlotChangesPage() {
         if (!confirmed) return;
         setWithdrawingId(id);
         setActionError("");
-        setActionSuccess("");
         try {
-            const { data } = await axiosClient.patch(`/overrides/slot-changes/${id}/withdraw`);
+            await axiosClient.patch(`/overrides/slot-changes/${id}/withdraw`);
             setRequests((prev) => prev.map((r) => r._id === id ? { ...r, status: "withdrawn" } : r));
-            setActionSuccess(`Request withdrawn.${data.notificationWarning ? ` ${data.notificationWarning}` : ""}`);
         } catch (requestError) {
             setActionError(requestError.response?.data?.message || "Could not withdraw the request.");
         } finally {
@@ -81,11 +78,6 @@ export default function MySlotChangesPage() {
                 </div>
             </header>
 
-            {actionSuccess && (
-                <div className="slot-changes-message slot-changes-success" role="status">
-                    <CheckCircle2 size={16} /> {actionSuccess}
-                </div>
-            )}
             {actionError && (
                 <div className="slot-changes-message slot-changes-error" role="alert">
                     <span>{actionError}</span>

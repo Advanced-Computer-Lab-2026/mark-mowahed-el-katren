@@ -10,7 +10,8 @@ import { Alert, Button, Dialog, EmptyState, ErrorState, FormField, IconButton, L
 
 | Prop | Values | Notes |
 |---|---|---|
-| `variant` | `secondary` (default), `primary`, `outline`, `danger`, `success` | One `primary` per area. `success` (green, `--success`) is only for an action that completes a stage of a record, currently **Mark ready for student review** (Req 80) |
+| `variant` | `secondary` (default, outlined), `primary` (filled), `tertiary` (text only), `outline` (same as default), `danger`, `success` | Main, second and third action of a section; one filled button per section. `success` (green, `--success`) is only for an action that completes a stage of a record, currently **Mark ready for student review** (Req 80). For a second-tier destructive action use `className="btn-outline-danger"` |
+| `aria-pressed` | boolean | For on/off groups: the pressed button looks filled, the others outlined |
 | `loading` | boolean | Shows a spinner, disables the button and blocks repeat clicks |
 | `icon` | Lucide component | Hidden from screen readers |
 | `type` | defaults to `button` | Set `type="submit"` in forms |
@@ -62,7 +63,18 @@ Wrap exactly one input, select or textarea. It connects the label, description a
 - **No popup for one request:** pass `{ feedback: false }` in its config.
 - **An action without a request:** `showFeedback({ tone, title, detail })`, with `tone` `success`, `error` or `info`.
 
-At most three show, the newest first, and the same result isn't stacked. Pointing at them, having the keyboard in them or being in another tab keeps them open. Colors and opacity are the `--feedback-*` tokens; movement is in `motion.css`. A closing popup stays in the page with `is-leaving` for 220ms (`EXIT_MS`, a little longer than its exit).
+One shows at a time (2026-11-27): a new result sends the one on screen away (`dismissFeedback(id, { replaced: true })`, class `is-replaced`), and the same result again only nudges it. Pointing at them, having the keyboard in them or being in another tab keeps them open. Colors and opacity are the `--feedback-*` tokens; movement is in `motion.css`. A closing popup stays in the page with `is-leaving` for 220ms (`EXIT_MS`, a little longer than its exit).
+
+## NotificationBell and the mailbox (2026-11-27)
+
+- **`NotificationBell`** (`components/NotificationBell.jsx`): the header bell. It shows the unread count, checks it every minute while the tab is visible, and opens a `role="dialog"` popup of the latest six items. Escape, a click elsewhere, leaving it with the keyboard or changing page closes it. Clicking an item opens it in the inbox.
+- **`pages/messages/`:** `MailboxLayout` (header, Inbox and Sent tabs, New message for coordinators), `InboxPage` (full-width list, Unread filter, search, an opened item at full width, reply), `MailToolbar` and `ExpandingSearch` (the slim bar and the search button that opens into a bar; Escape clears, then closes), `SentPage`, `MessageDetailPage`, `MessageComposePage`. Shared helpers are in `inboxShared.js` and `messagesShared.js`.
+- **Keeping them in step:** after changing read state, call `announceInboxChange(source)`; the bell and the inbox reload unless they made the change.
+- **Related pages:** `relatedLink(item, permissionRole)` links an item to the page it is about, only where that role can open it.
+
+## EligibleCoursePicker (2026-11-27)
+
+`pages/advisingDrafts/EligibleCoursePicker.jsx`, in the draft editor. Props: `courses` (the eligible list), `currentSemester`, `remaining` (hours left, or null), `saving` and `onAdd(offeringId)`, plus `rules` (the eligibility text behind "Why these courses?"). Groups by recommended semester, current first and open; four rows per group until "Show all"; search and filters open every matching group in full. The fit hint ("fits · 28 h left after", "2 h over") is only a hint.
 
 ## LoadingState, EmptyState, ErrorState
 
@@ -147,6 +159,8 @@ async function deleteCourse() {
 
 From `components/patterns/SectionTabs.jsx`. Links between sibling routes of one area.
 
+One underline slides to the active tab (2026-11-27). Pages that share tabs should pass the same `label`: the line then carries on from the previous page's tab.
+
 ```jsx
 <SectionTabs label="Advisors" items={[{ to: "/coordinator/advisors", label: "Manage advisors" }, { to: "/coordinator/advisor-assignments", label: "Assign to students" }]} />
 ```
@@ -155,7 +169,7 @@ From `components/patterns/SectionTabs.jsx`. Links between sibling routes of one 
 
 The search box, filters, result count and Clear all, with the agreed behavior built in. Usage and return values are in [lists and details](patterns/lists-and-details.md).
 
-Filters are `FilterSelect` and `FilterDate` (`label`, `value`, `min`, `max`, `onChange`). A list inside a record passes `searchKey` and its own filter names, because the record keeps the outer list's query in the address; **Clear all** removes only the list's own filters.
+With more than three filters, pass the most used as children and the rest as `moreFilters` (with `moreActiveCount`), and pass `chips` (`{ key, label, onRemove }`) for everything applied. With `chips`, the count moves to the right and **Clear all** becomes a link after the chips. Filters are `FilterSelect` and `FilterDate` (`label`, `value`, `min`, `max`, `onChange`). A list inside a record passes `searchKey` and its own filter names, because the record keeps the outer list's query in the address; **Clear all** removes only the list's own filters.
 
 Paginated lists may pass optional pageKey: "page" to useListQuery and include "page" in filterKeys. Changing text or another filter resets the page; changing the page itself preserves filters. Without pageKey, existing lists behave exactly as before. Extra-hours lists return the full server records/pagination envelope from load rather than a bare rows array. They still pass the AbortSignal and retain current results while refreshing.
 
@@ -165,17 +179,6 @@ From `hooks/useUnsavedChanges.js`. Pass `true` while a form has unsaved work. Fo
 
 ```jsx
 useUnsavedChanges(hasChanges && !saving);
-```
-
-## useLocationNotice
-
-From `hooks/useLocationNotice.js`. Shows a success message passed from the previous page, and clears it so a refresh doesn't repeat it.
-
-```jsx
-navigate(`/admin/courses/${id}`, { state: { notice: "Changes saved." } });
-
-const [notice, clearNotice] = useLocationNotice();
-{notice && <Alert tone="success" onDismiss={clearNotice}>{notice}</Alert>}
 ```
 
 ## FormActions

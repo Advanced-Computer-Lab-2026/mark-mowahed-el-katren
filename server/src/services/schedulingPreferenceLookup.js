@@ -26,8 +26,20 @@ function serializePreference(preference) {
     };
 }
 
+function findLatest(filter) {
+    return SchedulingPreference.findOne(filter)
+        .sort({ updatedAt: -1 })
+        .populate("academicTerm", "academicYear season advisingDeadline");
+}
+
+/**
+ * A requested term is strict: only that term's preferences. Without one, the term of the student's
+ * schedule is tried first, then their latest submission for any term, because a student may submit
+ * for a term they have no schedule in yet. The result names its term, so staff can tell which it is.
+ */
 export async function getStudentSchedulingPreferenceSummary(studentId, requestedTermId, fallbackTermId) {
-    const termId = normalizeTermId(requestedTermId) ?? normalizeTermId(fallbackTermId);
+    const requested = normalizeTermId(requestedTermId);
+    const termId = requested ?? normalizeTermId(fallbackTermId);
     const filter = { student: studentId };
 
     if (termId) {
@@ -36,8 +48,7 @@ export async function getStudentSchedulingPreferenceSummary(studentId, requested
         filter.academicTerm = academicTerm._id;
     }
 
-    const preference = await SchedulingPreference.findOne(filter)
-        .sort({ updatedAt: -1 })
-        .populate("academicTerm", "academicYear season advisingDeadline");
+    let preference = await findLatest(filter);
+    if (!preference && termId && !requested) preference = await findLatest({ student: studentId });
     return serializePreference(preference);
 }

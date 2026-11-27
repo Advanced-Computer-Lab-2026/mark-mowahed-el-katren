@@ -97,9 +97,7 @@ export default function ExtraHoursRequestForm({ workspace = null }) {
         setBusy("submit"); setError("");
         try {
             const { data } = await axiosClient.post("/extra-hours/requests", { ...payload(), quoteFingerprint: preview.quoteFingerprint });
-            if (currentView.current === view) { navigate(`${base}/${data.request.id}${workspace?.search || ""}`, {
-                state: { notice: data.message + (data.notificationWarning ? " Some notifications could not be delivered." : "") },
-            }); }
+            if (currentView.current === view) { navigate(`${base}/${data.request.id}${workspace?.search || ""}`); }
         } catch (failure) {
             if (currentView.current === view) { setError(failure.response?.data?.message || "Could not submit the request."); setPreview(null); }
         } finally { inFlight.current = false; if (currentView.current === view) setBusy(""); }

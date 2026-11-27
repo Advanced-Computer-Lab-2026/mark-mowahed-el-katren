@@ -51,23 +51,42 @@ function getTransporter() {
 }
 
 /**
+ * Outside production, MAIL_REDIRECT_TO sends every email to that one inbox instead, with the
+ * intended recipient in the subject, so seeded accounts' real GUC addresses never get mail.
+ */
+function redirectTarget() {
+    const target = process.env.MAIL_REDIRECT_TO?.trim();
+    if (!target) return null;
+    if (process.env.NODE_ENV === "production") {
+        console.warn("[mail] MAIL_REDIRECT_TO is ignored in production.");
+        return null;
+    }
+    return target;
+}
+
+/**
  * Sends one email. Resolves to { previewUrl }, where previewUrl is the Ethereal
  * link to view the message (null when real SMTP is used). Rejects on failure,
  * so callers decide whether a failed email should fail their request.
  */
 export async function sendMail({ from, to, subject, text, html }) {
+    const redirectTo = redirectTarget();
     const transporter = await getTransporter();
     const info = await transporter.sendMail({
         from: from || process.env.MAIL_FROM || DEFAULT_FROM,
-        to,
-        subject,
+        to: redirectTo || to,
+        subject: redirectTo ? `[to ${to}] ${subject}` : subject,
         text,
         ...(html && { html }),
     });
 
+    if (redirectTo) {
+        console.log(`[mail] "${subject}" for ${to} redirected to ${redirectTo}`);
+    }
+
     const previewUrl = nodemailer.getTestMessageUrl(info) || null;
     if (previewUrl) {
-        console.log(`[mail] "${subject}" to ${to}: ${previewUrl}`);
+        console.log(`[mail] "${subject}" to ${redirectTo || to}: ${previewUrl}`);
     }
 
     return { previewUrl };

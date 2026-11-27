@@ -45,6 +45,17 @@ function toCalendarSession(session, index) {
     };
 }
 
+// One row per assigned group: a group meeting twice a week is changed as a whole (D02).
+function groupedSessions(sessions) {
+    const groups = new Map();
+    for (const session of sessions) {
+        const key = `${session.offeringId}-${session.type}`;
+        if (groups.has(key)) groups.get(key).meetings.push(session);
+        else groups.set(key, { ...session, meetings: [session] });
+    }
+    return [...groups.values()];
+}
+
 function toSwapSession(session) {
     return { ...session, course: session.courseCode, type: session.type.charAt(0).toUpperCase() + session.type.slice(1) };
 }
@@ -73,7 +84,9 @@ export default function StudentDashboard() {
     const [data, setData] = useState(null);
     const [loadError, setLoadError] = useState("");
     const [reloadKey, setReloadKey] = useState(0);
-    const [notice, setNotice] = useState("");
+    // Counts actions taken here, so the summary above the calendar reloads after each one.
+    const [changes, setChanges] = useState(0);
+    const noteChange = () => setChanges((count) => count + 1);
     const [actionError, setActionError] = useState("");
     const [downloading, setDownloading] = useState(false);
 
@@ -206,12 +219,12 @@ export default function StudentDashboard() {
         }
         setSubmittingSwap(true);
         try {
-            const { data } = await axiosClient.post("/swap-requests", {
+            await axiosClient.post("/swap-requests", {
                 desiredGroupIds: swapSelection,
                 academicTermId: swapTerm?._id ?? swapTerm,
             });
             setSwapOptions(null);
-            setNotice(data.message + (data.notificationWarning ? " One or more notifications could not be delivered." : ""));
+            noteChange();
             setSwapReloadKey((key) => key + 1);
         } catch (error) {
             setSwapFailure(requestError(error, "We could not submit your swap request."));
@@ -241,7 +254,6 @@ export default function StudentDashboard() {
     }
 
     function openRequest() {
-        setNotice("");
         setRequestFailure("");
         setShowReasonError(false);
         setRequestForm({ ...EMPTY_REQUEST, courseId: courses[0].courseId });
@@ -263,7 +275,7 @@ export default function StudentDashboard() {
                 academicTermId: schedule.academicTerm?._id ?? schedule.academicTerm,
             });
             setRequestOpen(false);
-            setNotice("Request sent. Your advisor can now review it.");
+            noteChange();
             retry();
         } catch (error) {
             setRequestFailure(requestError(error, "We could not send this request."));
@@ -289,7 +301,7 @@ export default function StudentDashboard() {
         setSubmittingSlotChange(true);
         setSlotChangeFailure("");
         try {
-            const { data } = await axiosClient.post("/overrides/slot-changes", {
+            await axiosClient.post("/overrides/slot-changes", {
                 academicTermId: schedule.academicTerm?._id ?? schedule.academicTerm,
                 offeringId: slotChangeSession.offeringId,
                 slotType: slotChangeSession.type.toLowerCase(),
@@ -297,7 +309,7 @@ export default function StudentDashboard() {
             });
             setSlotChangeOpen(false);
             setSlotChangeSession(null);
-            setNotice(`Your slot-change request was sent for review. Your schedule stays the same until it is approved.${data.notificationWarning ? ` ${data.notificationWarning}` : ""}`);
+            noteChange();
             retry();
         } catch (error) {
             setSlotChangeFailure(requestError(error, "We could not send your slot-change request."));
@@ -317,7 +329,6 @@ export default function StudentDashboard() {
                     <Button icon={Download} onClick={() => downloadScheduleCsv({ sessions, term: schedule.academicTerm })}>CSV</Button>
                 </>}
             />
-            {notice && <Alert tone="success" onDismiss={() => setNotice("")}>{notice}</Alert>}
             {isAdvising && <ExtraHoursActionNotice />}
             {/* Req 80: the advisor marked this schedule ready; the student reviews it, read-only. */}
             {schedule?.status === "ready_for_student_review" && (
@@ -332,7 +343,7 @@ export default function StudentDashboard() {
                 </Alert>
             )}
 
-            <StudentSummary isAdvising={isAdvising} schedule={schedule} sessions={sessions} totalCredits={totalCredits} openSwapKey={`${reloadKey}-${swapReloadKey}-${notice}`} />
+            <StudentSummary isAdvising={isAdvising} schedule={schedule} sessions={sessions} totalCredits={totalCredits} openSwapKey={`${reloadKey}-${swapReloadKey}-${changes}`} />
 
             <div className="my-schedule">
                 <section className="card my-schedule-card" aria-labelledby="my-week-heading">
@@ -372,10 +383,10 @@ export default function StudentDashboard() {
                     {isAdvising && <AdvisorCard advisor={user.advisor} />}
                     <NotificationsCard />
 
-                    {!isAdvising && <SwapRequestsCard hasSchedule={Boolean(schedule)} reloadKey={reloadKey + swapReloadKey} onNotice={setNotice} onScheduleChange={retry} />}
+                    {!isAdvising && <SwapRequestsCard hasSchedule={Boolean(schedule)} reloadKey={reloadKey + swapReloadKey} onChanged={noteChange} onScheduleChange={retry} />}
 
                     {isAdvising && schedule?.status === "ready_for_student_review" && (
-                        <ShowAll items={sessions} label="sessions">{(visible, button) => { const closed = Date.now() > new Date(schedule.academicTerm?.advisingDeadline).getTime(); return <section className="card my-schedule-card" aria-labelledby="slot-change-options-heading">
+                        <ShowAll items={groupedSessions(sessions)} label="sessions">{(visible, button) => { const closed = Date.now() > new Date(schedule.academicTerm?.advisingDeadline).getTime(); return <section className="card my-schedule-card" aria-labelledby="slot-change-options-heading">
                             <div className="my-schedule-card-head">
                                 <h2 id="slot-change-options-heading">Request a slot change</h2>
                                 {!closed && button}
@@ -396,7 +407,7 @@ export default function StudentDashboard() {
                                             <li key={`${session.offeringId}-${session.slotId}`}>
                                                 <span>
                                                     <strong>{session.course}</strong>
-                                                    <small>{session.type} group {session.groupNumber} · {session.day} {session.start}–{session.end} · {session.location}</small>
+                                                    <small>{session.type} group {session.groupNumber} · {session.meetings.map((meeting) => `${meeting.day} ${meeting.start}–${meeting.end}`).join(" and ")} · {[...new Set(session.meetings.map((meeting) => meeting.location))].join(", ")}</small>
                                                 </span>
                                                 {pending
                                                     ? <span className="badge badge-warning">Request pending</span>
@@ -447,7 +458,7 @@ export default function StudentDashboard() {
                         </section>}</ShowAll>
                     )}
 
-                    <CalendarSyncCard schedule={schedule} onNotice={setNotice} />
+                    <CalendarSyncCard schedule={schedule} onChanged={noteChange} />
                 </div>
             </div>
 
@@ -509,7 +520,7 @@ export default function StudentDashboard() {
                     <form id="slot-change-request-form" className="my-schedule-form" noValidate onSubmit={submitSlotChange}>
                         {slotChangeFailure && <Alert tone="error">{slotChangeFailure}</Alert>}
                         <p>
-                            <strong>{slotChangeSession.course}</strong> · {slotChangeSession.type} group {slotChangeSession.groupNumber}, {slotChangeSession.day} {slotChangeSession.start}–{slotChangeSession.end}
+                            <strong>{slotChangeSession.course}</strong> · {slotChangeSession.type} group {slotChangeSession.groupNumber}, {(slotChangeSession.meetings ?? [slotChangeSession]).map((meeting) => `${meeting.day} ${meeting.start}–${meeting.end}`).join(" and ")}
                         </p>
                         <FormField label="Preference note (optional)" description="You may mention a preferred group or day.">
                             <textarea data-autofocus rows={3} maxLength={1000} value={slotChangeNote} onChange={(event) => setSlotChangeNote(event.target.value)} />

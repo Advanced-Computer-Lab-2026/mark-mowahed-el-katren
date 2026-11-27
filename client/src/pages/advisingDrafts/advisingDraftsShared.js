@@ -23,9 +23,10 @@ function overlaps(a, b) {
  * response) and with the student's other assigned sessions. The server repeats this check.
  */
 export function findChoiceClashes(sessionsResponse, choice, courseCode, otherSessions) {
+    // A group is chosen with every meeting it has (D02).
     const chosen = SESSION_GROUPS.flatMap(({ key, type, field }) => {
         const session = sessionsResponse[key].find((item) => item.slotId === choice[field]);
-        return session ? [{ ...session, label: `${courseCode} ${type}` }] : [];
+        return session ? meetingsOf(session).map((meeting) => ({ ...meeting, label: `${courseCode} ${type}` })) : [];
     });
     const others = otherSessions.map((session) => ({ ...session, label: `${session.courseCode} ${session.type}` }));
     const messages = [];
@@ -59,8 +60,15 @@ export function formatCredits(creditHours) {
     return `${creditHours} credit ${creditHours === 1 ? "hour" : "hours"}`;
 }
 
+export function meetingsOf(session) {
+    return session.meetings?.length ? session.meetings : [session];
+}
+
+/** "Sunday 08:15–09:45", or every meeting of a group that meets more than once a week. */
 export function formatSessionTime(session) {
-    return `${session.day} ${session.startTime}–${session.endTime}`;
+    return meetingsOf(session)
+        .map((meeting) => `${meeting.day} ${meeting.startTime}–${meeting.endTime}${meeting.isBiweekly && session.meetings?.length > 1 ? " (every other week)" : ""}`)
+        .join(" and ");
 }
 
 export function formatRemaining(session) {

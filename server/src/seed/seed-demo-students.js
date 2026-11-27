@@ -113,10 +113,15 @@ function cohortsOf(course, season) {
 }
 
 /**
- * Two hours are one session. The app assigns one session of each type per course, so a course
- * with four hours of a type gets one session across two periods. One hour is every other week.
+ * Two hours are one weekly session (D02): four lecture hours are two lectures, each its own
+ * period, both belonging to the same group. Odd hours add a meeting every other week, so three
+ * hours are one weekly and one biweekly meeting and one hour is a biweekly meeting.
  */
-const periodsFor = (hours) => (hours >= 4 ? 2 : 1);
+const meetingsFor = (hours) => [
+    ...Array.from({ length: Math.floor(hours / 2) }, () => false),
+    ...(hours % 2 ? [true] : []),
+];
+const periodsFor = (hours) => meetingsFor(hours).length;
 
 async function createOfferings(term, season, administrator) {
     const courses = (await Course.find({ isActive: true, offeringSeason: { $in: [season, "Any"] } })).sort((a, b) => codeOf(a).localeCompare(codeOf(b)));
@@ -163,13 +168,14 @@ async function createOfferings(term, season, administrator) {
         const slots = [];
         for (const [type, hours] of [["lecture", course.lectureHours], ["tutorial", course.tutorialHours], ["lab", course.labHours]]) {
             if (!hours) continue;
-            const length = periodsFor(hours);
             const taken = new Set();
             const groups = type === "lecture" ? Object.entries(LECTURE_STUDY_GROUPS).map(([number, members]) => [number, members]) : STUDY_GROUPS.map((group) => [String(group), [group]]);
             for (const [groupNumber, members] of groups) {
-                const cell = place(cohorts, members, length, taken, avoid);
-                if (!cell) throw new Error(`No free time for ${codeOf(course)} ${type} group ${groupNumber} in ${season}.`);
-                slots.push({ type, groupNumber, day: DAYS[cell.day], startTime: PERIODS[cell.period][0], endTime: PERIODS[cell.period + length - 1][1], room: roomFor(type, cell.cells), maxCapacity: CAPACITY[type], isBiweekly: hours === 1 });
+                for (const isBiweekly of meetingsFor(hours)) {
+                    const cell = place(cohorts, members, 1, taken, avoid);
+                    if (!cell) throw new Error(`No free time for ${codeOf(course)} ${type} group ${groupNumber} in ${season}.`);
+                    slots.push({ type, groupNumber, day: DAYS[cell.day], startTime: PERIODS[cell.period][0], endTime: PERIODS[cell.period][1], room: roomFor(type, cell.cells), maxCapacity: CAPACITY[type], isBiweekly });
+                }
             }
         }
         const semesters = cohorts.length ? cohorts : MAJORS.flatMap((major) => [9, 10].filter((semester) => (semester % 2 === 1) === (season === "Winter")).map((semester) => [major, semester]));
@@ -179,16 +185,30 @@ async function createOfferings(term, season, administrator) {
     return Promise.all(offerings.map((offering) => offering.populate("course")));
 }
 
-/** Member 9's demo term has one group of everything, so it gets three more. */
+/**
+ * Member 9's demo term has one group of everything, meeting once a week, so group 1 first gets
+ * the meetings its hours need (D02) and then three more groups are copied from it.
+ */
 async function addGroupsToMember9Term() {
     const term = await AcademicTerm.findOne({ season: "Winter", academicYear: "2029/2030" });
     if (!term) return 0;
-    const offerings = await CourseOffering.find({ academicTerm: term._id });
+    const offerings = await CourseOffering.find({ academicTerm: term._id }).populate("course");
     for (const offering of offerings) {
+        for (const type of ["lecture", "tutorial", "lab"]) {
+            const first = offering.slots.find((item) => item.type === type && item.groupNumber === "1");
+            const wanted = meetingsFor(offering.course?.[`${type}Hours`] ?? 0);
+            if (!first || wanted.length <= 1) continue;
+            first.isBiweekly = wanted[0];
+            wanted.slice(1).forEach((isBiweekly, index) => {
+                const step = index + 2;
+                const period = (PERIODS.findIndex(([start]) => start === first.startTime) + step) % PERIODS.length;
+                offering.slots.push({ type, groupNumber: "1", day: DAYS[(DAYS.indexOf(first.day) + step) % DAYS.length], startTime: PERIODS[period][0], endTime: PERIODS[period][1], room: first.room, maxCapacity: first.maxCapacity, isBiweekly });
+            });
+        }
         for (const slot of offering.slots.filter((item) => item.groupNumber === "1").map((item) => item.toObject())) {
             for (const extra of [1, 2, 3]) {
                 const period = (PERIODS.findIndex(([start]) => start === slot.startTime) + extra) % PERIODS.length;
-                offering.slots.push({ type: slot.type, groupNumber: String(1 + extra), day: DAYS[(DAYS.indexOf(slot.day) + extra) % DAYS.length], startTime: PERIODS[period][0], endTime: PERIODS[period][1], room: `${slot.room}-${1 + extra}`, maxCapacity: slot.maxCapacity });
+                offering.slots.push({ type: slot.type, groupNumber: String(1 + extra), day: DAYS[(DAYS.indexOf(slot.day) + extra) % DAYS.length], startTime: PERIODS[period][0], endTime: PERIODS[period][1], room: `${slot.room}-${1 + extra}`, maxCapacity: slot.maxCapacity, isBiweekly: slot.isBiweekly });
             }
         }
         await offering.save();

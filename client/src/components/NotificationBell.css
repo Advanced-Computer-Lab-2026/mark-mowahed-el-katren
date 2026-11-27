@@ -1,0 +1,87 @@
+/* The bell and the short list that pops out of it. Movement is in styles/motion.css. */
+.bell { position: relative; }
+
+.bell-popup {
+    position: absolute;
+    top: calc(100% + var(--space-2));
+    right: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    width: min(400px, calc(100vw - 2 * var(--space-4)));
+    max-height: min(560px, calc(100vh - var(--header-height) - var(--space-6)));
+    overflow: hidden;
+    color: var(--text-primary);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-dialog);
+}
+
+.bell-popup:focus { outline: none; }
+
+.bell-popup-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.bell-popup-head h2 { font-size: var(--text-base); }
+.bell-popup-head .muted { font-size: var(--text-xs); }
+.bell-popup-mark { margin-left: auto; }
+
+.bell-popup-list { flex: 1; margin: 0; padding: var(--space-1) 0; overflow-y: auto; list-style: none; }
+
+.bell-popup-item {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    width: 100%;
+    padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    transition: background var(--motion-fast) ease;
+}
+
+.bell-popup-item:hover { background: var(--bg-hover); }
+.bell-popup-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.bell-popup-text { display: grid; gap: 2px; min-width: 0; flex: 1; font-size: var(--text-sm); }
+.bell-popup-top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.bell-popup-top strong { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.bell-popup-top time { flex: 0 0 auto; color: var(--text-secondary); font-size: var(--text-xs); }
+.bell-popup-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bell-popup-preview { overflow: hidden; color: var(--text-secondary); font-size: var(--text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.bell-popup-item.is-unread .bell-popup-top strong,
+.bell-popup-item.is-unread .bell-popup-title { font-weight: 600; }
+
+.bell-popup-empty { display: flex; align-items: center; justify-content: center; gap: var(--space-2); padding: var(--space-6) var(--space-4); color: var(--text-secondary); font-size: var(--text-sm); }
+
+.bell-popup-all {
+    display: block;
+    padding: var(--space-3);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    text-align: center;
+    border-top: 1px solid var(--border-subtle);
+}
+
+.bell-popup-all:hover { background: var(--bg-hover); }
+
+/* Unread marker, shared with the inbox list. */
+.inbox-dot {
+    flex: 0 0 auto;
+    width: 8px;
+    height: 8px;
+    margin-top: 6px;
+    border-radius: 50%;
+    background: transparent;
+}
+
+.is-unread > .inbox-dot { background: var(--accent); }

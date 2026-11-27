@@ -4,7 +4,6 @@ import axiosClient from "../../api/axiosClient.js";
 import ListToolbar, { FilterSelect } from "../../components/patterns/ListToolbar.jsx";
 import { Alert, Button, EmptyState, ErrorState, LoadingState, PageHeader } from "../../components/ui";
 import useListQuery from "../../hooks/useListQuery.js";
-import useLocationNotice from "../../hooks/useLocationNotice.js";
 import { COURSE_TYPE_LABELS, MAJOR_SCOPE_LABELS, SEASONS } from "./adminShared.js";
 import "./Admin.css";
 
@@ -27,7 +26,6 @@ function courseCount(count, hasFilters) {
 
 export default function CourseCatalogPage() {
     const navigate = useNavigate();
-    const [notice, clearNotice] = useLocationNotice();
     const query = useListQuery({
         filterKeys: FILTER_KEYS,
         load: async (params, signal) => {
@@ -53,7 +51,6 @@ export default function CourseCatalogPage() {
                     {addCourse}
                 </>}
             />
-            {notice && <Alert tone="success" onDismiss={clearNotice}>{notice}</Alert>}
 
             <ListToolbar query={query} searchLabel="Search by code or name" resultLabel={resultLabel}>
                 <FilterSelect label="Type" value={filters.courseType} onChange={setter("courseType")}>

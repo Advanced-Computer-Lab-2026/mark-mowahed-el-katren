@@ -1,4 +1,4 @@
-import { ArrowLeftRight, BookOpen, Calendar, CalendarDays, ClipboardList, FileMinus2, GraduationCap, History, Layers, LayoutDashboard, LayoutGrid, UserCog, Users, WalletCards } from "lucide-react";
+import { ArrowLeftRight, BookOpen, Calendar, CalendarDays, ClipboardList, FileMinus2, GraduationCap, History, Layers, LayoutDashboard, LayoutGrid, Mail, UserCog, Users, WalletCards } from "lucide-react";
 
 export const APP_NAME = "GUC Scheduling";
 
@@ -11,10 +11,12 @@ const ROLE_LABELS = {
 };
 
 const MY_SCHEDULE = { path: "/student", label: "My schedule", icon: Calendar, end: true };
+// Every role but the administrator writes and reads messages (2026-11-27, on user instruction).
+const MESSAGES = { path: "/messages/inbox", label: "Messages", icon: Mail, match: ["/messages"] };
 
 // One sidebar per role. Add a destination only once its feature exists, and name tasks rather than requirements.
 const NAV_BY_ROLE = {
-    normal_student: [MY_SCHEDULE],
+    normal_student: [MY_SCHEDULE, MESSAGES],
     advising_student: [
         MY_SCHEDULE,
         { path: "/student/preferences", label: "Preferences", icon: ClipboardList },
@@ -23,12 +25,14 @@ const NAV_BY_ROLE = {
         { path: "/student/extra-hours", label: "Extra hours", icon: ClipboardList },
         { path: "/student/slot-changes", label: "Slot changes", icon: ArrowLeftRight },
         { path: "/student/graduation-plan", label: "Graduation plan", icon: GraduationCap },
+        MESSAGES,
     ],
     advisor: [
         { path: "/advisor", label: "Dashboard", icon: LayoutDashboard, end: true },
         { path: "/advisor/students", label: "Students", icon: Users },
         { path: "/staff/slot-changes", label: "Slot changes", icon: ArrowLeftRight },
         { path: "/advisor/graduation-plans", label: "Graduation plans", icon: GraduationCap },
+        MESSAGES,
     ],
     coordinator: [
         { path: "/coordinator", label: "Dashboard", icon: LayoutDashboard, end: true, match: ["/coordinator/extra-hours"] },
@@ -40,6 +44,7 @@ const NAV_BY_ROLE = {
         { path: "/coordinator/schedule-groups", label: "Schedule groups", icon: LayoutGrid },
         { path: "/staff/slot-changes", label: "Slot changes", icon: ArrowLeftRight },
         { path: "/coordinator/graduation-plans", label: "Graduation plans", icon: GraduationCap },
+        MESSAGES,
     ],
     administrator: [
         { path: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -75,6 +80,9 @@ const PAGE_TITLES = [
     ["/coordinator/advisor-assignments", "Assign advisors"],
     ["/coordinator/advisors", "Advisors"],
     ["/coordinator/schedule-groups", "Schedule groups"],
+    ["/messages/new", "New message"],
+    ["/messages/sent", "Sent messages"],
+    ["/messages", "Messages"],
     ["/coordinator", "Dashboard"],
     ["/staff/students", "Students"],
     ["/admin/courses/import", "Import courses"],
@@ -82,7 +90,6 @@ const PAGE_TITLES = [
     ["/admin/terms", "Academic terms"],
     ["/admin/offerings", "Course offerings"],
     ["/admin", "Dashboard"],
-    ["/notifications", "Notifications"],
     ["/profile", "My profile"],
 ];
 

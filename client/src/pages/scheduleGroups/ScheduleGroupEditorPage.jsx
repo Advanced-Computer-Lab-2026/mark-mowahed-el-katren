@@ -6,7 +6,7 @@ import GucCalendar from "../../components/GucCalendar.jsx";
 import FormActions from "../../components/patterns/FormActions.jsx";
 import { Alert, Button, ErrorState, FormField, IconButton, LoadingState, PageHeader, useConfirm } from "../../components/ui";
 import useUnsavedChanges from "../../hooks/useUnsavedChanges.js";
-import { BASE_PATH, SEMESTERS, SLOT_TYPES, buildSessions, courseCode, courseName, formatMajor, formatSeats, formatSession, formatTerm, groupName, idOf, markClashes, requestError, sortByCourse } from "./scheduleGroupsShared.js";
+import { BASE_PATH, SEMESTERS, SLOT_TYPES, buildSessions, courseCode, courseName, formatMajor, formatGroupSessions, formatSeats, formatTerm, groupName, groupOptions, idOf, markClashes, requestError, sortByCourse } from "./scheduleGroupsShared.js";
 import "./ScheduleGroups.css";
 
 // An empty select means "not chosen yet", so "no major" needs its own value.
@@ -85,7 +85,7 @@ function CourseRow({ entry, offering, error, onChange, onRemove }) {
                 {error && !withdrawn && <span className="field-error">{error}</span>}
             </td>
             {SLOT_TYPES.map(({ type, field, label }) => {
-                const slots = offering?.slots?.filter((slot) => slot.type === type) ?? [];
+                const slots = groupOptions(offering, type);
                 const selected = slots.find((slot) => slot._id === entry[field]);
                 return (
                     <td key={field}>
@@ -100,11 +100,11 @@ function CourseRow({ entry, offering, error, onChange, onRemove }) {
                                 <option value="">No {label.toLowerCase()}</option>
                                 {slots.map((slot) => (
                                     <option key={slot._id} value={slot._id}>
-                                        {formatSession(slot)} · Group {slot.groupNumber} · {formatSeats(slot)}
+                                        Group {slot.groupNumber} · {formatGroupSessions(offering, slot)} · {formatSeats(slot)}
                                     </option>
                                 ))}
                             </select>
-                            {selected && <small>{selected.room} · Group {selected.groupNumber} · {formatSeats(selected)}</small>}
+                            {selected && <small>Group {selected.groupNumber} · {formatGroupSessions(offering, selected)} · {formatSeats(selected)}</small>}
                         </>}
                     </td>
                 );
@@ -336,9 +336,7 @@ export default function ScheduleGroupEditorPage() {
             const { data } = isNew
                 ? await axiosClient.post("/schedule-groups", payload)
                 : await axiosClient.put(`/schedule-groups/${groupId}`, payload);
-            const newlyPublished = status === "published" && !publishedGroup;
-            const notice = newlyPublished ? "Group published. Students can now be assigned to it." : isNew ? "Draft saved." : "Changes saved.";
-            navigate(`${BASE_PATH}/${data.group._id}${search}`, { replace: true, state: { notice } });
+            navigate(`${BASE_PATH}/${data.group._id}${search}`, { replace: true });
         } catch (error) {
             const message = error.response?.data?.message ?? "";
             if (error.response?.status === 409 && message.includes("already exists")) {
@@ -457,7 +455,7 @@ export default function ScheduleGroupEditorPage() {
                 </div>
 
                 <FormActions error={saveError} hint={publishedGroup ? "This group is published. Changes apply as soon as you save." : "Students can only be assigned once the group is published."}>
-                    <Link className="btn btn-outline-primary" to={backTo}>Cancel</Link>
+                    <Link className="btn btn-tertiary" to={backTo}>Cancel</Link>
                     {publishedGroup ? (
                         <Button variant="primary" loading={saving === "published"} onClick={() => save("published")}>Save changes</Button>
                     ) : <>

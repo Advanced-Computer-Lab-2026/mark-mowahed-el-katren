@@ -1,16 +1,16 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { ChevronDown, ChevronUp, Plus, X } from "lucide-react";
+import { Link, useParams } from "react-router-dom";
+import { ChevronDown, ChevronUp, X } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import GucCalendar from "../../components/GucCalendar.jsx";
 import FormActions from "../../components/patterns/FormActions.jsx";
 import { Alert, Button, ErrorState, IconButton, LoadingState, PageHeader, useConfirm } from "../../components/ui";
-import useLocationNotice from "../../hooks/useLocationNotice.js";
 import useUnsavedChanges from "../../hooks/useUnsavedChanges.js";
 import { formatDateTime, formatPreference, formatTerm, getStudentArea } from "../students/studentsShared.js";
 import DraftCourseSessions from "./DraftCourseSessions.jsx";
 import DraftValidation from "./DraftValidation.jsx";
+import EligibleCoursePicker from "./EligibleCoursePicker.jsx";
 import { SESSION_GROUPS, STALE_STATUS, STALE_TEXT, courseLabel, formatCredits, requestError } from "./advisingDraftsShared.js";
 import "./AdvisingDrafts.css";
 
@@ -18,7 +18,8 @@ import "./AdvisingDrafts.css";
 function assignedSummary(sessions, offeringId) {
     const assigned = sessions.filter((session) => session.offeringId === offeringId);
     if (assigned.length === 0) return "No sessions assigned";
-    const ordered = SESSION_GROUPS.flatMap(({ type }) => assigned.filter((session) => session.type === type));
+    // A group meeting twice a week has a session per meeting; name the group once (D02).
+    const ordered = SESSION_GROUPS.flatMap(({ type }) => assigned.filter((session) => session.type === type).slice(0, 1));
     return `Assigned: ${ordered.map((session) => `${session.type} group ${session.groupNumber}`).join(", ")}`;
 }
 
@@ -41,6 +42,21 @@ function draftCreditHourSummary(draft, selectedOfferingIds, courses) {
         extra,
         remaining: allowed === null ? null : allowed + extra - selected,
     };
+}
+
+// The weekly diagram: assigned sessions, with a course's chosen-but-unassigned sessions in
+// place of its assigned ones, and every overlap marked.
+function weekSessions(assigned, previews) {
+    const savedIds = new Set(assigned.map((session) => String(session.slotId)));
+    const sessions = [
+        ...assigned.filter((session) => !previews.has(String(session.offeringId))),
+        ...[...previews.values()].flat().map((session) => ({ ...session, preview: !savedIds.has(String(session.slotId)) })),
+    ];
+    return sessions.map((session) => ({
+        ...session,
+        conflict: sessions.some((other) => other !== session && other.day === session.day
+            && other.startTime < session.endTime && session.startTime < other.endTime),
+    }));
 }
 
 function creditHourValue(hours) {
@@ -74,25 +90,26 @@ function PreferencesCard({ preferences }) {
 }
 
 // Req 74: build an advising student's draft, leave it incomplete, and come back to it later.
+// Adding or removing a course saves at once, so its sessions can be chosen straight away and
+// appear in the weekly schedule as they are chosen.
 export default function DraftEditorPage() {
     const { studentId, scheduleId } = useParams();
     const { user } = useAuth();
     const { basePath } = getStudentArea(user.permissionRole);
-    const navigate = useNavigate();
     const confirm = useConfirm();
-    const [notice, clearNotice] = useLocationNotice();
     const selectedHeadingRef = useRef(null);
 
     const [loadKey, setLoadKey] = useState(0);
     const [state, setState] = useState({ status: "loading" });
-    const [form, setForm] = useState([]);
-    const [savedForm, setSavedForm] = useState([]);
     const [openSessions, setOpenSessions] = useState(() => new Set());
-    const [saving, setSaving] = useState(false);
+    // The course being added or removed.
+    const [saving, setSaving] = useState("");
     const [saveError, setSaveError] = useState("");
     const [stale, setStale] = useState(false);
     // Courses with a session choice that hasn't been assigned yet (Req 76).
     const [pendingSessions, setPendingSessions] = useState(() => new Set());
+    // Those choices' sessions, by offering, for the weekly diagram.
+    const [previews, setPreviews] = useState(() => new Map());
 
     const markSessionsPending = useCallback((offeringId, pending) => {
         setPendingSessions((current) => {
@@ -104,11 +121,19 @@ export default function DraftEditorPage() {
         });
     }, []);
 
+    const previewSessions = useCallback((offeringId, sessions) => {
+        setPreviews((current) => {
+            const key = String(offeringId);
+            if (!sessions && !current.has(key)) return current;
+            const next = new Map(current);
+            if (sessions) next.set(key, sessions);
+            else next.delete(key);
+            return next;
+        });
+    }, []);
+
     // An assignment writes the draft, so the page takes the returned draft as its new saved state.
     const sessionsAssigned = useCallback((schedule) => {
-        const ids = schedule.selectedCourses.map((course) => course.offeringId);
-        setForm(ids);
-        setSavedForm(ids);
         setStale(false);
         setSaveError("");
         setState((current) => (current.status === "ready" ? { ...current, draft: schedule } : current));
@@ -132,9 +157,6 @@ export default function DraftEditorPage() {
                     setState({ status: "error", message: "Draft schedule not found.", canRetry: false });
                     return;
                 }
-                const ids = schedule.selectedCourses.map((course) => course.offeringId);
-                setForm(ids);
-                setSavedForm(ids);
                 setOpenSessions(new Set());
                 setStale(false);
                 setSaveError("");
@@ -159,13 +181,12 @@ export default function DraftEditorPage() {
     const courses = useMemo(() => {
         if (!draft) return new Map();
         return new Map([
-            ...draft.selectedCourses.map((course) => [course.offeringId, { ...course, saved: true }]),
-            ...state.eligible.map((course) => [course.offeringId, { ...course, available: true, isPublished: true, saved: false }]),
+            ...draft.selectedCourses.map((course) => [course.offeringId, course]),
+            ...state.eligible.map((course) => [course.offeringId, { ...course, available: true, isPublished: true }]),
         ]);
     }, [draft, state.eligible]);
 
-    const hasChanges = ready && JSON.stringify(form) !== JSON.stringify(savedForm);
-    useUnsavedChanges((hasChanges && !saving) || pendingSessions.size > 0);
+    useUnsavedChanges(pendingSessions.size > 0);
 
     if (!ready) {
         return (
@@ -180,31 +201,88 @@ export default function DraftEditorPage() {
 
     const { student, academicTerm } = draft;
     const termName = formatTerm(academicTerm);
-    const selected = new Set(form);
-    // Eligible courses not chosen, plus saved courses removed in this visit so they can be put back.
-    const addable = [...courses.values()]
-        .filter((course) => !selected.has(course.offeringId) && course.available && (course.saved || state.eligible.some((item) => item.offeringId === course.offeringId)))
+    const form = draft.selectedCourses.map((course) => course.offeringId);
+    // The eligible list leaves out courses already in the draft.
+    const addable = [...state.eligible]
         .sort((left, right) => (left.recommendedSemester ?? 0) - (right.recommendedSemester ?? 0) || left.canonicalCode.localeCompare(right.canonicalCode));
     const creditHours = draftCreditHourSummary(draft, form, courses);
 
-    function change(next) {
+    function showError(error, fallback) {
+        const message = requestError(error, fallback);
+        setStale(error.response?.status === STALE_STATUS && message.startsWith(STALE_TEXT));
+        setSaveError(message);
+    }
+
+    // Req 72/74: save the course list, then read the eligible list again since it leaves out chosen courses.
+    async function saveCourses(next, offeringId, expectedUpdatedAt = draft.updatedAt) {
         setSaveError("");
         setStale(false);
-        setForm(next);
+        setSaving(offeringId);
+        try {
+            const { data } = await axiosClient.put(`/advising-schedules/${scheduleId}`, {
+                selectedCourses: next,
+                expectedUpdatedAt,
+            });
+            const eligible = await axiosClient.get(`/advising-schedules/${scheduleId}/eligible-courses`)
+                .then((response) => response.data.courses)
+                .catch(() => state.eligible.filter((course) => !next.includes(course.offeringId)));
+            setState((current) => ({ ...current, draft: data.schedule, eligible }));
+            return true;
+        } catch (error) {
+            showError(error, "We could not save this draft.");
+            return false;
+        } finally {
+            setSaving("");
+        }
     }
 
-    function addCourse(offeringId) {
-        change([...form, offeringId]);
+    async function addCourse(offeringId) {
+        if (!(await saveCourses([...form, offeringId], offeringId))) return;
+        // The session choice opens under the new course. The Add button has gone, so focus moves there.
+        setOpenSessions((current) => new Set(current).add(offeringId));
+        requestAnimationFrame(() => {
+            const panel = document.getElementById(`draft-sessions-${offeringId}`);
+            panel?.focus({ preventScroll: true });
+            panel?.scrollIntoView({ block: "center" });
+        });
     }
 
-    function removeCourse(offeringId) {
-        change(form.filter((id) => id !== offeringId));
+    async function removeCourse(offeringId) {
+        const code = courses.get(offeringId)?.canonicalCode ?? "this course";
+        let expectedUpdatedAt = draft.updatedAt;
+        // A course with assigned sessions releases its seats first, after a confirmation.
+        if (draft.sessions.some((session) => session.offeringId === offeringId)) {
+            const confirmed = await confirm({
+                title: `Remove ${code}?`,
+                message: `${student.fullName}'s seats in its sessions are released straight away, so another student can take them.`,
+                confirmLabel: "Remove course",
+                danger: true,
+            });
+            if (!confirmed) return;
+            setSaveError("");
+            setSaving(offeringId);
+            try {
+                const { data } = await axiosClient.put(`/advising-schedules/${scheduleId}/offerings/${offeringId}/sessions`, {
+                    lectureSlot: null,
+                    tutorialSlot: null,
+                    labSlot: null,
+                    expectedUpdatedAt,
+                });
+                expectedUpdatedAt = data.schedule.updatedAt;
+                setState((current) => ({ ...current, draft: data.schedule }));
+            } catch (error) {
+                showError(error, `We could not remove the sessions of ${code}.`);
+                setSaving("");
+                return;
+            }
+        }
+        if (!(await saveCourses(form.filter((id) => id !== offeringId), offeringId, expectedUpdatedAt))) return;
         setOpenSessions((current) => {
             const next = new Set(current);
             next.delete(offeringId);
             return next;
         });
-        // The remove button is about to disappear, so keep the keyboard somewhere useful.
+        // The remove button is gone, so keep the keyboard somewhere useful.
         requestAnimationFrame(() => selectedHeadingRef.current?.focus());
     }
 
@@ -218,10 +296,10 @@ export default function DraftEditorPage() {
     }
 
     async function reloadDraft() {
-        if (hasChanges) {
+        if (pendingSessions.size > 0) {
             const confirmed = await confirm({
                 title: "Reload this draft?",
-                message: "Your changes that haven't been saved will be replaced by the latest saved draft.",
+                message: "Session choices you haven't assigned will be replaced by the latest saved draft.",
                 confirmLabel: "Reload draft",
                 danger: true,
             });
@@ -230,30 +308,12 @@ export default function DraftEditorPage() {
         setLoadKey((key) => key + 1);
     }
 
-    async function save() {
-        setSaveError("");
-        setStale(false);
-        setSaving(true);
-        try {
-            const { data } = await axiosClient.put(`/advising-schedules/${scheduleId}`, {
-                selectedCourses: form,
-                expectedUpdatedAt: draft.updatedAt,
-            });
-            navigate(backTo, { state: { notice: data.message } });
-        } catch (error) {
-            const message = requestError(error, "We could not save this draft.");
-            setStale(error.response?.status === STALE_STATUS && message.startsWith(STALE_TEXT));
-            setSaveError(message);
-            setSaving(false);
-        }
-    }
-
     const description = [termName, student.studentId, student.major || "Major undeclared", `Semester ${student.currentSemester}`].filter(Boolean).join(" · ");
+    const calendarSessions = weekSessions(draft.sessions, previews);
 
     return (
         <div className="draft-editor">
             <PageHeader title={`Draft schedule for ${student.fullName}`} description={description} back={back} />
-            {notice && <Alert tone="success" onDismiss={clearNotice}>{notice}</Alert>}
             {!draft.canEdit && <Alert tone="warning">{draft.editBlockedReason}</Alert>}
 
             <section className="card draft-credit-summary" aria-labelledby="draft-credit-heading">
@@ -275,10 +335,10 @@ export default function DraftEditorPage() {
                         <h2 id="draft-selected-heading" ref={selectedHeadingRef} tabIndex={-1}>Chosen courses</h2>
                         <p className="draft-note">
                             {draft.updatedBy ? `Last saved ${formatDateTime(draft.updatedAt)} by ${draft.updatedBy.fullName}. ` : ""}
-                            A draft can be saved incomplete. The student can't see it yet.
+                            Courses save as you add them. A draft can stay incomplete, and the student can't see it yet.
                         </p>
                         {form.length === 0 ? (
-                            <p className="draft-note">No courses chosen yet.{draft.canEdit && addable.length > 0 ? " Add them from the eligible courses below." : ""}</p>
+                            <p className="draft-note">No courses chosen yet.{draft.canEdit && addable.length > 0 ? " Add them from Add courses below." : ""}</p>
                         ) : (
                             <div className="draft-table-wrap">
                                 <table className="table draft-table">
@@ -301,10 +361,10 @@ export default function DraftEditorPage() {
                                                     <tr>
                                                         <td>
                                                             {unavailable ? <span className="muted">A course that is no longer offered</span> : courseLabel(course)}
-                                                            {unavailable && <span className="field-error">Its offering was deleted. It will be removed when you save.</span>}
+                                                            {unavailable && <span className="field-error">Its offering was deleted. Remove it from the draft.</span>}
                                                             {!unavailable && !course.isPublished && <span className="field-error">No longer published for this term.</span>}
                                                             {course?.isMandatory && <small className="draft-mandatory">Mandatory. It stays unless a mandatory-course removal request is approved.</small>}
-                                                            {!unavailable && course.saved && <small className="draft-mandatory">{assignedSummary(draft.sessions, offeringId)}</small>}
+                                                            {!unavailable && <small className="draft-mandatory">{assignedSummary(draft.sessions, offeringId)}</small>}
                                                         </td>
                                                         <td>{unavailable ? "—" : course.creditHours}</td>
                                                         <td>
@@ -316,7 +376,7 @@ export default function DraftEditorPage() {
                                                                     aria-controls={`draft-sessions-${offeringId}`}
                                                                     onClick={() => toggleSessions(offeringId)}
                                                                 >
-                                                                    {open ? "Hide sessions" : "Show sessions"}
+                                                                    {open ? "Hide sessions" : "Choose sessions"}
                                                                 </Button>
                                                             )}
                                                         </td>
@@ -324,27 +384,23 @@ export default function DraftEditorPage() {
                                                             <td className="draft-row-remove">
                                                                 {course?.isMandatory
                                                                     ? <span className="badge">Mandatory</span>
-                                                                    : <IconButton icon={X} label={`Remove ${code}`} onClick={() => removeCourse(offeringId)} />}
+                                                                    : <IconButton icon={X} label={`Remove ${code}`} disabled={Boolean(saving)} onClick={() => removeCourse(offeringId)} />}
                                                             </td>
                                                         )}
                                                     </tr>
                                                     {open && (
                                                         <tr className="draft-sessions-row">
-                                                            <td colSpan={draft.canEdit ? 4 : 3} id={`draft-sessions-${offeringId}`}>
+                                                            <td colSpan={draft.canEdit ? 4 : 3} id={`draft-sessions-${offeringId}`} tabIndex={-1} aria-label={`${code} sessions`}>
                                                                 <DraftCourseSessions
                                                                     scheduleId={scheduleId}
                                                                     offeringId={offeringId}
                                                                     courseCode={code}
                                                                     draft={draft}
-                                                                    canAssign={draft.canEdit && Boolean(course?.saved) && !hasChanges}
-                                                                    assignHint={draft.canEdit
-                                                                        ? (course?.saved
-                                                                            ? "Save your course changes before assigning sessions."
-                                                                            : "Save the draft with this course before assigning its sessions.")
-                                                                        : ""}
+                                                                    canAssign={draft.canEdit}
                                                                     onAssigned={sessionsAssigned}
                                                                     onReload={reloadDraft}
                                                                     onDirtyChange={markSessionsPending}
+                                                                    onPreviewChange={previewSessions}
                                                                 />
                                                             </td>
                                                         </tr>
@@ -360,67 +416,57 @@ export default function DraftEditorPage() {
 
                     {draft.canEdit && (
                         <section className="card draft-card" aria-labelledby="draft-eligible-heading">
-                            <h2 id="draft-eligible-heading">Other eligible courses</h2>
-                            <p className="draft-note">
-                                Published for {termName} and offered in its season, not yet passed, with every prerequisite passed, and up to semester {student.currentSemester}. Eligible electives are included; mandatory courses are listed above.
-                            </p>
-                            {state.eligible.length === 0 && addable.length === 0 ? (
-                                <p className="draft-note">No other courses are open to this student in {termName}. An administrator publishes offerings in Course offerings.</p>
-                            ) : addable.length === 0 ? (
-                                <p className="draft-note">Every eligible course is in this draft.</p>
+                            <div className="course-picker-head">
+                                <h2 id="draft-eligible-heading">Add courses</h2>
+                                {creditHours.remaining !== null && (
+                                    <span className={`course-picker-hours ${creditHours.remaining < 0 ? "is-over" : ""}`}>
+                                        {creditHours.remaining >= 0 ? `${creditHours.remaining} h left` : `${-creditHours.remaining} h over`}
+                                    </span>
+                                )}
+                            </div>
+                            {addable.length === 0 ? (
+                                <p className="draft-note">{form.length > 0
+                                    ? "Every eligible course is in this draft."
+                                    : `No other courses are open to this student in ${termName}. An administrator publishes offerings in Course offerings.`}</p>
                             ) : (
-                                <div className="draft-table-wrap">
-                                    <table className="table draft-table">
-                                        <thead>
-                                            <tr>
-                                                <th scope="col">Course</th>
-                                                <th scope="col">Semester</th>
-                                                <th scope="col">Credit hours</th>
-                                                <th scope="col">Prerequisites</th>
-                                                <th scope="col"><span className="sr-only">Add</span></th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {addable.map((course) => (
-                                                <tr key={course.offeringId}>
-                                                    <td>{courseLabel(course)}</td>
-                                                    <td>{course.recommendedSemester ?? "—"}</td>
-                                                    <td>{course.creditHours}</td>
-                                                    <td>{course.prerequisites?.length ? course.prerequisites.join(", ") : <span className="muted">None</span>}</td>
-                                                    <td className="draft-row-action">
-                                                        <Button className="btn-sm" icon={Plus} aria-label={`Add ${course.canonicalCode}`} onClick={() => addCourse(course.offeringId)}>Add</Button>
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
+                                <EligibleCoursePicker
+                                    courses={addable}
+                                    currentSemester={student.currentSemester}
+                                    remaining={creditHours.remaining}
+                                    saving={saving}
+                                    onAdd={addCourse}
+                                />
                             )}
                         </section>
                     )}
 
-                    {draft.sessions.length > 0 && (
-                        <section className="card draft-card" aria-labelledby="draft-week-heading">
-                            <h2 id="draft-week-heading">Assigned sessions</h2>
-                            <GucCalendar sessions={draft.sessions} />
-                        </section>
-                    )}
+                    {/* The student's week as it is built: assigned sessions, and choices not assigned yet. */}
+                    <section className="card draft-card" aria-labelledby="draft-week-heading">
+                        <h2 id="draft-week-heading">Weekly schedule</h2>
+                        <p className="draft-note">
+                            {previews.size > 0
+                                ? "Dashed sessions are chosen but not assigned yet. Assign them to reserve the student's seats."
+                                : form.length === 0
+                                    ? "Add a course, then choose its sessions. They appear here as you choose them."
+                                    : "Choose a course's sessions above. They appear here as you choose them."}
+                        </p>
+                        <GucCalendar sessions={calendarSessions} />
+                    </section>
                 </div>
 
                 <div className="draft-side">
                     {/* Req 79: issues in the saved draft, beside the courses while editing. */}
                     <div className="card draft-card">
-                        <DraftValidation scheduleId={scheduleId} savedAt={draft.updatedAt} stale={hasChanges} />
+                        <DraftValidation scheduleId={scheduleId} savedAt={draft.updatedAt} />
                     </div>
                     <PreferencesCard preferences={draft.schedulingPreferences} />
                 </div>
             </div>
 
             {draft.canEdit && (
-                <FormActions error={saveError} hint={hasChanges ? "You have unsaved changes." : "No unsaved changes."}>
+                <FormActions error={saveError} hint={pendingSessions.size > 0 ? "Some session choices aren't assigned yet." : "Course changes are saved as you make them."}>
                     {stale && <Button onClick={reloadDraft}>Reload draft</Button>}
-                    <Link className="btn btn-outline-primary" to={backTo}>Cancel</Link>
-                    <Button variant="primary" loading={saving} onClick={save}>Save draft</Button>
+                    <Link className="btn btn-primary" to={backTo}>Done</Link>
                 </FormActions>
             )}
         </div>

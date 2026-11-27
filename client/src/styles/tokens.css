@@ -82,7 +82,7 @@
     --feedback-text: #ffffff;
     --feedback-rim: rgba(255, 255, 255, 0.2);
     --feedback-highlight: rgba(255, 255, 255, 0.28);
-    --shadow-feedback: 0 1px 3px rgba(15, 15, 15, 0.14), 0 10px 30px rgba(15, 15, 15, 0.2);
+    --shadow-feedback: 0 1px 2px rgba(15, 15, 15, 0.12), 0 6px 18px rgba(15, 15, 15, 0.14);
 
     /* iOS-style switch (sidebar dark-mode row) */
     /* Track and knob each stay at 3:1 or better against what surrounds them. */
@@ -174,7 +174,7 @@ html {
     --feedback-opacity: 76%;
     --feedback-rim: rgba(255, 255, 255, 0.16);
     --feedback-highlight: rgba(255, 255, 255, 0.22);
-    --shadow-feedback: 0 1px 3px rgba(0, 0, 0, 0.4), 0 10px 30px rgba(0, 0, 0, 0.5);
+    --shadow-feedback: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px rgba(0, 0, 0, 0.4);
 
     --switch-track-off: #807f7b;
     --switch-track-on: #1a8c75;

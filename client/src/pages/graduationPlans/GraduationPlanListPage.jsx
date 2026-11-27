@@ -7,7 +7,6 @@ import ListToolbar, { FilterSelect } from "../../components/patterns/ListToolbar
 import SectionTabs from "../../components/patterns/SectionTabs.jsx";
 import { Alert, Button, EmptyState, ErrorState, LoadingState, PageHeader } from "../../components/ui";
 import useListQuery from "../../hooks/useListQuery.js";
-import useLocationNotice from "../../hooks/useLocationNotice.js";
 import {
     PLAN_STATUS_LABELS,
     formatDateTime,
@@ -29,7 +28,6 @@ function DateFilter({ label, value, onChange }) {
 export default function GraduationPlanListPage() {
     const { user } = useAuth();
     const navigate = useNavigate();
-    const [notice, dismissNotice] = useLocationNotice();
     const coordinator = user.permissionRole === "coordinator";
     const basePath = planBasePath(user.permissionRole);
     const filterKeys = coordinator
@@ -76,7 +74,6 @@ export default function GraduationPlanListPage() {
                 { to: "/coordinator/graduation-plans", label: "Plans", end: true },
                 { to: "/coordinator/graduation-plans/exit-exams", label: "Exit exams" },
             ]} />}
-            {notice && <Alert tone="success" onDismiss={dismissNotice}>{notice}</Alert>}
 
             <ListToolbar
                 query={query}

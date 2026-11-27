@@ -85,7 +85,6 @@ function ExitExamDetail({ requestId }) {
     const [action, setAction] = useState("");
     const [actionError, setActionError] = useState("");
     const [actionWarning, setActionWarning] = useState("");
-    const [success, setSuccess] = useState("");
     const [reloadKey, setReloadKey] = useState(0);
     const retry = useCallback(() => setReloadKey((value) => value + 1), []);
 
@@ -122,7 +121,6 @@ function ExitExamDetail({ requestId }) {
         setAction(decision);
         setActionError("");
         setActionWarning("");
-        setSuccess("");
         try {
             const { data } = await axiosClient.post(`/exit-exam-requests/${requestId}/decision`, {
                 decision,
@@ -130,7 +128,6 @@ function ExitExamDetail({ requestId }) {
                 expectedUpdatedAt: state.request.updatedAt,
             });
             setState({ status: "ready", request: data.request });
-            setSuccess(data.message);
             if (data.notificationWarning) setActionWarning(data.notificationWarning);
         } catch (error) {
             setActionError(requestError(error, "We could not save this exit-exam decision."));
@@ -146,7 +143,6 @@ function ExitExamDetail({ requestId }) {
     const { request } = state;
     return <>
         <PageHeader title="Exit-exam request" back={back} actions={<span className={statusBadge(request.status)}>{EXIT_EXAM_STATUS_LABELS[request.status]}</span>} />
-        {success && <Alert tone="success" onDismiss={() => setSuccess("")}>{success}</Alert>}
         {actionError && <Alert tone="error" onDismiss={() => setActionError("")}>{actionError}</Alert>}
         {actionWarning && <Alert tone="warning" onDismiss={() => setActionWarning("")}>{actionWarning}</Alert>}
         <section className="card graduation-plan-assignments">
@@ -168,7 +164,7 @@ function ExitExamDetail({ requestId }) {
                 </FormField>
                 <div className="graduation-plan-actions">
                     <Button variant="primary" icon={Check} loading={action === "approved"} disabled={Boolean(action) && action !== "approved"} onClick={() => decide("approved")}>Approve exit exam</Button>
-                    <Button variant="danger" icon={X} loading={action === "rejected"} disabled={Boolean(action) && action !== "rejected"} onClick={() => decide("rejected")}>Reject request</Button>
+                    <Button className="btn-outline-danger" icon={X} loading={action === "rejected"} disabled={Boolean(action) && action !== "rejected"} onClick={() => decide("rejected")}>Reject request</Button>
                 </div>
             </form>
         </section>}

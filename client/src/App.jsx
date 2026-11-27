@@ -26,9 +26,15 @@ import TermEditorPage from "./pages/admin/TermEditorPage.jsx";
 import CourseCatalogPage from "./pages/admin/CourseCatalogPage.jsx";
 import CourseCsvImportPage from "./pages/admin/CourseCsvImportPage.jsx";
 import CourseOfferingsPage from "./pages/admin/CourseOfferingsPage.jsx";
-import NotificationsPage from "./pages/NotificationsPage.jsx";
 import AcademicHistoryPage from "./pages/AcademicHistoryPage.jsx";
 import ManageAdvisorsPage from "./pages/advisors/ManageAdvisorsPage.jsx";
+import MessageComposePage from "./pages/messages/MessageComposePage.jsx";
+import MessageDetailPage from "./pages/messages/MessageDetailPage.jsx";
+import InboxPage from "./pages/messages/InboxPage.jsx";
+import MailboxLayout from "./pages/messages/MailboxLayout.jsx";
+import SentPage from "./pages/messages/SentPage.jsx";
+import { InboxRedirect, SentRedirect } from "./pages/messages/mailboxRedirects.jsx";
+import { COMPOSE_ROLES } from "./pages/messages/messagesShared.js";
 import AssignAdvisorsPage from "./pages/advisors/AssignAdvisorsPage.jsx";
 import StudentListPage from "./pages/students/StudentListPage.jsx";
 import StudentWorkspace from "./pages/students/StudentWorkspace.jsx";
@@ -90,7 +96,17 @@ export default function App() {
                 <Route element={<Layout />}>
                     <Route path="/" element={<HomeRedirect />} />
                     <Route path="/profile" element={<ProfilePage />} />
-                    <Route path="/notifications" element={<NotificationsPage />} />
+                    <Route path="/notifications" element={<InboxRedirect />} />
+                    <Route path="/messages" element={<InboxRedirect />} />
+                    <Route element={<MailboxLayout />}>
+                        <Route path="/messages/inbox" element={<InboxPage />} />
+                        <Route path="/messages/inbox/:notificationId" element={<InboxPage />} />
+                        <Route path="/messages/sent" element={<SentPage />} />
+                    </Route>
+                    <Route path="/messages/sent/:messageId" element={<MessageDetailPage />} />
+                    <Route element={<ProtectedRoute allowedRoles={COMPOSE_ROLES} />}>
+                        <Route path="/messages/new" element={<MessageComposePage />} />
+                    </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={["normal_student", "advising_student"]} />}>
                         <Route path="/student" element={<StudentDashboard />} />
@@ -137,6 +153,9 @@ export default function App() {
                         <Route path="/coordinator/removal-requests" element={<RemovalRequestsPage />} />
                         <Route path="/coordinator/removal-requests/:requestId" element={<RemovalRequestDetailPage />} />
                         <Route path="/coordinator/advisors" element={<ManageAdvisorsPage />} />
+                        <Route path="/coordinator/messages" element={<SentRedirect />} />
+                        <Route path="/coordinator/messages/new" element={<Navigate to="/messages/new" replace />} />
+                        <Route path="/coordinator/messages/:messageId" element={<SentRedirect />} />
                         <Route path="/coordinator/advisor-assignments" element={<AssignAdvisorsPage />} />
                         <Route path="/coordinator/schedule-groups" element={<ScheduleGroupListPage />} />
                         <Route path="/coordinator/schedule-groups/new" element={<ScheduleGroupEditorPage />} />

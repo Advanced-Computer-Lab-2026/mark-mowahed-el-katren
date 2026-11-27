@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import axiosClient from "../../api/axiosClient.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
-import { Alert, Button, FormField, useConfirm } from "../../components/ui";
+import { History } from "lucide-react";
+import { Alert, Button, Dialog, FormField, useConfirm } from "../../components/ui";
 import AssignAdvisorDialog from "../advisors/AssignAdvisorDialog.jsx";
 import EmailResultAlert from "../advisors/EmailResultAlert.jsx";
 import RecordSemesterStandingDialog from "./RecordSemesterStandingDialog.jsx";
@@ -63,8 +64,8 @@ function GroupAssignmentCard({ student, reload }) {
         setSaving(true);
         setResult(null);
         try {
-            const { data } = await axiosClient.put(`/schedules/students/${student._id}/standard-group`, { scheduleGroupId: groupId });
-            setResult({ tone: "success", text: data.message });
+            await axiosClient.put(`/schedules/students/${student._id}/standard-group`, { scheduleGroupId: groupId });
+            setResult(null);
             setGroupId("");
             reload();
         } catch (error) {
@@ -120,8 +121,8 @@ function AccountCard({ student, reload, canEdit }) {
         setSaving(true);
         setMessage(null);
         try {
-            const { data } = await axiosClient.patch(`/users/${student._id}/account-status`, { isActive: nextStatus });
-            setMessage({ tone: "success", text: data.user.isActive ? "Account activated." : "Account deactivated." });
+            await axiosClient.patch(`/users/${student._id}/account-status`, { isActive: nextStatus });
+            setMessage(null);
             reload();
         } catch (error) {
             setMessage({ tone: "error", text: requestError(error, `We could not ${action.toLowerCase()} this account.`) });
@@ -157,8 +158,11 @@ export default function StudentOverviewSection() {
     const isAdvising = student.studentType === "advising";
     const canRecordStanding = (role === "coordinator" || role === "administrator") && isAdvising;
     const [assigningAdvisor, setAssigningAdvisor] = useState(false);
+    const [showingAdvisorHistory, setShowingAdvisorHistory] = useState(false);
     const [advisorResult, setAdvisorResult] = useState(null);
     const [recordingStanding, setRecordingStanding] = useState(false);
+    const canAssignAdvisor = role === "coordinator" && isAdvising;
+    const currentAssignment = [...advisorHistory].reverse().find((entry) => !entry.unassignedAt && String(entry.advisor?._id) === String(student.advisor?._id));
     const [standingResult, setStandingResult] = useState(null);
 
     return (
@@ -241,24 +245,33 @@ export default function StudentOverviewSection() {
                 <h2 id="student-advisor-heading">Advisor</h2>
                 {advisorResult && <EmailResultAlert result={advisorResult} onDismiss={() => setAdvisorResult(null)} />}
                 {student.advisor ? (
-                    <p><strong>{student.advisor.fullName}</strong> · <a href={`mailto:${student.advisor.email}`}>{student.advisor.email}</a></p>
+                    <div className="student-advisor-current">
+                        <strong>{student.advisor.fullName}</strong>
+                        <a href={`mailto:${student.advisor.email}`}>{student.advisor.email}</a>
+                        {currentAssignment && <small className="muted">Assigned {formatDateTime(currentAssignment.assignedAt)} by {currentAssignment.assignedBy?.fullName || "staff"}</small>}
+                    </div>
                 ) : <p className="muted">No advisor is assigned.</p>}
-                {advisorHistory.length > 0 && (
-                    <>
-                        <h3>Assignment history</h3>
-                        <ul className="student-list">
-                            {[...advisorHistory].reverse().map((entry, index) => (
-                                <li key={`${entry.advisor?._id || index}-${entry.assignedAt}`}>
-                                    <strong>{entry.advisor?.fullName || "Advisor"}{!entry.unassignedAt ? " (current)" : ""}</strong>
-                                    <small className="muted">Assigned {formatDateTime(entry.assignedAt)} by {entry.assignedBy?.fullName || "staff"}</small>
-                                    {entry.unassignedAt && <small className="muted">Unassigned {formatDateTime(entry.unassignedAt)}</small>}
-                                </li>
-                            ))}
-                        </ul>
-                    </>
+                {(canAssignAdvisor || advisorHistory.length > 0) && (
+                    <div className="student-card-actions student-advisor-actions">
+                        {canAssignAdvisor && <Button variant="outline" onClick={() => { setAdvisorResult(null); setAssigningAdvisor(true); }}>{student.advisor ? "Change advisor" : "Assign advisor"}</Button>}
+                        {advisorHistory.length > 0 && <Button variant="tertiary" icon={History} onClick={() => setShowingAdvisorHistory(true)}>View advisor history</Button>}
+                    </div>
                 )}
-                {role === "coordinator" && isAdvising && <div className="student-card-actions"><Button variant="outline" onClick={() => { setAdvisorResult(null); setAssigningAdvisor(true); }}>{student.advisor ? "Change advisor" : "Assign advisor"}</Button></div>}
             </section>
+
+            {showingAdvisorHistory && (
+                <Dialog open onClose={() => setShowingAdvisorHistory(false)} title={`Advisor history for ${student.fullName}`} footer={<Button onClick={() => setShowingAdvisorHistory(false)}>Close</Button>}>
+                    <ol className="student-list student-advisor-history">
+                        {[...advisorHistory].reverse().map((entry, index) => (
+                            <li key={`${entry.advisor?._id || index}-${entry.assignedAt}`}>
+                                <strong>{entry.advisor?.fullName || "Advisor"}{!entry.unassignedAt && <span className="badge badge-success">Current</span>}</strong>
+                                <small className="muted">Assigned {formatDateTime(entry.assignedAt)} by {entry.assignedBy?.fullName || "staff"}</small>
+                                {entry.unassignedAt && <small className="muted">Unassigned {formatDateTime(entry.unassignedAt)}</small>}
+                            </li>
+                        ))}
+                    </ol>
+                </Dialog>
+            )}
 
             {role !== "advisor" && <AccountCard student={student} reload={reload} canEdit={role === "administrator"} />}
 

@@ -2,7 +2,7 @@ import CourseOffering from "../models/CourseOffering.js";
 import ExtraHoursRequest from "../models/ExtraHoursRequest.js";
 import StudentSchedule from "../models/StudentSchedule.js";
 import { findAllScheduleClashes } from "../utils/scheduleConflicts.js";
-import { buildSessions } from "../utils/schedule.js";
+import { buildSessions, groupMeetings, groupRepresentative } from "../utils/schedule.js";
 
 /**
  * Assigning (Req 76) and changing (Req 77) one course's lecture, tutorial and lab sessions in a
@@ -86,11 +86,16 @@ export async function applyCourseSessions({ schedule, offering, choice, actorId,
         if (!choice[field]) {
             continue;
         }
-        const slot = offering.slots.id(choice[field]);
+        // Any meeting of a group stands for the whole group; the entry keeps its representative (D02).
+        const slot = groupRepresentative(offering, choice[field]);
         if (!slot || slot.type !== type) {
             throw httpError(400, `The chosen ${code} ${type} session no longer exists. Reload the sessions and choose again.`);
         }
         chosen.push({ type, field, slot });
+    }
+    choice = { lectureSlot: null, tutorialSlot: null, labSlot: null };
+    for (const { field, slot } of chosen) {
+        choice[field] = slot._id;
     }
 
     const existingIndex = schedule.entries.findIndex((entry) => idKey(entry.offering) === idKey(offering._id));
@@ -101,7 +106,7 @@ export async function applyCourseSessions({ schedule, offering, choice, actorId,
 
     const changes = [];
     for (const { type, field } of SESSION_FIELDS) {
-        const fromId = existing?.[field] ? idKey(existing[field]) : null;
+        const fromId = existing?.[field] ? idKey(groupRepresentative(offering, existing[field])?._id ?? existing[field]) : null;
         const toId = choice[field] ? idKey(choice[field]) : null;
         if (fromId !== toId) {
             changes.push({
@@ -127,7 +132,7 @@ export async function applyCourseSessions({ schedule, offering, choice, actorId,
             ...toEntry(entry),
             offering: offeringsById.get(idKey(entry.offering)),
         })));
-        const mine = chosen.map(({ slot }) => ({
+        const mine = chosen.flatMap(({ slot }) => groupMeetings(offering, slot)).map((slot) => ({
             offeringId: offering._id,
             courseCode: code,
             type: slot.type,
@@ -148,9 +153,11 @@ export async function applyCourseSessions({ schedule, offering, choice, actorId,
     }
 
     // Reserve each new seat first, so a full session refuses the change before the old seat goes.
+    // The seat is the group's, held on its representative; an older entry may hold it on another meeting.
     const before = new Set(SESSION_FIELDS.map(({ field }) => existing?.[field]).filter(Boolean).map(idKey));
+    const beforeGroups = new Set([...before].map((id) => idKey(groupRepresentative(offering, id)?._id ?? id)));
     const after = new Set(chosen.map(({ slot }) => idKey(slot._id)));
-    for (const { slot } of chosen.filter((item) => !before.has(idKey(item.slot._id)))) {
+    for (const { slot } of chosen.filter((item) => !beforeGroups.has(idKey(item.slot._id)))) {
         const reserved = await CourseOffering.updateOne(
             {
                 _id: offering._id,
@@ -171,7 +178,7 @@ export async function applyCourseSessions({ schedule, offering, choice, actorId,
     }
 
     // Release seats no longer chosen. A session deleted since it was assigned has none to release.
-    for (const slotId of [...before].filter((id) => !after.has(id))) {
+    for (const slotId of [...before].filter((id) => !after.has(idKey(groupRepresentative(offering, id)?._id ?? id)))) {
         await CourseOffering.updateOne(
             { _id: offering._id, slots: { $elemMatch: { _id: slotId, assignedCount: { $gt: 0 } } } },
             { $inc: { "slots.$.assignedCount": -1 } },

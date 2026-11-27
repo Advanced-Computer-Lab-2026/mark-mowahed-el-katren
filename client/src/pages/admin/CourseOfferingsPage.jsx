@@ -5,7 +5,6 @@ import axiosClient from "../../api/axiosClient.js";
 import ListToolbar, { FilterSelect } from "../../components/patterns/ListToolbar.jsx";
 import { Alert, Button, EmptyState, ErrorState, LoadingState, PageHeader } from "../../components/ui";
 import useListQuery from "../../hooks/useListQuery.js";
-import useLocationNotice from "../../hooks/useLocationNotice.js";
 import { SEMESTERS, defaultTerm, formatEligibleGroup, formatTerm, sortTerms } from "./adminShared.js";
 import CopyOfferingsDialog from "./CopyOfferingsDialog.jsx";
 import "./Admin.css";
@@ -34,7 +33,6 @@ function matches(offering, { q, status, major, semester }) {
 
 export default function CourseOfferingsPage() {
     const navigate = useNavigate();
-    const [notice, clearNotice] = useLocationNotice();
     const [terms, setTerms] = useState(null);
     const [copying, setCopying] = useState(false);
     const termsRequest = useRef(null);
@@ -86,7 +84,6 @@ export default function CourseOfferingsPage() {
     return (
         <div>
             <PageHeader title="Course offerings" actions={terms?.length > 0 && <>{copyOfferings}{addOffering}</>} />
-            {notice && <Alert tone="success" onDismiss={clearNotice}>{notice}</Alert>}
 
             <ListToolbar query={query} searchLabel="Search by course code or name" resultLabel={resultLabel}>
                 <FilterSelect label="Term" value={selectedTermId} onChange={setter("academicTermId")}>

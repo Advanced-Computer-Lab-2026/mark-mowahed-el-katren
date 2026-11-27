@@ -27,7 +27,7 @@ export default function CreateDraftDialog({ student, basePath, terms, onClose })
         setError(null);
         try {
             const { data } = await axiosClient.post(`/advising-schedules/students/${student._id}`, { academicTermId: termId });
-            navigate(draftEditorPath(basePath, student._id, data.schedule._id), { state: { notice: data.message } });
+            navigate(draftEditorPath(basePath, student._id, data.schedule._id));
         } catch (requestFailure) {
             setError({
                 message: requestError(requestFailure, "We could not create this draft."),

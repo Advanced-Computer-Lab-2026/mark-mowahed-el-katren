@@ -86,6 +86,14 @@ dd,
 }
 
 /* ---------- Buttons ---------- */
+/*
+ * Three tiers in every section (2026-11-27, on user instruction):
+ *   main action      .btn-primary (filled), or .btn-danger / .btn-success when it destroys or completes;
+ *   second action    .btn, the default (outlined), or .btn-outline-danger;
+ *   third action     .btn-tertiary (colored text only).
+ * An on/off button that is on (aria-pressed="true") looks like the main action; the others
+ * in its group look like second actions. Each section has at most one filled button.
+ */
 .btn {
     display: inline-flex;
     align-items: center;
@@ -93,10 +101,10 @@ dd,
     gap: var(--space-2);
     min-height: var(--control-height);
     padding: 4px 12px;
-    border: 1px solid var(--border-strong);
+    border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border-strong));
     border-radius: var(--radius-md);
-    background: var(--bg-surface);
-    color: var(--text-primary);
+    background: transparent;
+    color: var(--accent);
     font: inherit;
     font-size: var(--text-sm);
     font-weight: 500;
@@ -112,30 +120,23 @@ dd,
     font-size: var(--text-xs);
 }
 
-/* Shifts toward the text color, so the change shows on white and grey, in both themes. */
 .btn:hover {
-    background: color-mix(in srgb, var(--bg-surface), var(--text-primary) 6%);
-}
-
-.btn-outline-primary {
-    color: var(--accent);
-    border-color: color-mix(in srgb, var(--accent) 35%, var(--border-strong));
-    background: var(--bg-elevated);
-}
-
-.btn-outline-primary:hover {
-    color: var(--accent-hover);
     border-color: var(--accent);
     background: var(--accent-soft);
 }
 
-.btn-primary {
+/* Kept for existing pages: the same as the default second-tier button. */
+.btn-outline-primary { color: var(--accent); }
+
+.btn-primary,
+.btn[aria-pressed="true"] {
     background: var(--accent);
     border-color: var(--accent);
     color: var(--text-on-accent);
 }
 
-.btn-primary:hover {
+.btn-primary:hover,
+.btn[aria-pressed="true"]:hover {
     background: var(--accent-hover);
     border-color: var(--accent-hover);
 }
@@ -164,14 +165,26 @@ dd,
 }
 
 .btn-outline-danger {
+    border-color: color-mix(in srgb, var(--danger) 55%, var(--border-strong));
     background: transparent;
-    border-color: var(--border-strong);
     color: var(--danger);
 }
 
 .btn-outline-danger:hover {
-    background: var(--danger-soft);
     border-color: var(--danger);
+    background: var(--danger-soft);
+}
+
+/* Third tier: the text alone carries it. Padding is kept so it lines up with the others. */
+.btn-tertiary {
+    border-color: transparent;
+    background: transparent;
+    color: var(--accent);
+}
+
+.btn-tertiary:hover {
+    border-color: transparent;
+    background: var(--accent-soft);
 }
 
 .btn:disabled {

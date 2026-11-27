@@ -2,8 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { CalendarDays, Plus } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
-import { Alert, EmptyState, ErrorState, LoadingState, PageHeader } from "../../components/ui";
-import useLocationNotice from "../../hooks/useLocationNotice.js";
+import { EmptyState, ErrorState, LoadingState, PageHeader } from "../../components/ui";
 import { formatDate, formatTerm, isCurrentTerm, requestError, sortTerms } from "./adminShared.js";
 import "./Admin.css";
 
@@ -13,7 +12,6 @@ function DateRange({ start, end }) {
 
 export default function AcademicTermsPage() {
     const navigate = useNavigate();
-    const [notice, clearNotice] = useLocationNotice();
     const [terms, setTerms] = useState(null);
     const [error, setError] = useState("");
     const [reloadKey, setReloadKey] = useState(0);
@@ -35,7 +33,6 @@ export default function AcademicTermsPage() {
     return (
         <div>
             <PageHeader title="Academic terms" actions={newTerm} />
-            {notice && <Alert tone="success" onDismiss={clearNotice}>{notice}</Alert>}
 
             {error ? (
                 <ErrorState message={error} onRetry={retry} />

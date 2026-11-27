@@ -11,7 +11,7 @@ export default function ExtraHoursFinancialDetailPage() {
     const { recordId } = useParams();
     const { search } = useLocation();
     const [record, setRecord] = useState(null), [reversing, setReversing] = useState(false);
-    const [error, setError] = useState(""), [canRetry, setCanRetry] = useState(true), [notice, setNotice] = useState(""), [reload, setReload] = useState(0);
+    const [error, setError] = useState(""), [canRetry, setCanRetry] = useState(true), [reload, setReload] = useState(0);
     useEffect(() => {
         const controller = new AbortController();
         setError(""); setCanRetry(true);
@@ -28,7 +28,6 @@ export default function ExtraHoursFinancialDetailPage() {
     return <section className="extra-hours-page">
         <PageHeader title={record ? `Financial record · ${record.student?.fullName ?? "Student"}` : "Financial record"} back={{ to: `/staff/extra-hours-financials${search}`, label: "Back to financial records" }}
             actions={record?.reversalAction && <Button className="btn-outline-danger" onClick={() => setReversing(true)}>{reversalLabel(record)}</Button>} />
-        {notice && <Alert tone="success">{notice}</Alert>}
         {error && (record ? <Alert tone="error" action={<Button onClick={() => setReload((value) => value + 1)}>Try again</Button>}>{error} This record may be out of date.</Alert> : <ErrorState message={error} onRetry={canRetry ? () => setReload((value) => value + 1) : undefined} />)}
         {!record && !error && <LoadingState label="Loading this record..." />}
         {record && <Sheet>
@@ -56,6 +55,6 @@ export default function ExtraHoursFinancialDetailPage() {
                 <Alert tone="info"><strong>Coordinator response</strong><p className="extra-hours-note">{request.decision.responseNote}</p><span>{request.decision.decidedBy} · {dateTime(request.decision.decidedAt)}</span></Alert>
             </SheetSection>}
         </Sheet>}
-        <FinancialReversalDialog record={reversing ? record : null} onClose={() => setReversing(false)} onReversed={(message) => { setNotice(message); setReversing(false); setReload((value) => value + 1); }} />
+        <FinancialReversalDialog record={reversing ? record : null} onClose={() => setReversing(false)} onReversed={() => { setReversing(false); setReload((value) => value + 1); }} />
     </section>;
 }

@@ -21,6 +21,7 @@ const newSlot = (previous) => ({
     endTime: "09:45",
     room: "",
     maxCapacity: previous?.maxCapacity ?? "30",
+    isBiweekly: false,
     assignedCount: 0,
 });
 
@@ -39,6 +40,7 @@ function formFromOffering(offering) {
             endTime: slot.endTime,
             room: slot.room,
             maxCapacity: String(slot.maxCapacity),
+            isBiweekly: Boolean(slot.isBiweekly),
             assignedCount: slot.assignedCount,
         })),
     };
@@ -48,6 +50,12 @@ function validate(form) {
     const errors = { slots: {} };
     if (!form.courseId) errors.courseId = "Choose a course.";
     if (!form.academicTermId) errors.academicTermId = "Choose a term.";
+    // Rows sharing a type and group are one group meeting several times a week, with one set of seats.
+    const groupCapacity = new Map();
+    for (const slot of form.slots) {
+        const key = `${slot.type}:${slot.groupNumber.trim()}`;
+        if (!groupCapacity.has(key)) groupCapacity.set(key, slot.maxCapacity);
+    }
     for (const slot of form.slots) {
         const issues = {};
         if (!slot.groupNumber.trim()) issues.groupNumber = "Enter a group.";
@@ -56,6 +64,7 @@ function validate(form) {
         const capacity = Number(slot.maxCapacity);
         if (!Number.isInteger(capacity) || capacity < 1) issues.maxCapacity = "Enter 1 or more.";
         else if (capacity < slot.assignedCount) issues.maxCapacity = `${slot.assignedCount} assigned already.`;
+        else if (Number(groupCapacity.get(`${slot.type}:${slot.groupNumber.trim()}`)) !== capacity) issues.maxCapacity = "Match this group's other meetings.";
         if (Object.keys(issues).length > 0) errors.slots[slot.key] = issues;
     }
     return errors;
@@ -228,6 +237,7 @@ export default function OfferingEditorPage() {
                 endTime: slot.endTime,
                 room: slot.room.trim(),
                 maxCapacity: Number(slot.maxCapacity),
+                isBiweekly: slot.isBiweekly,
             })),
         };
 
@@ -236,7 +246,7 @@ export default function OfferingEditorPage() {
             const { data } = isNew
                 ? await axiosClient.post("/offerings", { ...body, courseId: form.courseId, academicTermId: form.academicTermId })
                 : await axiosClient.put(`/offerings/${offeringId}`, body);
-            navigate(`/admin/offerings/${data.offering._id}${search}`, { replace: true, state: { notice: isNew ? "Offering created. Publish it when it is ready." : "Changes saved." } });
+            navigate(`/admin/offerings/${data.offering._id}${search}`, { replace: true });
         } catch (error) {
             setSaveError(requestError(error, "We could not save this offering."));
             setSaving(false);
@@ -310,6 +320,7 @@ export default function OfferingEditorPage() {
                                     <th scope="col">Ends</th>
                                     <th scope="col">Room</th>
                                     <th scope="col">Capacity</th>
+                                    <th scope="col">Every other week</th>
                                     <th scope="col"><span className="sr-only">Remove</span></th>
                                 </tr>
                             </thead>
@@ -337,6 +348,9 @@ export default function OfferingEditorPage() {
                                                 <SlotInput label={`${name} capacity`} type="number" min="1" step="1" error={issues.maxCapacity} value={slot.maxCapacity} onChange={(event) => updateList("slots", slot.key, "maxCapacity", event.target.value)} />
                                                 {slot.assignedCount > 0 && <small>{slot.assignedCount} assigned</small>}
                                             </td>
+                                            <td className="admin-row-check">
+                                                <input type="checkbox" aria-label={`${name} meets every other week`} checked={slot.isBiweekly} onChange={(event) => updateList("slots", slot.key, "isBiweekly", event.target.checked)} />
+                                            </td>
                                             <td className="admin-row-action">
                                                 {slot.assignedCount === 0 && form.slots.length > 1 && <IconButton icon={X} label={`Remove ${name.toLowerCase()}`} onClick={() => removeSlot(slot.key)} />}
                                             </td>
@@ -347,7 +361,8 @@ export default function OfferingEditorPage() {
                         </table>
                     </div>
                     <div><Button data-add-session className="admin-add" icon={Plus} onClick={addSlot}>Add session</Button></div>
-                    {form.slots.some((slot) => slot.assignedCount > 0) && <Alert tone="info">Sessions with assigned students can be changed but not removed.</Alert>}
+                    <p className="muted">Give two sessions the same type and group when that group meets twice a week: 4 lecture hours are two lectures. Students are assigned the whole group. For odd hours, mark one meeting every other week.</p>
+                    {form.slots.some((slot) => slot.assignedCount > 0) && <Alert tone="info">Sessions with assigned students can be changed but not removed, and keep their type and group.</Alert>}
                 </section>
 
                 <FormActions error={saveError} hint={!isNew && offering.isPublished ? "This offering is published. Changes apply as soon as you save." : undefined}>
