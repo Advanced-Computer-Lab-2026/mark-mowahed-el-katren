@@ -1,5 +1,84 @@
 # Verification and unresolved questions
 
+## Saved evaluation audit (2026-11-27)
+
+Read-only inspection against both university screenshots and the pasted prerequisites confirmed 32 users (15 advising, 10 normal, five advisors, coordinator and administrator), 23 schedules, 12 transcripts, 241 offerings and 90 courses including 10 catalogue electives. Audited references, seat counts and hydrated request/plan/financial validation passed; collection counts were unchanged. The private account-by-account report is `server/.evaluation/EVALUATION_GUIDE.md`, deliberately ignored because it includes real delivery destinations.
+
+Remaining qualifications: SMTP is deferred and unconfigured; Stripe and Google settings exist but live provider flows were not exercised by this audit, and this database has no connected Google account. Official curriculum completeness is not independently established. Financial history has only five records on one confirmation day; activity history covers multiple dates but one student/advisor pair. Some decision demonstrations require sequential resubmission. This is not a new full Sprint 1 browser regression pass.
+
+Seed dependency tracing found ten evaluation build files, five other active/optional utilities and two legacy evaluation archive candidates. No files were deleted. Package aliases `seed:req36` and `seed:req84-95` point to missing files and must not be used as evaluation instructions.
+
+## Compact evaluation roster (2026-11-27)
+
+User corrected the requested scope to exactly **15 advising students and 10 normal
+students**. The earlier 163-account inventory below is historical and no longer the
+intended evaluation dataset. Retained five advisors, one coordinator and one administrator
+give **32 accounts total**. The original ten advising login names are retained, with
+profiles selected for the documented scenarios. Related histories share students across
+independent academic terms. Nora Nabil, Nora Normal and Hassan Normal start without
+schedules/requests; Yassin has an empty bachelor-project draft for live work.
+
+`evaluation:check` passed exact fresh-roster assertions, status/seat/reference checks
+and **23 compact-roster HTTP checks**, including clean draft creation, ready/process,
+three slot-change decisions, exit rejection/readback/resubmission/approval, graduation
+return/resubmit/accept, swaps, insufficient/sufficient wallets and approval/settlement of
+the remapped extra-hours request. Financial records and request snapshots validate
+against retained students/schedules. The combined-seed bachelor's synthetic prerequisites
+are completed explicitly and eligibility is asserted. A stale quote discovered while
+combining records was fixed by withdrawing/resubmitting through normal request APIs.
+All these checks use a disposable copy with captured email and no provider calls.
+
+The README and generated account/result files now document the compact roster instead
+of directing testers to removed accounts. SMTP delivery remains deferred by the user.
+The saved local database was migrated successfully after an EJSON backup: **32 users,
+15 advising, 10 normal, 23 schedules and 12 transcripts**. Reopening it with
+`evaluation:inspect` passed persistence/reference/capacity checks. accounts.csv contains
+exactly 25 students plus seven staff, and private routing now covers 32 identities across
+the same ten inboxes. No reset is needed to apply this change locally.
+
+## Persistent evaluation dataset and private email routing (2026-11-27)
+
+Implemented on `feat/DB` following approval of a separate persistent local database.
+Preparation reused the original account/course/transcript seeds and shared Member 2,
+Member 9, cohort and Sprint 2 builders. The local database was actually populated:
+163 users (106 advising, 50 normal, 5 advisors, 1 coordinator, 1 administrator),
+76 non-QA catalogue courses (75 base plus the existing synthetic-code Seminar),
+10 electives, 14 QA courses, 241 offerings, 88 schedules and 358 transcripts.
+Catalogue completeness is relative to repository data, not independently verified
+against a newly supplied official curriculum. Synthetic provider history remains labelled.
+
+Evidence from this change:
+
+- `npm.cmd run evaluation:check`: passed fixture inventory/state/seat/reference checks,
+  the existing **43 HTTP checks**, and **6 additional HTTP workflow checks**. New checks
+  cover complete draft → ready → processed, graduation accept/return, slot withdrawal,
+  and insufficient-wallet refusal without balance/request mutation. Request setup also
+  exercises submit/approve/reject/withdraw/complete APIs on separate students. Reminder
+  deduplication, pagination and financial fixture assertions passed. Checks use a separate
+  disposable database, captured mail and no external provider calls.
+- `npm.cmd run evaluation:inspect`: passed after preparation stopped/reopened MongoDB;
+  original manifest IDs and record counts were retained, and references/capacities matched.
+- `npm.cmd run evaluation:start -- --smoke`, with `EVALUATION_PORT=5012`: passed persistent
+  app startup, login/auth readback for coordinator, administrator, advisor and normal student,
+  and Calendar status readback; shut down cleanly without consuming pending cases.
+- Repeating `evaluation:prepare` on populated data refused before running seed scripts.
+  The destructive reset was not needed to verify the final prepared dataset.
+- Six ignored local tests in `server/test/evaluationMail.test.mjs` passed: normalization/
+  deduplication, unmapped/injected/non-allowlisted recipient refusal, no Ethereal fallback,
+  no-network fixture capture, SMTP protocol delivery with mapped recipient/authorized sender,
+  and propagation of SMTP recipient rejection. These use a local SMTP fixture, not a real inbox.
+- Private routing verified for all 163 seeded identities across exactly ten inboxes; the
+  coordinator uses the user-designated priority inbox. Database files, mappings, credentials
+  and local tests are Git-ignored. No real recipient addresses were added to tracked source.
+- Client production build passed (existing large-bundle warning); changed server modules
+  passed syntax checks and `git diff --check` passed.
+
+Real SMTP configuration/delivery is **deferred at the user's explicit request**. No real
+evaluation email was sent. Stripe and Google configuration were retained and startup
+reported them present, but fresh hosted payment/consent/event delivery were not performed
+in this task. The README contains commands, exact accounts, cases and remaining integration
+acceptance steps. This evidence is not a claim that every sprint requirement passed.
+
 ## Draft course auto-save before session assignment (2026-11-26)
 
 Implemented the fixes.md item in DraftEditorPage/DraftCourseSessions. A course-selection PUT
