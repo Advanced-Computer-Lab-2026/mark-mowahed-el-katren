@@ -32,7 +32,6 @@ export default function MySlotChangesPage() {
     const [error, setError] = useState("");
     const [withdrawingId, setWithdrawingId] = useState(null);
     const [actionError, setActionError] = useState("");
-    const [actionSuccess, setActionSuccess] = useState("");
 
     async function load() {
         setLoading(true);
@@ -60,11 +59,9 @@ export default function MySlotChangesPage() {
         if (!confirmed) return;
         setWithdrawingId(id);
         setActionError("");
-        setActionSuccess("");
         try {
-            const { data } = await axiosClient.patch(`/overrides/slot-changes/${id}/withdraw`);
+            await axiosClient.patch(`/overrides/slot-changes/${id}/withdraw`);
             setRequests((prev) => prev.map((r) => r._id === id ? { ...r, status: "withdrawn" } : r));
-            setActionSuccess(`Request withdrawn.${data.notificationWarning ? ` ${data.notificationWarning}` : ""}`);
         } catch (requestError) {
             setActionError(requestError.response?.data?.message || "Could not withdraw the request.");
         } finally {
@@ -77,7 +74,6 @@ export default function MySlotChangesPage() {
             {/* Shared header, messages and states (2026-11-27). */}
             <WorkspaceHeader workspace="mySchedule" title="My slot-change requests" note="Each request's status and your advisor's or coordinator's response." />
 
-            {actionSuccess && <Alert tone="success">{actionSuccess}</Alert>}
             {actionError && <Alert tone="error">{actionError}</Alert>}
             {error && <Alert tone="error" action={<Button className="btn-sm" onClick={load}>Try again</Button>}>{error}</Alert>}
 

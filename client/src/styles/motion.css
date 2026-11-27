@@ -72,10 +72,11 @@ textarea {
 
 /* ---------- Press feedback: the click registers before the request returns ---------- */
 
+/* A button changing tier (All becomes the main button when chosen) fades its colors; it never moves. */
 .btn,
 .ui-icon-button {
     transition:
-        background var(--motion-fast) ease,
+        background-color var(--motion-fast) ease,
         border-color var(--motion-fast) ease,
         color var(--motion-fast) ease,
         transform var(--motion-press) var(--ease-out);
@@ -209,8 +210,227 @@ textarea {
 
 .action-feedback.is-leaving {
     opacity: 0;
-    translate: 0 calc(var(--y, 0px) + 6px);
-    transition-duration: 140ms;
+    translate: -50% calc(var(--y, 0px) - 12px);
+    scale: 0.97;
+    transition-duration: 150ms;
+}
+
+/* Replaced by a newer result (2026-11-27, on user instruction): the new popup drops in from the
+   top bar while the old one sinks a little, shrinks and fades beneath it, so the new one reads as
+   taking its place. Same speed as any exit, so the two overlap only briefly. */
+.action-feedback.is-leaving.is-replaced {
+    opacity: 0;
+    translate: -50% calc(var(--y, 0px) + 10px);
+    scale: 0.94;
+    transition-duration: 150ms;
+    transition-timing-function: var(--ease-out);
+    z-index: -1;
+}
+
+/* The mark draws itself once the popup has landed: one line for the check, two for the cross.
+   Each stroke has pathLength 1, so 1 is always its whole length (the gap of 2 hides the round cap). */
+.action-feedback-mark path {
+    stroke-dasharray: 1 2;
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 220ms var(--ease-out) 140ms;
+}
+
+.action-feedback-mark path + path { transition-delay: 220ms; }
+
+@starting-style {
+    .action-feedback-mark path { stroke-dashoffset: 1; }
+}
+
+.action-feedback .ui-icon-button {
+    transition: opacity var(--motion-fast) ease, background var(--motion-fast) ease, transform var(--motion-press) var(--ease-out);
+}
+
+/* ---------- Bell popup ---------- */
+/* It pops out of the bell: it grows from the bell's corner rather than the centre, and its rows
+   follow a few milliseconds apart. Closing is about twice as fast and goes back into the bell.
+   Opening it is occasional, so it can move; reading the inbox itself stays still. */
+
+.bell-popup {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+    transform-origin: top right;
+    transition:
+        opacity var(--motion-base) var(--ease-out),
+        translate var(--motion-base) var(--ease-out),
+        scale var(--motion-base) var(--ease-out);
+}
+
+@starting-style {
+    .bell-popup {
+        opacity: 0;
+        translate: 0 -6px;
+        scale: 0.92;
+    }
+}
+
+.bell-popup.is-closing {
+    opacity: 0;
+    translate: 0 -4px;
+    scale: 0.96;
+    transition-duration: var(--motion-fast);
+}
+
+.bell-popup-list > li {
+    animation: motion-rise-in 180ms var(--ease-out) both;
+    animation-delay: calc(min(var(--i, 0), 5) * 25ms + 40ms);
+}
+
+/* New mail: the bell rings once (NotificationBell.jsx), around its top. */
+.bell-icon {
+    display: inline-flex;
+    transform-origin: 50% 2px;
+}
+
+/* ---------- Mailbox search ---------- */
+/* The search button opens into a bar: the bar is uncovered from the button's edge leftwards,
+   its glow fades in, and the text and icons follow a moment later. Closing folds it back into
+   the button, faster. Clip-path only, so nothing around it is laid out again. */
+
+.mail-search-field {
+    clip-path: inset(0 0 0 0 round var(--radius-md));
+    opacity: 1;
+    transition:
+        clip-path 240ms var(--ease-out),
+        opacity var(--motion-fast) ease,
+        box-shadow var(--motion-base) var(--ease-out);
+}
+
+.mail-search-field > * {
+    opacity: 1;
+    translate: 0 0;
+    transition: opacity 180ms ease 70ms, translate 240ms var(--ease-out) 40ms;
+}
+
+@starting-style {
+    .mail-search-field {
+        clip-path: inset(0 0 0 calc(100% - 36px) round var(--radius-md));
+        box-shadow: 0 0 0 0 var(--accent-soft);
+    }
+
+    .mail-search-field > * {
+        opacity: 0;
+        translate: 12px 0;
+    }
+}
+
+.mail-search-field.is-closing {
+    clip-path: inset(0 0 0 calc(100% - 36px) round var(--radius-md));
+    opacity: 0;
+    transition-duration: 160ms, 160ms, 160ms;
+}
+
+.mail-search-field.is-closing > * {
+    opacity: 0;
+    transition: opacity 80ms ease;
+}
+
+/* ---------- Tabs (2026-11-27, on user instruction) ---------- */
+/* The underline travels from the tab you left to the one you chose, so you see where you went.
+   It moves across the screen, so ease-in-out; color changes stay a plain fade. */
+
+.section-tab {
+    transition:
+        color var(--motion-fast) ease,
+        transform var(--motion-press) var(--ease-out);
+}
+
+.section-tab:active { transform: scale(var(--press-scale)); }
+
+.section-tabs-bar {
+    transition:
+        transform 240ms var(--ease-in-out),
+        opacity var(--motion-fast) ease;
+}
+
+.section-tabs-bar.is-jumping { transition: none; }
+
+/* ---------- Everything else you can press (2026-11-27, on user instruction) ---------- */
+/* Small controls press like buttons. Whole rows and tiles only fade their background on hover,
+   since shrinking a wide row looks like a glitch; tiles press very slightly. */
+
+.list-chip,
+.list-clear,
+.list-more-toggle,
+.resend-button,
+.auth-back,
+.ui-page-back,
+.scd-back,
+.bell-popup-all,
+.advisor-home-student {
+    transition:
+        color var(--motion-fast) ease,
+        background var(--motion-fast) ease,
+        border-color var(--motion-fast) ease,
+        transform var(--motion-press) var(--ease-out);
+}
+
+.list-chip:active,
+.list-clear:active,
+.list-more-toggle:active,
+.resend-button:active,
+.auth-back:active,
+.ui-page-back:active,
+.scd-back:active,
+.advisor-home-student:active {
+    transform: scale(var(--press-scale));
+}
+
+a.stat,
+.slot-changes-card {
+    transition:
+        background var(--motion-fast) ease,
+        border-color var(--motion-fast) ease,
+        transform var(--motion-press) var(--ease-out);
+}
+
+a.stat:active,
+.slot-changes-card:active {
+    transform: scale(0.985);
+}
+
+.mail-row,
+.work-row,
+a.bar-row,
+.admin-row-link,
+.mr-row-link,
+.admin-setup-row,
+.pending-work-group-row,
+.student-link,
+.advisor-link,
+.group-link,
+.message-link {
+    transition: background var(--motion-fast) ease, color var(--motion-fast) ease;
+}
+
+/* The draft editor's course groups open the same way, and their rows fade on hover. */
+.course-group-chevron {
+    transition: transform var(--motion-base) var(--ease-out);
+}
+
+.course-group-body {
+    animation: motion-rise-in var(--motion-base) var(--ease-out);
+}
+
+.course-group-head,
+.course-group-more {
+    transition: background var(--motion-fast) ease;
+}
+
+/* Disclosures open like the advisor's decision history: the chevron turns, the content settles in. */
+.pending-work-group-chevron {
+    transition: transform var(--motion-base) var(--ease-out);
+}
+
+.pending-work-group[open] > :not(summary),
+.eh-history[open] > :not(summary),
+.eh-eligibility[open] > :not(summary) {
+    animation: motion-rise-in var(--motion-base) var(--ease-out);
 }
 
 /* ---------- Opened panels ---------- */
@@ -271,7 +491,62 @@ textarea {
         animation-name: motion-fade-in;
     }
 
-    /* Popups fade in their place; nothing slides. */
+    /* Tabs: the underline jumps; presses don't shrink. */
+    .section-tabs-bar {
+        transition: opacity var(--motion-fast) ease;
+    }
+
+    .section-tab:active,
+    .list-chip:active,
+    .list-clear:active,
+    .list-more-toggle:active,
+    .resend-button:active,
+    .auth-back:active,
+    .ui-page-back:active,
+    .scd-back:active,
+    .advisor-home-student:active,
+    a.stat:active,
+    .slot-changes-card:active {
+        transform: none;
+    }
+
+    .pending-work-group-chevron,
+    .course-group-chevron {
+        transition: none;
+    }
+
+    .course-group-body {
+        animation-name: motion-fade-in;
+    }
+
+    .pending-work-group[open] > :not(summary),
+    .eh-history[open] > :not(summary),
+    .eh-eligibility[open] > :not(summary) {
+        animation-name: motion-fade-in;
+    }
+
+    /* The search bar fades in and out in place. */
+    .mail-search-field,
+    .mail-search-field.is-closing {
+        clip-path: none;
+    }
+
+    .mail-search-field > * {
+        translate: 0 0;
+    }
+
+    /* The bell popup fades; its rows appear with it. */
+    .bell-popup,
+    .bell-popup.is-closing {
+        translate: 0 0;
+        scale: 1;
+    }
+
+    .bell-popup-list > li {
+        animation: none;
+    }
+
+    /* Popups fade in their place; nothing slides, grows or draws. */
     .action-feedback {
         transition: opacity 180ms ease;
     }
@@ -280,8 +555,15 @@ textarea {
         .action-feedback { translate: 0 var(--y, 0px); }
     }
 
-    .action-feedback.is-leaving {
-        translate: 0 var(--y, 0px);
+    .action-feedback.is-leaving,
+    .action-feedback.is-leaving.is-replaced {
+        translate: -50% var(--y, 0px);
+        scale: 1;
+    }
+
+    .action-feedback-mark path,
+    .action-feedback-mark path + path {
+        transition: none;
     }
 
     .advisor-work-chevron {

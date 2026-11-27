@@ -65,15 +65,21 @@ export async function reseedOverrides() {
             for (const gn of ["2", "3"]) {
                 if (existing.some(s => s.groupNumber === gn)) continue;
                 const t = timeOptions[Number(gn) - 2];
-                off.slots.push({
-                    type: slotType,
-                    groupNumber: gn,
-                    day: t.day,
-                    startTime: t.start,
-                    endTime: t.end,
-                    room: `C7.${300 + Number(gn)}`,
-                    maxCapacity: baseSlot.maxCapacity,
-                    assignedCount: slotType === "lecture" && gn === "2" ? baseSlot.maxCapacity : 0,
+                // A group meets as often as the base group does (D02): a second meeting two days later.
+                const meetings = existing.filter(s => s.groupNumber === baseSlot.groupNumber);
+                meetings.forEach((meeting, index) => {
+                    off.slots.push({
+                        type: slotType,
+                        groupNumber: gn,
+                        day: index === 0 ? t.day : ["Monday", "Wednesday", "Thursday"][index - 1 + Number(gn) - 2] ?? "Saturday",
+                        startTime: t.start,
+                        endTime: t.end,
+                        room: `C7.${300 + Number(gn)}`,
+                        maxCapacity: baseSlot.maxCapacity,
+                        isBiweekly: meeting.isBiweekly,
+                        // Seats are the group's and live on its first meeting.
+                        assignedCount: index === 0 && slotType === "lecture" && gn === "2" ? baseSlot.maxCapacity : 0,
+                    });
                 });
                 added++;
             }

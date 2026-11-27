@@ -146,6 +146,54 @@ Confirm choices remain, retries work, and rapid clicks create no duplicate reser
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Add courses picker in the draft editor (2026-11-27)
+
+- **Browser (headless Chrome, separate demo, Nora Nabil's Winter 2029/2030 draft with 11 eligible courses in 2 groups):** 7 of 7 checks passed. Only "Semester 3 · this semester" was open, showing 4 rows; the other group opened on click; searching a code showed only that course; Add saved the draft ("Draft schedule saved") and moved the course to Chosen courses. "Show all" was not exercised because no group there had more than four courses.
+- **Not tested:** a student with many semesters' courses, and the "Only what fits" filter in a browser.
+
+## One action popup at a time (2026-11-27)
+
+- **Browser (headless Chrome, sampled every frame):** 6 of 6 checks passed. A red result arriving 0.5s after a green one: at 40ms both were on screen, the old one sinking (64→72px), shrinking (0.95) and nearly faded (0.18), the new one coming down (0.70 opacity); by 120ms the old one was invisible, and by 350ms only the new one remained. The same result again only nudged the popup on screen.
+- **Not tested:** reduced motion in a browser (the old one should only fade).
+
+## Quieter action popups and a whole check mark (2026-11-27)
+
+- **Found:** the success check never finished drawing. Lucide's check is about 11.3 units long but the animation revealed 9, so the end of its short stroke was missing. The popup now draws its own check and cross with `pathLength="1"`, short stroke first.
+- **Browser (headless Chrome, 3x close-ups):** 4 of 4 checks passed. The cross was mid-draw at 120ms and complete later; the check was complete; a one-line popup is about 41px tall (was about 50). Light and dark close-ups were checked. The text colors and fills are unchanged, so the earlier contrast measurements (4.74:1 or better) still apply, but they were not re-measured at the smaller size.
+
+## Tab underline and press feedback (2026-11-27)
+
+- **Browser (headless Chrome, separate demo):** 7 of 7 checks passed. The underline sat exactly under the active tab with the tab's own border hidden; it was mid-way 70ms after choosing Sent and under Sent by the end; it also slid from Manage advisors to Assign to students, two pages that each draw their own tabs. Tabs and the student list's small controls carry the press transition.
+- **Found and fixed while testing:** the resize observer's first report, and a scrollbar appearing as the next page loaded, snapped the line to its end; resizes now redirect it instead.
+- **Not tested:** the feel of every press by hand, and reduced motion in a browser.
+
+## Full-width mailbox and expanding search (2026-11-27)
+
+- **Browser (same run setup, real email off):** 41 of 41 checks passed, including the earlier mailbox checks. Rows and an opened item were wider than 1,000px; the search started as a button, opened from its edge (mid-animation `inset(0 0 0 ~20%)`, then fully open) with focus in it, filtered the list, and Escape on an empty search closed it. Sent showed a preview line per item. Screenshots of the inbox list, an opened item, the search bar and Sent were checked.
+
+## Mailbox and bell popup (2026-11-27)
+
+- **Browser (headless Chrome, separate `npm run demo`, real email off):** 36 of 36 checks passed. The bell popup grew from the bell's corner (mid-animation scale 0.98, opacity 0.76; settled at 1), listed the new message with its sender, closed on Escape with focus back on the bell and on a click elsewhere. Clicking an item opened it in the inbox, kept line breaks, marked it read (count down by one) without a popup. Salma replied (green "Reply sent"); it appeared in her Sent as "Reply to Mina Coordinator" and unread in Mina's inbox; Mina answered it. Mark as unread, search and the Unread filter worked; `/notifications` and `/coordinator/messages` redirected.
+- **Server rules:** someone who didn't receive a message can't reply (404), a student can't send a new message (403), another person's sent item or notification gives 404, an empty reply 400.
+- **Looked at:** light and dark screenshots of the popup and the inbox. `npm run build` passed.
+- **Not tested:** the minute-by-minute check for new mail and its bell ring, screen readers, and narrow windows.
+
+## Staff could not see preferences for another term (2026-11-27)
+
+- **Found:** Nora Nabil submitted preferences for Spring 2026/2027; her advisor's Preferences tab said none were submitted, because it only looked in the term of her latest schedule (Winter 2027/2028).
+- **Checked after the fix** (API, separate `npm run demo`): the coordinator and her advisor (Ahmed) both see the Spring preferences and their term; asking for a specific term still returns only that term. The browser page itself was not re-checked.
+
+## Development mail redirect (2026-11-27)
+
+- Real SMTP (Gmail) was configured locally and a test email reached a GUC student inbox. Before the redirect existed, a password reset for a seeded account was sent to that account's real address.
+- `MAIL_REDIRECT_TO` was checked with a non-sending transport: the recipient and subject were rewritten, and the setting was ignored with `NODE_ENV=production`. Delivery through the running app after a restart was not checked.
+
+## Coordinator messages (2026-11-27)
+
+- **Browser (headless Chrome, `npm run demo` on its own ports):** 33 of 33 checks passed. Empty send marks the three fields and focuses the first; the group count matched the in-system advisors (5); confirm named the count; the sent page listed all 5 as delivered, kept the line breaks and showed a green "Message sent". Specific people: search, add, remove, Enter not sending, and a two-person send. One advisor's group counted 15. The list showed newest first and searched by subject. The recipient advisor found both messages in their notifications.
+- **Server rules:** an unknown or ineligible person 409, unknown audience 400, blank subject 400, a 2001-character message 400, a malformed ID 400; administrators and advisors get 403 on sending and listing.
+- **Build:** `npm run build` in `client/` passed.
+- **Not tested:** real inbox delivery (development mail goes to the mock inbox), dark mode, and sending to a very large group.
 ## Member 2: Mandatory courses, bachelor project & removal requests (Reqs 59, 60, 63, 64–68; 2026-11-25)
 
 ### Backend HTTP & service verification (executed against isolated throwaway Atlas databases, dropped after each run)
@@ -564,6 +612,36 @@ no writes). `Ready to Process` and `Reopened` remain in the `WORKFLOW_STATUSES` 
 but `Ready to Process` is still not derivable (Member 8's Req 81 not yet built), so that
 option in the directory filter still returns zero rows; this is unchanged by this slice and
 is not claimed as fixed.
+
+## D02: courses that need two sessions a week (2026-11-27)
+
+- **Defect:** a schedule entry held one lecture, one tutorial and one lab, and validation only checked that each needed type existed, so a 4-lecture-hour course (MATH 103) passed with one lecture and the second could not be assigned.
+- **Fixed, as the user chose:** a group (for example lecture group 1) can have several meetings sharing its group number; assigning the group gives every meeting, seats are counted once per group, and validation blocks a group that meets less often than the hours need. Odd hours round up with a biweekly meeting. Contract in architecture.md, "Session groups that meet more than once a week".
+- **Changed:** `utils/schedule.js` (group helpers, `buildSessions` expands meetings), `sessionAssignment.js`, `draftValidation.js`, advising sessions and eligible-course counts, `scheduleGroups.controller.js`, slot-change alternatives and approval, offering create/update (`isBiweekly`, shared group capacity, a seated slot keeps its group). Client: draft session picker, schedule-group editor and detail, slot-change alternatives, the student's slot-change list, and an "Every other week" column in the offering editor. Seeds: `seed-demo-students.js` now creates separate meetings instead of double periods and adds the missing meetings to Member 9's term; `seed-overrides.js` copies every meeting when it adds groups 2 and 3.
+- **Checked (throwaway in-memory database with every demo seed, API on 5187; 19 checks pass):** no seeded group of 682 meets less often than its hours need; a 4-lecture-hour course lists one option per group with two meetings; assigning by the second meeting's ID stores the representative and takes one seat; the draft calendar shows both lectures; choosing the same group by its other meeting changes nothing; removing a group's second meeting gives the blocking issue "DE 303 needs two lectures a week, but lecture group 1 has one lecture a week…" and marks the option short; mismatched group capacity, regrouping a seated slot and a non-boolean `isBiweekly` are refused; reordering slots keeps the representative; removing the group releases its seat; a schedule group stores the representative and finds a clash on the group's second meeting.
+- **Checked (headless Chrome, 1440, light and dark):** the draft picker lists "Group 1 · Monday 12:00–13:30 and Wednesday 15:45–17:15"; assigning a group shows "Assigned: lecture group 2" once and both meetings on the calendar; the offering editor's new column and note fit with no page overflow; no script errors.
+- **Not checked:** slot-change approval end to end in the browser (the API change is covered only by the alternatives logic), schedule-group assignment to students with multi-meeting groups, calendar sync and PDF exports beyond their shared use of `buildSessions`. Entries saved before this change that point at a non-representative meeting still read correctly, but their seat stays on that meeting.
+
+## Button tiers (2026-11-27)
+
+- **Changed, on user instruction:** filled main action, outlined second action, text-only third action, decided per section. On/off groups fill the chosen button. Pages fixed so a section has one filled button: graduation-plan and exit-exam decisions (Return/Reject outlined red), the graduation-plan header (Edit filled, Delete outlined red), and a student's Schedule tab (Edit draft outlined when Mark ready is offered). Text-only: Mark all as read, dashboard View all, toolbar Clear all, View advisor history and Cancel on the schedule-group editor. `SlotChangeDetailPage.css` no longer redefines `.btn-outline-danger`.
+- **Checked (headless Chrome, 1440, light and dark, throwaway database):** inbox All/Unread swap fill and outline when clicked, with a color fade (filled, then mid-fade, then outlined); the advisor dashboard, a student Overview, the Change advisor dialog and the schedule-group editor have one filled button per section. No script errors.
+- **Contrast:** light: outline text 5.84:1 on cards, 5.45 on grey, 5.04 on hover; red outline 5.84 (hover 4.96); filled 5.84 (hover 7.37). Dark: 6.40, 6.89, 5.18; red 6.40 (5.18); filled 7.35 (5.39).
+- **Not checked:** every page one by one. Pages not listed keep the tier their buttons already had: main actions were already marked primary, and every other button is now outlined.
+
+## Advisor card on a student's Overview (2026-11-27)
+
+- **Changed:** the card shows only the current advisor, with when and by whom they were assigned. **View advisor history** at its bottom right opens the full history in a dialog; **Change advisor** stays on the left for coordinators.
+- **Checked (headless Chrome, 1440, light and dark, throwaway database):** a student reassigned twice, as coordinator, administrator and advisor, and a normal student with no advisor. Escape closes the dialog and returns focus to the button. No script errors.
+- **Unchanged:** advisors still get no history, because the advising-students API doesn't return it.
+
+## Students list filters (2026-11-27)
+
+On a throwaway local database, headless Chrome at 1440 (and 1280 dark), as the coordinator and as an advisor.
+
+- **Changed:** three filters beside the search (coordinator and administrator: student type, advisor, workflow; advisor: schedule status, advising reason, major). The rest are behind **All filters**, which shows how many hidden filters are applied. Applied filters show as chips with **Clear all**.
+- **Checked:** opening and closing All filters, three filters at once, removing one chip (focus stays in the chip list), Clear all, a link that arrives with filters, the advisor's My assigned students button, and that a list without chips is unchanged. No script errors or page overflow.
+- **Not tested:** a screen reader.
 
 ## Schedule activity page layout (2026-11-26)
 

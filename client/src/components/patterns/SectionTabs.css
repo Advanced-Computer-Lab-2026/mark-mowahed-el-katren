@@ -1,14 +1,17 @@
 .section-tabs {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-1);
+    /* No side padding on the tabs, so the first one lines up with the page title and the cards below,
+       and the underline is exactly as wide as the word. The gap keeps them apart instead. */
+    gap: var(--space-5);
     margin-bottom: var(--space-4);
     border-bottom: 1px solid var(--border-subtle);
 }
 
 .section-tab {
     margin-bottom: -1px;
-    padding: var(--space-2) var(--space-3);
+    padding: var(--space-2) 0;
     color: var(--text-secondary);
     border-bottom: 2px solid transparent;
     font-size: var(--text-sm);
@@ -24,6 +27,22 @@
     font-weight: 600;
 }
 
+/* One underline for the whole set, moved to the active tab by SectionTabs.jsx. Each tab's own
+   border stays as the fallback until the line has been placed. */
+.section-tabs-bar {
+    position: absolute;
+    bottom: -1px;
+    left: 0;
+    width: 1px;
+    height: 2px;
+    background: var(--accent);
+    opacity: 0;
+    transform-origin: left center;
+    pointer-events: none;
+}
+
+.section-tabs-bar.is-shown { opacity: 1; }
+.section-tabs.has-indicator:has(.section-tabs-bar.is-shown) .section-tab.active { border-bottom-color: transparent; }
 .section-tab:focus-visible { outline-offset: -2px; }
 
 /* A line that only applies to the open tab, under the tabs (WorkspaceHeader). */

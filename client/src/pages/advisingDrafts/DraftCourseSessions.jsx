@@ -8,6 +8,7 @@ import {
     findChoiceClashes,
     formatRemaining,
     formatSessionTime,
+    meetingsOf,
     requestError,
 } from "./advisingDraftsShared.js";
 
@@ -19,7 +20,7 @@ function assignedChoice(sessions, offeringId) {
     for (const session of sessions) {
         if (session.offeringId !== offeringId) continue;
         const group = SESSION_GROUPS.find((item) => item.type === session.type);
-        if (group) choice[group.field] = session.slotId;
+        if (group) choice[group.field] = session.groupSlotId ?? session.slotId;
     }
     return choice;
 }
@@ -45,14 +46,16 @@ export default function DraftCourseSessions({
     onAssign,
     onReload,
     onDirtyChange,
+    onPreviewChange,
 }) {
     const [state, setState] = useState({ status: "loading" });
     const [reloadKey, setReloadKey] = useState(0);
-    const saved = useMemo(() => assignedChoice(draft.sessions, offeringId), [draft.sessions, offeringId]);
+    // Keyed on the assigned values, so a draft write for another course keeps this course's unassigned choice.
+    const savedKey = JSON.stringify(assignedChoice(draft.sessions, offeringId));
+    const saved = useMemo(() => JSON.parse(savedKey), [savedKey]);
     const [choice, setChoice] = useState(saved);
     const [assigning, setAssigning] = useState(false);
     const [assignError, setAssignError] = useState({ message: "", stale: false });
-    const [success, setSuccess] = useState("");
     const confirm = useConfirm();
     const assigningRef = useRef(false);
 
@@ -80,6 +83,33 @@ export default function DraftCourseSessions({
     }, [canAssign, dirty, offeringId, onDirtyChange]);
     useEffect(() => () => onDirtyChange?.(offeringId, false), [offeringId, onDirtyChange]);
 
+    // The chosen sessions, drawn in the page's weekly diagram before they are assigned.
+    useEffect(() => {
+        if (!onPreviewChange) return;
+        if (state.status !== "ready" || !canAssign || !dirty) {
+            onPreviewChange(offeringId, null);
+            return;
+        }
+        const preview = SESSION_GROUPS.flatMap(({ key, type, field }) => {
+            const session = state.data[key].find((item) => item.slotId === choice[field]);
+            if (!session) return [];
+            return meetingsOf(session).map((meeting) => ({
+                offeringId,
+                courseCode,
+                type,
+                groupNumber: session.groupNumber,
+                slotId: meeting.slotId ?? session.slotId,
+                day: meeting.day,
+                startTime: meeting.startTime,
+                endTime: meeting.endTime,
+                room: meeting.room,
+                isBiweekly: meeting.isBiweekly ?? session.isBiweekly,
+            }));
+        });
+        onPreviewChange(offeringId, preview);
+    }, [canAssign, choice, courseCode, dirty, offeringId, onPreviewChange, state]);
+    useEffect(() => () => onPreviewChange?.(offeringId, null), [offeringId, onPreviewChange]);
+
     const clashes = useMemo(() => {
         if (state.status !== "ready" || !canAssign) return [];
         const others = draft.sessions.filter((session) => session.offeringId !== offeringId);
@@ -95,7 +125,6 @@ export default function DraftCourseSessions({
     function choose(field, slotId) {
         if (assigningRef.current || busy) return;
         setAssignError({ message: "", stale: false });
-        setSuccess("");
         setChoice((current) => (field === null ? saved : { ...current, [field]: slotId }));
     }
 
@@ -120,16 +149,14 @@ export default function DraftCourseSessions({
         if (assigningRef.current || busy) return;
         assigningRef.current = true;
         setAssignError({ message: "", stale: false });
-        setSuccess("");
         try {
             if (!(await confirmRemovals(next))) return;
             setAssigning(true);
-            const data = await onAssign(offeringId, {
+            await onAssign(offeringId, {
                 lectureSlot: next.lectureSlot || null,
                 tutorialSlot: next.tutorialSlot || null,
                 labSlot: next.labSlot || null,
             });
-            setSuccess(data.message);
         } catch (error) {
             const message = requestError(error, `We could not assign the sessions of ${courseCode}.`);
             setAssignError({ message, stale: error.response?.status === STALE_STATUS && message.startsWith(STALE_TEXT) });
@@ -186,13 +213,14 @@ export default function DraftCourseSessions({
                                     <span className="draft-session-text">
                                         <span>
                                             <strong>Group {session.groupNumber}</strong> · {formatSessionTime(session)}
-                                            {session.isBiweekly && " · Every other week"}
+                                            {session.isBiweekly && !(session.meetings?.length > 1) && " · Every other week"}
                                             {isSaved && <> <span className="badge badge-accent">Assigned</span></>}
                                         </span>
                                         <small>
-                                            {session.room} · {session.isFull
+                                            {[...new Set(meetingsOf(session).map((meeting) => meeting.room))].join(", ")} · {session.isFull
                                                 ? <span className="badge badge-danger">Full</span>
                                                 : formatRemaining(session)}
+                                            {session.isShort && <> · <span className="badge badge-warning">Meets less often than the course needs</span></>}
                                         </small>
                                     </span>
                                 );
@@ -251,7 +279,6 @@ export default function DraftCourseSessions({
                     {assignError.message}
                 </Alert>
             )}
-            {success && !dirty && <Alert tone="success" onDismiss={() => setSuccess("")}>{success}</Alert>}
 
             {pendingChanges.length > 0 && (
                 <div className="draft-change-summary">
@@ -286,7 +313,7 @@ export default function DraftCourseSessions({
                                 ? (hadAssigned ? "Choose another session to change it, or remove it." : "Choose a session of each type the course needs.")
                                 : hadAssigned
                                     ? "Each old seat is released and the new one reserved together when you save."
-                                    : "Assigning saves course changes and reserves the student's seats straight away."}
+                                    : "Your choices show in the weekly schedule below. Assigning reserves the student's seats."}
                     </span>
                 </div>
             ) : assignHint && <p className="draft-note">{assignHint}</p>)}

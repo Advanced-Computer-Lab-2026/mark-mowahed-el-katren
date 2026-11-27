@@ -4,6 +4,7 @@ import CourseOffering from "../models/CourseOffering.js";
 import ScheduleGroup, { SCHEDULE_GROUP_STATUSES } from "../models/ScheduleGroup.js";
 import StudentSchedule from "../models/StudentSchedule.js";
 import { findScheduleClash } from "../utils/scheduleConflicts.js";
+import { groupMeetings } from "../utils/schedule.js";
 
 const SLOT_FIELDS = [
     ["lecture", "lectureSlot"],
@@ -195,16 +196,21 @@ async function validateEntries({ academicTermId, major, semester, entries }) {
             if (!slotId) {
                 continue;
             }
-            const slot = offering.slots.id(slotId);
+            // A group is assigned with all its meetings; the entry keeps the representative (D02).
+            const meetings = groupMeetings(offering, slotId);
+            const slot = meetings[0];
             if (!slot || slot.type !== type) {
                 throw validationError(`The ${type} chosen for ${offering.course?.canonicalCode || "a course"} is no longer available.`);
             }
-            selectedSessions.push({
-                ...slot.toObject(),
-                courseId,
-                courseCode: offering.course?.canonicalCode,
-                type,
-            });
+            entry[field] = slot._id;
+            for (const meeting of meetings) {
+                selectedSessions.push({
+                    ...meeting.toObject(),
+                    courseId,
+                    courseCode: offering.course?.canonicalCode,
+                    type,
+                });
+            }
         }
     }
 

@@ -32,7 +32,6 @@ export default function SlotChangeDetailPage() {
     const [selectedSlotId, setSelectedSlotId] = useState("");
     const [responseNote, setResponseNote] = useState("");
     const [resolving, setResolving] = useState(""); // "approve" | "reject" while saving
-    const [actionMessage, setActionMessage] = useState("");
     const [actionError, setActionError] = useState("");
 
     useEffect(() => {
@@ -71,7 +70,6 @@ export default function SlotChangeDetailPage() {
             if (!confirmed) return;
         }
         setResolving(action);
-        setActionMessage("");
         setActionError("");
         try {
             const body = { action, responseNote: responseNote.trim() || undefined };
@@ -83,8 +81,8 @@ export default function SlotChangeDetailPage() {
                 }
                 body.replacementSlotId = selectedSlotId;
             }
-            const { data } = await axiosClient.put(`/overrides/${id}/resolve`, body);
-            setActionMessage(data.message);
+            await axiosClient.put(`/overrides/${id}/resolve`, body);
+            // Reload detail
             const detailRes = await axiosClient.get(`/overrides/${id}/detail`);
             setRequest(detailRes.data.override);
         } catch (requestError) {
@@ -119,7 +117,6 @@ export default function SlotChangeDetailPage() {
             {loading ? <LoadingState label="Loading request details..." /> : !request ? (error && <ErrorState message={error} />) : (
                 <>
                     {error && <Alert tone="error">{error}</Alert>}
-                    {actionMessage && <Alert tone="success">{actionMessage}</Alert>}
                     {actionError && <Alert tone="error">{actionError}</Alert>}
 
                     <div className="scd-grid">
@@ -213,8 +210,9 @@ export default function SlotChangeDetailPage() {
                                                             </td>
                                                         )}
                                                         <td>{alt.groupNumber}</td>
-                                                        <td>{alt.day} {alt.startTime}–{alt.endTime}</td>
-                                                        <td>{alt.room}</td>
+                                                        {/* A group meeting more than once a week lists every meeting (D02). */}
+                                                        <td>{(alt.meetings ?? [alt]).map((m) => `${m.day} ${m.startTime}–${m.endTime}`).join(", ")}</td>
+                                                        <td>{[...new Set((alt.meetings ?? [alt]).map((m) => m.room))].join(", ")}</td>
                                                         <td>
                                                             <span className={alt.remainingCapacity <= 0 ? "scd-seats-full" : alt.remainingCapacity <= 3 ? "scd-seats-low" : ""}>
                                                                 {alt.remainingCapacity} / {alt.maxCapacity}

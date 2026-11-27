@@ -98,6 +98,16 @@
     --sidebar-shadow: rgba(20, 35, 60, 0.12);
     --shadow-dialog: 0 12px 40px rgba(20, 33, 61, 0.22);
 
+    /* Action popups: tinted glass. The fills are deep enough that white text keeps 4.5:1 when a
+       white page shows through at this opacity. */
+    --feedback-success: #005a3e;
+    --feedback-error: #b80010;
+    --feedback-info: #004ea8;
+    --feedback-opacity: 78%;
+    --feedback-text: #ffffff;
+    --feedback-rim: rgba(255, 255, 255, 0.2);
+    --feedback-highlight: rgba(255, 255, 255, 0.28);
+    --shadow-feedback: 0 1px 2px rgba(15, 15, 15, 0.12), 0 6px 18px rgba(15, 15, 15, 0.14);
 
     /* iOS-style switch (sidebar dark-mode row) */
     /* Track and knob each stay at 3:1 or better against what surrounds them. */
@@ -199,6 +209,14 @@ html {
     --sidebar-shadow: rgba(0, 0, 0, 0.45);
     --shadow-dialog: 0 12px 40px rgba(0, 0, 0, 0.6);
 
+    /* A dark page adds no light, so the glass can be brighter and clearer. */
+    --feedback-success: #006b4c;
+    --feedback-error: #b8141f;
+    --feedback-info: #0d5aac;
+    --feedback-opacity: 76%;
+    --feedback-rim: rgba(255, 255, 255, 0.16);
+    --feedback-highlight: rgba(255, 255, 255, 0.22);
+    --shadow-feedback: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px rgba(0, 0, 0, 0.4);
 
     --switch-track-off: #807f7b;
     --switch-track-on: #43a58d;

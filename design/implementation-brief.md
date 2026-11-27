@@ -96,7 +96,7 @@ Reuse, don't recreate:
 - Components from client/src/components/ui: Button, IconButton, FormField, Alert, Dialog, PageHeader,
   LoadingState, EmptyState, ErrorState, useConfirm.
 - Patterns from client/src/components/patterns: ListToolbar, SectionTabs, FormActions.
-- Hooks from client/src/hooks: useListQuery, useUnsavedChanges, useLocationNotice.
+- Hooks from client/src/hooks: useListQuery, useUnsavedChanges. Results of actions appear in the automatic popup; don't add success banners.
 - GucCalendar for any weekly schedule, and client/src/api/axiosClient.js for all requests, not fetch.
 Rules:
 - Tokens from styles/tokens.css only. No new colors, font sizes, inline styles, window.alert or window.confirm.

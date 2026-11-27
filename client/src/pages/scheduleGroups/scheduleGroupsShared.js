@@ -49,6 +49,36 @@ export function sortByCourse(offerings) {
     return [...offerings].sort((a, b) => courseCode(a).localeCompare(courseCode(b)));
 }
 
+/**
+ * D02: slots sharing a type and group number are one group meeting several times a week. The
+ * meeting with the lowest id stands for the group and holds its seats, as on the server.
+ */
+export function groupMeetings(offering, slotOrId) {
+    const id = idOf(slotOrId);
+    const slot = offering?.slots?.find((item) => item._id === id);
+    if (!slot) return [];
+    return offering.slots
+        .filter((item) => item.type === slot.type && item.groupNumber === slot.groupNumber)
+        .sort((a, b) => a._id.localeCompare(b._id));
+}
+
+/** One slot per group of `type`, the group's representative. */
+export function groupOptions(offering, type) {
+    const reps = new Map();
+    for (const slot of offering?.slots ?? []) {
+        if (slot.type !== type) continue;
+        const rep = groupMeetings(offering, slot)[0];
+        reps.set(rep._id, rep);
+    }
+    return [...reps.values()];
+}
+
+/** Every meeting of the group: "Sun 08:15–09:45 · C7.02 and Tue 10:00–11:30 · C7.02". */
+export function formatGroupSessions(offering, slot) {
+    const meetings = groupMeetings(offering, slot);
+    return (meetings.length ? meetings : [slot]).map((meeting) => formatSession(meeting) + (meeting.isBiweekly ? " (every other week)" : "")).join(" and ");
+}
+
 export function formatSession(slot) {
     return `${slot.day.slice(0, 3)} ${slot.startTime}–${slot.endTime} · ${slot.room}`;
 }
@@ -74,8 +104,9 @@ export function buildSessions(entries, getOffering = (entry) => entry.offering) 
         const offering = getOffering(entry);
         if (!offering) continue;
         for (const { field, label } of SLOT_TYPES) {
-            const slot = offering.slots?.find((item) => item._id === idOf(entry[field]));
-            if (slot) sessions.push({ ...slot, course: courseCode(offering), type: label, offeringId: offering._id });
+            for (const slot of groupMeetings(offering, entry[field])) {
+                sessions.push({ ...slot, course: courseCode(offering), type: label, offeringId: offering._id });
+            }
         }
     }
     return sessions;

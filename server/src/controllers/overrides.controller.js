@@ -6,6 +6,7 @@ import CourseOffering from "../models/CourseOffering.js";
 import StudentSchedule from "../models/StudentSchedule.js";
 import User, { Student } from "../models/User.js";
 import { applyCourseSessions, SESSION_FIELDS } from "../services/sessionAssignment.js";
+import { groupMeetings, groupRepresentative, groupRepresentatives } from "../utils/schedule.js";
 import { notifyUser } from "../utils/notifyUser.js";
 
 function httpError(statusCode, message) {
@@ -703,10 +704,14 @@ export async function getSlotAlternatives(req, res, next) {
             return res.json({ currentSlot: null, alternatives: [], studentSlots: [] });
         }
 
-        // Find alternative slots of the same type on the same offering, excluding the current one
-        const alternatives = override.offering.slots
-            .filter((s) => s.type === currentSlot.type && !s._id.equals(currentSlot._id))
-            .map((s) => slotSummary(s));
+        // Other groups of the same type on the same offering, one per group with every meeting (D02).
+        const currentGroup = groupRepresentative(override.offering, currentSlot);
+        const alternatives = groupRepresentatives(override.offering, currentSlot.type)
+            .filter((s) => !s._id.equals(currentGroup._id))
+            .map((s) => ({
+                ...slotSummary(s),
+                meetings: groupMeetings(override.offering, s).map(({ _id, day, startTime, endTime, room }) => ({ _id, day, startTime, endTime, room })),
+            }));
 
         // Load the student's schedule for the same term to detect timetable clashes
         const schedule = await StudentSchedule.findOne({
@@ -722,11 +727,10 @@ export async function getSlotAlternatives(req, res, next) {
                 const slotFields = ["lectureSlot", "tutorialSlot", "labSlot"];
                 for (const field of slotFields) {
                     if (!entry[field]) continue;
-                    const slot = offeringDoc.slots.id(entry[field]);
-                    if (!slot) continue;
-                    // Skip the current slot being changed — it won't stay in the schedule
-                    if (slot._id.equals(currentSlot._id)) continue;
-                    studentSlots.push({
+                    const meetings = groupMeetings(offeringDoc, entry[field]);
+                    // Skip the group being changed — it won't stay in the schedule
+                    if (meetings.length === 0 || meetings[0]._id.equals(currentGroup._id)) continue;
+                    for (const slot of meetings) studentSlots.push({
                         ...slotSummary(slot),
                         courseCode: offeringDoc.course?.toString() === override.course?._id?.toString()
                             ? override.course.canonicalCode
@@ -762,7 +766,7 @@ export async function getSlotAlternatives(req, res, next) {
         // Mark clashes on each alternative
         for (const alt of alternatives) {
             alt.clashes = studentSlots
-                .filter((ss) => ss.day === alt.day && timesOverlap(ss.startTime, ss.endTime, alt.startTime, alt.endTime))
+                .filter((ss) => alt.meetings.some((m) => ss.day === m.day && timesOverlap(ss.startTime, ss.endTime, m.startTime, m.endTime)))
                 .map((ss) => ({
                     courseCode: ss.courseCode,
                     type: ss.type,
@@ -847,11 +851,12 @@ async function resolveSlotChangeRequest(req, overrideId, action, replacementSlot
 
             let replacementSlot = null;
             if (action === "approve") {
-                replacementSlot = findSlotOnOffering(offering, replacementSlotId);
+                // Any meeting picks its whole group (D02).
+                replacementSlot = groupRepresentative(offering, replacementSlotId);
                 if (!replacementSlot || replacementSlot.type !== request.slotType) {
                     throw validationError(`Choose an available ${request.slotType} session for this course.`);
                 }
-                if (String(replacementSlot._id) === String(currentSlot._id)) {
+                if (String(replacementSlot._id) === String(groupRepresentative(offering, currentSlot)._id)) {
                     throw validationError("Choose a different session from the one currently assigned.");
                 }
 
@@ -1013,8 +1018,11 @@ export async function resolveOverrideRequest(req, res, next) {
         }
 
         const currentSlot = findSlotOnOffering(override.offering, override.currentSlot);
-        const newSlot = findSlotOnOffering(override.offering, replacementSlotId);
+        const newSlot = groupRepresentative(override.offering, replacementSlotId);
 
+        if (newSlot && currentSlot && newSlot._id.equals(groupRepresentative(override.offering, currentSlot)._id)) {
+            throw validationError("The replacement slot cannot be in the same group as the current slot.");
+        }
         if (!newSlot) {
             throw notFoundError("The selected replacement slot was not found on this offering.");
         }

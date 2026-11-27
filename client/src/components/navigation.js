@@ -1,4 +1,4 @@
-import { BookOpenCheck, Calendar, GraduationCap, History, Inbox, LayoutDashboard, ScrollText, Settings2, Users, WalletCards } from "lucide-react";
+import { BookOpenCheck, Calendar, GraduationCap, History, Inbox, LayoutDashboard, Mail, ScrollText, Settings2, Users, WalletCards } from "lucide-react";
 
 export const APP_NAME = "GUC Scheduling";
 
@@ -104,14 +104,24 @@ const WORKSPACES = {
             { to: "/student/graduation-plan", label: "Graduation plan", roles: ["advising_student"] },
         ],
     },
+    // The mailbox (2026-11-27, on user instruction): its Inbox and Sent tabs live in the page itself,
+    // so the workspace has one tab and `match` keeps the sidebar item active on every mailbox page.
+    messages: {
+        title: "Messages",
+        icon: Mail,
+        match: ["/messages"],
+        tabs: [
+            { to: "/messages/inbox", label: "Messages", roles: ["normal_student", "advising_student", "advisor", "coordinator"] },
+        ],
+    },
 };
 
 // The sidebar for each role, in the order of daily work.
 const SIDEBAR = {
-    normal_student: ["mySchedule"],
-    advising_student: ["mySchedule", "payments", "academicRecord"],
-    advisor: ["overview", "students", "requests", "graduation"],
-    coordinator: ["overview", "students", "requests", "graduation", "records", "administration"],
+    normal_student: ["mySchedule", "messages"],
+    advising_student: ["mySchedule", "payments", "academicRecord", "messages"],
+    advisor: ["overview", "students", "requests", "graduation", "messages"],
+    coordinator: ["overview", "students", "requests", "graduation", "records", "administration", "messages"],
     administrator: ["overview", "students", "records", "academicSetup"],
 };
 
@@ -132,7 +142,7 @@ const NAV_BY_ROLE = Object.fromEntries(Object.entries(SIDEBAR).map(([role, ids])
     const label = workspace.tabs.length === 1 && id === "requests" ? "Requests" : workspace.title;
     // Only a role's home address is a prefix of other pages, so only it needs an exact match.
     const end = ROLE_HOMES.includes(first.to);
-    return { path: first.to, label, icon: workspace.icon, end, match: rest.map((tab) => tab.to) };
+    return { path: first.to, label, icon: workspace.icon, end, match: [...rest.map((tab) => tab.to), ...(workspace.match ?? [])] };
 })]));
 
 /** Items split into consecutive `{ group, items }` blocks. Ungrouped items form one block with no heading. */
@@ -169,6 +179,9 @@ const PAGE_TITLES = [
     ["/coordinator/advisor-assignments", "Advisor assignments"],
     ["/coordinator/advisors", "Advisors"],
     ["/coordinator/schedule-groups", "Schedule groups"],
+    ["/messages/new", "New message"],
+    ["/messages/sent", "Sent messages"],
+    ["/messages", "Messages"],
     ["/coordinator", "Overview"],
     ["/staff/students", "Students"],
     ["/admin/courses/import", "Import courses"],
@@ -176,7 +189,6 @@ const PAGE_TITLES = [
     ["/admin/terms", "Academic terms"],
     ["/admin/offerings", "Course offerings"],
     ["/admin", "Overview"],
-    ["/notifications", "Notifications"],
     ["/profile", "My profile"],
 ];
 

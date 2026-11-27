@@ -112,8 +112,8 @@ export default function TermEditorPage() {
         setSaving(true);
         try {
             const payload = { ...form, academicYear: form.academicYear.trim() };
-            const { data } = isNew ? await axiosClient.post("/terms", payload) : await axiosClient.put(`/terms/${termId}`, payload);
-            navigate("/admin/terms", { state: { notice: `${formatTerm(data.term)} ${isNew ? "created" : "updated"}.` } });
+            await (isNew ? axiosClient.post("/terms", payload) : axiosClient.put(`/terms/${termId}`, payload));
+            navigate("/admin/terms");
         } catch (error) {
             if (error.response?.status === 409) {
                 setDuplicate("This year and season already exist.");

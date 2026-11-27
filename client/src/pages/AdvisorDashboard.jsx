@@ -154,7 +154,7 @@ export default function AdvisorDashboard() {
         setResult(null);
         try {
             await axiosClient.put(`/overrides/${request._id}/resolve`, { action });
-            setResult({ tone: "success", text: `${action === "approve" ? "Approved" : "Rejected"} ${requestLabel(request)}.` });
+            setResult(null);
             overrides.reload();
             students.reload();
             // The buttons are about to disappear, so keep the keyboard near the queue.
