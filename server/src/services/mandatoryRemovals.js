@@ -88,6 +88,15 @@ function advisingDeadlinePassed(term) {
     return Date.now() > new Date(term.advisingDeadline).getTime();
 }
 
+function isAssignedAdvisor(student, viewer) {
+    return Boolean(
+        viewer?.permissionRole === "advisor"
+        && viewer.inAdvisingSystem
+        && student?.advisor
+        && student.advisor.equals(viewer._id)
+    );
+}
+
 export function evaluateReasonEligibility({ completedCreditHours, failedCoursesCount }) {
     return {
         first_makeup: {
@@ -238,11 +247,13 @@ export async function getStudentMandatoryContext(viewer, studentId, academicTerm
     const requests = await Promise.all(
         rawRequests.map((reqDoc) => serializeMandatoryRemovalRequest(reqDoc, viewer))
     );
+    const isStudentAssignedAdvisor = isAssignedAdvisor(student, viewer);
 
     if (!selectedTerm) {
         return {
             terms: termViews,
             selectedTerm: null,
+            isAssignedAdvisor: isStudentAssignedAdvisor,
             summary: null,
             reasonEligibility: null,
             mandatoryCourses: [],
@@ -276,6 +287,8 @@ export async function getStudentMandatoryContext(viewer, studentId, academicTerm
         let requestBlockedReason = null;
         if (!isAdvisorInSystem) {
             requestBlockedReason = "Only an advisor in the advising system can submit removal requests.";
+        } else if (!isStudentAssignedAdvisor) {
+            requestBlockedReason = "Only the advisor assigned to this student can submit removal requests.";
         } else if (!student.isActive) {
             requestBlockedReason = "This student's account is deactivated, so removal requests can't be submitted.";
         } else if (deadlinePassed) {
@@ -313,6 +326,7 @@ export async function getStudentMandatoryContext(viewer, studentId, academicTerm
             advisingDeadline: selectedTerm.advisingDeadline,
             isOpen: !deadlinePassed,
         },
+        isAssignedAdvisor: isStudentAssignedAdvisor,
         summary,
         reasonEligibility,
         mandatoryCourses,
@@ -345,6 +359,9 @@ export async function submitMandatoryRemovalRequest(viewer, body) {
 
     if (!student || student.studentType !== "advising") {
         throw httpError(404, "Advising student not found.");
+    }
+    if (!isAssignedAdvisor(student, viewer)) {
+        throw httpError(403, "Only the advisor assigned to this student can submit mandatory-course removal requests.");
     }
     if (!student.isActive) {
         throw httpError(409, "This student's account is deactivated, so removal requests can't be submitted.");
