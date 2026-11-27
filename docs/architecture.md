@@ -550,11 +550,20 @@ event to detect. This slice adds the smallest one that makes the requirement rea
 - **`PUT /api/students/:id/semester-standing`**, `requireRole("coordinator", "administrator")`
   - deliberately excluding Advisor. A GPA is an official academic record, not an advising
   judgment; letting a student's own advisor also be the one who enters that student's official
-  GPA would let an advisor self-grade their own advising outcome. Body: `{ gpa }` (0.7-5, the
-  GUC scale). 409 if the student isn't `studentType: "advising"`, or if `currentSemester` is
-  already 10 (the schema's max - there's nowhere further to advance).
-- On a valid call: sets `gpa` (through `Student`'s own save hook, per the existing GPA-change
-  rule above - never `updateOne`/`bulkWrite`), advances `currentSemester` by 1, and updates
+  GPA would let an advisor self-grade their own advising outcome. Body: `{ gpa, expectedUpdatedAt }`
+  (gpa 0.7-5, the GUC scale). 409 if the student isn't `studentType: "advising"`, or if
+  `currentSemester` is already 10 (the schema's max - there's nowhere further to advance).
+- **`expectedUpdatedAt` is required** (400 if missing) and must match the Student document's
+  current `updatedAt`, which `GET /api/students/:id` exposes (its own field, distinct from the
+  schedule-derived `lastUpdatedAt` already in that payload). The write is an atomic
+  `findOneAndUpdate({ _id, updatedAt: expectedUpdatedAt }, ...)`, not `student.save()`, so a
+  repeat of the same submission - a double-click, a retried request, the dialog reopened
+  without reloading - finds the version has already moved and is refused with 409, instead of
+  advancing `currentSemester` and `consecutiveProbationSemesters` a second time (fixed
+  2026-11-27, Finding D05; see verification.md).
+- On a valid call: sets `gpa` (through the same `findOneAndUpdate` pre-hook that keeps
+  `academicStanding` in sync, per the existing GPA-change rule above - never plain
+  `updateOne`/`bulkWrite`), advances `currentSemester` by 1, and updates
   `consecutiveProbationSemesters`. If the standing this produces is Probation and the counter
   has just reached **exactly 2** - not every later semester that stays on probation - a
   `probation_warning` notification fires via `notifyUser`, with the exact wording the

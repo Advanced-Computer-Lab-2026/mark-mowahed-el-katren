@@ -35,6 +35,15 @@ const WORKFLOW_STATUSES = [
 ];
 const ACCOUNT_STATUSES = ["active", "inactive"];
 
+function readExpectedUpdatedAt(body) {
+    const value = body?.expectedUpdatedAt;
+    const time = typeof value === "string" ? new Date(value).getTime() : Number.NaN;
+    if (Number.isNaN(time)) {
+        throw httpError(400, "The student's last saved time is missing. Reload and try again.");
+    }
+    return new Date(time);
+}
+
 function httpError(statusCode, message) {
     const error = new Error(message);
     error.statusCode = statusCode;
@@ -292,6 +301,9 @@ export async function getStudent(req, res, next) {
                 faculty: student.faculty,
                 gpa: student.gpa,
                 consecutiveProbationSemesters: student.consecutiveProbationSemesters,
+                // The student document's own version token for Req 118 (recordSemesterStanding).
+                // Not the derived `lastUpdatedAt` above, which tracks the schedule/overrides.
+                updatedAt: student.updatedAt,
                 isTransfer: student.isTransfer,
                 transferNote: student.transferNote ?? null,
                 deactivatedAt: student.deactivatedAt ?? null,
@@ -358,6 +370,12 @@ function toAdvisingStudentSummary(student) {
  * caller: standing comes from Student's own save hook (see User.js), and the warning fires
  * automatically, exactly once, the moment consecutiveProbationSemesters first reaches 2 -
  * not on every later semester that stays on probation.
+ *
+ * `expectedUpdatedAt` is required and the write is an atomic conditional update (not
+ * `student.save()`), so a repeat of the same submission - a double-click, a retried
+ * request, or the dialog reopened without reloading - finds the record has already moved
+ * and is refused with 409, instead of advancing currentSemester and the probation counter
+ * a second time (Finding D05).
  */
 export async function recordSemesterStanding(req, res, next) {
     try {
@@ -380,26 +398,41 @@ export async function recordSemesterStanding(req, res, next) {
             throw httpError(409, `${student.fullName} is already in semester 10, the last semester tracked.`);
         }
 
+        const expectedUpdatedAt = readExpectedUpdatedAt(req.body);
+        if (expectedUpdatedAt.getTime() !== student.updatedAt.getTime()) {
+            throw httpError(409, `${student.fullName}'s record changed since you opened this dialog - it may already reflect this semester's standing. Reload and try again.`);
+        }
+
         // Mirrors the rounding Student's own gpa setter applies, so the standing predicted
-        // here to decide the counter is the same standing the save hook is about to derive.
+        // here to decide the counter is the same standing the save hook (and the
+        // findOneAndUpdate hook below) is about to derive.
         const roundedGpa = Math.round((gpa + Number.EPSILON) * 100) / 100;
         const onProbation = deriveAcademicStanding(roundedGpa) === "Probation";
+        const nextSemester = student.currentSemester + 1;
+        const nextConsecutiveProbation = onProbation ? student.consecutiveProbationSemesters + 1 : 0;
 
-        student.gpa = gpa;
-        student.currentSemester += 1;
-        student.consecutiveProbationSemesters = onProbation ? student.consecutiveProbationSemesters + 1 : 0;
-        await student.save();
+        // The filter re-checks updatedAt at write time, closing the race a plain save() leaves
+        // open: a second request reading the same pre-update document can no longer also
+        // succeed, because by the time it reaches here updatedAt has already moved.
+        const updated = await Student.findOneAndUpdate(
+            { _id: student._id, updatedAt: expectedUpdatedAt },
+            { $set: { gpa, currentSemester: nextSemester, consecutiveProbationSemesters: nextConsecutiveProbation } },
+            { new: true, runValidators: true }
+        );
+        if (!updated) {
+            throw httpError(409, `${student.fullName}'s record changed since you opened this dialog - it may already reflect this semester's standing. Reload and try again.`);
+        }
 
         let outcomeMessage = "";
         let warningSent = null;
         let warningPreviewUrl = null;
-        if (onProbation && student.consecutiveProbationSemesters === 2) {
-            const notice = await notifyUser(student, {
+        if (onProbation && updated.consecutiveProbationSemesters === 2) {
+            const notice = await notifyUser(updated, {
                 type: "probation_warning",
                 title: "Academic probation warning",
                 message:
-                    `You have remained on academic probation (GPA ${student.gpa.toFixed(2)}) for two consecutive ` +
-                    `semesters and are now entering semester ${student.currentSemester}. If you do not leave ` +
+                    `You have remained on academic probation (GPA ${updated.gpa.toFixed(2)}) for two consecutive ` +
+                    `semesters and are now entering semester ${updated.currentSemester}. If you do not leave ` +
                     "probation next semester, you may be exposed to termination from the university.",
                 sender: req.user,
             });
@@ -410,18 +443,19 @@ export async function recordSemesterStanding(req, res, next) {
 
         return res.json({
             message:
-                `Recorded ${student.fullName}'s semester standing: GPA ${student.gpa.toFixed(2)}, ` +
-                `now in semester ${student.currentSemester}, academic standing ${student.academicStanding}.` +
+                `Recorded ${updated.fullName}'s semester standing: GPA ${updated.gpa.toFixed(2)}, ` +
+                `now in semester ${updated.currentSemester}, academic standing ${updated.academicStanding}.` +
                 outcomeMessage,
             warningSent,
             warningPreviewUrl,
             student: {
-                _id: student._id,
-                fullName: student.fullName,
-                gpa: student.gpa,
-                currentSemester: student.currentSemester,
-                academicStanding: student.academicStanding,
-                consecutiveProbationSemesters: student.consecutiveProbationSemesters,
+                _id: updated._id,
+                fullName: updated.fullName,
+                gpa: updated.gpa,
+                currentSemester: updated.currentSemester,
+                academicStanding: updated.academicStanding,
+                consecutiveProbationSemesters: updated.consecutiveProbationSemesters,
+                updatedAt: updated.updatedAt,
             },
         });
     } catch (error) {
