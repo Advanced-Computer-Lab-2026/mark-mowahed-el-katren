@@ -16,30 +16,7 @@ import { demoPaymentMode } from "./demoPaymentMode.js";
  */
 const SOURCE = fileURLToPath(new URL("..", import.meta.url));
 const MONGO_VERSION = "7.0.24";
-const SEEDS = [["seed/seed.js"], ["seed/seed-courses.js"], ["seed/seed-transcripts.js"], ["seed/seed-member9.js", "--yes"], ["seed/seed-demo-students.js", "--yes"]];
-const sprint2 = process.argv.includes("--sprint2");
-const checkOnly = sprint2 && process.argv.includes("--check");
-let stripeMode = false;
-const messages = [];
-let mailSink, mailViewer, apiServer;
-if (sprint2) SEEDS.push(["seed/seed-sprint2.js"]);
-
-async function mongoBinaryOptions() {
-    const binary = { version: process.env.MONGOMS_VERSION || MONGO_VERSION };
-    if (!sprint2 || process.env.MONGOMS_SYSTEM_BINARY || process.platform !== "win32") return binary;
-    // Reuse an installed executable, never its service, port or data directory.
-    const root = path.join(process.env.ProgramFiles || "C:\\Program Files", "MongoDB", "Server");
-    const versions = (await readdir(root).catch(() => [])).filter((name) => /^\d+\.\d+$/.test(name))
-        .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
-    for (const version of versions) {
-        const executable = path.join(root, version, "bin", "mongod.exe");
-        if (await access(executable).then(() => true, () => false)) {
-            console.log(`[sprint2] using installed MongoDB ${version} executable for a separate temporary replica set.`);
-            return { ...binary, systemBinary: executable };
-        }
-    }
-    return binary;
-}
+const SEEDS = [["seed/seed.js"], ["seed/seed-courses.js"], ["seed/seed-transcripts.js"], ["seed/seed-scheduling-preferences.js"], ["seed/seed-member9.js", "--yes"]];
 
 // The seeds notify demo students, so their email goes to a local sink that delivers nothing.
 async function startMailSink() {

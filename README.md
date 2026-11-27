@@ -289,6 +289,8 @@ Run scripts from server/ and inspect their targets before use. seed:evaluation c
 
 The legacy helper `node src/seed/seed-advising-schedules.js` creates/updates sample advising schedules and requires existing suitable data, including a published offering. It is superseded for the evaluation workflow and writes to the configured database; do not run it on the prepared evaluation data.
 
+`npm run seed:preferences` (or `node src/seed/seed-scheduling-preferences.js`) upserts scheduling preferences for four advising students (Nora, Karim, Farah, Yassin) in the latest Spring term. Non-destructive: it updates existing preference documents or creates new ones. Requires existing users and terms from seed:evaluation.
+
 The old hard-coded update_student.js/create_swap_group.js and personal-path extract.py scripts were removed during cleanup. Their source remains in Git history. Use maintained models, documented seeds and configurable development utilities for future fixtures.
 
 Advisor notification mail may use Ethereal in development through config/mailer.js, separately from the password-reset JSON transport described above. Neither proves delivery to a real GUC inbox.
