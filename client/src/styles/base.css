@@ -128,7 +128,7 @@ dd,
 /* Kept for existing pages: the same as the default second-tier button. */
 .btn-outline-primary { color: var(--accent); }
 
-/* Navy in light mode, cream in dark mode: the one filled action in an area. A pressed toggle looks the same. */
+/* Navy in light mode, blue in dark mode: the one filled action in an area. A pressed toggle looks the same. */
 .btn-primary,
 .btn[aria-pressed="true"] {
     background: var(--primary);

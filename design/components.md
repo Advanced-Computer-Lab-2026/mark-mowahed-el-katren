@@ -231,7 +231,7 @@ From `components/patterns/Desk.jsx`, used by the advisor, coordinator and admini
 |---|---|---|
 | `Desk` | children | The one-column page body |
 | `DeskSection` | `id`, `title`, `description`, `action` | A titled region with no card chrome of its own |
-| `TaskQueue` | `label`, `groups: { key, label }`, `items: { key, group, title, meta, waiting, actionLabel, to, content }`, `limit` (6), `empty`, `footer`, `notice`, `groupInMeta` | The role's work in one list with filter buttons by group (only when more than one group has items) and **Show all**. `content` replaces the link for a row decided in place |
+| `TaskQueue` | `label`, `groups: { key, label }`, `items: { key, group, title, meta, waiting, actionLabel, to, content }`, `limit` (6), `empty`, `footer`, `notice`, `groupInMeta` | The role's work in one list with filter buttons by group (only when more than one group has items; shared `btn` on/off buttons, so the chosen filter is filled and the others outlined) and **Show all**. `content` replaces the link for a row decided in place |
 | `GapList` | `items: { key, count, text(count), to, actionLabel, unknown }`, `clear` | Missing things as sentences with their fix; zero counts are left out; `null` means it could not load |
 | `waitingFor(date)` | | "today", "1 day", "12 days" |
 

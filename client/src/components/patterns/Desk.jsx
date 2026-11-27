@@ -67,9 +67,10 @@ export function TaskQueue({ label, groups, items, limit = 6, empty, footer, noti
         <div className="card task-queue">
             {usedGroups.length > 1 && (
                 <div className="task-filter" role="group" aria-label={`Show ${label}`}>
-                    <button type="button" aria-pressed={active === "all"} onClick={() => choose("all")}>All <span className="num">{items.length}</span></button>
+                    {/* The shared tiers: the chosen filter is the section's main button, the others its second tier. */}
+                    <button type="button" className="btn btn-sm" aria-pressed={active === "all"} onClick={() => choose("all")}>All <span className="num">{items.length}</span></button>
                     {usedGroups.map((group) => (
-                        <button type="button" key={group.key} aria-pressed={active === group.key} onClick={() => choose(group.key)}>
+                        <button type="button" className="btn btn-sm" key={group.key} aria-pressed={active === group.key} onClick={() => choose(group.key)}>
                             {group.label} <span className="num">{counts[group.key]}</span>
                         </button>
                     ))}
