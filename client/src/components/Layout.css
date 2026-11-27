@@ -116,7 +116,7 @@
     border-color: var(--accent);
 }
 
-/* Coral with navy digits (5.7:1): identity, not alarm. Unread is not an error. */
+/* Teal with navy digits (7.4:1): identity, not alarm. Unread is not an error. */
 .header-count {
     position: absolute;
     top: -6px;
