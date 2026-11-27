@@ -1,113 +1,81 @@
-/* Top center, just under the top bar. Clicks pass through everywhere except the popups.
-   Their movement is in styles/motion.css. */
+/* Action results, bottom right (changed 2026-11-27, on user request: the old top-centre tinted
+   glass looked decorative and covered the page title). A plain white card that matches the rest
+   of the app: the coloured edge and icon say the result, and the title says it in words.
+   The newest result sits at the bottom; older ones move up. Motion is in styles/motion.css. */
 .action-feedback-region {
     position: fixed;
-    inset: calc(var(--header-height) + var(--space-3)) auto auto 50%;
+    inset: auto var(--space-5) var(--space-5) auto;
     z-index: 70;
     display: block;
-    width: min(420px, calc(100vw - 2 * var(--space-4)));
+    width: min(380px, calc(100vw - 2 * var(--space-4)));
     height: 0;
     margin: 0;
     padding: 0;
     overflow: visible;
     border: 0;
     background: none;
-    transform: translateX(-50%);
     pointer-events: none;
 }
 
-/* Tinted glass: the page stays faintly visible through it, and the color says the result. */
+/* A page with a sticky save bar keeps its buttons visible: results sit just above the bar. */
+body:has(.form-actions) .action-feedback-region { bottom: calc(var(--space-5) + 72px); }
+
 .action-feedback {
-    --tint: var(--feedback-info);
+    --tone: var(--accent);
 
     position: absolute;
-    top: 0;
-    left: 50%;
+    right: 0;
+    bottom: 0;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: var(--space-3);
-    width: max-content;
-    max-width: 100%;
-    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-    color: var(--feedback-text);
-    border: 1px solid var(--feedback-rim);
-    border-radius: var(--radius-float);
-    background: color-mix(in srgb, var(--tint) var(--feedback-opacity), transparent);
-    box-shadow: inset 0 1px 0 var(--feedback-highlight), var(--shadow-feedback);
-    -webkit-backdrop-filter: blur(10px) saturate(180%);
-    backdrop-filter: blur(10px) saturate(180%);
+    width: 100%;
+    padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4);
+    color: var(--text-primary);
+    border: 1px solid var(--border-subtle);
+    border-left: 4px solid var(--tone);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+    /* It floats over the page, so it is one of the few things with a shadow. */
+    box-shadow: var(--shadow-dialog);
     pointer-events: auto;
 }
 
-.action-feedback-success { --tint: var(--feedback-success); }
-.action-feedback-error { --tint: var(--feedback-error); }
-.action-feedback-info { --tint: var(--feedback-info); }
+.action-feedback-success { --tone: var(--success); }
+.action-feedback-error { --tone: var(--danger); }
+.action-feedback-info { --tone: var(--accent); }
 .action-feedback.is-leaving { pointer-events: none; }
 
-/* Covers the gap to the next popup, so moving between them still counts as pointing at them. */
+/* Covers the gap to the popup above, so moving between them still counts as pointing at them. */
 .action-feedback::after {
     content: "";
     position: absolute;
-    inset: 100% 0 auto;
+    inset: auto 0 100%;
     height: var(--space-2);
 }
 
-.action-feedback-icon { flex: 0 0 auto; }
+.action-feedback-icon { flex: 0 0 auto; margin-top: 1px; color: var(--tone); }
 
-.action-feedback-text {
-    flex: 1;
-    min-width: 0;
-    padding-block: var(--space-1);
-    overflow-wrap: anywhere;
-}
+.action-feedback-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
-/* A clear step between the result and its reason. Light text on color needs a little more
-   tracking and line height than the same text on the page. */
 .action-feedback-text strong {
     display: block;
-    font-size: var(--text-lg);
+    font-size: var(--text-sm);
     font-weight: 600;
-    line-height: 1.3;
-    text-wrap: balance;
+    line-height: 1.4;
 }
 
 .action-feedback-text p {
     margin-top: 2px;
+    color: var(--text-secondary);
     font-size: var(--text-sm);
-    line-height: 1.5;
-    letter-spacing: 0.005em;
-    text-wrap: pretty;
+    line-height: 1.45;
 }
-
-/* With a reason, the icon and button line up with the title's first line. */
-.action-feedback.has-detail { align-items: flex-start; padding-block: var(--space-3); }
-.action-feedback.has-detail .action-feedback-icon { margin-top: 5px; }
-.action-feedback.has-detail .ui-icon-button { margin-block: 0; }
 
 .action-feedback .ui-icon-button {
-    width: 32px;
-    height: 32px;
-    color: inherit;
-    border-radius: 10px;
-    opacity: 0.85;
-}
-
-.action-feedback .ui-icon-button:hover,
-.action-feedback .ui-icon-button:focus-visible {
-    background: color-mix(in srgb, currentColor 16%, transparent);
-    opacity: 1;
-}
-
-.action-feedback .ui-icon-button:focus-visible { outline-color: currentColor; }
-.action-feedback ::selection { color: var(--tint); background: var(--feedback-text); }
-
-/* Solid where translucency isn't wanted or can't be blurred. */
-@media (prefers-reduced-transparency: reduce) {
-    .action-feedback { --feedback-opacity: 100%; }
-}
-
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .action-feedback { --feedback-opacity: 100%; }
+    width: 28px;
+    height: 28px;
+    margin: -4px 0;
 }
 
 @media print {

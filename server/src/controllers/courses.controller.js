@@ -43,7 +43,7 @@ function toHttpError(error) {
 
     if (error?.code === 11000) {
         if (Object.keys(error.keyPattern ?? {}).join() === "canonicalCode") {
-            return httpError(409, "A course with this canonical code already exists.");
+            return httpError(409, "A course with this code already exists. Choose a different code.");
         }
 
         console.error("Unexpected duplicate-key error (check for stale unique indexes):", error.message);

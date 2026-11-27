@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { getRoleLabel } from "../components/navigation.js";
 import { Alert, PageHeader } from "../components/ui";
+import useReturnLink from "../hooks/useReturnLink.js";
 import "./ProfilePage.css";
 
 function formatDate(value) {
@@ -15,6 +16,7 @@ function Fact({ label, children }) {
 }
 
 export default function ProfilePage() {
+    const returnLink = useReturnLink();
     const { user, refreshProfile } = useAuth();
     const [stale, setStale] = useState(false);
     const isStudent = user.role === "student";
@@ -28,7 +30,7 @@ export default function ProfilePage() {
 
     return (
         <div className="profile-page">
-            <PageHeader title="My profile" />
+            <PageHeader title="My profile" back={returnLink} />
             {stale && <Alert tone="warning" onDismiss={() => setStale(false)}>We could not refresh your details, so they may be out of date.</Alert>}
 
             <div className="profile-sections">

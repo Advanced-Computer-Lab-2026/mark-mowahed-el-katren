@@ -7,7 +7,8 @@ These are the rules for every screen, and each section says how far it is implem
 Use values from `client/src/styles/tokens.css`. Do not add hex colors or new font sizes to page files.
 
 
-- **One accent:** `--accent` marks primary actions, links and the active page. Exception (decided 2026-11-11): an action that completes a stage of a record may use the green `success` button variant, so it stands apart from ordinary saving. Only **Mark ready for student review** uses it so far. Its label always says what it does, so the color is never the only signal.
+- **Palette (changed 2026-11-27, on user instruction): navy, cream and coral.** Navy `#14213D` is text, headings and the filled primary button (`--primary`, 16:1 with white). Cream `#F4EDE0` is the page (`--bg-canvas`); cards and dialogs stay white, where the work happens. Coral `#FF6B5B` (`--brand`) is identity only: the brand mark, the sidebar's active-page bar and the unread count, always with navy on it (5.7:1). Coral measures 2.8:1 on white and 2.4:1 on cream, so it is **never text and never an ordinary button**, and it is not used for danger, which stays dark red (`--danger` `#B42318`, 6.6:1). The sidebar is a navy rail with its own `--sidebar-*` tokens; its focus ring is cream (13.7:1). Form controls use `--border-input` (3.7:1 on white) so inputs are findable; read-only and disabled fields get a dashed edge on the grey inset. Dark mode (changed 2026-11-27, on user request) is a neutral dark: plain greys that lighten as they rise (`#161618` page, `#202023` cards, `#1a1a1d` sidebar), off-white text, light primary buttons with near-black text (15.0:1), and coral as the only colour accent (6.2:1 on the sidebar). The earlier navy-tinted dark was replaced because it looked heavy. Every pairing was measured with the WCAG formula; the script and results are in docs/verification.md.
+- **One accent:** `--accent` (`#2B5797`, a lighter navy-blue) marks links, selection and focus. Primary buttons use `--primary` (navy) instead, so a link never looks like body text and a button never looks like a link. Exception (decided 2026-11-11): an action that completes a stage of a record may use the green `success` button variant, so it stands apart from ordinary saving. Only **Mark ready for student review** uses it so far. Its label always says what it does, so the color is never the only signal.
 - **Weekly calendar (2026-11-11):** `GucCalendar` session blocks have an `--accent-soft` background and an `--accent` left edge on every screen, so sessions stand out from free periods. Clashes keep the dashed `--danger` style, which overrides the blue.
 - **Text:** `--text-primary`, `--text-secondary`, `--text-muted`. All pass 4.5:1 on white and on `--bg-surface`. Since 2026-11-20 muted and secondary share one color, because anything lighter fails 4.5:1; muted text (hints, table headings) is set apart by its smaller size.
 - **Status:** `--success`, `--warning`, `--danger`, each with a `-soft` background. Never use status color as the only signal; pair it with text or an icon.
@@ -17,8 +18,9 @@ Use values from `client/src/styles/tokens.css`. Do not add hex colors or new fon
 - **Themes (2026-11-12):** light is the default; dark is opt-in from the sidebar's **Dark mode** switch and remembered per browser. Dark values live in `tokens.css` under `:root[data-theme="dark"]`, so pages never set theme colors themselves. Every text pairing in both themes is checked at 4.5:1, and controls at 3:1. In dark, filled buttons use dark text (`--text-on-accent`), because a blue light enough to read on dark surfaces is too light for white text. `index.html` applies the saved theme before first paint, so it never flashes.
 - **Motion (changed 2026-11-12):** purposeful motion only, all in `styles/motion.css`, using its shared curves and durations. Ask, in order: how often will people see it (anything used dozens of times a day, or from the keyboard, stays instant); what is it for (feedback, showing a state change, tying new content to what opened it); then use ease-out, under 250ms, and animate only `transform` and `opacity`. Hover stays color-only.
   - **Animated:** button and icon-button press (`scale(0.97)`; wide sidebar rows `0.98`); dialogs and confirmations enter with fade and `scale(0.96 → 1)` and close instantly; success and error messages rise in 4px (warnings and notes don't, as they are usually part of the page); opened dashboard disclosures and the draft editor's sessions panel rise in; the sidebar's active highlight slides to the clicked page; desktop sidebar hide/show slides with its contents fading; the hide/show icon cross-fades; the mobile drawer and its backdrop; the dark-mode switch knob.
-  - **Action popups (2026-11-25, on user instruction):** they come down from the top bar (280ms, the one entrance over 250ms, because it travels its own height), the check or cross draws itself, the others slide to make room, and they leave upwards in 150ms. Transitions, not keyframes, so quick results retarget. The same result again nudges the popup by 3%.
-  - **Never animated:** table rows, tabs, page changes, search and filter results, calendar data, keyboard actions, hover movement, and anything on first page load.
+  - **Action popups (changed 2026-11-27, on user request):** they rise 12px and fade in at the bottom right (220ms), the others glide up to make room, and they fade out in 140ms. Only `translate` and `opacity` move, and only the popup has `will-change`. Reduced motion: they fade in place.
+  - **Added 2026-11-27, on user request ("I can't find any animation"):** a new page rises 8px and fades in (240ms; `Layout` adds `page-enter` when the path changes, never for query changes, and never remounts or wraps the page); dashboard sections arrive in a short stagger (50ms steps); the arrow on a clickable row, metric or section button leans 2-3px toward its destination on hover and focus; the account menu rises in; filter chips and tabs change colour over 160ms. Only `transform` and `opacity` move.
+  - **Never animated:** table rows, search and filter results, calendar data, and keyboard-triggered layout changes.
   - **Reduced motion:** movement (scale, slide, rotate, blur) is removed and short fades stay.
 
 ## Page structure and width (Implemented)
@@ -27,7 +29,8 @@ Pages own their single `<h1>`. The top bar holds only app-level controls, so it 
 
 | Page type | Width | Examples |
 |---|---|---|
-| List, workspace or dashboard | Full content width | Students, course offerings, schedules, schedule activity, every dashboard |
+| List or workspace | Full content width | Students, course offerings, schedules, schedule activity |
+| Dashboard (since 2026-11-27) | `max-width: 1200px`, centred (`.desk-page`) | Every role's Overview |
 | Reading content | `max-width: var(--page-width-reading)` | Notifications, profile, preferences |
 | Short focused form | `max-width: var(--page-width-form)` | Assign student to group |
 
@@ -35,11 +38,25 @@ Constrained pages are horizontally centered within the available content area th
 
 ## Navigation and context (Implemented, except where noted)
 
-- The sidebar lists destinations per role in `navigation.js`. Add one only when the feature exists. Do not organize by developer or requirement.
+- **Every page has an in-app way back (2026-11-27).** The rubric deducts a mark per page without one. Record pages use `PageHeader`'s `back`; lists opened from a list carry the filtered address back with them; app-wide pages opened from the header or sidebar (Notifications, My profile) use `hooks/useReturnLink.js`, which names the page they came from ("Back to Students") or returns home on a direct visit.
+
+- **Workspaces (changed 2026-11-27, on user request).** The sidebar answers "where am I working?"; a workspace's tabs answer "what am I working on?". The sidebar is no longer one item per requirement. Coordinator: Overview, Students, Requests (Extra hours, Slot changes, Mandatory-course removals), Graduation plans (Plans, Exit exams), Records (Schedule activity, Extra-hours financials), Administration (Advisors, Advisor assignments, Schedule groups). Administrator: Overview, Students, Records, Academic setup (Course offerings, Course catalogue, Academic terms). Advisor: Overview, Students, Requests, Graduation plans. Advising student: My schedule (Weekly schedule, Preferences, Slot-change requests), Payments (Extra-hours requests, Financial history, Wallet), Academic record (Academic history, Graduation plan). Normal student: My schedule. Workspaces and their tabs are defined once in `navigation.js` (`WORKSPACES`, `SIDEBAR`) and every tab is still its own route, so existing links and filters in the address keep working. Add a destination as a tab of the workspace it belongs to; add a sidebar item only for a genuinely new kind of work.
+
+| Mechanism | Use it for |
+|---|---|
+| Sidebar | Major independent workspaces |
+| Workspace tabs (`WorkspaceHeader`) | Related pages within a workspace |
+| Section tabs inside a record | The parts of one record (a student's Overview, Schedule, ...) |
+| Breadcrumbs (`PageHeader`) | Nested pages: every parent is a link |
+| Account menu | Occasional personal actions: profile, appearance, log out |
+| Dialog | Short tasks and confirmations |
+| Dedicated page | Long or complex work, such as editing a schedule |
+
+Side drawers are not used: the earlier side-panel editors were removed (see the workflow audit), and a drawer would bring back a second editing pattern.
 - Exactly one sidebar item is active. Sub-pages use `match` so their parent stays highlighted.
-- Notifications are a bell in the top bar. Profile is the account link at the bottom of the sidebar.
+- Notifications are a bell in the top bar. Profile, dark mode and log out are in the account menu at the bottom of the sidebar (2026-11-27; they were three permanent rows).
 - Sibling pages of one area use `SectionTabs`, with each tab as a real route.
-- Every sub-page has a visible way back. Do not rely on the browser Back button.
+- Every sub-page has a visible way back. Do not rely on the browser Back button. Since 2026-11-27 it is a breadcrumb trail: `PageHeader` turns `back` into a one-parent trail with an arrow ("← Students"), and pages nested deeper pass `breadcrumbs` ("Students › Maya Hany › Schedule"). The current page is not repeated in the trail; the title below names it.
 - Signing in returns to a saved address only if that person may open it, using `getPathAfterLogin`. Otherwise it goes to their home page. Signing out on purpose saves no address. A new role area also needs adding to `ROLE_AREAS` in `auth/roleHome.js`.
 - A wrong-role address shows "You don't have access" and an unknown address shows "Page not found". Both keep the address visible and offer a way home. This is a courtesy; authorization stays on the backend.
 - When a route moves, redirect the old address rather than letting it break.
@@ -50,17 +67,17 @@ Constrained pages are horizontally centered within the available content area th
 
 ## Cards, sections and actions (Partly implemented)
 
-A card is for independent items people may compare, select or open, and for separate tools such as a table. The related parts of one record share one `Sheet`, split by `SheetSection` headings and dividers. Each area has at most one primary action. Where a destructive action sits beside it, the destructive one comes first and uses the quiet `btn-outline-danger`; solid danger is for the confirmation that follows. Applied to the extra-hours request page and the calendar sync card. Other pages move over when they are next changed.
+A card is for independent items people may compare, select or open, and for separate tools such as a table. The related parts of one record share one `Sheet`, split by `SheetSection` headings and dividers. Each area has at most one primary action. Where a destructive action sits beside it, the destructive one comes first and uses the quiet `btn-outline-danger` (`<Button variant="outline-danger">`); solid danger is for the confirmation that follows. Since 2026-11-27 this also covers decision pairs: **Return for changes** / **Reject request** come first as outline-danger, then the primary approval. Applied to the extra-hours request page and the calendar sync card. Other pages move over when they are next changed.
 
-## Dashboards (Implemented 2026-11-25)
+## Dashboards (changed 2026-11-27, on user request; replaces the 2026-11-25 grid)
 
-- Up to four key numbers, then work on the left and context on the right. Build them from `components/patterns/Dashboard.jsx`.
-- A linked number opens exactly the records it counts. If no list can show them, jump to the panel that does, or don't link it.
-- **Three rows (changed 2026-11-25, on user instruction):** every dashboard list, for every role and the student's My schedule, shows three rows. When there are more, a small **View all 10** button sits at the top right of the card. It opens the list in place and becomes **Show less**; if a page already lists exactly those records, it opens that page. No button when nothing is hidden. Order rows so that what needs action is never hidden.
-- Orange marks a number only when someone has to act on it.
-- Compare parts of a whole with `BarList`: one color, every value printed. No pie charts, gradients, welcome banners or shortcut buttons that repeat the sidebar.
-- Each panel loads and fails on its own. Nothing on a dashboard animates except opening a disclosure.
-- Rows with badges use `--bg-surface` on hover, because badges on `--bg-hover` fall below 4.5:1.
+The 2026-11-25 grid (four key numbers, two columns of equal panels, three rows each) repeated the same counts in up to four places, gave every panel the same weight and filled fixed tiles with zeros. Staff dashboards are now one **desk**, built from `components/patterns/Desk.jsx`, read top to bottom:
+
+1. **Work queue first.** One list of everything the role must act on, oldest or most urgent first, with filter buttons by kind (shown only when there is more than one kind). Each row says who, what, how long it has waited and the action ("Decide", "Start draft", "Continue"). Six rows, then **Show all**. Links to the full lists sit under the queue.
+2. **Gaps only when they exist.** Missing setup is written as sentences with the fix beside them ("2 normal students have no schedule group. Assign groups"). With nothing missing, one quiet line says so. Zero is never a tile.
+3. **Figures last, in a metric strip** (`components/patterns/MetricStrip.jsx`, changed 2026-11-27 on user request; it replaced underlined inline figures). One bordered strip of equal cells: the number above a short label. A cell that opens records is wholly clickable, shows a small arrow and has hover and focus states; it opens exactly the records it counts. Academic and financial figures are separate strips. Colour marks a number only when its status means something (paid green, still owed amber, needs action amber). No bar charts of small numbers, no tiles, no explanatory sentence about clicking.
+
+Rules that stay: each part loads and fails on its own (`useLoad`); a failed source says so and the rest still shows; history lives on its own page (Schedule activity, Extra-hours requests and financials), not on the dashboard; orange marks only something that needs action; nothing animates. The coordinator's **Student progress** section is Req 122's pending-work view; it also replaces the separate advising-progress and per-advisor charts, since its groupings show the same students. The student's **My schedule** keeps its summary above the calendar.
 
 ## Forms and validation (Implemented)
 
@@ -74,9 +91,9 @@ A card is for independent items people may compare, select or open, and for sepa
 
 Never use `window.alert` or `window.confirm`.
 
-**Action popups (2026-11-25, on user instruction): every action, on every page, states its result in a popup for a few seconds.** Green when it worked ("Transaction successful", "Course created") for 4 seconds; red when it failed ("Transaction failed") with the reason, for 7. Blue, for 5, only when nothing happened either way ("Nothing to export").
+**Action popups (2026-11-25, on user instruction): every action, on every page, states its result in a popup for a few seconds.** Green edge when it worked ("Transaction successful", "Course created") for 4 seconds; red edge when it failed ("Transaction failed") with the reason, for 7. Blue, for 5, only when nothing happened either way ("Nothing to export").
 
-- **Look:** tinted glass from the `--feedback-*` tokens, the only translucent surface in the app: the title is 18px semibold, the reason 14px, both white, at 4.5:1 or better over the page behind. Keep that ratio if the fills or `--feedback-opacity` change. It turns solid for reduced transparency.
+- **Look (changed 2026-11-27, on user request):** a plain white card at the bottom right, like the rest of the app: a 4px edge and icon in the result's colour (green, red or blue), a 14px semibold title and a 14px secondary reason. It replaced the top-centre tinted glass, which looked decorative and covered page titles. On a page with a sticky save bar the popups sit just above it, so Save and Cancel stay visible.
 - It is automatic for every request that changes something, and for file downloads. Name a new action in `api/actionFeedback.js`: two to five words saying what happened, "... failed" for the failure. Use `showFeedback` only for actions that don't go through `axiosClient`.
 - Popups are for what the person did. Loading, reading, calculations inside a form and automatic checks show none (`{ feedback: false }`).
 - A payment without an answer says "Transaction not confirmed", never "failed", because the money may have moved.
@@ -98,9 +115,11 @@ Use `useConfirm()` for consequential or irreversible actions: deleting, deactiva
 
 ## Status labels (Partly implemented)
 
-Keep distinct workflow states distinct, and do not merge them into generic labels. Workflow labels and badge colors for students are centralized in `pages/students/studentsShared.js`. Neutral states such as "Not Started" use a plain `.badge`. Other pages still choose their own badges. Centralize them only where meanings are genuinely the same.
+Keep distinct workflow states distinct, and do not merge them into generic labels. Labels are sentence case ("Not started", "Awaiting coordinator"); the server's stored workflow values stay as they are and are shown through `workflowLabel()`. Role names are lowercase inside sentences ("your advisor", "a coordinator"). Workflow labels and badge colors for students are centralized in `pages/students/studentsShared.js`. Neutral states such as "Not Started" use a plain `.badge`. Other pages still choose their own badges. Centralize them only where meanings are genuinely the same.
 
-## Search and filters (Implemented)
+## Search and filters (Implemented; toolbar compacted 2026-11-27)
+
+The toolbar is one row on the page, not a card: search (with its label kept for screen readers and repeated as the placeholder), the first three filters, **More filters (n)** for the rest (opened automatically when one of them is in use), the result count, and one **Clear filters** that only appears when something is filtered. The search box has its own clear icon; empty states no longer repeat a clear button.
 
 - Text search applies automatically about 300ms after typing stops.
 - Selects and checkboxes apply immediately.
@@ -121,6 +140,14 @@ Use `useListQuery` and `ListToolbar` for server-backed lists. Lists that filter 
 | Must compare with visible context | Side panel, only when that context is truly needed |
 
 Reading is the default, and long forms have their own page. See [forms and feedback](patterns/forms-and-feedback.md) and [schedule workspace](patterns/schedule-workspace.md). Assigning an advisor and adding one by email are short, so they use `Dialog`, and the dialog's text states the consequence instead of a second confirmation. No side-panel editor remains, because none needed its neighbor while editing.
+
+## Printing (Implemented 2026-11-27)
+
+Browser printing drops the sidebar, header, back links, buttons, toolbars and tabs, keeps headings with their content, avoids splitting cards, and always uses the light values, even from dark mode (`base.css` and `tokens.css`, `@media print`). The schedule's own **Print** window keeps its fixed light layout.
+
+## Wide tables (2026-11-27)
+
+A table wider than its card scrolls inside the card; the page itself never scrolls sideways. Grid page roots use `grid-template-columns: minmax(0, 1fr)` so a wide child cannot widen the page. Identifiers and amounts do not break mid-value (`white-space: nowrap`); names and prose wrap normally.
 
 ## Accessibility (Implemented in shared components; check your page)
 

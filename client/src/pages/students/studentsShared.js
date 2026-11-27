@@ -48,6 +48,13 @@ const WORKFLOW_BADGE_CLASSES = {
     "Ready for Student Review": "badge-accent",
 };
 
+/** Sentence case for display ("Ready for student review"). The stored value stays the filter key. */
+export function workflowLabel(workflowStatus) {
+    if (!workflowStatus) return "Not recorded";
+    const text = String(workflowStatus);
+    return text.charAt(0) + text.slice(1).toLowerCase();
+}
+
 export function workflowBadgeClass(workflowStatus) {
     return `badge ${WORKFLOW_BADGE_CLASSES[workflowStatus] ?? ""}`.trim();
 }

@@ -89,3 +89,6 @@
     .graduation-plan-terms { grid-template-columns: 1fr; }
     .graduation-plan-summary { grid-template-columns: 1fr; }
 }
+
+.start-plan-form { display: grid; gap: var(--space-3); }
+.start-plan-form select { min-height: 0; }

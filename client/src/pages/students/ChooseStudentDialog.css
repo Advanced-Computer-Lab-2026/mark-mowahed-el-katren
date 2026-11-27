@@ -1,0 +1,3 @@
+/* ChooseStudentDialog: search above a short scrolling list. */
+.choose-student-form { display: grid; gap: var(--space-3); }
+.choose-student-form select { min-height: 0; }

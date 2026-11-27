@@ -1,3 +1,4 @@
+import { csvCell } from "./csv.js";
 import { showFeedback } from "../api/actionFeedback.js";
 
 const DAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
@@ -65,7 +66,7 @@ export function printSchedule({ sessions, student, term }) {
 
 /** Downloads the schedule as a CSV file. */
 export function downloadScheduleCsv({ sessions, term }) {
-    const quote = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const quote = csvCell;
     const header = ["Day", "Start", "End", "Course Code", "Course Name", "Type", "Location"];
     const lines = sortSessions(sessions).map((s) =>
         [s.day, s.start, s.end, s.course, s.title, s.type, s.location].map(quote).join(",")

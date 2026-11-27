@@ -17,7 +17,14 @@
 
 .section-tab:hover { color: var(--text-primary); }
 
+/* Navy text, weight and the underline mark the current tab, so colour is not the only cue. */
 .section-tab.active {
-    color: var(--accent);
-    border-bottom-color: var(--accent);
+    color: var(--text-primary);
+    border-bottom-color: var(--primary);
+    font-weight: 600;
 }
+
+.section-tab:focus-visible { outline-offset: -2px; }
+
+/* A line that only applies to the open tab, under the tabs (WorkspaceHeader). */
+.workspace-note { margin: calc(-1 * var(--space-2)) 0 var(--space-4); color: var(--text-secondary); font-size: var(--text-sm); }

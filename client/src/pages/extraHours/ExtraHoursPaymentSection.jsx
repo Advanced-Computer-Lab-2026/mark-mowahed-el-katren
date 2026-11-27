@@ -76,7 +76,7 @@ export default function ExtraHoursPaymentSection({ request, search, onChanged, o
                     <label className={`eh-settlement-option ${method === "gateway" ? "is-selected" : ""}`}><input type="radio" name="paymentMethod" value="gateway" checked={method === "gateway"} onChange={() => setMethod("gateway")} /><span><strong>Payment gateway</strong><small>You pay on Stripe's test page. This site never sees your card.</small></span></label>
                 </div></fieldset>
                 {error && <Alert tone="error">{error}</Alert>}
-                <div className="extra-hours-actions"><Button variant="primary" type="submit" loading={busy === "pay"} disabled={!method}>{method === "wallet" ? `Pay ${money(request.totalCost)} from wallet` : retrying ? "Retry gateway payment" : "Continue to payment gateway"}</Button>{!method && <span className="muted">Choose a payment method first.</span>}</div>
+                <div className="extra-hours-actions"><Button variant="primary" type="submit" loading={busy === "pay"} disabled={!method}>{method === "wallet" ? `Pay ${money(request.totalCost)} from wallet` : method === "gateway" ? `${retrying ? "Retry" : "Pay"} ${money(request.totalCost)} with Stripe` : `Pay ${money(request.totalCost)}`}</Button>{!method ? <span className="muted">Choose a payment method first.</span> : method === "gateway" && <span className="muted">Stripe's checkout opens in this tab. You come back here afterwards; the payment counts only once Stripe confirms it.</span>}</div>
             </form>}
             {payment.blockedReason && error && <Alert tone="error">{error}</Alert>}
         </>}

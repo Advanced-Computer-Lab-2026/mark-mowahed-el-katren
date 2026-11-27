@@ -16,7 +16,7 @@ function loadError(error, fallback) {
     return error.response?.data?.message || (error.response ? fallback : "We could not reach the server.");
 }
 
-// Reqs 62 and 74 for Advisors and Coordinators: what an advising student's draft holds, and the way into it.
+// Reqs 62 and 74 for advisors and Coordinators: what an advising student's draft holds, and the way into it.
 function DraftSummary({ draft }) {
     if (draft.selectedCourses.length === 0) return <p className="student-card-note">No courses chosen yet.</p>;
     return (

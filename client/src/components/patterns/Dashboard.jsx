@@ -2,32 +2,20 @@ import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, ChevronRight } from "lucide-react";
 import { Alert, Button, ErrorState, LoadingState } from "../ui";
+import MetricStrip from "./MetricStrip.jsx";
 import "./Dashboard.css";
 
 /** How many rows a dashboard list shows before "View all". */
 export const SHOWN = 3;
 
-/** The key numbers at the top. A number with a link opens exactly the records it counts. */
+/**
+ * The key numbers at the top. Since 2026-11-27 this draws through MetricStrip, so every dashboard
+ * shares one metric look. `attention` marks a number someone has to act on.
+ */
 export function StatStrip({ label, items }) {
-    return (
-        <ul className="stat-strip" aria-label={label}>
-            {items.map(({ label: name, value, detail, to, attention }) => {
-                const content = <>
-                    <span className="stat-label">{name}</span>
-                    <strong className={attention ? "stat-value stat-attention" : "stat-value"}>{value ?? "–"}</strong>
-                    {detail && <span className="stat-detail">{detail}</span>}
-                </>;
-                // A "#section" link stays on this page, so the browser does the scrolling.
-                return (
-                    <li key={name}>
-                        {!to ? <div className="stat">{content}</div>
-                            : to.startsWith("#") ? <a className="stat" href={to}>{content}</a>
-                                : <Link className="stat" to={to}>{content}</Link>}
-                    </li>
-                );
-            })}
-        </ul>
-    );
+    return <MetricStrip className="stat-strip-spaced" label={label} items={items.map(({ label: name, value, detail, to, attention }) => ({
+        key: name, label: name, value, detail, to, tone: attention ? "warning" : undefined,
+    }))} />;
 }
 
 /** Work on the left, context on the right. One column when the window is narrow. */

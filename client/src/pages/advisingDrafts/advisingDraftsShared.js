@@ -1,6 +1,6 @@
 // Shared by the advising draft editor and the student's Schedule tab (Reqs 62, 70, 74, 75, 76).
 
-// Advisors in the advising system and Coordinators build advising drafts. Administrators only read schedules.
+// Advisors in the advising system and coordinators build advising drafts. Administrators only read schedules.
 export const DRAFT_ROLES = ["advisor", "coordinator"];
 
 // `key` names the list in the Req 75 sessions response, `field` the entry field Req 76 writes.

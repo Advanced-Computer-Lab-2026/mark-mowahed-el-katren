@@ -1,17 +1,16 @@
 import { Link } from "react-router-dom";
-import { CheckCircle2, UserCog } from "lucide-react";
-import ExtraHoursDashboard from "./extraHours/ExtraHoursDashboard.jsx";
+import { CheckCircle2 } from "lucide-react";
 import PendingWorkSection from "./coordinatorDashboard/PendingWorkSection.jsx";
 import axiosClient from "../api/axiosClient.js";
-import { BarList, DashboardColumns, Panel, PanelContent, ShowAll, StatStrip, WorkList } from "../components/patterns/Dashboard.jsx";
-import { Alert, Button, EmptyState, PageHeader } from "../components/ui";
+import { Desk, DeskSection, GapList, TaskQueue, waitingFor } from "../components/patterns/Desk.jsx";
+import { Alert, Button, EmptyState, LoadingState, PageHeader } from "../components/ui";
 import useLoad from "../hooks/useLoad.js";
-import { ScheduleActivityPanel, termSummary, useCurrentTerms } from "./dashboards/dashboardShared.jsx";
-import { WORKFLOW_STATUSES, formatDateTime } from "./students/studentsShared.js";
+import { termSummary, useCurrentTerms } from "./dashboards/dashboardShared.jsx";
 
-// Everything a coordinator decides. `all` is the list that holds the rest.
+// Everything a coordinator decides. `all` is the full list for that kind of request.
 const DECISIONS = [
     {
+        key: "extra-hours",
         label: "Extra hours",
         all: "/coordinator/extra-hours?status=pending",
         async load(signal) {
@@ -23,17 +22,19 @@ const DECISIONS = [
         },
     },
     {
+        key: "slot-change",
         label: "Slot change",
         all: "/staff/slot-changes",
         async load(signal) {
             const { data } = await axiosClient.get("/overrides/list", { params: { status: "pending" }, signal });
             return {
                 total: data.overrides.length,
-                rows: data.overrides.map((request) => ({ id: request._id, student: request.student?.fullName, detail: request.course?.canonicalCode, since: request.createdAt, to: `/staff/slot-changes/${request._id}` })),
+                rows: data.overrides.map((request) => ({ id: request._id, student: request.student?.fullName, detail: [request.course?.canonicalCode, request.slotType && `${request.slotType} session`].filter(Boolean).join(" "), since: request.createdAt, to: `/staff/slot-changes/${request._id}` })),
             };
         },
     },
     {
+        key: "graduation-plan",
         label: "Graduation plan",
         all: "/coordinator/graduation-plans?status=submitted",
         async load(signal) {
@@ -45,6 +46,7 @@ const DECISIONS = [
         },
     },
     {
+        key: "exit-exam",
         label: "Exit exam",
         all: "/coordinator/graduation-plans/exit-exams?status=pending",
         async load(signal) {
@@ -63,12 +65,12 @@ async function loadDecisions(signal) {
     if (results.every((result) => result.status === "rejected")) throw results[0].reason;
     const sources = DECISIONS.map((source, index) => ({ ...source, total: results[index].value?.total ?? null }));
     const rows = results
-        .flatMap((result, index) => (result.value?.rows ?? []).map((row) => ({ ...row, type: DECISIONS[index].label })))
+        .flatMap((result, index) => (result.value?.rows ?? []).map((row) => ({ ...row, type: DECISIONS[index].key })))
         .sort((a, b) => new Date(a.since) - new Date(b.since));
-    return { sources, rows, total: sources.reduce((sum, source) => sum + (source.total ?? 0), 0), failed: sources.filter((source) => source.total === null).map((source) => source.label.toLowerCase()) };
+    return { sources, rows, failed: sources.filter((source) => source.total === null).map((source) => source.label.toLowerCase()) };
 }
 
-// Each number opens the filtered list that shows exactly the records it counts.
+// Each gap opens the filtered list of exactly the records it counts.
 async function loadSetup(signal) {
     const [studentsRes, groupsRes] = await Promise.all([
         axiosClient.get("/students", { signal }),
@@ -79,87 +81,77 @@ async function loadSetup(signal) {
         withoutAdvisor: students.filter((student) => student.studentType === "advising" && !student.advisor).length,
         withoutGroup: students.filter((student) => student.studentType === "normal" && student.workflowStatus === "Not Started").length,
         draftGroups: (groupsRes.data.groups ?? []).length,
-        statuses: WORKFLOW_STATUSES
-            .map((status) => [status, students.filter((student) => student.studentType === "advising" && student.workflowStatus === status).length])
-            .filter(([, count]) => count > 0),
     };
 }
 
-function studentsLink(params) {
-    return `/staff/students?${new URLSearchParams(params)}`;
-}
+const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
 export default function CoordinatorDashboard() {
     const terms = useCurrentTerms();
     const decisions = useLoad(loadDecisions, { fallback: "We could not load the requests waiting for you." });
-    const setup = useLoad(loadSetup, { fallback: "We could not load the student numbers." });
-    const workload = useLoad(async (signal) => (await axiosClient.get("/pending-work", { params: { groupBy: "advisor" }, signal })).data.groups, { fallback: "We could not load advisor workload." });
+    const setup = useLoad(loadSetup, { fallback: "We could not check students and schedule groups." });
 
-    const advisors = (workload.data ?? []).filter((group) => group.key !== "none").sort((a, b) => b.count - a.count);
+    const rows = decisions.data?.rows ?? [];
+    const loadedTotal = decisions.data?.sources.reduce((sum, source) => sum + (source.total ?? 0), 0);
+    const truncated = decisions.data && loadedTotal > rows.length;
 
     return (
-        <div>
-            <PageHeader title="Dashboard" description={termSummary(terms)} />
-
-            {setup.error && <Alert tone="error" action={<Button className="btn-sm" onClick={setup.reload}>Try again</Button>}>{setup.error}</Alert>}
-            <StatStrip label="Work at a glance" items={[
-                { label: "Waiting for your decision", value: decisions.data?.total, attention: decisions.data?.total > 0, to: "#decisions" },
-                { label: "Students without an advisor", value: setup.data?.withoutAdvisor, attention: setup.data?.withoutAdvisor > 0, to: "/coordinator/advisor-assignments?advisor=none" },
-                { label: "Students without a group", value: setup.data?.withoutGroup, attention: setup.data?.withoutGroup > 0, to: studentsLink({ studentType: "normal", workflowStatus: "Not Started" }) },
-                { label: "Schedule groups in draft", value: setup.data?.draftGroups, attention: setup.data?.draftGroups > 0, to: "/coordinator/schedule-groups?status=draft" },
-            ]} />
-
-            <DashboardColumns
-                main={<>
-                    <ShowAll items={decisions.data?.rows ?? []} label="requests waiting for your decision">{(visible, button) => <Panel
-                        id="decisions"
-                        title="Waiting for your decision"
-                        count={decisions.data?.total}
-                        action={button}
-                        footer={decisions.data?.sources.map((source) => <Link key={source.label} to={source.all}>{source.label}: {source.total ?? "unavailable"}</Link>)}
-                    >
-                        <PanelContent state={decisions} loadingLabel="Loading requests...">
-                            {({ rows, total, failed }) => <>
-                                {failed.length > 0 && <Alert tone="error" action={<Button className="btn-sm" onClick={decisions.reload}>Try again</Button>}>We could not load every request: {failed.join(", ")}.</Alert>}
-                                {total > rows.length && <p className="dashboard-panel-description">{rows.length} of {total} are listed here. The links below open each full list.</p>}
-                                {rows.length === 0
-                                    ? failed.length === 0 && <EmptyState icon={CheckCircle2} title="You're all caught up" description="Extra-hours, slot-change, graduation-plan and exit-exam requests appear here." />
-                                    : <WorkList items={visible.map((row) => ({
-                                        key: `${row.type}-${row.id}`,
-                                        title: row.student ?? "Student unavailable",
-                                        meta: [row.detail, `Waiting since ${formatDateTime(row.since)}`].filter(Boolean).join(" · "),
-                                        badge: <span className="badge badge-warning">{row.type}</span>,
-                                        to: row.to,
-                                    }))} />}
+        <div className="desk-page">
+            <PageHeader title="Overview" description={termSummary(terms)} />
+            <Desk>
+                <DeskSection
+                    id="decisions"
+                    title="Waiting for your decision"
+                    description={decisions.data ? (rows.length ? `${plural(loadedTotal, "request", "requests")}, oldest first. Open one to read it and decide.` : undefined) : undefined}
+                >
+                    {!decisions.data ? (
+                        decisions.error
+                            ? <Alert tone="error" action={<Button className="btn-sm" onClick={decisions.reload}>Try again</Button>}>{decisions.error}</Alert>
+                            : <div className="card"><LoadingState label="Loading requests..." /></div>
+                    ) : (
+                        <TaskQueue
+                            label="requests waiting for your decision"
+                            groups={DECISIONS.map(({ key, label }) => ({ key, label }))}
+                            items={rows.map((row) => ({
+                                key: `${row.type}-${row.id}`,
+                                group: row.type,
+                                title: row.student ?? "Student unavailable",
+                                meta: row.detail,
+                                waiting: waitingFor(row.since),
+                                actionLabel: "Decide",
+                                to: row.to,
+                            }))}
+                            notice={<>
+                                {decisions.data.failed.length > 0 && <Alert tone="error" action={<Button className="btn-sm" onClick={decisions.reload}>Try again</Button>}>We could not load every request: {decisions.data.failed.join(", ")}. The list below may be incomplete.</Alert>}
+                                {truncated && <Alert tone="info">{rows.length} of {loadedTotal} are listed. The full lists below hold the rest.</Alert>}
                             </>}
-                        </PanelContent>
-                    </Panel>}</ShowAll>
+                            empty={decisions.data.failed.length === 0 && <EmptyState icon={CheckCircle2} title="You're all caught up" description="Extra-hours, slot-change, graduation-plan and exit-exam requests appear here when they need you." />}
+                            footer={<span className="muted">Full lists: {decisions.data.sources.map((source, index) => <span key={source.key}>{index > 0 && " · "}<Link to={source.all}>{source.label}</Link></span>)}</span>}
+                        />
+                    )}
+                </DeskSection>
+
+                <DeskSection title="Setup gaps">
+                    {!setup.data ? (
+                        setup.error
+                            ? <Alert tone="error" action={<Button className="btn-sm" onClick={setup.reload}>Try again</Button>}>{setup.error}</Alert>
+                            : <LoadingState label="Checking students and groups..." />
+                    ) : (
+                        <GapList
+                            clear="Every advising student has an advisor, every normal student has a schedule group, and no group is left in draft."
+                            items={[
+                                { key: "advisor", count: setup.data.withoutAdvisor, text: (n) => `${plural(n, "advising student has", "advising students have")} no advisor.`, to: "/coordinator/advisor-assignments?advisor=none", actionLabel: "Assign advisors" },
+                                { key: "group", count: setup.data.withoutGroup, text: (n) => `${plural(n, "normal student has", "normal students have")} no schedule group.`, to: "/staff/students?studentType=normal&workflowStatus=Not+Started", actionLabel: "Assign groups" },
+                                { key: "draft", count: setup.data.draftGroups, text: (n) => `${plural(n, "schedule group is", "schedule groups are")} still a draft.`, to: "/coordinator/schedule-groups?status=draft", actionLabel: "Review groups" },
+                            ]}
+                        />
+                    )}
+                </DeskSection>
+
+                <DeskSection title="Student progress" description="Every student's workflow status and what blocks it. Statuses come from completed actions and can't be edited here.">
                     <PendingWorkSection />
-                    <ExtraHoursDashboard coordinator />
-                </>}
-                side={<>
-                    <ShowAll items={setup.data?.statuses ?? []} label="advising stages">{(visible, button) => <Panel title="Advising progress" action={button} footer={<Link to={studentsLink({ studentType: "advising" })}>All advising students</Link>}>
-                        <PanelContent state={setup} loadingLabel="Loading progress...">
-                            {({ statuses }) => statuses.length === 0
-                                ? <EmptyState title="No advising students yet" />
-                                : <BarList total={statuses.reduce((sum, [, count]) => sum + count, 0)} items={visible.map(([status, count]) => ({ label: status, count, to: studentsLink({ studentType: "advising", workflowStatus: status }) }))} />}
-                        </PanelContent>
-                    </Panel>}</ShowAll>
-                    <ShowAll items={advisors} label="advisors">{(visible, button) => <Panel title="Students per advisor" action={button} footer={<Link to="/coordinator/advisors">All advisors</Link>}>
-                        <PanelContent state={workload} loadingLabel="Loading advisor workload...">
-                            {() => advisors.length === 0
-                                ? <EmptyState icon={UserCog} title="No students are assigned yet" />
-                                : <BarList total={advisors.reduce((sum, group) => sum + group.count, 0)} items={visible.map((group) => ({
-                                    key: group.key,
-                                    label: group.awaitingAction ? `${group.label} (${group.awaitingAction} awaiting action)` : group.label,
-                                    count: group.count,
-                                    to: studentsLink({ advisor: group.key, accountStatus: "active" }),
-                                }))} />}
-                        </PanelContent>
-                    </Panel>}</ShowAll>
-                    <ScheduleActivityPanel />
-                </>}
-            />
+                </DeskSection>
+            </Desk>
         </div>
     );
 }

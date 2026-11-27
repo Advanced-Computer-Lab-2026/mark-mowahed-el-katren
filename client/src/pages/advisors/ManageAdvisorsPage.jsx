@@ -3,13 +3,13 @@ import { Link } from "react-router-dom";
 import { UserCog, UserPlus } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import ListToolbar, { FilterSelect } from "../../components/patterns/ListToolbar.jsx";
-import SectionTabs from "../../components/patterns/SectionTabs.jsx";
-import { Alert, Button, EmptyState, ErrorState, LoadingState, PageHeader, useConfirm } from "../../components/ui";
+import { Alert, Button, EmptyState, ErrorState, LoadingState, useConfirm } from "../../components/ui";
 import useListQuery from "../../hooks/useListQuery.js";
 import AdvisorEmailDialog from "./AdvisorEmailDialog.jsx";
 import EmailResultAlert from "./EmailResultAlert.jsx";
-import { ADVISOR_TABS, emailResult, formatDate, requestError, studentCount } from "./advisorsShared.js";
+import { emailResult, formatDate, requestError, studentCount } from "./advisorsShared.js";
 import "./Advisors.css";
+import WorkspaceHeader from "../../components/patterns/WorkspaceHeader.jsx";
 
 const FILTER_KEYS = ["status"];
 const EMAIL_LINK = [["View the email", "emailPreviewUrl"]];
@@ -65,8 +65,7 @@ export default function ManageAdvisorsPage() {
 
     return (
         <div>
-            <PageHeader title="Advisors" actions={<Button variant="primary" icon={UserPlus} onClick={() => setDialogOpen(true)}>Add or remove by email</Button>} />
-            <SectionTabs label="Advisors" items={ADVISOR_TABS} />
+            <WorkspaceHeader workspace="administration" title="Advisors" actions={<Button variant="primary" icon={UserPlus} onClick={() => setDialogOpen(true)}>Add or remove by email</Button>} />
             {result && <EmailResultAlert result={result} onDismiss={() => setResult(null)} />}
 
             <ListToolbar query={query} searchLabel="Search by name or email" resultLabel={resultLabel}>
@@ -91,7 +90,7 @@ export default function ManageAdvisorsPage() {
             ) : rows.length === 0 ? (
                 <div className="card">
                     {hasFilters
-                        ? <EmptyState icon={UserCog} title="No advisors match these filters" description="Clear a filter or change your search." action={<Button onClick={query.clear}>Clear all</Button>} />
+                        ? <EmptyState icon={UserCog} title="No advisors match these filters" description="Change your search, or use Clear filters above the list." />
                         : <EmptyState icon={UserCog} title="There are no advisor accounts" description="Accounts are created by the system, then added to the advising system here." />}
                 </div>
             ) : (

@@ -6,7 +6,7 @@ import { useAuth } from "../../auth/AuthContext.jsx";
 import ListToolbar, { FilterSelect } from "../../components/patterns/ListToolbar.jsx";
 import { Alert, Button, EmptyState, ErrorState, LoadingState, PageHeader } from "../../components/ui";
 import useListQuery from "../../hooks/useListQuery.js";
-import { REQUEST_TYPE_LABELS, SCHEDULE_STATUS_LABELS, WORKFLOW_STATUSES, formatDateTime, getStudentArea, workflowBadgeClass } from "./studentsShared.js";
+import { REQUEST_TYPE_LABELS, SCHEDULE_STATUS_LABELS, WORKFLOW_STATUSES, formatDateTime, getStudentArea, workflowBadgeClass, workflowLabel } from "./studentsShared.js";
 import "./Students.css";
 
 const ADVISOR_FILTERS = ["advisor", "major", "reason", "scheduleStatus", "pendingRequestType"];
@@ -129,7 +129,7 @@ export default function StudentListPage() {
                     </FilterSelect>
                     <FilterSelect label="Workflow" value={filters.workflowStatus} onChange={setter("workflowStatus")}>
                         <option value="">All statuses</option>
-                        {WORKFLOW_STATUSES.map((status) => <option key={status} value={status}>{status}</option>)}
+                        {WORKFLOW_STATUSES.map((status) => <option key={status} value={status}>{workflowLabel(status)}</option>)}
                     </FilterSelect>
                     <FilterSelect label="Blocking step" value={filters.blockingStep} onChange={setter("blockingStep")}>
                         <option value="">All steps</option>
@@ -156,7 +156,7 @@ export default function StudentListPage() {
             ) : rows.length === 0 ? (
                 <div className="card">
                     {hasFilters
-                        ? <EmptyState icon={Users} title="No students match these filters" description="Clear a filter or change your search." action={<Button onClick={query.clear}>Clear all</Button>} />
+                        ? <EmptyState icon={Users} title="No students match these filters" description="Change your search, or use Clear filters above the list." />
                         : <EmptyState icon={Users} title="There are no students yet" />}
                 </div>
             ) : (
@@ -198,7 +198,7 @@ export default function StudentListPage() {
                                     </td>
                                     <td>
                                         <span className="student-badges">
-                                            <span className={workflowBadgeClass(student.workflowStatus)}>{student.workflowStatus}</span>
+                                            <span className={workflowBadgeClass(student.workflowStatus)}>{workflowLabel(student.workflowStatus)}</span>
                                             {isAdvisor && student.pendingRequestTypes.map((type) => <span className="badge badge-warning" key={type}>{REQUEST_TYPE_LABELS[type] ?? type} request</span>)}
                                         </span>
                                     </td>

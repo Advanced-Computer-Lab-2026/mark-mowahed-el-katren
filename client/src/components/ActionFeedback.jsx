@@ -28,20 +28,14 @@ function FeedbackPopup({ item }) {
         return () => window.clearTimeout(timer);
     }, [id, repeats, tone]);
 
-    // The same result again: a small nudge, so it doesn't look as if nothing happened.
-    useEffect(() => {
-        if (repeats === 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-        ref.current?.animate([{ scale: 1 }, { scale: 1.03 }, { scale: 1 }], { duration: 220, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
-    }, [repeats]);
-
     return (
         <div className={`action-feedback action-feedback-${tone}${detail ? " has-detail" : ""}${leaving ? " is-leaving" : ""}`} ref={ref}>
-            <Icon className={tone === "info" ? "action-feedback-icon" : "action-feedback-icon action-feedback-mark"} size={22} aria-hidden="true" />
+            <Icon className="action-feedback-icon" size={18} aria-hidden="true" />
             <div className="action-feedback-text">
                 <strong>{title}</strong>
                 {detail && <p>{detail}</p>}
             </div>
-            <IconButton icon={X} size={16} label="Close message" onClick={() => dismissFeedback(id)} />
+            <IconButton icon={X} size={14} label="Close message" onClick={() => dismissFeedback(id)} />
         </div>
     );
 }
@@ -63,14 +57,17 @@ export default function ActionFeedback() {
         region.showPopover();
     }, [newestId]);
 
-    // Each popup is placed by its own offset, so the others can slide when one comes or goes.
+    // Newest at the bottom; each older popup is lifted by the height of those below it, so the
+    // others move up smoothly when one comes or goes.
+    // All heights are read first and written after, so the browser lays out once (gsap-performance).
     useLayoutEffect(() => {
+        const popups = [...regionRef.current.children].filter((popup) => !popup.classList.contains("is-leaving"));
+        const heights = popups.map((popup) => popup.offsetHeight);
         let y = 0;
-        for (const popup of regionRef.current.children) {
-            if (popup.classList.contains("is-leaving")) continue;
-            popup.style.setProperty("--y", `${y}px`);
-            y += popup.offsetHeight + GAP;
-        }
+        popups.forEach((popup, index) => {
+            popup.style.setProperty("--y", `${-y}px`);
+            y += heights[index] + GAP;
+        });
     }, [items]);
 
     return (

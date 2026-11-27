@@ -5,6 +5,7 @@ const VARIANT_CLASSES = {
     primary: "btn-primary",
     outline: "btn-outline-primary",
     danger: "btn-danger",
+    "outline-danger": "btn-outline-danger",
     success: "btn-success",
 };
 

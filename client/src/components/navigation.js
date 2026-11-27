@@ -1,4 +1,4 @@
-import { ArrowLeftRight, BookOpen, Calendar, CalendarDays, ClipboardList, FileMinus2, GraduationCap, History, Layers, LayoutDashboard, LayoutGrid, UserCog, Users, WalletCards } from "lucide-react";
+import { BookOpenCheck, Calendar, GraduationCap, History, Inbox, LayoutDashboard, ScrollText, Settings2, Users, WalletCards } from "lucide-react";
 
 export const APP_NAME = "GUC Scheduling";
 
@@ -10,47 +10,141 @@ const ROLE_LABELS = {
     administrator: "Administrator",
 };
 
-const MY_SCHEDULE = { path: "/student", label: "My schedule", icon: Calendar, end: true };
-
-// One sidebar per role. Add a destination only once its feature exists, and name tasks rather than requirements.
-const NAV_BY_ROLE = {
-    normal_student: [MY_SCHEDULE],
-    advising_student: [
-        MY_SCHEDULE,
-        { path: "/student/preferences", label: "Preferences", icon: ClipboardList },
-        { path: "/student/history", label: "Academic history", icon: GraduationCap },
-        { path: "/student/wallet", label: "Wallet", icon: WalletCards },
-        { path: "/student/extra-hours", label: "Extra hours", icon: ClipboardList },
-        { path: "/student/slot-changes", label: "Slot changes", icon: ArrowLeftRight },
-        { path: "/student/graduation-plan", label: "Graduation plan", icon: GraduationCap },
-    ],
-    advisor: [
-        { path: "/advisor", label: "Dashboard", icon: LayoutDashboard, end: true },
-        { path: "/advisor/students", label: "Students", icon: Users },
-        { path: "/staff/slot-changes", label: "Slot changes", icon: ArrowLeftRight },
-        { path: "/advisor/graduation-plans", label: "Graduation plans", icon: GraduationCap },
-    ],
-    coordinator: [
-        { path: "/coordinator", label: "Dashboard", icon: LayoutDashboard, end: true, match: ["/coordinator/extra-hours"] },
-        { path: "/staff/students", label: "Students", icon: Users },
-        { path: "/coordinator/removal-requests", label: "Removal requests", icon: FileMinus2 },
-        { path: "/staff/schedule-activity", label: "Schedule activity", icon: History },
-        { path: "/staff/extra-hours-financials", label: "Extra-hours financials", icon: WalletCards },
-        { path: "/coordinator/advisors", label: "Advisors", icon: UserCog, match: ["/coordinator/advisor-assignments"] },
-        { path: "/coordinator/schedule-groups", label: "Schedule groups", icon: LayoutGrid },
-        { path: "/staff/slot-changes", label: "Slot changes", icon: ArrowLeftRight },
-        { path: "/coordinator/graduation-plans", label: "Graduation plans", icon: GraduationCap },
-    ],
-    administrator: [
-        { path: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
-        { path: "/staff/students", label: "Students", icon: Users },
-        { path: "/staff/schedule-activity", label: "Schedule activity", icon: History },
-        { path: "/staff/extra-hours-financials", label: "Extra-hours financials", icon: WalletCards },
-        { path: "/admin/courses", label: "Course catalogue", icon: BookOpen },
-        { path: "/admin/terms", label: "Academic terms", icon: CalendarDays },
-        { path: "/admin/offerings", label: "Course offerings", icon: Layers },
-    ],
+/*
+ * Workspaces (2026-11-27, on user request). The sidebar answers "where am I working?" and a
+ * workspace's tabs answer "what am I working on?", instead of one sidebar item per requirement.
+ * Every tab is still its own route, so old links, filters in the address and Back keep working.
+ * `roles` limits a tab; a workspace with one tab for a role shows no tab row.
+ */
+const WORKSPACES = {
+    overview: { title: "Overview", icon: LayoutDashboard, tabs: [
+        { to: "/advisor", label: "Overview", roles: ["advisor"], end: true },
+        { to: "/coordinator", label: "Overview", roles: ["coordinator"], end: true },
+        { to: "/admin", label: "Overview", roles: ["administrator"], end: true },
+    ] },
+    students: { title: "Students", icon: Users, tabs: [
+        { to: "/advisor/students", label: "Students", roles: ["advisor"] },
+        { to: "/staff/students", label: "Students", roles: ["coordinator", "administrator"] },
+    ] },
+    requests: {
+        title: "Requests",
+        description: "Student requests that need a decision, and the decisions already made.",
+        icon: Inbox,
+        tabs: [
+            { to: "/coordinator/extra-hours", label: "Extra hours", roles: ["coordinator"] },
+            { to: "/staff/slot-changes", label: "Slot changes", roles: ["advisor", "coordinator"] },
+            { to: "/advisor/extra-hours", label: "Extra hours", roles: ["advisor"] },
+            { to: "/coordinator/removal-requests", label: "Mandatory-course removals", roles: ["coordinator"] },
+        ],
+    },
+    graduation: {
+        title: "Graduation plans",
+        description: "Plans for students within a year of graduating, and the exit exams they depend on.",
+        icon: GraduationCap,
+        tabs: [
+            { to: "/advisor/graduation-plans", label: "Plans", roles: ["advisor"] },
+            { to: "/coordinator/graduation-plans", label: "Plans", roles: ["coordinator"], end: true },
+            { to: "/coordinator/graduation-plans/exit-exams", label: "Exit exams", roles: ["coordinator"] },
+        ],
+    },
+    records: {
+        title: "Records",
+        description: "What has happened: schedule processing and extra-hours payments.",
+        icon: History,
+        tabs: [
+            { to: "/staff/schedule-activity", label: "Schedule activity", roles: ["coordinator", "administrator"] },
+            { to: "/staff/extra-hours-financials", label: "Extra-hours financials", roles: ["coordinator", "administrator"] },
+        ],
+    },
+    administration: {
+        title: "Administration",
+        description: "Who advises whom, and the schedule groups normal students join.",
+        icon: Settings2,
+        tabs: [
+            { to: "/coordinator/advisors", label: "Advisors", roles: ["coordinator"] },
+            { to: "/coordinator/advisor-assignments", label: "Advisor assignments", roles: ["coordinator"] },
+            { to: "/coordinator/schedule-groups", label: "Schedule groups", roles: ["coordinator"] },
+        ],
+    },
+    academicSetup: {
+        title: "Academic setup",
+        description: "The course catalogue, academic terms and the offerings each term publishes.",
+        icon: BookOpenCheck,
+        tabs: [
+            { to: "/admin/offerings", label: "Course offerings", roles: ["administrator"] },
+            { to: "/admin/courses", label: "Course catalogue", roles: ["administrator"] },
+            { to: "/admin/terms", label: "Academic terms", roles: ["administrator"] },
+        ],
+    },
+    mySchedule: {
+        title: "My schedule",
+        icon: Calendar,
+        tabs: [
+            { to: "/student", label: "Weekly schedule", roles: ["normal_student", "advising_student"], end: true },
+            { to: "/student/preferences", label: "Preferences", roles: ["advising_student"] },
+            { to: "/student/slot-changes", label: "Slot-change requests", roles: ["advising_student"] },
+        ],
+    },
+    payments: {
+        title: "Payments",
+        description: "Extra-hours requests, what you paid and your wallet.",
+        icon: WalletCards,
+        tabs: [
+            { to: "/student/extra-hours", label: "Extra-hours requests", roles: ["advising_student"], end: true },
+            { to: "/student/extra-hours/history", label: "Financial history", roles: ["advising_student"] },
+            { to: "/student/wallet", label: "Wallet", roles: ["advising_student"] },
+        ],
+    },
+    academicRecord: {
+        title: "Academic record",
+        description: "Your results so far and your plan to graduate.",
+        icon: ScrollText,
+        tabs: [
+            { to: "/student/history", label: "Academic history", roles: ["advising_student"] },
+            { to: "/student/graduation-plan", label: "Graduation plan", roles: ["advising_student"] },
+        ],
+    },
 };
+
+// The sidebar for each role, in the order of daily work.
+const SIDEBAR = {
+    normal_student: ["mySchedule"],
+    advising_student: ["mySchedule", "payments", "academicRecord"],
+    advisor: ["overview", "students", "requests", "graduation"],
+    coordinator: ["overview", "students", "requests", "graduation", "records", "administration"],
+    administrator: ["overview", "students", "records", "academicSetup"],
+};
+
+/** A workspace as one role sees it: `{ title, description, tabs }`, or null. */
+export function getWorkspace(id, permissionRole) {
+    const workspace = WORKSPACES[id];
+    if (!workspace) return null;
+    const tabs = workspace.tabs.filter((tab) => !tab.roles || tab.roles.includes(permissionRole));
+    return tabs.length ? { ...workspace, tabs } : null;
+}
+
+const ROLE_HOMES = ["/student", "/advisor", "/coordinator", "/admin"];
+
+// A sidebar item opens the workspace's first tab and stays active on all of its tabs.
+const NAV_BY_ROLE = Object.fromEntries(Object.entries(SIDEBAR).map(([role, ids]) => [role, ids.map((id) => {
+    const workspace = getWorkspace(id, role);
+    const [first, ...rest] = workspace.tabs;
+    const label = workspace.tabs.length === 1 && id === "requests" ? "Requests" : workspace.title;
+    // Only a role's home address is a prefix of other pages, so only it needs an exact match.
+    const end = ROLE_HOMES.includes(first.to);
+    return { path: first.to, label, icon: workspace.icon, end, match: rest.map((tab) => tab.to) };
+})]));
+
+/** Items split into consecutive `{ group, items }` blocks. Ungrouped items form one block with no heading. */
+export function getNavGroups(permissionRole) {
+    const groups = [];
+    for (const item of getNavItems(permissionRole)) {
+        const last = groups[groups.length - 1];
+        if (last && last.group === (item.group ?? null)) last.items.push(item);
+        else groups.push({ group: item.group ?? null, items: [item] });
+    }
+    return groups;
+}
 
 // Most specific paths first: the first match names the browser tab.
 const PAGE_TITLES = [
@@ -71,17 +165,17 @@ const PAGE_TITLES = [
     ["/student/wallet", "Wallet"],
     ["/student", "My schedule"],
     ["/advisor/students", "Students"],
-    ["/advisor", "Dashboard"],
-    ["/coordinator/advisor-assignments", "Assign advisors"],
+    ["/advisor", "Overview"],
+    ["/coordinator/advisor-assignments", "Advisor assignments"],
     ["/coordinator/advisors", "Advisors"],
     ["/coordinator/schedule-groups", "Schedule groups"],
-    ["/coordinator", "Dashboard"],
+    ["/coordinator", "Overview"],
     ["/staff/students", "Students"],
     ["/admin/courses/import", "Import courses"],
     ["/admin/courses", "Course catalogue"],
     ["/admin/terms", "Academic terms"],
     ["/admin/offerings", "Course offerings"],
-    ["/admin", "Dashboard"],
+    ["/admin", "Overview"],
     ["/notifications", "Notifications"],
     ["/profile", "My profile"],
 ];
@@ -109,6 +203,11 @@ export function getInitials(fullName) {
 
 export function formatDocumentTitle(title) {
     return `${title} · ${APP_NAME}`;
+}
+
+/** The page's name for a back link ("Dashboard", "Students"), or null when unknown. */
+export function getPageTitle(pathname) {
+    return PAGE_TITLES.find(([path]) => isWithin(pathname, path))?.[1] ?? null;
 }
 
 export function getDocumentTitle(pathname) {

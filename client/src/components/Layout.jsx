@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Outlet, useLocation } from "react-router-dom";
 import useNavigationFocus from "../hooks/useNavigationFocus.js";
 import NotificationBell from "./NotificationBell.jsx";
 import Sidebar from "./Sidebar";
-import { ConfirmProvider } from "./ui";
+import { ConfirmProvider, LoadingState } from "./ui";
 import { getDocumentTitle } from "./navigation.js";
 import "./Layout.css";
 
@@ -51,6 +51,18 @@ export default function Layout() {
 
     useNavigationFocus(mainRef);
 
+    // A new page rises in (motion.css). Only the path counts, so filters and tabs in the query don't
+    // replay it, and the page itself is never remounted or wrapped (2026-11-27).
+    useEffect(() => {
+        const main = mainRef.current;
+        if (!main) return undefined;
+        main.classList.remove("page-enter");
+        void main.offsetWidth; // restart the animation
+        main.classList.add("page-enter");
+        const timer = window.setTimeout(() => main.classList.remove("page-enter"), 400);
+        return () => window.clearTimeout(timer);
+    }, [location.pathname]);
+
     function toggleSidebar() {
         if (isMobile) {
             setSidebarOpen((open) => !open);
@@ -94,7 +106,10 @@ export default function Layout() {
                 </header>
                 <main className="layout-content" ref={mainRef} tabIndex={-1}>
                     <ConfirmProvider>
-                        <Outlet />
+                        {/* A page's code loads on first visit; the sidebar and header stay in place meanwhile. */}
+                        <Suspense fallback={<LoadingState label="Loading page..." />}>
+                            <Outlet />
+                        </Suspense>
                     </ConfirmProvider>
                 </main>
             </div>

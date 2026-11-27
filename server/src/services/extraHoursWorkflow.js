@@ -234,6 +234,8 @@ export async function notifyExtraHoursChange(request, actor, action) {
         const message = messages[action] ?? `There is an update to ${subject}.`;
         const results = await Promise.allSettled(recipients.map((recipient) => notifyUser(recipient, {
             type: `extra_hours_${action}`, title, message, sender: actor,
+            // Lets the notification open this request (2026-11-27). Older notifications have no link and fall back to the list.
+            relatedResource: "extra_hours_request", relatedResourceId: request._id,
         })));
         return results.some((result) => result.status === "rejected"
             || !result.value?.emailSent || !result.value?.notificationCreated);
