@@ -563,6 +563,8 @@ export async function assignAdvisor(req, res, next) {
         const [advisorNotice, studentNotice] = await Promise.all([
             notifyUser(advisor, {
                 type: "student_assigned",
+                relatedResource: "advisor_handover",
+                relatedResourceId: student._id,
                 title: `New advising student: ${student.fullName}`,
                 message:
                     `${req.user.fullName} (Coordinator) assigned ${student.fullName} (${studentDetails}) to you ` +
