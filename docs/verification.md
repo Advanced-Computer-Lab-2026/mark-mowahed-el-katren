@@ -1,5 +1,23 @@
 # Verification and unresolved questions
 
+## Carpooling backend (Sprint 3, Member 2, 2026-12-07)
+
+New: `RideOffer`, `RideBooking`, `RideRequest`, `/api/carpool` (contract in [carpool-contract.md](carpool-contract.md)). No existing route, model or screen changed apart from mounting the router in `app.js` and naming the new actions in `client/src/api/actionFeedback.js`.
+
+**Verified: 30 of 30 automated HTTP tests passed** (`server/test/carpool.test.mjs`, ignored), against the real app on a throwaway single-node replica set (port 27018, deleted afterwards), with mail on the offline capture transport:
+
+- **Access:** 401 without a token; 403 for an advisor and a coordinator. Pickup areas and directions are listed.
+- **Offering:** impossible, past and too-far dates, 0 or 7 seats, seats sent as text, unknown areas or directions, bad times and over-long notes are 400. "Repeat weekly" makes one ride per week with a shared `seriesId`; an until-date before the first date and more than 16 dates are refused. A second ride on the same day and direction is 409 and names the date; the other direction is accepted.
+- **Browsing:** filters by date, direction and area work; your own rides are excluded; driver emails are hidden.
+- **Seats:** a request is 201 `pending` and notifies the driver; requesting your own ride is 400 and a duplicate 409. Only the driver decides (passenger 403, stranger 404). Approval takes a seat, notifies the passenger with the driver's email, and then shows emails both ways; approving twice is 409. Rejection notifies the passenger. Leaving an approved seat frees it and notifies the driver.
+- **Last seat:** two approvals at once for one seat give exactly one 200 and one 409 ("No seats are left"). A stress check of four approvals at once for two seats, over five rounds, gave exactly two winners and `seatsTaken` 2 every round.
+- **One seat per journey:** a passenger with a seat can't request another for the same day and direction; a seat elsewhere closes their other requests as `matched_elsewhere`, which can no longer be approved; a driver can't take a seat on a journey they drive.
+- **"I need a ride":** a backwards window and a past date are 400, a duplicate 409, and a driver can't post for a journey they drive. Drivers see others' posts without emails. Inviting needs the driver's own ride on the same day and direction (another day 400, another driver's ride 404, yourself 400, twice 409) and notifies the student. Accepting takes the seat, matches the post and exchanges emails; a matched post can't be cancelled. Declining and a driver taking back an invitation each notify the other side. Cancelling an open post closes its unanswered invitations. A direct booking also matches the student's open post, and leaving reopens it.
+- **Cancelling a ride** closes its bookings, sets `seatsTaken` to 0, reopens matched posts and tells passengers the reason; cancelling twice is 409 and a non-driver gets 404. A cancelled ride stays readable only by its driver and former passengers.
+- The existing `swap-slice-a.test.mjs` suite still passes (47/47) with the new router mounted.
+
+**Not checked:** no screens exist yet (Member 8), so there was no browser check. Real email delivery wasn't checked: mail went to the capture transport.
+
 ## Evaluation seed and the D02 weekly-meetings rule (2026-11-27)
 
 Draft validation now requires a session group to meet as often as the hours need (2 hours = one weekly meeting; MATH 301's 4 lecture hours are two lectures). Two seeds still created one meeting per type:
