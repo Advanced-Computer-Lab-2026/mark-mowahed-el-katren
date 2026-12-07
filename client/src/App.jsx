@@ -49,6 +49,7 @@ const DraftEditorPage = lazy(() => import("./pages/advisingDrafts/DraftEditorPag
 const AdvisorExtraHoursRedirect = lazy(() => import("./pages/students/AdvisorExtraHoursRedirect.jsx"));
 const StudentExtraHoursSection = lazy(() => import("./pages/students/StudentExtraHoursSection.jsx"));
 const ExtraHoursRequestsPage = lazy(() => import("./pages/extraHours/ExtraHoursRequestsPage.jsx"));
+const AdvisorHandoverPage = lazy(() => import("./pages/advisors/AdvisorHandoverPage.jsx"));
 const StudentExtraHoursPage = lazy(() => import("./pages/extraHours/StudentExtraHoursPage.jsx"));
 const ExtraHoursFinancialsPage = lazy(() => import("./pages/extraHours/ExtraHoursFinancialsPage.jsx"));
 const ExtraHoursFinancialDetailPage = lazy(() => import("./pages/extraHours/ExtraHoursFinancialDetailPage.jsx"));
@@ -138,6 +139,7 @@ export default function App() {
                         <Route path="/advisor/extra-hours/new" element={<AdvisorExtraHoursRedirect createMode />} />
                         <Route path="/advisor/extra-hours/:requestId" element={<AdvisorExtraHoursRedirect />} />
                         <Route path="/advisor/students" element={<StudentListPage />} />
+                        <Route path="/advisor/students/:studentId/handover" element={<AdvisorHandoverPage />} />
                         <Route path="/advisor/students/:studentId" element={<StudentWorkspace />}>{studentSections}
                             <Route path="extra-hours" element={<StudentExtraHoursSection />} />
                             <Route path="extra-hours/new" element={<StudentExtraHoursSection createMode />} />

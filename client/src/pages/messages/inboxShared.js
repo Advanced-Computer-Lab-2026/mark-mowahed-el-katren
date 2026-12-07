@@ -74,6 +74,7 @@ export function relatedLink(item, permissionRole) {
             slot_change_request: id && `/staff/slot-changes/${id}`,
         },
         advisor: {
+            advisor_handover: id && `/advisor/students/${id}/handover`,
             graduation_plan: id && `/advisor/graduation-plans/${id}`,
             slot_change_request: id && `/staff/slot-changes/${id}`,
         },
