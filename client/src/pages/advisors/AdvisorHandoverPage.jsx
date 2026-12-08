@@ -43,7 +43,7 @@ function HandoverSummary({ items, me }) {
 function HandoverCase({ item, me, student }) {
     return <article className="card handover-case">
         <header>
-            <h3><Link to={item.source}>{item.summary}</Link></h3>
+            <h3>{item.source ? <Link to={item.source}>{item.summary}</Link> : item.summary}</h3>
             <span className={`badge ${item.status === "pending" ? "badge-warning" : "badge-accent"}`}>{label(item.status)}</span>
         </header>
         {item.totalCost != null && <p>Amount requested <strong>{item.currency} {item.totalCost.toLocaleString("en-GB")}</strong></p>}
