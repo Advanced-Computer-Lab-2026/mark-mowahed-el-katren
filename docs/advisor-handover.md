@@ -13,7 +13,7 @@ Members 6 and 5 have built their parts on `feat/member5-handover-assistant`.
 | Who | What |
 |---|---|
 | Member 10 | Use `generate()` from `server/src/services/advisorLanguageModel.js` for schedule suggestions; don't write a second adapter. The free limit is 50 requests a day per account. |
-| Member 6 | Decide whether a **submitted** graduation plan and **pending** slot changes should appear in the new advisor's handover. Today they are listed only for the advisor who owns them, so the incoming advisor can't tell they exist. |
+| Member 6 | Done (PR #85, merged into this branch): submitted plans and other advisors' pending slot changes now appear, without a link when they belong to another advisor. Answers citing them show the record as text. |
 | Member 1 | Note the new `/api/mcp` mount in `server/src/app.js`. |
 | Demo script owner | `server/src/seed/demo.js` never reads `--sprint2` or `--check`, so `demo:sprint2`, `demo:member10` and `check:sprint2` don't do what they say. Not fixed. |
 | Everyone | `seed-courses.js` had the Winter 2026/2027 swap deadline before the advising deadline, which broke every seeded run. Fixed on this branch. |

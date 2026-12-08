@@ -106,7 +106,8 @@ export async function askHandover({ studentId, viewer, question, generate = gene
     const records = new Map(handover.items.map((item) => [item.recordId, {
         recordId: item.recordId,
         label: item.term ? `${item.summary} (${item.term})` : item.summary,
-        link: item.source,
+        // Another advisor's record is listed without a link (Member 6, 2026-12-08).
+        link: item.source ?? null,
     }]));
     records.set("assignment", {
         recordId: "assignment",

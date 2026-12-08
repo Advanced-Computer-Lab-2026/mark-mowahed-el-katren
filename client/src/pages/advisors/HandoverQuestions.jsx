@@ -51,7 +51,7 @@ export default function HandoverQuestions({ studentId }) {
                         {reply.sources.length > 0 && (
                             <>
                                 <h4>Records used</h4>
-                                <ul>{reply.sources.map((source) => <li key={source.recordId}><Link to={source.link}>{source.label}</Link></li>)}</ul>
+                                <ul>{reply.sources.map((source) => <li key={source.recordId}>{source.link ? <Link to={source.link}>{source.label}</Link> : <>{source.label} <span className="muted">(another advisor's record)</span></>}</li>)}</ul>
                             </>
                         )}
                     </div>

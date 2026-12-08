@@ -1508,3 +1508,4 @@ Implemented `POST /api/extra-hours/requests/:id/deferred-confirmation`, the `Ins
 - **Not verified:** real model answers from the screen itself, and behaviour at the daily limit; an external MCP client other than the SDK's; the Maya walkthrough on the compact evaluation database.
 - **Found and fixed:** `seed-courses.js` set the Winter 2026/2027 swap deadline before the advising deadline (commit `b04588d`), so every seeded run failed. The swap deadline is now 2026-11-30.
 - **Handover button (2026-12-08, headless Chrome, compact evaluation database):** the current advisor sees it on Maya's record, reaches the question box and has a back link to the record; the previous advisor doesn't see it. `npm run build` passed.
+- **After merging Member 6's PR #85 (2026-12-08):** API checks 14 passed, including another advisor's submitted plan listed and cited without a link; `npm run build` passed. Not rechecked in a browser.
