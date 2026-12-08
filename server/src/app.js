@@ -29,6 +29,7 @@ import graduationPlansRoutes from "./routes/graduationPlans.routes.js";
 import exitExamRequestsRoutes from "./routes/exitExamRequests.routes.js";
 import advisingMessagesRoutes from "./routes/advisingMessages.routes.js";
 import carpoolRoutes from "./routes/carpool.routes.js";
+import mcpRoutes from "./routes/mcp.routes.js";
 import { errorHandler, notFound } from "./middleware/errorHandler.js";
 
 const app = express();
@@ -72,6 +73,7 @@ app.use("/api/graduation-plans", graduationPlansRoutes);
 app.use("/api/exit-exam-requests", exitExamRequestsRoutes);
 app.use("/api/messages", advisingMessagesRoutes);
 app.use("/api/carpool", carpoolRoutes);
+app.use("/api/mcp", mcpRoutes);
 
 // --- error handling (must be last) ---
 app.use(notFound);

@@ -29,3 +29,13 @@
 .handover-case ul { margin: .375rem 0 0; padding-inline-start: 1.25rem; line-height: 1.55; }
 .handover-case details { border-top: 1px solid var(--border-subtle); padding-top: .75rem; }
 .handover-case summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+.handover-questions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: 1rem 1.25rem; }
+.handover-questions h2, .handover-answer h3, .handover-answer h4, .handover-answer p { margin: 0; }
+.handover-questions form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.handover-questions form .form-field { margin: 0; }
+.handover-questions form .btn { justify-self: start; }
+.handover-examples { display: flex; flex-wrap: wrap; gap: .5rem; }
+.handover-answer { display: grid; gap: .5rem; border-top: 1px solid var(--border-subtle); padding-top: var(--space-3); }
+.handover-answer h3 { font-size: var(--text-base); }
+.handover-answer h4 { color: var(--text-muted); font-size: var(--text-sm); }
+.handover-answer ul { margin: 0; padding-inline-start: 1.25rem; line-height: 1.55; }

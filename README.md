@@ -394,6 +394,11 @@ Open **`http://localhost:5173`** and sign in using any demo account with passwor
    # Optional: Stripe Checkout Sandbox (Test Mode sk_test_ key only)
    STRIPE_SECRET_KEY=sk_test_your_stripe_test_key
 
+   # Optional: written answers on the advisor handover page (free key from openrouter.ai/keys)
+   # Free models allow 20 requests a minute and 50 a day (1000 a day after buying $10 of credits once).
+   # OPENROUTER_API_KEY=your-openrouter-key
+   # OPENROUTER_MODEL=nvidia/nemotron-3.5-super-vl:free,nvidia/nemotron-3-ultra-550b-a55b:free
+
    # Optional: SMTP Email Delivery (omit in dev to log OTPs to console / Ethereal)
    # SMTP_HOST=smtp.gmail.com
    # SMTP_PORT=587
