@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Outlet, useLocation, useParams } from "react-router-dom";
+import { Link, Outlet, useLocation, useParams } from "react-router-dom";
+import { ClipboardList } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import SectionTabs from "../../components/patterns/SectionTabs.jsx";
@@ -10,7 +11,7 @@ import "./Students.css";
 // One page per student: Overview, Schedule, and for advising students their history and preferences.
 export default function StudentWorkspace() {
     const { studentId } = useParams();
-    const { search } = useLocation();
+    const { pathname, search } = useLocation();
     const { user } = useAuth();
     const { basePath, endpoint } = getStudentArea(user.permissionRole);
     const [student, setStudent] = useState(null);
@@ -75,6 +76,8 @@ export default function StudentWorkspace() {
             ? [{ to: `${root}/graduation-plan${search}`, label: "Graduation plan" }]
             : []),
     ];
+    // Only the current advisor can open a handover.
+    const hasHandover = user.permissionRole === "advisor" && user.inAdvisingSystem && student.advisor?._id === user._id;
 
     return (
         <div>
@@ -85,6 +88,7 @@ export default function StudentWorkspace() {
                 actions={<>
                     {!student.isActive && <span className="badge badge-danger">Inactive account</span>}
                     <span className={workflowBadgeClass(student.workflowStatus)}>{workflowLabel(student.workflowStatus)}</span>
+                    {hasHandover && <Link className="btn" to={`${root}/handover`} state={{ from: `${pathname}${search}` }}><ClipboardList size={16} aria-hidden="true" /> Handover</Link>}
                 </>}
             />
             <SectionTabs label={`${student.fullName}'s record`} items={tabs} />

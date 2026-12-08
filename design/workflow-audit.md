@@ -322,3 +322,11 @@ My schedule always renders the Google Calendar card, including its setup warning
 ### 2026-11-26 ? Rejected exit-exam history
 
 The student workspace Graduation plan tab now retains previous rejected exit-exam requests with reason, Coordinator note and date. A new submission retains that history. Pending/approved records display their actual response note when available.
+
+## Advisor handover journey (2026-12-07)
+
+Overview, "New handovers" row, handover page (assignment, counted summary, question box, cases by urgency), source record. The row leaves the queue once opened; the assignment notification in the mailbox still opens the handover.
+
+The student record also has a "Handover" button for the current advisor (added 2026-12-08), and the handover's back link returns there.
+
+Open: source records have their own back links and do not return to the handover.

@@ -159,6 +159,7 @@ const RULES = Object.entries({
 
     "PUT /schedules/students/:id/standard-group": made("Student assigned to group", "Group assignment failed"),
     "PUT /students/:id/advisor": made("Advisor assigned", "Advisor assignment failed"),
+    "POST /students/:id/advisor-handover/questions": made("Answer ready", "The question could not be answered"),
     "PUT /students/:id/semester-standing": made("Semester standing recorded", "Recording semester standing failed"),
     "PATCH /users/:id/account-status": made(
         ({ body }) => (body?.isActive ? "Account activated" : "Account deactivated"),

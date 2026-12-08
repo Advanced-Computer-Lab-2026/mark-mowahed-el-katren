@@ -35,10 +35,11 @@ export async function academicHandoverCases(studentId, advisorId) {
         StudentSchedule.find({ student: studentId, scheduleType: "advising", status: { $in: ["draft", "ready_for_student_review"] } })
             .populate("academicTerm").populate("student").sort({ _id: 1 }),
         MandatoryCourseRemovalRequest.find(pending).select("courseCode academicTerm status").sort({ _id: 1 }).lean(),
-        OverrideRequest.find({ ...pending, advisor: advisorId, requestKind: "slot_change" })
-            .select("course slotType academicTerm status").populate("course", "canonicalCode").sort({ _id: 1 }).lean(),
-        GraduationPlan.find({ student: studentId, advisor: advisorId, status: { $in: ["draft", "submitted"] } })
-            .select("status").lean(),
+        OverrideRequest.find({ ...pending, requestKind: "slot_change" })
+            .select("course slotType academicTerm status advisor").populate("course", "canonicalCode")
+            .populate("advisor", "fullName").sort({ _id: 1 }).lean(),
+        GraduationPlan.find({ student: studentId, $or: [{ status: "submitted" }, { status: "draft", advisor: advisorId }] })
+            .select("status advisor").populate("advisor", "fullName").lean(),
         ExitExamRequest.find(pending).select("courseCode status").sort({ _id: 1 }).lean(),
     ]);
     return [
@@ -46,9 +47,13 @@ export async function academicHandoverCases(studentId, advisorId) {
         ...removals.map(r => caseItem(r, "mandatory_removal", `Mandatory removal for ${r.courseCode}`,
             `${workspace}/mandatory-courses/${r._id}?academicTermId=${r.academicTerm}`, decision)),
         ...slots.map(r => caseItem(r, "slot_change", `${r.course?.canonicalCode ?? "Course"} ${r.slotType} change`,
-            `/staff/slot-changes/${r._id}`, [...decision, { action: "approve_or_reject", role: "advisor", actorId: advisorId },
+            r.advisor?._id.equals(advisorId) ? `/staff/slot-changes/${r._id}` : null,
+            [...decision, ...(r.advisor ? [{ action: "approve_or_reject", role: "advisor",
+                actorId: r.advisor._id, actor: { id: r.advisor._id, fullName: r.advisor.fullName } }] : []),
                 { action: "withdraw", role: "advising_student", actorId: studentId }])),
-        ...plans.map(r => caseItem(r, "graduation_plan", "Graduation plan", `/advisor/graduation-plans/${r._id}`,
+        ...plans.map(r => caseItem(r, "graduation_plan", r.status === "submitted" && r.advisor
+            ? `Graduation plan submitted by ${r.advisor.fullName}` : "Graduation plan",
+            r.advisor?._id.equals(advisorId) ? `/advisor/graduation-plans/${r._id}` : null,
             r.status === "draft" ? [{ action: "edit_draft", role: "advisor", actorId: advisorId }] : decision)),
         ...exams.map(r => caseItem(r, "exit_exam", `Exit exam for ${r.courseCode}`, `${workspace}/graduation-plan`, decision)),
     ];

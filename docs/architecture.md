@@ -886,3 +886,7 @@ Full contract, statuses, endpoints and notifications: [carpool-contract.md](carp
 - **Approval side effects** (same transaction): the passenger's other pending/invited bookings for that journey close as `withdrawn`/`matched_elsewhere`, and their open post becomes `matched`. A lost seat (leaving, or the ride cancelled) reopens the post it matched.
 - **Privacy.** GUC emails are returned between driver and passenger only once a booking is `approved`; browsing shows names only. A cancelled ride is readable only by its driver and former passengers.
 - **Notifications** (`carpool_*` types, after commit, `relatedResource` `carpool_ride`/`carpool_request`) go through `notifyUser`.
+
+## Advisor handover assistant (Sprint 3; Member 5, 2026-12-07)
+
+Adds `POST /api/mcp` and `POST /api/students/:id/advisor-handover/questions`, the dependencies `@modelcontextprotocol/sdk` and `zod`, and the shared language-model adapter `services/advisorLanguageModel.js`. No model or index changed. Tools, permissions and the data sent to the provider are described in [advisor-handover.md](advisor-handover.md#member-5-mcp-tools-questions-and-dashboard-2026-12-07).

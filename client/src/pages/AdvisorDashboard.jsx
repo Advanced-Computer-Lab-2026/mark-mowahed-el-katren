@@ -28,6 +28,7 @@ const STEP_ORDER = NEXT_STEPS.map(([status]) => status);
 
 const QUEUE_GROUPS = [
     { key: "decision", label: "Decisions" },
+    { key: "handover", label: "New handovers" },
     { key: "schedule", label: "Schedules to prepare" },
     { key: "plan", label: "Plans to finish" },
 ];
@@ -78,9 +79,10 @@ function ExtraHoursSection() {
 }
 
 /** "3 decisions, 5 schedules to prepare and 1 plan to finish." Only what is there, in queue order. */
-function queueSummary(decisions, schedules, plans) {
+function queueSummary(decisions, handovers, schedules, plans) {
     const parts = [
         decisions && `${decisions} ${decisions === 1 ? "decision" : "decisions"}, oldest first`,
+        handovers && `${handovers} new ${handovers === 1 ? "handover" : "handovers"}`,
         schedules && `${schedules} ${schedules === 1 ? "schedule" : "schedules"} to prepare`,
         plans && `${plans} ${plans === 1 ? "plan" : "plans"} to finish`,
     ].filter(Boolean);
@@ -145,6 +147,8 @@ export default function AdvisorDashboard() {
     const students = useLoad(async (signal) => (inSystem ? (await axiosClient.get("/advising-students", { params: { advisor: "me" }, signal })).data.students : []), { key: String(inSystem), fallback: "We could not load your students." });
     const slotChanges = useLoad(async (signal) => (inSystem ? (await axiosClient.get("/overrides/list", { params: { status: "pending" }, signal })).data.overrides : []), { key: String(inSystem), fallback: "We could not load slot-change requests." });
     const plans = useLoad(async (signal) => (inSystem ? (await axiosClient.get("/graduation-plans", { params: { status: "draft" }, signal })).data.plans : []), { key: String(inSystem), fallback: "We could not load graduation plans." });
+    // A handover is new until its assignment notification is read.
+    const assignments = useLoad(async (signal) => (inSystem ? (await axiosClient.get("/notifications", { params: { unreadOnly: "true", limit: 100 }, signal })).data.notifications.filter((item) => item.relatedResource === "advisor_handover") : []), { key: String(inSystem), fallback: "We could not load new handovers." });
     const [savingId, setSavingId] = useState("");
     const [result, setResult] = useState(null);
     const queueHeading = useRef(null);
@@ -237,10 +241,23 @@ export default function AdvisorDashboard() {
         to: `/advisor/graduation-plans/${plan._id}`,
     }));
 
-    const sources = [overrides, students, slotChanges, plans];
+    // Newest notification per student, and only while the student is still this advisor's.
+    const assigned = new Map((students.data ?? []).map((student) => [student._id, student]));
+    const handoverItems = (assignments.data ?? [])
+        .filter((item, index, all) => assigned.has(item.relatedResourceId) && all.findIndex((other) => other.relatedResourceId === item.relatedResourceId) === index)
+        .map((item) => ({
+            key: `handover-${item.relatedResourceId}`,
+            group: "handover",
+            title: assigned.get(item.relatedResourceId).fullName,
+            meta: [assigned.get(item.relatedResourceId).studentId, "Newly assigned to you"].filter(Boolean).join(" · "),
+            actionLabel: "Open handover",
+            to: `/advisor/students/${item.relatedResourceId}/handover?notification=${item._id}`,
+        }));
+
+    const sources = [overrides, students, slotChanges, plans, assignments];
     const loading = sources.some((state) => !state.data && !state.error);
     const failed = sources.filter((state) => state.error);
-    const items = [...decisionItems, ...scheduleItems, ...planItems];
+    const items = [...decisionItems, ...handoverItems, ...scheduleItems, ...planItems];
     const withStatus = (status) => students.data?.filter((student) => student.scheduleStatus === status).length;
 
     return (
@@ -253,7 +270,7 @@ export default function AdvisorDashboard() {
                     <div className="desk-section-head">
                         <div>
                             <h2 id="advisor-queue-heading" ref={queueHeading} tabIndex={-1}>Waiting for you</h2>
-                            {items.length > 0 && <p>{queueSummary(decisionItems.length, scheduleItems.length, planItems.length)}</p>}
+                            {items.length > 0 && <p>{queueSummary(decisionItems.length, handoverItems.length, scheduleItems.length, planItems.length)}</p>}
                         </div>
                     </div>
                     {loading && items.length === 0 ? <div className="card"><LoadingState label="Loading your work..." /></div> : (
