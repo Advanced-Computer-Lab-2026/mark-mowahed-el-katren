@@ -23,6 +23,8 @@ Validated against functional-requirements.csv: all 82 Sprint 2 requirements are 
 | 9 | Payments, Receipts & Financial Reports | 86, 88, 91, 93, 94, 98, 99, 101, 127 | 9 | 24 |
 | 10 | Graduation Plans & Calendar Integration | 104, 105, 106, 107, 109, 110, 111, 112, 113, 114, 116 | 11 | 24 |
 
+**Extra features (2026-12-07):** pairs and tasks are in [extra-features-team-plan.md](extra-features-team-plan.md). Member 5 took over the shared model adapter from Member 10. What teammates need to do after Member 5's work: [advisor-handover.md](advisor-handover.md#for-teammates-2026-12-08).
+
 ## Cross-member dependencies from the CSV
 
 The supplied dependency screenshot is incomplete relative to the CSV: it omits Member 8 depending on Member 1 through Req 73 -> 62 and Req 73 -> 70. The full cross-member list below is mechanically derived from the CSV Depends on column. Sprint 1 dependencies and same-member dependencies are excluded. "None" means no cross-member Sprint 2 dependency recorded in that column, not technical independence.

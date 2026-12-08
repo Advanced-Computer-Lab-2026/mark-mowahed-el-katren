@@ -1,5 +1,30 @@
 # Advisor handover
 
+## For teammates (2026-12-08)
+
+Members 6 and 5 have built their parts on `feat/member5-handover-assistant`.
+
+**After pulling**
+- Run `npm install` in `server/` (adds `@modelcontextprotocol/sdk` and `zod`).
+- For written answers, add your own `OPENROUTER_API_KEY` to `server/.env` (see `server/.env.example`). Never commit it. Everything else works without it.
+
+**To do or decide**
+
+| Who | What |
+|---|---|
+| Member 10 | Use `generate()` from `server/src/services/advisorLanguageModel.js` for schedule suggestions; don't write a second adapter. The free limit is 50 requests a day per account. |
+| Member 6 | Decide whether a **submitted** graduation plan and **pending** slot changes should appear in the new advisor's handover. Today they are listed only for the advisor who owns them, so the incoming advisor can't tell they exist. |
+| Member 1 | Note the new `/api/mcp` mount in `server/src/app.js`. |
+| Demo script owner | `server/src/seed/demo.js` never reads `--sprint2` or `--check`, so `demo:sprint2`, `demo:member10` and `check:sprint2` don't do what they say. Not fixed. |
+| Everyone | `seed-courses.js` had the Winter 2026/2027 swap deadline before the advising deadline, which broke every seeded run. Fixed on this branch. |
+
+**Quick test** (from `server/`: `npm run evaluation:prepare` once, then `npm run evaluation:start`; client with `VITE_API_URL=http://127.0.0.1:5002/api`; password `Password123!`)
+1. As `mina.coordinator@guc.edu.eg`, move Maya Hany to Omar. "Email could not be sent" is expected.
+2. As `omar.advisor@guc.edu.eg`, open the "New handovers" row: 3 cases, Ahmed can withdraw CPS 402.
+3. Ask who can withdraw it (Ahmed, with a link), then the student's GPA (not in the records).
+4. Reopen it from Students, Maya Hany, **Handover**.
+5. Move Maya back to Salma; Omar is refused.
+
 After assignment, the incoming advisor can open the assignment notification to view the student's outstanding cases. Older notifications without a student reference retain their original destination.
 
 ## Integration contract for Member 5

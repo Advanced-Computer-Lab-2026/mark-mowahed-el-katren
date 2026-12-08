@@ -491,6 +491,8 @@ The project uses Node.js's built-in test runner (`node:test` and `node:assert/st
 
 ### Running Automated Checks
 
+> **Known issue (2026-12-08):** `demo.js` does not read `--sprint2` or `--check`, so `demo:sprint2` and `check:sprint2` start the plain demo. Use the `evaluation:prepare` / `evaluation:start` commands until it is fixed.
+
 ```bash
 # Run full compact evaluation roster integrity + 23 end-to-end HTTP workflow checks
 cd server
