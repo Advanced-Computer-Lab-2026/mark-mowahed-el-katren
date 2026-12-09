@@ -22,6 +22,8 @@ import ExtraHoursFinancialRecord from "../models/ExtraHoursFinancialRecord.js";
 import Notification from "../models/Notification.js";
 import { buildDraftEntries, assessGraduationPlan, getGraduationPlanningOptions } from "../services/graduationPlanning.js";
 import { validateAdvisingSchedule } from "../services/draftValidation.js";
+import Installment from "../models/Installment.js";
+import { chooseExtraHoursSettlement } from "../services/extraHoursSettlement.js";
 import { previewExtraHoursRequest, submitExtraHoursRequest, decideExtraHoursRequest } from "../services/extraHoursWorkflow.js";
 import { scanAdvisingDeadlineReminders } from "../services/advisingDeadlineReminders.js";
 
@@ -56,7 +58,7 @@ async function seedSprint2() {
         staff: { advisor: advisor.email, otherAdvisor: otherAdvisor.email, coordinator: coordinator.email, admin: admin.email },
         terms: {}, students: {}, courses: {}, schedules: {}, groups: {}, plans: {}, requests: {}, limitations: [
             "Processed schedules and activity history are seeded starting conditions, not evidence of live processing.",
-            "Deferred settlements reuse Member 9's synthetic fixtures, not a live installment-provider transaction.",
+            "Deferred settlements reuse Member 9's synthetic fixtures, not a live installment-provider transaction. s2.instready/s2.instnone are the Req 92 journey; their Installment rows are seeded, not from a billing system.",
             "Calendar OAuth requires provider configuration and user consent; offline checks disable provider calls.",
             "QA courses and term year labels are synthetic; deadlines and teaching dates are relative to startup.",
         ] };
@@ -88,7 +90,7 @@ async function seedSprint2() {
         return value;
     }
     const people = {};
-    for (const key of ["create", "noprefs", "draft", "racea", "raceb", "review", "reviewother", "reopen", "invalid", "closed", "reminder", "urgent", "empty", "graduate", "planprivate", "plansubmit", "planaccept", "verifiedextra", "exit", "exitreject", "exitinvalid", "extra", "repeated", "probation", "withdraw", "reject", "inactive", "normalone", "normaltwo", "normalthree", "normalwrong"]) {
+    for (const key of ["create", "noprefs", "draft", "racea", "raceb", "review", "reviewother", "reopen", "invalid", "closed", "reminder", "urgent", "empty", "graduate", "planprivate", "plansubmit", "planaccept", "verifiedextra", "exit", "exitreject", "exitinvalid", "extra", "repeated", "probation", "withdraw", "reject", "instready", "instnone", "inactive", "normalone", "normaltwo", "normalthree", "normalwrong"]) {
         people[key] = await student(key, {
             ...(key.startsWith("normal") ? { studentType: "normal", advisor: null } : {}),
             ...(key === "reviewother" ? { advisor: otherAdvisor._id } : {}),
@@ -227,7 +229,7 @@ async function seedSprint2() {
     await ExitExamRequest.create({ student: people.exitreject._id, advisor: otherAdvisor._id, course: courses[102]._id,
         courseCode: courses[102].canonicalCode, courseTitle: courses[102].title, reason: "Synthetic pending request: no valid placement remains before graduation." });
     // Independent clean quotes: 28 + 4 = 32, allowance 30, two extra hours.
-    for (const key of ["extra", "repeated", "probation", "withdraw", "reject", "verifiedextra"]) {
+    for (const key of ["extra", "repeated", "probation", "withdraw", "reject", "verifiedextra", "instready", "instnone"]) {
         await schedule(key, people[key], { selected: [110] });
         if (key === "repeated") await Transcript.create({ student: people[key]._id, academicTerm: history._id,
             entries: [{ course: courses[111]._id, grade: 5, outcome: "failed" }] });
@@ -238,6 +240,20 @@ async function seedSprint2() {
             manifest.requests[key] = id(request);
         }
     }
+    // Req 92: real submit, approve and settlement-choice transitions, left at "awaiting deferred
+    // confirmation" so the student confirms in the browser. s2.instready has installments (the
+    // first is paid, so the charge should land on installment 2); s2.instnone has none.
+    for (const key of ["instready", "instnone"]) {
+        const body = { studentId: people[key].id, academicTermId: open.id, requestedItems: [{ offeringId: offerings[111].id, requestedExtraHours: 2 }] };
+        const quote = await previewExtraHoursRequest(advisor, body);
+        const request = await submitExtraHoursRequest(advisor, { ...body, quoteFingerprint: quote.quoteFingerprint, reason: "Approved request for the installment confirmation test (Req 92)." });
+        await decideExtraHoursRequest(coordinator, id(request), { action: "approve", responseNote: "Fixture approval for the installment test." });
+        await chooseExtraHoursSettlement(people[key], id(request), { choice: "deferred_installment" });
+        manifest.requests[key] = id(request);
+    }
+    await Installment.create([[1, -10, "paid"], [2, 60, "open"], [3, 120, "open"]].map(([sequence, offset, status]) => ({
+        student: people.instready._id, academicTerm: open._id, sequence, status, dueDate: day(offset),
+        reference: `Sprint 2 installment ${sequence} (${people.instready.studentId})` })));
     // Pagination fixture uses real submit/reject transitions, so snapshots remain valid.
     for (let index = 0; index < 27; index += 1) {
         const body = { studentId: people.extra.id, academicTermId: open.id, requestedItems: [{ offeringId: offerings[111].id, requestedExtraHours: 2 }] };

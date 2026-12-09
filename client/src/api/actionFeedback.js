@@ -114,6 +114,7 @@ const RULES = Object.entries({
     "POST /extra-hours/requests": made("Extra-hours request submitted", "Extra-hours request failed"),
     "POST /extra-hours/requests/:id/withdraw": made("Extra-hours request withdrawn", "Withdrawal failed"),
     "POST /extra-hours/requests/:id/settlement-choice": made("Settlement option confirmed", "Confirming the settlement option failed"),
+    "POST /extra-hours/requests/:id/deferred-confirmation": made("Added to your next installment", "Adding the charge to your installment failed"),
     "PUT /extra-hours/requests/:id/decision": decided("Extra-hours request", "action"),
 
     "POST /terms": made("Academic term created", "Term creation failed"),

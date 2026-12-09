@@ -27,7 +27,78 @@ const SLOT_TYPE_LABELS = {
 // and each row is a real link that remembers the filtered list for its Back link.
 export default function SlotChangeRequestsPage() {
     const { user } = useAuth();
-    const { pathname, search } = useLocation();
+    const navigate = useNavigate();
+    const location = useLocation();
+    const [searchText, setSearchText] = useState("");
+    const [query, setQuery] = useState("");
+    const [statusFilter, setStatusFilter] = useState("");
+    const [slotTypeFilter, setSlotTypeFilter] = useState("");
+    const [advisorFilter, setAdvisorFilter] = useState("");
+    const [courseFilter, setCourseFilter] = useState("");
+    const [dateFrom, setDateFrom] = useState("");
+    const [dateTo, setDateTo] = useState("");
+    const [requests, setRequests] = useState([]);
+    const [advisors, setAdvisors] = useState([]);
+    const [courses, setCourses] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+        let cancelled = false;
+        async function loadOptions() {
+            try {
+                const { data } = await axiosClient.get("/overrides/list", { params: {} });
+                const items = data.overrides || [];
+                const advisorMap = new Map();
+                const courseMap = new Map();
+                for (const item of items) {
+                    if (item.advisor?._id) advisorMap.set(item.advisor._id, item.advisor.fullName);
+                    if (item.course?._id) courseMap.set(item.course._id, item.course.canonicalCode);
+                }
+                if (!cancelled) {
+                    setAdvisors([...advisorMap].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)));
+                    setCourses([...courseMap].map(([id, code]) => ({ id, code })).sort((a, b) => a.code.localeCompare(b.code)));
+                }
+            } catch { /* filter options are best-effort */ }
+        }
+        loadOptions();
+        return () => { cancelled = true; };
+    }, []);
+
+    useEffect(() => {
+        let cancelled = false;
+        async function load() {
+            setLoading(true);
+            setError("");
+            try {
+                const params = {};
+                if (query) params.q = query;
+                if (statusFilter) params.status = statusFilter;
+                if (slotTypeFilter) params.slotType = slotTypeFilter;
+                if (advisorFilter) params.advisorId = advisorFilter;
+                if (courseFilter) params.courseId = courseFilter;
+                if (dateFrom) params.dateFrom = dateFrom;
+                if (dateTo) params.dateTo = dateTo;
+                const { data } = await axiosClient.get("/overrides/list", { params });
+                if (!cancelled) setRequests(data.overrides || []);
+            } catch (requestError) {
+                if (!cancelled) {
+                    setRequests([]);
+                    setError(requestError.response?.data?.message || "Could not load slot-change requests.");
+                }
+            } finally {
+                if (!cancelled) setLoading(false);
+            }
+        }
+        load();
+        return () => { cancelled = true; };
+    }, [query, statusFilter, slotTypeFilter, advisorFilter, courseFilter, dateFrom, dateTo]);
+
+    function handleSearch(event) {
+        event.preventDefault();
+        setQuery(searchText.trim());
+    }
+
     const isAdvisor = user.permissionRole === "advisor";
     const query = useListQuery({
         filterKeys: ["status", "slotType"],
@@ -44,28 +115,73 @@ export default function SlotChangeRequestsPage() {
                 description={isAdvisor ? "Requests from your assigned advising students." : "Every advising student's slot-change requests."}
             />
 
-            <ListToolbar
-                query={query}
-                searchLabel="Search by student name, ID, email or course"
-                resultLabel={rows ? `${count} ${count === 1 ? "request" : "requests"}` : ""}
-            >
-                <FilterSelect label="Status" value={filters.status} onChange={(value) => query.setFilter("status", value)}>
-                    <option value="">All statuses</option>
-                    {Object.entries(STATUS_CONFIG).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
-                </FilterSelect>
-                <FilterSelect label="Session" value={filters.slotType} onChange={(value) => query.setFilter("slotType", value)}>
-                    <option value="">All sessions</option>
-                    {Object.entries(SLOT_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </FilterSelect>
-            </ListToolbar>
+            <form className="scr-search" onSubmit={handleSearch}>
+                <label htmlFor="scr-query">Search by student name, ID, email or course</label>
+                <div>
+                    <input id="scr-query" name="q" type="search" value={searchText} onChange={(e) => { setSearchText(e.target.value); if (e.target.value === "") setQuery(""); }} maxLength={100} placeholder="Search slot-change requests" />
+                    <button className="btn btn-primary" type="submit"><Search size={16} /> Search</button>
+                </div>
+            </form>
+
+            <div className="scr-filters">
+                <label className="scr-field" htmlFor="scr-status">
+                    Status
+                    <select id="scr-status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                        <option value="">All statuses</option>
+                        <option value="pending">Pending</option>
+                        <option value="approved">Approved</option>
+                        <option value="rejected">Rejected</option>
+                        <option value="withdrawn">Withdrawn</option>
+                    </select>
+                </label>
+                {user.permissionRole === "coordinator" && (
+                    <label className="scr-field" htmlFor="scr-advisor">
+                        Advisor
+                        <select id="scr-advisor" value={advisorFilter} onChange={(e) => setAdvisorFilter(e.target.value)}>
+                            <option value="">All advisors</option>
+                            {advisors.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                        </select>
+                    </label>
+                )}
+                <label className="scr-field" htmlFor="scr-course">
+                    Course
+                    <select id="scr-course" value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)}>
+                        <option value="">All courses</option>
+                        {courses.map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}
+                    </select>
+                </label>
+                <label className="scr-field" htmlFor="scr-date-from">
+                    From date
+                    <input id="scr-date-from" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+                </label>
+                <label className="scr-field" htmlFor="scr-date-to">
+                    To date
+                    <input id="scr-date-to" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+                </label>
+                <label className="scr-field" htmlFor="scr-type">
+                    Component
+                    <select id="scr-type" value={slotTypeFilter} onChange={(e) => setSlotTypeFilter(e.target.value)}>
+                        <option value="">All components</option>
+                        <option value="lecture">Lecture</option>
+                        <option value="tutorial">Tutorial</option>
+                        <option value="lab">Lab</option>
+                    </select>
+                </label>
+            </div>
 
             {query.error && rows && <Alert tone="error" action={<Button className="btn-sm" onClick={query.retry}>Try again</Button>}>{query.error} The results below may be out of date.</Alert>}
 
-            {query.initialLoading ? <LoadingState label="Loading requests..." /> : !rows ? <ErrorState message={query.error} onRetry={query.retry} /> : rows.length === 0 ? (
-                <div className="card">
-                    {query.activeCount > 0
-                        ? <EmptyState icon={ArrowLeftRight} title="No requests match these filters" description="Change your search, or use Clear filters above the list." />
-                        : <EmptyState icon={ArrowLeftRight} title="No slot-change requests yet" description={isAdvisor ? "Requests from your assigned students appear here." : "Requests from advising students appear here."} />}
+            {loading ? (
+                <div className="state" role="status">Loading requests…</div>
+            ) : requests.length === 0 ? (
+                <div className="card scr-empty">
+                    <UserRound size={22} />
+                    <p>{query || statusFilter || slotTypeFilter || advisorFilter || courseFilter || dateFrom || dateTo
+                        ? "No requests matched your search."
+                        : isAdvisor
+                            ? "None of your assigned students have submitted slot-change requests."
+                            : "No slot-change requests have been submitted yet."
+                    }</p>
                 </div>
             ) : (
                 <ul className={`card scr-list${query.refreshing ? " is-refreshing" : ""}`} aria-busy={query.refreshing}>

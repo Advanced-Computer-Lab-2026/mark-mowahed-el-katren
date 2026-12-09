@@ -27,7 +27,7 @@
         "seed:member2": "node src/seed/seed-member2.js",
         "seed:courses": "node src/seed/seed-courses.js",
         "seed:transcripts": "node src/seed/seed-transcripts.js",
-        "seed:member8-slice1": "node src/seed/seed-member8-slice1.js",
+        "seed:preferences": "node src/seed/seed-scheduling-preferences.js",
         "seed:evaluation": "npm run seed && npm run seed:courses && npm run seed:transcripts"
     },
     "dependencies": {

@@ -79,6 +79,8 @@ are shown in the UI. Accounts cover both CS/DMET and good standing/probation.
 | m9.wallet | Awaiting payment; sufficient wallet balance. Pay once, inspect receipt and updated balance. |
 | m9.short | Awaiting payment; wallet too small. Attempt wallet payment: no state/balance change; then use Stripe. |
 | m9.failed | Failed historical gateway attempt; retry with Stripe, demonstrate decline/cancel/retry/success. |
+| s2.instready | Req 92: chose the next installment and has open installments. Open the request, confirm the charge once: status Deferred, charge linked to installment 2, courses active, wallet unchanged. |
+| s2.instnone | Req 92: chose the next installment but has no installment. The Confirm button is disabled with the reason; nothing changes. |
 
 For graduation creation, start from **Students → student → Graduation plan**, not the
 plan list. The list contains existing plans only. Nora provides a clean new-plan workspace
@@ -288,6 +290,8 @@ Member 5's historical scenarios are in the [Member 5 test guide](docs/member-5-t
 Run scripts from server/ and inspect their targets before use. seed:evaluation can remove existing data; it is not a routine startup command. It does not create a complete schedule/offering scenario.
 
 The legacy helper `node src/seed/seed-advising-schedules.js` creates/updates sample advising schedules and requires existing suitable data, including a published offering. It is superseded for the evaluation workflow and writes to the configured database; do not run it on the prepared evaluation data.
+
+`npm run seed:preferences` (or `node src/seed/seed-scheduling-preferences.js`) upserts scheduling preferences for four advising students (Nora, Karim, Farah, Yassin) in the latest Spring term. Non-destructive: it updates existing preference documents or creates new ones. Requires existing users and terms from seed:evaluation.
 
 The old hard-coded update_student.js/create_swap_group.js and personal-path extract.py scripts were removed during cleanup. Their source remains in Git history. Use maintained models, documented seeds and configurable development utilities for future fixtures.
 

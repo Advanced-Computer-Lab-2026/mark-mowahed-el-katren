@@ -10,6 +10,7 @@ import OverrideRequest from "../models/OverrideRequest.js";
 import ExtraHoursRequest from "../models/ExtraHoursRequest.js";
 import ExtraHoursFinancialRecord from "../models/ExtraHoursFinancialRecord.js";
 import ExtraHoursInstallmentCharge from "../models/ExtraHoursInstallmentCharge.js";
+import Installment from "../models/Installment.js";
 import CalendarConnection from "../models/CalendarConnection.js";
 import CalendarOAuthState from "../models/CalendarOAuthState.js";
 import GraduationPlan from "../models/GraduationPlan.js";
@@ -29,6 +30,7 @@ async function seedCourses() {
     await ExtraHoursRequest.deleteMany({});
     await ExtraHoursFinancialRecord.deleteMany({});
     await ExtraHoursInstallmentCharge.deleteMany({});
+    await Installment.deleteMany({});
     // Synchronized event mappings point to the schedules and terms cleared here.
     await CalendarConnection.deleteMany({});
     await CalendarOAuthState.deleteMany({});

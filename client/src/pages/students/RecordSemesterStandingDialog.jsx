@@ -36,7 +36,10 @@ export default function RecordSemesterStandingDialog({ student, onClose, onRecor
         setSaving(true);
         setError("");
         try {
-            const { data } = await axiosClient.put(`/students/${student._id}/semester-standing`, { gpa: value });
+            const { data } = await axiosClient.put(`/students/${student._id}/semester-standing`, {
+                gpa: value,
+                expectedUpdatedAt: student.updatedAt,
+            });
             onRecorded(data, standingResult(data));
         } catch (requestFailure) {
             setError(requestError(requestFailure, "We could not record this semester's standing."));

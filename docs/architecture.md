@@ -550,11 +550,20 @@ event to detect. This slice adds the smallest one that makes the requirement rea
 - **`PUT /api/students/:id/semester-standing`**, `requireRole("coordinator", "administrator")`
   - deliberately excluding Advisor. A GPA is an official academic record, not an advising
   judgment; letting a student's own advisor also be the one who enters that student's official
-  GPA would let an advisor self-grade their own advising outcome. Body: `{ gpa }` (0.7-5, the
-  GUC scale). 409 if the student isn't `studentType: "advising"`, or if `currentSemester` is
-  already 10 (the schema's max - there's nowhere further to advance).
-- On a valid call: sets `gpa` (through `Student`'s own save hook, per the existing GPA-change
-  rule above - never `updateOne`/`bulkWrite`), advances `currentSemester` by 1, and updates
+  GPA would let an advisor self-grade their own advising outcome. Body: `{ gpa, expectedUpdatedAt }`
+  (gpa 0.7-5, the GUC scale). 409 if the student isn't `studentType: "advising"`, or if
+  `currentSemester` is already 10 (the schema's max - there's nowhere further to advance).
+- **`expectedUpdatedAt` is required** (400 if missing) and must match the Student document's
+  current `updatedAt`, which `GET /api/students/:id` exposes (its own field, distinct from the
+  schedule-derived `lastUpdatedAt` already in that payload). The write is an atomic
+  `findOneAndUpdate({ _id, updatedAt: expectedUpdatedAt }, ...)`, not `student.save()`, so a
+  repeat of the same submission - a double-click, a retried request, the dialog reopened
+  without reloading - finds the version has already moved and is refused with 409, instead of
+  advancing `currentSemester` and `consecutiveProbationSemesters` a second time (fixed
+  2026-11-27, Finding D05; see verification.md).
+- On a valid call: sets `gpa` (through the same `findOneAndUpdate` pre-hook that keeps
+  `academicStanding` in sync, per the existing GPA-change rule above - never plain
+  `updateOne`/`bulkWrite`), advances `currentSemester` by 1, and updates
   `consecutiveProbationSemesters`. If the standing this produces is Probation and the counter
   has just reached **exactly 2** - not every later semester that stays on probation - a
   `probation_warning` notification fires via `notifyUser`, with the exact wording the
@@ -780,7 +789,7 @@ The current lifecycle, API fields and per-member handoff are in [extra-hours-con
 - Member 5 Reqs 84/95 use the existing coordinator request queue and shared detail page. Student request history includes pending, rejected and approved requests, and the student can open only their own request regardless of status; history includes the Coordinator decision and later settlement/reversal events. Failed payments appear as `settlementStatus: "payment_failed"` (2026-11-24).
 - A requested course follows the Req 70 rule in `services/courseEligibility.js`, or is a repeated course (latest attempt failed or unattended), priced at EGP 1,000 per hour (Req 83).
 - Coordinator/admin GET /financial-records supports Cairo-inclusive dates, status, settlementOption, literal human studentId search and pagination. POST /financial-records/:id/reverse requires reason and current version. Atomic paid refunds credit wallet once; unpaid deferred cancellation changes the linked charge without wallet credit. Both revoke request allowance and only owned draft additions, retain audit, and require a transaction-capable database.
-- Approval and settlement choice alone create no active hours or financial charges. Member 9's payment writer does this for Pay Now; Member 8 must do the same for installments. Larger graduation exceptions are verified only by Member 10's recent accepted-plan evidence for the same student and term; absent/mismatched evidence remains unverified. Do not infer success from semester number.
+- Approval and settlement choice alone create no active hours or financial charges. Member 9's payment writer does this for Pay Now; Member 8's `extraHoursDeferred.js` does the same for installments (Req 92): `POST /api/extra-hours/requests/:id/deferred-confirmation` saves the record, an outstanding `ExtraHoursInstallmentCharge` linked to the new `Installment` model, the draft courses and the `deferred` status in one transaction. See extra-hours-contract.md. Larger graduation exceptions are verified only by Member 10's recent accepted-plan evidence for the same student and term; absent/mismatched evidence remains unverified. Do not infer success from semester number.
 - Screens live in `client/src/pages/extraHours/` (moved 2026-11-06); the student-record tab is `pages/students/StudentExtraHoursSection.jsx`.
 - Routes after the redesign: advisor/coordinator extra-hours lists, /new advisor editor, /:requestId record pages; own student requests at /student/extra-hours and financial history at /student/extra-hours/history; staff financial list at /staff/extra-hours-financials. Legacy ?tab=history links redirect. The student's Schedule tab shows the term named by `?academicTermId=` and offers advisors **Request extra hours** on an editable draft.
 - The redesigned UI keeps backend contracts, role/resource guards, snapshot/version checks and financial state meanings. The optional useListQuery pageKey extension resets page on filter/search changes without changing existing nonpaginated lists.
