@@ -31,6 +31,38 @@ bachelor-project draft, and any browser screen (Member 10's interface does not e
 seeded offerings mostly have one group per session type, so many drafts yield only one or two
 distinct examples; the presentation needs a fixture with several groups per course.
 
+## Swap alert controls and alert destination (Sprint 3, Member 7, 2026-12-10)
+
+New: `/api/swap-requests/watches` (list, create, edit, cancel), `GET /api/swap-requests/:id/alert`,
+the Swap alerts part of the Swap requests card and the `/student?swapRequest=<id>` alert link.
+Req 36's live eligibility filter was extracted unchanged into `filterEligibleSwapRequests` so the
+alert destination shares it. Contract in [architecture.md](architecture.md#watch-controls-and-alert-destination-sprint-3-member-7-2026-12-10).
+
+The focused ignored suite `server/test/swap-watch-member7.test.mjs` passed (**35 HTTP checks**)
+against the real Express app and a disposable MongoDB 7.0.24 replica set seeded with the
+evaluation fixtures, mail captured. It verified:
+
+- role guard (advisor 403, anonymous 401) and an empty list before any watch;
+- body validation, refusal of the student's own group, a group with different courses and a
+  student with no eligible group; one active watch per term;
+- creating a watch with zero matches; another student's edit/cancel answers 404;
+- a matching request alerts the watcher once, without names; the alert opens as available,
+  without `requester`, and answers 404 to a student who was not alerted;
+- editing re-evaluates (`matchesNow: 1`) without a second alert;
+- a withdrawn request still opens from its alert with `available: false` and a reason;
+- cancel stops alerts, a second cancel or an edit of a cancelled watch is 409, and a new watch
+  keeps the cancelled one as history and alerts an already-open request at once;
+- completing from the alert, after which the alert reads completed and the watch reads
+  `needs_update`; editing it refreshes its snapshots to the new group;
+- Req 36's eligible list still answers after the refactor.
+
+Full regression the same day: `npm run evaluation:check` passed fixture integrity and all
+**23/23** compact-roster HTTP checks, including swap submission, completion and withdrawal.
+`npm run build` in `client/` passed.
+
+**Not verified:** no browser check of the new card controls, dialog and alert panel was run in
+this session; the screens were checked only by a successful build and source review.
+
 ## Personalized swap availability alerts (Sprint 3, Member 4, 2026-12-09)
 
 New: `SwapWatch`, `swapWatchMatching.js`, request-driven evaluation after a successful

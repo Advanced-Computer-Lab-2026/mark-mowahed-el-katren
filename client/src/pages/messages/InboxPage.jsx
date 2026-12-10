@@ -15,6 +15,7 @@ import {
     listDate,
     preview,
     relatedLink,
+    relatedLinkLabel,
     senderName,
     senderRole,
     typeLabel,
@@ -96,7 +97,7 @@ function ReadingPane({ item, permissionRole }) {
 
             <div className="inbox-reader-actions">
                 {canReply && !replying && <Button variant="primary" icon={Reply} onClick={() => setReplying(true)}>Reply</Button>}
-                {link && <Link className="btn" to={link}><ExternalLink size={16} aria-hidden="true" /> {item.relatedResource === "advisor_handover" ? "Open handover" : "Open the related page"}</Link>}
+                {link && <Link className="btn" to={link}><ExternalLink size={16} aria-hidden="true" /> {relatedLinkLabel(item)}</Link>}
                 {item.emailPreviewUrl && (
                     <a className="btn" href={item.emailPreviewUrl} target="_blank" rel="noopener noreferrer">
                         <MailOpen size={16} aria-hidden="true" /> View the email

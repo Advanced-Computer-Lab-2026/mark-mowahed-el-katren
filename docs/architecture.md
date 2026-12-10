@@ -475,6 +475,43 @@ card and the notification destination. This backend slice deliberately adds no r
   `services/swapRequestWorkflowLookup.js` is only a candidate query; neither it nor stored
   snapshots are an authorization decision.
 
+### Watch controls and alert destination (Sprint 3; Member 7, 2026-12-10)
+
+Handlers in `controllers/swapWatches.controller.js`, mounted on the existing
+`/api/swap-requests` router (normal students only) above the `/:id` routes:
+
+| Route | Purpose |
+|---|---|
+| `GET /watches` | The student's watches, active first, then up to 20 in total with cancelled history. |
+| `POST /watches` | `{ desiredGroupIds, academicTermId? }`. Works with zero matching requests. 201. |
+| `PUT /watches/:id` | `{ desiredGroupIds }`. Replaces the groups and refreshes every snapshot. |
+| `PUT /watches/:id/cancel` | Marks the watch `cancelled`; history is kept. |
+| `GET /:id/alert` | The request a `swap_watch_match` alert names, with `available` and `reason`. |
+
+- **Server-owned fields.** Schedule, current group and course codes always come from the
+  student's own processed standard schedule (`loadOwnStandardSchedule`). Desired groups must
+  pass Req 35's rule (`findSwapEligibleGroups`: published, same exact course set, not the
+  student's own group). Deadline passed, extra-hours entries or no eligible group is a 409.
+  Another student's watch, or a malformed ID, answers 404 like an unknown one.
+- **One active watch per term** is refused readably (409) and enforced by Member 4's partial
+  unique index under a race. A cancelled watch is never edited (409); create a new one.
+- **Derived status.** `watching`, `needs_update` (the live schedule, group or course set no
+  longer equals the snapshots, so matching would skip it, e.g. after a coordinator
+  reassignment or a completed swap), `expired` (term swap deadline passed) or `cancelled`.
+  Editing a `needs_update` watch refreshes its snapshots, so it matches again.
+- **Evaluation after save.** Create and edit call Member 4's
+  `evaluateSwapWatchForOpenRequests`; the response carries `matchesNow`. A failure there is
+  logged and never fails the save. The shared dedupe key means editing never re-alerts.
+- **Alert destination.** `GET /:id/alert` answers only to a student holding a
+  `swap_watch_match` notification for that request (otherwise 404, so request IDs cannot be
+  probed). It returns the anonymous `serializeSwapRequest` shape. `available` is decided by
+  `filterEligibleSwapRequests`, the live check Req 36's list now shares, so an alert and the
+  list cannot disagree; a closed or no-longer-matching request still answers, with `reason`.
+- **Client.** The alert link is `/student?swapRequest=<id>` (`relatedLink` in
+  `pages/messages/inboxShared.js`, mirrored in `pages/notificationDestinations.js`). The
+  Swap requests card shows that request first, completable or with why it closed, and holds
+  the Swap alerts list and dialog (`pages/swapRequests/SwapWatches.jsx`).
+
 ## Coordinator pending-work dashboard (Req 122; Member 4)
 
 Implemented 2026-11-13. Read-only: there is no stored "pending work" status for anything to

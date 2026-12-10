@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { ArrowLeftRight } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import GucCalendar from "../../components/GucCalendar.jsx";
 import { ShowAll } from "../../components/patterns/Dashboard.jsx";
 import { Alert, Button, Dialog, EmptyState, ErrorState, LoadingState, useConfirm } from "../../components/ui";
 import { formatDateTime, formatTerm } from "../students/studentsShared.js";
+import SwapWatches from "./SwapWatches.jsx";
 import "./SwapRequests.css";
 
 // The four statuses Req 38 names. `status` from the API is already the effective one, so an
@@ -50,6 +52,10 @@ function outcome(request) {
  * The signed-in normal student's whole-schedule swap requests (Req 38), with Withdraw for an
  * open one (Req 39), and the swaps they completed for other students. `reloadKey` changes
  * when the page submits a new request, so the list never lags behind it.
+ *
+ * Sprint 3 (Member 7): it also holds the student's swap alerts (SwapWatches.jsx), and is the
+ * destination of a swap_watch_match notification: `/student?swapRequest=<id>` opens that
+ * request at the top of the card, completable if it still fits or with the reason it closed.
  */
 export default function SwapRequestsCard({ hasSchedule, reloadKey, onChanged, onScheduleChange }) {
     const confirm = useConfirm();
@@ -60,6 +66,10 @@ export default function SwapRequestsCard({ hasSchedule, reloadKey, onChanged, on
     const [confirmingId, setConfirmingId] = useState("");
     const [completingId, setCompletingId] = useState("");
     const headingRef = useRef(null);
+    const sectionRef = useRef(null);
+    const [searchParams, setSearchParams] = useSearchParams();
+    const alertId = searchParams.get("swapRequest") ?? "";
+    const [swapAlert, setSwapAlert] = useState({ status: "idle" });
 
     const load = useCallback(async ({ loading = true } = {}) => {
         if (loading) setState({ status: "loading" });
@@ -84,6 +94,43 @@ export default function SwapRequestsCard({ hasSchedule, reloadKey, onChanged, on
     useEffect(() => {
         load();
     }, [load, reloadKey]);
+
+    // The request a swap alert points to. The server answers only for a student who was
+    // alerted about it, and says whether it can still be completed and, if not, why.
+    const loadAlert = useCallback(async ({ loading = true } = {}) => {
+        if (!alertId) {
+            setSwapAlert({ status: "idle" });
+            return;
+        }
+        if (loading) setSwapAlert({ status: "loading" });
+        try {
+            const { data } = await axiosClient.get(`/swap-requests/${encodeURIComponent(alertId)}/alert`);
+            setSwapAlert({ status: "ready", ...data });
+        } catch (error) {
+            setSwapAlert({ status: "error", message: requestError(error, "We could not open the swap request from your alert.") });
+        }
+    }, [alertId]);
+
+    useEffect(() => {
+        loadAlert();
+    }, [loadAlert, reloadKey]);
+
+    // Arriving from an alert lands on this card rather than the top of My schedule.
+    useEffect(() => {
+        if (!alertId) return;
+        requestAnimationFrame(() => {
+            sectionRef.current?.scrollIntoView({ block: "start" });
+            headingRef.current?.focus({ preventScroll: true });
+        });
+    }, [alertId]);
+
+    function dismissAlert() {
+        setSearchParams((current) => {
+            const next = new URLSearchParams(current);
+            next.delete("swapRequest");
+            return next;
+        }, { replace: true });
+    }
 
     async function withdraw(request) {
         const confirmed = await confirm({
@@ -116,12 +163,14 @@ export default function SwapRequestsCard({ hasSchedule, reloadKey, onChanged, on
         setActionError("");
         try {
             await axiosClient.post(`/swap-requests/${request._id}/complete`);
+            // The alert has done its job; the completed swap now shows under Swaps you completed.
+            if (request._id === alertId) dismissAlert();
             onChanged();
             onScheduleChange();
             await load({ loading: false });
         } catch (error) {
             setActionError(requestError(error, "We could not complete this swap."));
-            await load({ loading: false });
+            await Promise.all([load({ loading: false }), loadAlert({ loading: false })]);
         } finally {
             setCompletingId("");
         }
@@ -131,7 +180,7 @@ export default function SwapRequestsCard({ hasSchedule, reloadKey, onChanged, on
 
     if (state.status === "loading") {
         return (
-            <section className="card swap-requests-card" id="swap-requests" aria-labelledby="swap-requests-heading">
+            <section className="card swap-requests-card" id="swap-requests" ref={sectionRef} aria-labelledby="swap-requests-heading">
                 {heading}
                 <LoadingState label="Loading your swap requests..." />
             </section>
@@ -140,20 +189,97 @@ export default function SwapRequestsCard({ hasSchedule, reloadKey, onChanged, on
 
     if (state.status === "error") {
         return (
-            <section className="card swap-requests-card" id="swap-requests" aria-labelledby="swap-requests-heading">
+            <section className="card swap-requests-card" id="swap-requests" ref={sectionRef} aria-labelledby="swap-requests-heading">
                 {heading}
                 <ErrorState message={state.message} onRetry={load} />
             </section>
         );
     }
 
-    const { requests, completedByMe, eligibleRequests } = state;
-    if (!hasSchedule && requests.length === 0 && completedByMe.length === 0) return null;
+    const { requests, completedByMe } = state;
+    // The alerted request is shown once, in the alert panel, rather than twice.
+    const alertedAvailable = swapAlert.status === "ready" && swapAlert.available ? swapAlert.request : null;
+    const eligibleRequests = state.eligibleRequests.filter((request) => request._id !== alertedAvailable?._id);
+    if (!hasSchedule && !alertId && requests.length === 0 && completedByMe.length === 0) return null;
+
+    const completeControls = (request) => (
+        <>
+            <Button className="btn-sm" onClick={() => setDetails({ request, incoming: true })}>View schedule</Button>
+            {confirmingId === request._id ? (
+                <>
+                    <span className="swap-requests-confirmation">Your complete schedule will exchange places with this student's.</span>
+                    <Button className="btn-sm" onClick={() => setConfirmingId("")} disabled={Boolean(completingId)}>Cancel</Button>
+                    <Button
+                        className="btn-sm"
+                        variant="primary"
+                        loading={completingId === request._id}
+                        disabled={Boolean(completingId)}
+                        onClick={() => complete(request)}
+                    >
+                        Confirm swap
+                    </Button>
+                </>
+            ) : (
+                <Button className="btn-sm" onClick={() => setConfirmingId(request._id)} disabled={Boolean(completingId)}>
+                    Complete this swap
+                </Button>
+            )}
+        </>
+    );
 
     return (
-        <section className="card swap-requests-card" id="swap-requests" aria-labelledby="swap-requests-heading">
+        <section className="card swap-requests-card" id="swap-requests" ref={sectionRef} aria-labelledby="swap-requests-heading">
             {heading}
             {actionError && <Alert tone="error" onDismiss={() => setActionError("")}>{actionError}</Alert>}
+
+            {alertId && (
+                <div className="swap-alert-panel" aria-labelledby="swap-alert-heading">
+                    <div className="swap-requests-subhead">
+                        <h3 id="swap-alert-heading">From your swap alert</h3>
+                        <Button className="btn-sm" variant="tertiary" onClick={dismissAlert}>Close</Button>
+                    </div>
+                    {swapAlert.status === "loading" && <LoadingState label="Opening the swap request from your alert..." />}
+                    {swapAlert.status === "error" && <Alert tone="error">{swapAlert.message}</Alert>}
+                    {swapAlert.status === "ready" && (() => {
+                        const { request } = swapAlert;
+                        const status = STATUS[request.status] ?? { label: request.status, badge: "" };
+                        return (
+                            <>
+                                {!swapAlert.available && (
+                                    <Alert tone="warning">
+                                        {request.status === "open"
+                                            ? `This swap request can no longer be completed by you. ${swapAlert.reason ?? ""}`
+                                            : `This swap request has closed. ${swapAlert.reason ?? ""}`}
+                                    </Alert>
+                                )}
+                                <ul className="swap-requests-list">
+                                    <li>
+                                        <div className="swap-requests-row">
+                                            <div>
+                                                <strong>Group {request.currentGroup.groupNumber} → group{request.desiredGroups.length === 1 ? "" : "s"} {groupList(request.desiredGroups)}</strong>
+                                                <small>{formatTerm(request.academicTerm)} · {request.status === "open" ? `Open until ${formatDateTime(request.swapDeadline)}` : `Sent ${formatDateTime(request.createdAt)}`}</small>
+                                            </div>
+                                            <span className={`badge ${swapAlert.available ? "badge-warning" : status.badge}`.trim()}>
+                                                {swapAlert.available ? "Open" : request.status === "open" ? "Unavailable" : status.label}
+                                            </span>
+                                        </div>
+                                        <p>
+                                            {swapAlert.available
+                                                ? "This request matches your swap alert. The requester is anonymous; review their schedule before completing the swap."
+                                                : "The requester stays anonymous. Your swap alert keeps watching for other matching requests."}
+                                        </p>
+                                        <div className="swap-requests-actions">
+                                            {swapAlert.available
+                                                ? completeControls(request)
+                                                : <Button className="btn-sm" onClick={() => setDetails({ request, incoming: true })}>View schedule</Button>}
+                                        </div>
+                                    </li>
+                                </ul>
+                            </>
+                        );
+                    })()}
+                </div>
+            )}
 
             {eligibleRequests.length > 0 && (
                 <ShowAll items={eligibleRequests} label="requests you can complete">{(visible, button) => <>
@@ -170,26 +296,7 @@ export default function SwapRequestsCard({ hasSchedule, reloadKey, onChanged, on
                                 </div>
                                 <p>The requester is anonymous. Their full schedule is available to review before completing the swap.</p>
                                 <div className="swap-requests-actions">
-                                    <Button className="btn-sm" onClick={() => setDetails({ request, incoming: true })}>View schedule</Button>
-                                    {confirmingId === request._id ? (
-                                        <>
-                                            <span className="swap-requests-confirmation">Your complete schedule will exchange places with this student's.</span>
-                                            <Button className="btn-sm" onClick={() => setConfirmingId("")} disabled={Boolean(completingId)}>Cancel</Button>
-                                            <Button
-                                                className="btn-sm"
-                                                variant="primary"
-                                                loading={completingId === request._id}
-                                                disabled={Boolean(completingId)}
-                                                onClick={() => complete(request)}
-                                            >
-                                                Confirm swap
-                                            </Button>
-                                        </>
-                                    ) : (
-                                        <Button className="btn-sm" onClick={() => setConfirmingId(request._id)} disabled={Boolean(completingId)}>
-                                            Complete this swap
-                                        </Button>
-                                    )}
+                                    {completeControls(request)}
                                 </div>
                             </li>
                         ))}
@@ -197,9 +304,11 @@ export default function SwapRequestsCard({ hasSchedule, reloadKey, onChanged, on
                 </>}</ShowAll>
             )}
 
+            <SwapWatches hasSchedule={hasSchedule} reloadKey={reloadKey} onSaved={() => load({ loading: false })} />
+
             {requests.length === 0 ? (
                 eligibleRequests.length === 0
-                    ? <EmptyState icon={ArrowLeftRight} title="No swap requests yet" description="Use See other groups to ask to move into another group with the same courses." />
+                    ? <EmptyState icon={ArrowLeftRight} title="No swap requests yet" description="Use See other groups to ask to move into another group with the same courses, or watch groups above to be alerted when a matching swap opens." />
                     : <p className="swap-requests-muted">You have not submitted a swap request yet.</p>
             ) : (
                 <ShowAll items={requests} label="of your swap requests">{(visible, button) => <>
