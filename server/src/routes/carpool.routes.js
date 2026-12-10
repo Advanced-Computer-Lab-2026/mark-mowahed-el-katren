@@ -4,11 +4,12 @@ import {
     getRide, inviteToRide, listMyBookings, listMyRequests, listMyRides, listPickupPoints, listRequests, listRides,
     requestSeat, withdrawBooking,
 } from "../controllers/carpool.controller.js";
+import { matchRides } from "../controllers/carpoolMatching.controller.js";
 import { authenticate, requireRole } from "../middleware/auth.js";
 
 /**
- * Carpooling (Sprint 3, Member 2). Normal and advising students only; staff have no carpool role.
- * Contract: docs/carpool-contract.md.
+ * Carpooling (Sprint 3, Member 2; timetable matching by Member 8). Normal and advising students
+ * only; staff have no carpool role. Contract: docs/carpool-contract.md.
  *
  * ORDERING: fixed paths (/rides/mine, /bookings/mine, /requests/mine) come before /:id paths.
  */
@@ -17,6 +18,9 @@ const router = Router();
 router.use(authenticate, requireRole("normal_student", "advising_student"));
 
 router.get("/pickup-points", listPickupPoints);
+
+// Timetable matching (Member 8): open rides on one day, scored against the student's classes.
+router.get("/matches", matchRides);
 
 // Ride offers
 router.get("/rides", listRides);

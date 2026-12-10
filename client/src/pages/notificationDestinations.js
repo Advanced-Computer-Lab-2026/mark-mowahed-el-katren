@@ -76,9 +76,30 @@ const RECORD_LABELS = {
     extra_hours_request: "Open extra-hours request",
 };
 
+// Carpooling (Member 8): students open the carpool tab that holds the record. Driver-facing events
+// (a seat request, an answer to an invitation, a passenger leaving) open Drive; the rest, which a
+// passenger acts on, open My journeys. Both normal and advising students use these.
+const CARPOOL_DRIVE_TYPES = new Set([
+    "carpool_booking_requested",
+    "carpool_booking_withdrawn",
+    "carpool_invitation_accepted",
+    "carpool_invitation_declined",
+]);
+
+function carpoolDestination(type) {
+    if (!type.startsWith("carpool_")) return null;
+    return CARPOOL_DRIVE_TYPES.has(type)
+        ? { to: "/student/carpool/drive", label: "Open Drive" }
+        : { to: "/student/carpool/journeys", label: "Open My journeys" };
+}
+
 /** `{ to, label }` for a notification, or null when there is no sensible destination for this role. */
 export function notificationDestination(notification, permissionRole) {
     const { relatedResource, relatedResourceId, type = "" } = notification;
+    if (permissionRole === "normal_student" || permissionRole === "advising_student") {
+        const carpool = carpoolDestination(type);
+        if (carpool) return carpool;
+    }
     if (permissionRole === "advising_student" && relatedResource && STUDENT[relatedResource]) {
         return { to: STUDENT[relatedResource](relatedResourceId), label: RECORD_LABELS[relatedResource] };
     }
