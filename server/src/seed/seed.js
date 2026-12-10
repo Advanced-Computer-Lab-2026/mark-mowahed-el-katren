@@ -13,6 +13,7 @@ import CalendarConnection from "../models/CalendarConnection.js";
 import CalendarOAuthState from "../models/CalendarOAuthState.js";
 import GraduationPlan from "../models/GraduationPlan.js";
 import ExitExamRequest from "../models/ExitExamRequest.js";
+import { seedAdvisorAiDemo } from "./seed-advisor-ai.js";
 
 const TEST_PASSWORD = "Password123!";
 
@@ -122,10 +123,18 @@ async function seed() {
 
     await Student.create([...advisingStudents, ...normalStudents]);
 
+    // Advisor AI schedule-examples demo (its own users, AIEX courses and the Spring 2030/2031 term).
+    // It replaces only its own fixtures, so the user reset above does not leave its drafts orphaned.
+    const aiDemo = await seedAdvisorAiDemo();
+
     console.log("Seed complete.");
     console.log("Created 10 advising students, 2 normal students, 5 advisors, 1 coordinator, and 1 administrator.");
+    console.log(
+        `Advisor AI demo: ai.advisor@guc.edu.eg and ai.coordinator@guc.edu.eg, students ${aiDemo.yara.fullName} `
+        + `(${aiDemo.yara.studentId}) and ${aiDemo.ziad.fullName} (${aiDemo.ziad.studentId}), AIEX 501-504 in Spring 2030/2031.`,
+    );
     console.log(`Shared development password: ${TEST_PASSWORD}`);
-    console.log("The users collection was cleared before seeding; other collections were untouched.");
+    console.log("The users collection and the Advisor AI demo fixtures were reset; other collections were untouched.");
 }
 
 seed()

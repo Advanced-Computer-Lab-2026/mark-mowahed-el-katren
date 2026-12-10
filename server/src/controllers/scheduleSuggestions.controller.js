@@ -1,10 +1,15 @@
 import { editBlockedReason, findDraft } from "./advisingSchedules.controller.js";
 import { validatePreferenceItems } from "./schedulingPreferences.controller.js";
 import { MAX_SUGGESTIONS, suggestSchedules } from "../services/scheduleSuggestions.js";
+import { suggestSchedulesForDraft } from "../services/scheduleSuggestionAssistant.js";
 
 /**
- * Advisor schedule examples (extra feature 5, Member 1). Returns verified timetables for a draft
- * without changing it. Member 10's language-model layer calls the same service.
+ * Advisor schedule examples (extra feature 5, Member 1 + Member 10):
+ * - `suggestScheduleExamples` (Member 1): deterministic feasible timetables on
+ *   `POST /api/advising-schedules/:scheduleId/suggestions`.
+ * - `requestScheduleSuggestions` (Member 10): AI-explained & refined examples on
+ *   `POST /api/schedule-suggestions/:scheduleId`.
+ * Neither handler saves draft changes or reserves offering seats.
  */
 
 const BODY_FIELDS = new Set(["preferences", "fewerCampusDays", "addCourses", "limit"]);
@@ -56,3 +61,40 @@ export async function suggestScheduleExamples(req, res, next) {
         return next(error);
     }
 }
+
+export function createScheduleSuggestionsController(deps = {}) {
+    const suggest = deps.suggestSchedulesForDraft ?? suggestSchedulesForDraft;
+
+    async function requestScheduleSuggestions(req, res, next) {
+        const controller = new AbortController();
+        const onClose = () => {
+            if (!res.writableEnded) {
+                controller.abort();
+            }
+        };
+        res.on("close", onClose);
+
+        try {
+            const result = await suggest({
+                scheduleId: req.params.scheduleId,
+                viewer: req.user,
+                prompt: req.body?.prompt,
+                preferences: req.body?.preferences,
+                history: req.body?.history,
+                signal: controller.signal,
+                ...deps,
+            });
+            res.set("Cache-Control", "no-store").json(result);
+        } catch (error) {
+            next(error);
+        } finally {
+            res.off("close", onClose);
+        }
+    }
+
+    return { requestScheduleSuggestions };
+}
+
+const defaultController = createScheduleSuggestionsController();
+
+export const requestScheduleSuggestions = defaultController.requestScheduleSuggestions;

@@ -156,6 +156,10 @@ const RULES = Object.entries({
     "POST /advising-schedules/:id/reopen": made("Schedule reopened", "Reopening the schedule failed"),
     "POST /advising-schedules/:id/ready-for-review": made("Schedule ready for student review", "Marking the schedule ready failed"),
     "POST /advising-schedules/:id/process": made("Schedule processed", "Processing the schedule failed"),
+    "POST /schedule-suggestions/:id": made(
+        ({ data }) => (data?.options?.length ? "Schedule examples ready" : { tone: "info", title: "No feasible examples found" }),
+        "Schedule examples could not be generated",
+    ),
 
     "PUT /schedules/students/:id/standard-group": made("Student assigned to group", "Group assignment failed"),
     "PUT /students/:id/advisor": made("Advisor assigned", "Advisor assignment failed"),
