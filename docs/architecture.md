@@ -440,6 +440,41 @@ Same router and guard. `GET /mine` is registered above the `/:id` routes.
   `withdrawn`, `withdrawnAt` and `withdrawnReason: "student"`; if a completion wins the race,
   the request is re-read and its own 409 returned. No notification is sent.
 
+## Personalized swap availability alerts (Sprint 3; Member 4 backend)
+
+Implemented 2026-12-09 in `models/SwapWatch.js` and `services/swapWatchMatching.js`.
+Member 7 owns the create/list/edit/cancel endpoints, controls in the existing Swap requests
+card and the notification destination. This backend slice deliberately adds no route or page.
+
+- **One active watch per student and term.** A watch stores `watcher`, `academicTerm`,
+  `watcherSchedule`, snapshots of `currentGroup`, `desiredGroups` and `courseCodes`, plus
+  `status: "active" | "cancelled"` and `cancelledAt`. One watch may include several desired
+  groups. A partial unique index on `{watcher, academicTerm}` where `status: "active"`
+  prevents duplicate active watches while retaining cancelled history.
+- **Snapshots only select candidates.** A request and watch must point in both directions:
+  the requester's current group is in the watch's desired groups, and the watcher's current
+  group is in the request's desired groups. Before notifying, the service reloads the term,
+  both exact `StudentSchedule` records and both current `ScheduleGroup` records. Both schedules
+  must still be processed standard schedules in the term, remain in their snapshotted groups,
+  have exactly the same canonical course-code set as both snapshots, and contain no
+  extra-hours-owned entries. Both current groups must still be published and the swap
+  deadline must still be open. A stale snapshot can miss a match but can never authorize one.
+- **Request-driven evaluation.** After `POST /api/swap-requests` durably creates an open
+  request, `evaluateSwapWatchesForRequest` evaluates matching watches. Query or delivery
+  failure is logged but cannot turn the successful request into an error response, because a
+  client retry would be refused by the existing one-open-request constraint.
+- **Anonymous, idempotent delivery.** The notification type is `swap_watch_match`, with
+  `relatedResource: "swap_request"` and the request ID. Its text names only groups, term and
+  the exact-course match, never either student's identity. The dedupe key is
+  `swap-watch-match:<recipientId>:<requestId>`: it is intentionally independent of the watch
+  ID, so a recreated/edited watch, repeated evaluation and overlapping request/watch paths
+  all yield one in-app notification and at most one email.
+- **Member 7 handoff.** `evaluateSwapWatchForOpenRequests(watchId)` evaluates already-open
+  requests after a watch is created or edited. It shares the same live checks and dedupe key
+  as request-driven matching. `getOpenSwapRequestsMatchingWatch` in
+  `services/swapRequestWorkflowLookup.js` is only a candidate query; neither it nor stored
+  snapshots are an authorization decision.
+
 ## Coordinator pending-work dashboard (Req 122; Member 4)
 
 Implemented 2026-11-13. Read-only: there is no stored "pending work" status for anything to
