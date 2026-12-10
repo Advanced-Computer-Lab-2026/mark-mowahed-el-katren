@@ -12,6 +12,7 @@ import {
 } from "../controllers/advisingSchedules.controller.js";
 import { markReadyForReview, processSchedule, reopenSchedule } from "../controllers/advisingReview.controller.js";
 import { assignCourseSessions } from "../controllers/advisingSessions.controller.js";
+import { suggestScheduleExamples } from "../controllers/scheduleSuggestions.controller.js";
 import { authenticate, requireAdvisorInSystem } from "../middleware/auth.js";
 
 const router = Router();
@@ -49,5 +50,7 @@ router.post("/:scheduleId/ready-for-review", markReadyForReview);
 router.post("/:scheduleId/process", processSchedule);
 // Req 82 (Member 3): reopen a processed schedule with a reason; it returns to draft.
 router.post("/:scheduleId/reopen", reopenSchedule);
+// Extra feature 5 (Member 1): verified timetable examples for a draft; previews only, nothing is saved.
+router.post("/:scheduleId/suggestions", suggestScheduleExamples);
 
 export default router;

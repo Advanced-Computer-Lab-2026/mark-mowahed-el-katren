@@ -15,7 +15,8 @@ function rejectUnexpectedFields(item, allowedFields, index) {
     }
 }
 
-function validatePreferenceItems(value) {
+// Also used by the advisor schedule examples, so both read preferences the same way.
+export function validatePreferenceItems(value) {
     if (!Array.isArray(value)) throw httpError(400, "preferences must be an array.");
     const priorities = new Set();
     const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
