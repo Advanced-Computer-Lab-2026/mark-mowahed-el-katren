@@ -101,6 +101,9 @@ function carpoolDestination(type) {
 /** `{ to, label }` for a notification, or null when there is no sensible destination for this role. */
 export function notificationDestination(notification, permissionRole) {
     const { relatedResource, relatedResourceId, type = "" } = notification;
+    if (type === "direct_message" && relatedResourceId) {
+        return { to: `/messages/conversations/${relatedResourceId}`, label: "Open conversation" };
+    }
     if (permissionRole === "normal_student" || permissionRole === "advising_student") {
         const carpool = carpoolDestination(type);
         if (carpool) return carpool;
