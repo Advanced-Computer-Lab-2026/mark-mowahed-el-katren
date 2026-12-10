@@ -171,6 +171,7 @@ export default function StudentDashboard() {
         formatTerm(schedule.academicTerm),
         teachingPeriod,
         SCHEDULE_STATUS_LABELS[schedule.status] ?? schedule.status,
+        ...(schedule.bachelorProject ? [`Bachelor project (${schedule.bachelorProject.season})`] : []),
         `${totalCredits} credit ${totalCredits === 1 ? "hour" : "hours"}`,
     ].filter(Boolean).join(" · ") : undefined;
 
@@ -364,6 +365,11 @@ export default function StudentDashboard() {
                     Your advisor has prepared this schedule for you to review. You can't change it directly. You can request a slot change below before the advising deadline; the schedule stays unchanged unless a coordinator or your advisor approves it.
                 </Alert>
             )}
+            {schedule?.bachelorProject && (
+                <Alert tone="info">
+                    Bachelor project ({schedule.bachelorProject.season}) is included in this schedule.
+                </Alert>
+            )}
             {actionError &&<Alert tone="error" onDismiss={() => setActionError("")}>{actionError}</Alert>}
             {conflicts.length > 0 && (
                 <Alert tone="warning">
@@ -391,7 +397,13 @@ export default function StudentDashboard() {
                                     {button}
                                 </div>
                             </div>
-                            {courses.length === 0 ? <p className="muted">No courses in this schedule yet.</p> : (
+                            {courses.length === 0 ? (
+                                <p className="muted">
+                                    {schedule.bachelorProject
+                                        ? `Bachelor project (${schedule.bachelorProject.season}) only — no accompanying courses in this schedule.`
+                                        : "No courses in this schedule yet."}
+                                </p>
+                            ) : (
                                 <ul className="my-schedule-courses">
                                     {visible.map((course) => (
                                         <li key={course.courseId}>
