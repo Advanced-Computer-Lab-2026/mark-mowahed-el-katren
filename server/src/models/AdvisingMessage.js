@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 
 export const MESSAGE_AUDIENCES = ["advising_students", "advisors", "advisor_students", "selected"];
 // A reply goes only to the sender of the message it answers.
-const ALL_AUDIENCES = [...MESSAGE_AUDIENCES, "reply"];
+const ALL_AUDIENCES = [...MESSAGE_AUDIENCES, "reply", "direct"];
 
 // Who a message reached, kept as it was when sent: names and emails can change later.
 const deliverySchema = new mongoose.Schema(
@@ -31,6 +31,7 @@ const advisingMessageSchema = new mongoose.Schema(
         body: { type: String, required: true, trim: true, maxlength: 2000 },
         audience: { type: String, required: true, enum: ALL_AUDIENCES },
         replyTo: { type: mongoose.Schema.Types.ObjectId, ref: "AdvisingMessage", default: null },
+        conversation: { type: mongoose.Schema.Types.ObjectId, ref: "Conversation", default: null, index: true },
         advisor: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
         advisorName: { type: String, trim: true, maxlength: 160, default: null },
         deliveries: { type: [deliverySchema], default: [] },

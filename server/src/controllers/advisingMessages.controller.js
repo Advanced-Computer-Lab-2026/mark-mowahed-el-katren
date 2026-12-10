@@ -1,5 +1,8 @@
 import mongoose from "mongoose";
 import AdvisingMessage, { MESSAGE_AUDIENCES } from "../models/AdvisingMessage.js";
+import Conversation from "../models/Conversation.js";
+import MessageBlock from "../models/MessageBlock.js";
+import MessageReport from "../models/MessageReport.js";
 import User, { Advisor, Student } from "../models/User.js";
 import { notifyUser } from "../utils/notifyUser.js";
 
@@ -8,6 +11,9 @@ const BODY_MAX = 2000;
 const SELECTED_MAX = 50;
 const SEARCH_LIMIT = 20;
 const LIST_LIMIT = 100;
+const CONVERSATION_LIMIT = 100;
+const THREAD_PAGE_SIZE = 100;
+const REPORT_LIMIT = 100;
 // Emails go out a few at a time, so a large group neither floods the mail server nor waits on one by one.
 const SEND_CONCURRENCY = 5;
 
@@ -109,6 +115,67 @@ function toPerson(user) {
         role: user.role,
         ...(user.studentType && { studentType: user.studentType }),
         ...(user.studentId && { studentId: user.studentId }),
+    };
+}
+
+function pairFor(firstId, secondId) {
+    const ids = [String(firstId), String(secondId)].sort();
+    return { participantLow: ids[0], participantHigh: ids[1], pairKey: `${ids[0]}:${ids[1]}` };
+}
+
+function conversationParticipant(conversation, userId) {
+    return conversation.participants.find((participant) => String(participant.user) === String(userId));
+}
+
+function otherParticipantId(conversation, userId) {
+    return conversation.participants.find((participant) => String(participant.user) !== String(userId))?.user;
+}
+
+async function blockState(firstId, secondId) {
+    const [blockedByMe, blockedYou] = await Promise.all([
+        MessageBlock.exists({ blocker: firstId, blocked: secondId }),
+        MessageBlock.exists({ blocker: secondId, blocked: firstId }),
+    ]);
+    return { blockedByMe: Boolean(blockedByMe), blockedYou: Boolean(blockedYou), canSend: !blockedByMe && !blockedYou };
+}
+
+function conversationSummary(conversation, viewerId, peer, lastMessage, block = {}) {
+    const ownState = conversationParticipant(conversation, viewerId);
+    return {
+        _id: conversation._id,
+        peer: peer ? toPerson(peer) : null,
+        lastMessage: lastMessage ? {
+            _id: lastMessage._id,
+            sender: lastMessage.sender,
+            senderName: lastMessage.senderName,
+            body: lastMessage.body,
+            createdAt: lastMessage.createdAt,
+        } : null,
+        lastMessageAt: conversation.lastMessageAt,
+        unreadCount: ownState?.unreadCount ?? 0,
+        ...block,
+    };
+}
+
+async function requireConversationParticipant(conversationId, userId) {
+    const conversation = await Conversation.findOne({
+        _id: conversationId,
+        "participants.user": userId,
+    });
+    if (!conversation) throw httpError(404, "This conversation was not found.");
+    return conversation;
+}
+
+function directMessageView(message) {
+    return {
+        _id: message._id,
+        conversation: message.conversation,
+        sender: message.sender,
+        senderName: message.senderName,
+        senderEmail: message.senderEmail,
+        subject: message.subject,
+        body: message.body,
+        createdAt: message.createdAt,
     };
 }
 
@@ -310,6 +377,374 @@ export async function replyToMessage(req, res, next) {
         await reply.save();
 
         return res.status(201).json({ message: `Reply sent to ${recipient.fullName}.`, sentMessage: toSummary(reply) });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+/** Search active users for a direct conversation, by GUC email or display name. */
+export async function searchConversationPeople(req, res, next) {
+    try {
+        const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 100) : "";
+        if (q.length < 2) throw httpError(400, "Enter at least two characters to search for a person.");
+        const pattern = new RegExp(escapeRegex(q), "i");
+        const people = await User.find({
+            _id: { $ne: req.user._id },
+            isActive: true,
+            $or: [{ email: pattern }, { fullName: pattern }],
+        })
+            .sort({ fullName: 1 })
+            .limit(SEARCH_LIMIT);
+        return res.json({ people: people.map(toPerson) });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+/** List the current participant's direct conversations with persisted unread counts. */
+export async function listConversations(req, res, next) {
+    try {
+        const conversations = await Conversation.find({ "participants.user": req.user._id })
+            .sort({ lastMessageAt: -1, updatedAt: -1 })
+            .limit(CONVERSATION_LIMIT)
+            .populate("participants.user", "fullName email role studentType studentId isActive")
+            .populate("lastMessage", "sender senderName body createdAt");
+
+        const blocks = await MessageBlock.find({
+            $or: [{ blocker: req.user._id }, { blocked: req.user._id }],
+        }).select("blocker blocked");
+        const blockLookup = new Set(blocks.map((block) => `${block.blocker}:${block.blocked}`));
+        const items = conversations.map((conversation) => {
+            const ownState = conversation.participants.find((participant) => String(participant.user?._id ?? participant.user) === String(req.user._id));
+            const peer = conversation.participants.find((participant) => String(participant.user?._id ?? participant.user) !== String(req.user._id))?.user;
+            const blockedByMe = peer && blockLookup.has(`${req.user._id}:${peer._id}`);
+            const blockedYou = peer && blockLookup.has(`${peer._id}:${req.user._id}`);
+            return {
+                _id: conversation._id,
+                peer: peer ? toPerson(peer) : null,
+                lastMessage: conversation.lastMessage ? directMessageView(conversation.lastMessage) : null,
+                lastMessageAt: conversation.lastMessageAt,
+                unreadCount: ownState?.unreadCount ?? 0,
+                blockedByMe: Boolean(blockedByMe),
+                blockedYou: Boolean(blockedYou),
+                canSend: !blockedByMe && !blockedYou,
+            };
+        });
+        return res.json({ conversations: items });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+/** Find the stable pair thread, creating it once if it does not exist. */
+export async function openConversation(req, res, next) {
+    try {
+        const recipientId = parseId(req.body?.recipientId, "recipient");
+        if (String(recipientId) === String(req.user._id)) throw httpError(400, "You can't start a conversation with yourself.");
+        const recipient = await User.findOne({ _id: recipientId, isActive: true });
+        if (!recipient) throw httpError(404, "That person is not available for direct messages.");
+
+        const pair = pairFor(req.user._id, recipient._id);
+        let conversation = await Conversation.findOne({ pairKey: pair.pairKey });
+        let created = false;
+        if (!conversation) {
+            try {
+                [conversation] = await Conversation.create([{
+                    ...pair,
+                    participants: [
+                        { user: pair.participantLow, unreadCount: 0 },
+                        { user: pair.participantHigh, unreadCount: 0 },
+                    ],
+                }]);
+                created = true;
+            } catch (error) {
+                if (error.code !== 11000) throw error;
+                conversation = await Conversation.findOne({ pairKey: pair.pairKey });
+            }
+        }
+        if (!conversation) throw httpError(500, "The conversation could not be opened.");
+
+        await conversation.populate("lastMessage", "sender senderName body createdAt");
+        const state = await blockState(req.user._id, recipient._id);
+        return res.status(created ? 201 : 200).json({
+            conversation: {
+                _id: conversation._id,
+                peer: toPerson(recipient),
+                lastMessage: conversation.lastMessage ? directMessageView(conversation.lastMessage) : null,
+                lastMessageAt: conversation.lastMessageAt,
+                unreadCount: conversationParticipant(conversation, req.user._id)?.unreadCount ?? 0,
+                ...state,
+            },
+        });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+/** Read the newest thread page. Older pages can be requested with `before=<messageId>`. */
+export async function getConversation(req, res, next) {
+    try {
+        const conversation = await requireConversationParticipant(parseId(req.params.id, "conversation"), req.user._id);
+        await conversation.populate("lastMessage", "sender senderName body createdAt");
+        const peerId = otherParticipantId(conversation, req.user._id);
+        const peer = await User.findById(peerId).select("fullName email role studentType studentId isActive");
+        const state = await blockState(req.user._id, peerId);
+        const requestedLimit = Number.parseInt(req.query.limit, 10);
+        const limit = Number.isInteger(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), THREAD_PAGE_SIZE) : THREAD_PAGE_SIZE;
+        const filter = { conversation: conversation._id };
+
+        if (req.query.before !== undefined) {
+            const beforeId = parseId(req.query.before, "message");
+            const before = await AdvisingMessage.findOne({ _id: beforeId, conversation: conversation._id }).select("createdAt");
+            if (!before) throw httpError(404, "That message was not found in this conversation.");
+            filter.$or = [
+                { createdAt: { $lt: before.createdAt } },
+                { createdAt: before.createdAt, _id: { $lt: before._id } },
+            ];
+        }
+
+        let messages = await AdvisingMessage.find(filter)
+            .sort({ createdAt: -1, _id: -1 })
+            .limit(limit + 1);
+        const hasMore = messages.length > limit;
+        messages = messages.slice(0, limit).reverse();
+        return res.json({
+            conversation: conversationSummary(conversation, req.user._id, peer, conversation.lastMessage, state),
+            messages: messages.map(directMessageView),
+            hasMore,
+        });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+/** Send a direct message and update the recipient's unread counter atomically. */
+export async function sendConversationMessage(req, res, next) {
+    let session;
+    try {
+        const conversationId = parseId(req.params.id, "conversation");
+        const body = parseText(req.body?.body, "message", BODY_MAX);
+        const initial = await requireConversationParticipant(conversationId, req.user._id);
+        const recipientId = otherParticipantId(initial, req.user._id);
+        const recipient = await User.findOne({ _id: recipientId, isActive: true });
+        if (!recipient) throw httpError(409, "This person can no longer receive direct messages.");
+        const state = await blockState(req.user._id, recipientId);
+        if (!state.canSend) throw httpError(403, state.blockedByMe
+            ? "Unblock this person before sending another message."
+            : "This person has blocked direct messages from you.");
+
+        session = await mongoose.startSession();
+        let message;
+        await session.withTransaction(async () => {
+            const conversation = await Conversation.findOne({ _id: conversationId, "participants.user": req.user._id }).session(session);
+            if (!conversation) throw httpError(404, "This conversation was not found.");
+            const latestBlock = await MessageBlock.exists({
+                $or: [
+                    { blocker: req.user._id, blocked: recipientId },
+                    { blocker: recipientId, blocked: req.user._id },
+                ],
+            }).session(session);
+            if (latestBlock) throw httpError(403, "Direct messages between you and this person are blocked.");
+            const activeRecipient = await User.findOne({ _id: recipientId, isActive: true }).session(session);
+            if (!activeRecipient) throw httpError(409, "This person can no longer receive direct messages.");
+
+            message = new AdvisingMessage({
+                sender: req.user._id,
+                senderName: req.user.fullName,
+                senderEmail: req.user.email,
+                subject: "Direct message",
+                body,
+                audience: "direct",
+                conversation: conversation._id,
+                deliveries: [{ recipient: recipientId, ...toPerson(activeRecipient) }],
+            });
+            await message.save({ session });
+            const update = await Conversation.updateOne(
+                { _id: conversation._id, "participants.user": req.user._id },
+                {
+                    $set: {
+                        lastMessage: message._id,
+                        lastMessageAt: message.createdAt,
+                        lastMessagePreview: body.replace(/\s+/g, " ").slice(0, 200),
+                    },
+                    $inc: { "participants.$[recipient].unreadCount": 1 },
+                },
+                { session, arrayFilters: [{ "recipient.user": recipientId }] }
+            );
+            if (update.matchedCount !== 1) throw httpError(404, "This conversation was not found.");
+        });
+
+        const delivery = await notifyUser(recipient, {
+            type: "direct_message",
+            title: `New message from ${req.user.fullName}`,
+            message: `${req.user.fullName} sent you a direct message. Open Conversations to read and reply.`,
+            sender: req.user,
+            relatedResource: "Conversation",
+            relatedResourceId: conversationId,
+        });
+        return res.status(201).json({
+            message: directMessageView(message),
+            delivery: { notificationCreated: delivery.notificationCreated, emailSent: delivery.emailSent },
+        });
+    } catch (error) {
+        return next(error);
+    } finally {
+        await session?.endSession();
+    }
+}
+
+/** Mark all messages currently in the thread as read for the signed-in participant. */
+export async function markConversationRead(req, res, next) {
+    let session;
+    try {
+        const conversationId = parseId(req.params.id, "conversation");
+        session = await mongoose.startSession();
+        let unreadCount = 0;
+        await session.withTransaction(async () => {
+            const conversation = await Conversation.findOne({ _id: conversationId, "participants.user": req.user._id }).session(session);
+            if (!conversation) throw httpError(404, "This conversation was not found.");
+            const latest = await AdvisingMessage.findOne({ conversation: conversationId }).sort({ createdAt: -1, _id: -1 }).session(session);
+            const update = await Conversation.updateOne(
+                { _id: conversationId, "participants.user": req.user._id },
+                {
+                    $set: {
+                        "participants.$[reader].unreadCount": 0,
+                        "participants.$[reader].lastReadAt": latest?.createdAt ?? new Date(),
+                        "participants.$[reader].lastReadMessage": latest?._id ?? null,
+                    },
+                },
+                { session, arrayFilters: [{ "reader.user": req.user._id }] }
+            );
+            if (update.matchedCount !== 1) throw httpError(404, "This conversation was not found.");
+        });
+        return res.json({ conversationId, unreadCount });
+    } catch (error) {
+        return next(error);
+    } finally {
+        await session?.endSession();
+    }
+}
+
+export async function listMessageBlocks(req, res, next) {
+    try {
+        const blocks = await MessageBlock.find({ blocker: req.user._id }).sort({ createdAt: -1 }).populate("blocked", "fullName email role studentType studentId isActive");
+        return res.json({ people: blocks.filter((block) => block.blocked).map((block) => ({ ...toPerson(block.blocked), blockedAt: block.createdAt })) });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+export async function blockMessageUser(req, res, next) {
+    try {
+        const userId = parseId(req.params.userId, "person");
+        if (String(userId) === String(req.user._id)) throw httpError(400, "You can't block yourself.");
+        const person = await User.findOne({ _id: userId, isActive: true });
+        if (!person) throw httpError(404, "That person is not available.");
+        let created = false;
+        try {
+            await MessageBlock.create({ blocker: req.user._id, blocked: userId });
+            created = true;
+        } catch (error) {
+            if (error.code !== 11000) throw error;
+        }
+        return res.status(created ? 201 : 200).json({ message: created ? "This person is blocked." : "This person was already blocked.", blocked: true, user: toPerson(person) });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+export async function unblockMessageUser(req, res, next) {
+    try {
+        const userId = parseId(req.params.userId, "person");
+        const removed = await MessageBlock.deleteOne({ blocker: req.user._id, blocked: userId });
+        if (!removed.deletedCount) throw httpError(404, "This person is not on your block list.");
+        return res.json({ message: "This person is unblocked.", blocked: false, userId });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+export async function reportConversationMessage(req, res, next) {
+    try {
+        const messageId = parseId(req.body?.messageId, "message");
+        const reason = parseText(req.body?.reason, "report reason", 1000);
+        const message = await AdvisingMessage.findOne({ _id: messageId, audience: "direct", conversation: { $ne: null } });
+        if (!message) throw httpError(404, "That direct message was not found.");
+        const conversation = await requireConversationParticipant(message.conversation, req.user._id);
+        if (!conversation.participants.some((participant) => String(participant.user) === String(message.sender))) {
+            throw httpError(404, "That direct message was not found.");
+        }
+        if (String(message.sender) === String(req.user._id)) throw httpError(400, "You can't report a message you sent.");
+        const report = await MessageReport.create({
+            reporter: req.user._id,
+            reportedUser: message.sender,
+            message: message._id,
+            conversation: conversation._id,
+            reason,
+        }).catch((error) => {
+            if (error.code === 11000) throw httpError(409, "You already reported this message.");
+            throw error;
+        });
+        return res.status(201).json({ message: "The message was reported for staff review.", report: { _id: report._id, status: report.status, createdAt: report.createdAt } });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+function requireReportReviewer(user) {
+    if (!(["coordinator", "administrator"].includes(user.permissionRole))) {
+        throw httpError(403, "Only coordinators and administrators can review message reports.");
+    }
+}
+
+export async function listMessageReports(req, res, next) {
+    try {
+        requireReportReviewer(req.user);
+        const status = req.query.status ?? "pending";
+        if (!["pending", "reviewed", "dismissed", "all"].includes(status)) throw httpError(400, "Choose a valid report status.");
+        const filter = status === "all" ? {} : { status };
+        const reports = await MessageReport.find(filter)
+            .sort({ createdAt: 1 })
+            .limit(REPORT_LIMIT)
+            .populate("reporter", "fullName email role")
+            .populate("reportedUser", "fullName email role")
+            .populate("reviewedBy", "fullName email role")
+            .populate("message", "sender senderName senderEmail body createdAt conversation");
+        return res.json({ reports: reports.map((report) => ({
+            _id: report._id,
+            reporter: report.reporter ? toPerson(report.reporter) : null,
+            reportedUser: report.reportedUser ? toPerson(report.reportedUser) : null,
+            message: report.message ? directMessageView(report.message) : null,
+            reason: report.reason,
+            status: report.status,
+            reviewNote: report.reviewNote,
+            reviewedBy: report.reviewedBy ? toPerson(report.reviewedBy) : null,
+            reviewedAt: report.reviewedAt,
+            createdAt: report.createdAt,
+        })) });
+    } catch (error) {
+        return next(error);
+    }
+}
+
+export async function reviewMessageReport(req, res, next) {
+    try {
+        requireReportReviewer(req.user);
+        const reportId = parseId(req.params.reportId, "report");
+        const status = req.body?.status;
+        if (!["reviewed", "dismissed"].includes(status)) throw httpError(400, "Choose reviewed or dismissed.");
+        const reviewNote = typeof req.body?.reviewNote === "string" ? req.body.reviewNote.trim() : "";
+        if (reviewNote.length > 1000) throw httpError(400, "The review note can be at most 1000 characters.");
+        const report = await MessageReport.findOneAndUpdate(
+            { _id: reportId, status: "pending" },
+            { $set: { status, reviewNote, reviewedBy: req.user._id, reviewedAt: new Date() } },
+            { new: true, runValidators: true }
+        );
+        if (!report) {
+            const exists = await MessageReport.exists({ _id: reportId });
+            throw httpError(exists ? 409 : 404, exists ? "This report has already been reviewed." : "This report was not found.");
+        }
+        return res.json({ message: "The report review was saved.", report: { _id: report._id, status: report.status, reviewNote: report.reviewNote, reviewedAt: report.reviewedAt } });
     } catch (error) {
         return next(error);
     }
