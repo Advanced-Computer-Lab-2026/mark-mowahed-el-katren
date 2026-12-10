@@ -10,6 +10,10 @@ const STUDENT = {
 };
 
 const BY_ROLE = {
+    // Swap alerts (Sprint 3, Member 7): opens the alerted request at the top of Swap requests.
+    normal_student: {
+        swap_request: (id) => `/student?swapRequest=${encodeURIComponent(id)}`,
+    },
     advisor: {
         advisor_handover: (id) => `/advisor/students/${id}/handover`,
         graduation_plan: (id) => `/advisor/graduation-plans/${id}`,
@@ -68,6 +72,7 @@ const TYPE_FALLBACKS = {
 };
 
 const RECORD_LABELS = {
+    swap_request: "Open swap request",
     advisor_handover: "Open handover",
     graduation_plan: "Open graduation plan",
     exit_exam_request: "Open exit-exam request",
@@ -76,9 +81,33 @@ const RECORD_LABELS = {
     extra_hours_request: "Open extra-hours request",
 };
 
+// Carpooling (Member 8): students open the carpool tab that holds the record. Driver-facing events
+// (a seat request, an answer to an invitation, a passenger leaving) open Drive; the rest, which a
+// passenger acts on, open My journeys. Both normal and advising students use these.
+const CARPOOL_DRIVE_TYPES = new Set([
+    "carpool_booking_requested",
+    "carpool_booking_withdrawn",
+    "carpool_invitation_accepted",
+    "carpool_invitation_declined",
+]);
+
+function carpoolDestination(type) {
+    if (!type.startsWith("carpool_")) return null;
+    return CARPOOL_DRIVE_TYPES.has(type)
+        ? { to: "/student/carpool/drive", label: "Open Drive" }
+        : { to: "/student/carpool/journeys", label: "Open My journeys" };
+}
+
 /** `{ to, label }` for a notification, or null when there is no sensible destination for this role. */
 export function notificationDestination(notification, permissionRole) {
     const { relatedResource, relatedResourceId, type = "" } = notification;
+    if (type === "direct_message" && relatedResourceId) {
+        return { to: `/messages/conversations/${relatedResourceId}`, label: "Open conversation" };
+    }
+    if (permissionRole === "normal_student" || permissionRole === "advising_student") {
+        const carpool = carpoolDestination(type);
+        if (carpool) return carpool;
+    }
     if (permissionRole === "advising_student" && relatedResource && STUDENT[relatedResource]) {
         return { to: STUDENT[relatedResource](relatedResourceId), label: RECORD_LABELS[relatedResource] };
     }

@@ -1,5 +1,95 @@
 # Verification and unresolved questions
 
+## Advisor schedule examples (Sprint 3, Member 1, 2026-12-10)
+
+New: `services/scheduleSuggestions.js`, `controllers/scheduleSuggestions.controller.js` and
+`POST /api/advising-schedules/:scheduleId/suggestions`; `validatePreferenceItems` is now exported
+from the scheduling-preferences controller. Contract: [architecture.md](architecture.md#advisor-schedule-examples-sprint-3-member-1-backend-language-model-and-screens-by-member-10-2026-12-10).
+
+Checked over HTTP against a disposable in-memory MongoDB seeded with the evaluation seed list
+(seed.js through seed-sprint2.js), with the API connected to it. Scripts were kept outside the
+repository; nothing touched `server/.evaluation` or a shared database.
+
+- All 7 open seeded drafts answered 200 in 51–191 ms. Six returned examples within the allowance;
+  the invalid draft returned `noFit` naming the unpublished QA 105.
+- A request preference ("Saturday off", priority 1) produced examples without Saturday; added
+  courses that meet on Saturday in every group were listed in `courseSet.leftOut` with the reason.
+  An avoided Sunday 08:00–10:00 range moved the example that meets it to the top.
+- A preview left the draft's `updatedAt`, courses and sessions unchanged.
+- Example 1 applied through `PUT /:scheduleId` and seven session-assignment calls; the saved draft
+  then had 0 blocking validation issues.
+- Filling one QA 101 lecture group removed it from every example; filling all five returned no
+  examples and "Every lecture group of QA 101 is full (groups 1, 2, LAST, FULL and CLASH)."
+- Refusals: no token 401, student 403, invalid/unknown draft ID 404, unknown body field, bad
+  `limit`, non-boolean flag, invalid preference day and non-array preferences 400. Coordinator 200.
+
+Full regression: `npm run evaluation:check` passed all **23/23** compact-roster HTTP checks,
+including draft create, ready/process, swaps and payments.
+
+**Not verified:** the "always clash" explanation (no seeded pair clashes in every group), a
+bachelor-project draft, and any browser screen (Member 10's interface does not exist yet). The
+seeded offerings mostly have one group per session type, so many drafts yield only one or two
+distinct examples; the presentation needs a fixture with several groups per course.
+
+## Swap alert controls and alert destination (Sprint 3, Member 7, 2026-12-10)
+
+New: `/api/swap-requests/watches` (list, create, edit, cancel), `GET /api/swap-requests/:id/alert`,
+the Swap alerts part of the Swap requests card and the `/student?swapRequest=<id>` alert link.
+Req 36's live eligibility filter was extracted unchanged into `filterEligibleSwapRequests` so the
+alert destination shares it. Contract in [architecture.md](architecture.md#watch-controls-and-alert-destination-sprint-3-member-7-2026-12-10).
+
+The focused ignored suite `server/test/swap-watch-member7.test.mjs` passed (**35 HTTP checks**)
+against the real Express app and a disposable MongoDB 7.0.24 replica set seeded with the
+evaluation fixtures, mail captured. It verified:
+
+- role guard (advisor 403, anonymous 401) and an empty list before any watch;
+- body validation, refusal of the student's own group, a group with different courses and a
+  student with no eligible group; one active watch per term;
+- creating a watch with zero matches; another student's edit/cancel answers 404;
+- a matching request alerts the watcher once, without names; the alert opens as available,
+  without `requester`, and answers 404 to a student who was not alerted;
+- editing re-evaluates (`matchesNow: 1`) without a second alert;
+- a withdrawn request still opens from its alert with `available: false` and a reason;
+- cancel stops alerts, a second cancel or an edit of a cancelled watch is 409, and a new watch
+  keeps the cancelled one as history and alerts an already-open request at once;
+- completing from the alert, after which the alert reads completed and the watch reads
+  `needs_update`; editing it refreshes its snapshots to the new group;
+- Req 36's eligible list still answers after the refactor.
+
+Full regression the same day: `npm run evaluation:check` passed fixture integrity and all
+**23/23** compact-roster HTTP checks, including swap submission, completion and withdrawal.
+`npm run build` in `client/` passed.
+
+**Not verified:** no browser check of the new card controls, dialog and alert panel was run in
+this session; the screens were checked only by a successful build and source review.
+
+## Personalized swap availability alerts (Sprint 3, Member 4, 2026-12-09)
+
+New: `SwapWatch`, `swapWatchMatching.js`, request-driven evaluation after a successful
+`POST /api/swap-requests`, and a watch-driven evaluation entry point for Member 7's future
+create/edit endpoints. The model and matching contract are in [architecture.md](architecture.md#personalized-swap-availability-alerts-sprint-3-member-4-backend).
+
+The focused ignored suite `server/test/swap-watch-sprint3.test.mjs` passed twice against the
+real Express route and a disposable MongoDB 7.0.24 instance with captured mail. It verified:
+
+- a 5CS1 watch for 5CS2 receives an anonymous alert when 5CS2 opens a request accepting 5CS1;
+- one active watch per student/term, cancellation history and replacement after cancellation;
+- exact live course sets, both group directions, the original schedule IDs, processed standard
+  schedules, active watchers, published groups, an open deadline and an open request;
+- no match after a wrong subject set, live group reassignment, deactivation, reversed group
+  mismatch, deadline expiry, watch cancellation or request withdrawal;
+- no student name or email in the stored alert, and the expected request resource link fields;
+- a real concurrent request-driven/watch-driven race creates exactly one notification, while
+  subsequent evaluations report the same recipient/request pair as a duplicate.
+
+Full regression: `npm run evaluation:check` passed fixture integrity (32 users, 271 offerings,
+23 schedules) and all **23/23** compact-roster HTTP checks, including existing swap submission,
+completion and withdrawal. The disposable database was removed; persistent evaluation records
+and real email, Stripe and Google providers were not touched.
+
+**Not in Member 4's slice:** watch endpoints, frontend controls and direct notification
+destination are still Member 7's work. No browser claim is made for those controls.
+
 ## Carpooling backend (Sprint 3, Member 2, 2026-12-07)
 
 New: `RideOffer`, `RideBooking`, `RideRequest`, `/api/carpool` (contract in [carpool-contract.md](carpool-contract.md)). No existing route, model or screen changed apart from mounting the router in `app.js` and naming the new actions in `client/src/api/actionFeedback.js`.
@@ -1509,3 +1599,13 @@ Implemented `POST /api/extra-hours/requests/:id/deferred-confirmation`, the `Ins
 - **Found and fixed:** `seed-courses.js` set the Winter 2026/2027 swap deadline before the advising deadline (commit `b04588d`), so every seeded run failed. The swap deadline is now 2026-11-30.
 - **Handover button (2026-12-08, headless Chrome, compact evaluation database):** the current advisor sees it on Maya's record, reaches the question box and has a back link to the record; the previous advisor doesn't see it. `npm run build` passed.
 - **After merging Member 6's PR #85 (2026-12-08):** API checks 14 passed, including another advisor's submitted plan listed and cited without a link; `npm run build` passed. Not rechecked in a browser.
+
+## Carpool timetable matching and student screens (Member 8, 2026-12-10)
+
+Adds `services/carpoolMatching.js`, `controllers/carpoolMatching.controller.js`, `GET /api/carpool/matches`, the `client/src/pages/carpools/` screens, the `carpool` navigation workspace, a Find-a-ride dashboard link and `carpool_*` notification destinations. Built on Member 2's carpool backend, which is unchanged except one route line and one import.
+
+- **Matching logic (standalone Node check of the pure functions, 2026-12-10):** against the demo numbers — first class 08:30, last class 14:00/18:00 — a morning ride leaving Al Rehab at 07:45 fits (arrives ~08:05), one leaving 08:20 does not (arrives ~08:40); a 14:30 return fits a 14:00 finish and not an 18:00 finish; a day with no class returns `fits: null`. Travel estimate for Al Rehab is 20 min. Matches the contract's rules.
+- **`npm run build` (client) passed**, emitting the `CarpoolsPage`, `MyJourneysPage` and `DrivePage` chunks. Server files pass `node --check` and the controller/route import chain resolves.
+- **End-to-end matching against a real database (2026-12-10, disposable `mongodb-memory-server` replica set).** Ran `seed.js` + `seed-courses.js` + the new `seed-member8.js`, then called `loadScheduleContext` + `fitForRide` on the seeded rides. With both students starting 08:30, Early (finishes 14:00) fit the 07:45 morning ride **and** the 14:30 return; Late (finishes 18:00) fit the morning ride **but not** the 14:30 return; both contexts resolved to `ready` with `firstClassStart: 08:30`. A Friday resolved to `no_class`. This exercises the term lookup, the `entries.offering.course` populate feeding `buildSessions`, and the first/last-class computation. (Harness note: the test must register all models before populate, as `app.js` does.)
+- **Carpool demo seed added:** `server/src/seed/seed-member8.js` (`npm run seed:member8`, and now part of `npm run demo`). Additive, local-DB-only; builds a dedicated term with teaching dates spanning today, three accounts (`carpool.early`/`carpool.late`/`carpool.driver@student.guc.edu.eg`, password `Password123!`) and the two pre-made rides, printing the chosen ride date.
+- **Not verified:** the browser walkthrough of the screens (request a seat, approve the final seat, invitations, emails appearing on approval, the last-seat 409 reload) and the live HTTP `GET /api/carpool/matches` with no `date` / bad `direction` / a staff token (expect 400/400/403). The `no_schedule`/`outside_term` context branches are covered by the pure-function check but not yet against seeded data.

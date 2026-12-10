@@ -69,6 +69,9 @@ const GraduationPlanEditorPage = lazy(() => import("./pages/graduationPlans/Grad
 const MyGraduationPlanPage = lazy(() => import("./pages/graduationPlans/MyGraduationPlanPage.jsx"));
 const StudentGraduationPlanSection = lazy(() => import("./pages/graduationPlans/StudentGraduationPlanSection.jsx"));
 const ExitExamRequestsPage = lazy(() => import("./pages/graduationPlans/ExitExamRequestsPage.jsx"));
+const CarpoolsPage = lazy(() => import("./pages/carpools/CarpoolsPage.jsx"));
+const CarpoolJourneysPage = lazy(() => import("./pages/carpools/MyJourneysPage.jsx"));
+const CarpoolDrivePage = lazy(() => import("./pages/carpools/DrivePage.jsx"));
 
 const studentSections = (
     <>
@@ -116,6 +119,10 @@ export default function App() {
 
                     <Route element={<ProtectedRoute allowedRoles={["normal_student", "advising_student"]} />}>
                         <Route path="/student" element={<StudentDashboard />} />
+                        {/* Carpooling (Member 8): both student roles, so it stays outside the advising-only block. */}
+                        <Route path="/student/carpool" element={<CarpoolsPage />} />
+                        <Route path="/student/carpool/journeys" element={<CarpoolJourneysPage />} />
+                        <Route path="/student/carpool/drive" element={<CarpoolDrivePage />} />
                         <Route element={<ProtectedRoute allowedRoles={["advising_student"]} />}>
                             <Route path="/student/preferences" element={<SchedulingPreferencesPage />} />
                             <Route path="/student/wallet" element={<WalletPage />} />

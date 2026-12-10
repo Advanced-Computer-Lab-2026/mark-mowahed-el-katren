@@ -1,0 +1,46 @@
+.carpool-page { display: grid; gap: var(--space-5); max-width: var(--page-width-reading); }
+
+.carpool-filters { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-end; }
+.carpool-filters .form-field { margin: 0; }
+.carpool-filters-grow { flex: 1 1 auto; display: flex; justify-content: flex-end; }
+
+.carpool-context { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--bg-surface); border: 1px solid var(--border-subtle); color: var(--text-secondary); }
+.carpool-context strong { color: var(--text-primary); }
+
+.carpool-list { display: grid; gap: var(--space-4); }
+
+.carpool-card { overflow: hidden; }
+.carpool-card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); padding: var(--space-4); border-bottom: 1px solid var(--border-subtle); }
+.carpool-card-title { display: grid; gap: var(--space-2); min-width: 0; }
+.carpool-card-title strong { font-size: var(--text-base); }
+.carpool-card-journey { color: var(--text-secondary); font-size: var(--text-sm); }
+.carpool-card-badges { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; }
+
+.carpool-card-body { padding: var(--space-4); display: grid; gap: var(--space-3); }
+.carpool-facts { display: grid; gap: var(--space-2); }
+.carpool-facts > div { display: grid; grid-template-columns: 140px 1fr; gap: var(--space-3); align-items: baseline; }
+.carpool-facts dt { color: var(--text-secondary); font-size: var(--text-sm); font-weight: 500; }
+.carpool-facts dd { margin: 0; }
+
+.carpool-fit { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-sm); color: var(--text-secondary); }
+.carpool-fit-yes { color: var(--success); }
+.carpool-fit-no { color: var(--text-secondary); }
+
+.carpool-card-footer { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border-subtle); background: var(--bg-surface); }
+.carpool-card-footer-note { color: var(--text-secondary); font-size: var(--text-sm); }
+.carpool-card-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+.carpool-section { display: grid; gap: var(--space-4); }
+.carpool-section-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
+.carpool-section-head h2 { font-size: var(--text-lg); }
+.carpool-section-head p { color: var(--text-secondary); font-size: var(--text-sm); }
+
+.carpool-passenger-row { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--border-subtle); }
+.carpool-passenger-row:first-child { border-top: none; }
+.carpool-passenger-row-main { display: grid; gap: 2px; min-width: 0; }
+.carpool-passenger-row-main span { color: var(--text-secondary); font-size: var(--text-sm); }
+
+.carpool-form { display: grid; gap: var(--space-4); }
+.carpool-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+
+.carpool-contact { color: var(--success); font-weight: 500; }

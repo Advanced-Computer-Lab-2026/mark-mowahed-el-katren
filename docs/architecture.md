@@ -440,6 +440,78 @@ Same router and guard. `GET /mine` is registered above the `/:id` routes.
   `withdrawn`, `withdrawnAt` and `withdrawnReason: "student"`; if a completion wins the race,
   the request is re-read and its own 409 returned. No notification is sent.
 
+## Personalized swap availability alerts (Sprint 3; Member 4 backend)
+
+Implemented 2026-12-09 in `models/SwapWatch.js` and `services/swapWatchMatching.js`.
+Member 7 owns the create/list/edit/cancel endpoints, controls in the existing Swap requests
+card and the notification destination. This backend slice deliberately adds no route or page.
+
+- **One active watch per student and term.** A watch stores `watcher`, `academicTerm`,
+  `watcherSchedule`, snapshots of `currentGroup`, `desiredGroups` and `courseCodes`, plus
+  `status: "active" | "cancelled"` and `cancelledAt`. One watch may include several desired
+  groups. A partial unique index on `{watcher, academicTerm}` where `status: "active"`
+  prevents duplicate active watches while retaining cancelled history.
+- **Snapshots only select candidates.** A request and watch must point in both directions:
+  the requester's current group is in the watch's desired groups, and the watcher's current
+  group is in the request's desired groups. Before notifying, the service reloads the term,
+  both exact `StudentSchedule` records and both current `ScheduleGroup` records. Both schedules
+  must still be processed standard schedules in the term, remain in their snapshotted groups,
+  have exactly the same canonical course-code set as both snapshots, and contain no
+  extra-hours-owned entries. Both current groups must still be published and the swap
+  deadline must still be open. A stale snapshot can miss a match but can never authorize one.
+- **Request-driven evaluation.** After `POST /api/swap-requests` durably creates an open
+  request, `evaluateSwapWatchesForRequest` evaluates matching watches. Query or delivery
+  failure is logged but cannot turn the successful request into an error response, because a
+  client retry would be refused by the existing one-open-request constraint.
+- **Anonymous, idempotent delivery.** The notification type is `swap_watch_match`, with
+  `relatedResource: "swap_request"` and the request ID. Its text names only groups, term and
+  the exact-course match, never either student's identity. The dedupe key is
+  `swap-watch-match:<recipientId>:<requestId>`: it is intentionally independent of the watch
+  ID, so a recreated/edited watch, repeated evaluation and overlapping request/watch paths
+  all yield one in-app notification and at most one email.
+- **Member 7 handoff.** `evaluateSwapWatchForOpenRequests(watchId)` evaluates already-open
+  requests after a watch is created or edited. It shares the same live checks and dedupe key
+  as request-driven matching. `getOpenSwapRequestsMatchingWatch` in
+  `services/swapRequestWorkflowLookup.js` is only a candidate query; neither it nor stored
+  snapshots are an authorization decision.
+
+### Watch controls and alert destination (Sprint 3; Member 7, 2026-12-10)
+
+Handlers in `controllers/swapWatches.controller.js`, mounted on the existing
+`/api/swap-requests` router (normal students only) above the `/:id` routes:
+
+| Route | Purpose |
+|---|---|
+| `GET /watches` | The student's watches, active first, then up to 20 in total with cancelled history. |
+| `POST /watches` | `{ desiredGroupIds, academicTermId? }`. Works with zero matching requests. 201. |
+| `PUT /watches/:id` | `{ desiredGroupIds }`. Replaces the groups and refreshes every snapshot. |
+| `PUT /watches/:id/cancel` | Marks the watch `cancelled`; history is kept. |
+| `GET /:id/alert` | The request a `swap_watch_match` alert names, with `available` and `reason`. |
+
+- **Server-owned fields.** Schedule, current group and course codes always come from the
+  student's own processed standard schedule (`loadOwnStandardSchedule`). Desired groups must
+  pass Req 35's rule (`findSwapEligibleGroups`: published, same exact course set, not the
+  student's own group). Deadline passed, extra-hours entries or no eligible group is a 409.
+  Another student's watch, or a malformed ID, answers 404 like an unknown one.
+- **One active watch per term** is refused readably (409) and enforced by Member 4's partial
+  unique index under a race. A cancelled watch is never edited (409); create a new one.
+- **Derived status.** `watching`, `needs_update` (the live schedule, group or course set no
+  longer equals the snapshots, so matching would skip it, e.g. after a coordinator
+  reassignment or a completed swap), `expired` (term swap deadline passed) or `cancelled`.
+  Editing a `needs_update` watch refreshes its snapshots, so it matches again.
+- **Evaluation after save.** Create and edit call Member 4's
+  `evaluateSwapWatchForOpenRequests`; the response carries `matchesNow`. A failure there is
+  logged and never fails the save. The shared dedupe key means editing never re-alerts.
+- **Alert destination.** `GET /:id/alert` answers only to a student holding a
+  `swap_watch_match` notification for that request (otherwise 404, so request IDs cannot be
+  probed). It returns the anonymous `serializeSwapRequest` shape. `available` is decided by
+  `filterEligibleSwapRequests`, the live check Req 36's list now shares, so an alert and the
+  list cannot disagree; a closed or no-longer-matching request still answers, with `reason`.
+- **Client.** The alert link is `/student?swapRequest=<id>` (`relatedLink` in
+  `pages/messages/inboxShared.js`, mirrored in `pages/notificationDestinations.js`). The
+  Swap requests card shows that request first, completable or with why it closed, and holds
+  the Swap alerts list and dialog (`pages/swapRequests/SwapWatches.jsx`).
+
 ## Coordinator pending-work dashboard (Req 122; Member 4)
 
 Implemented 2026-11-13. Read-only: there is no stored "pending work" status for anything to
@@ -714,6 +786,19 @@ Coordinators, advisors and students write their own messages (advisors and stude
 - **Replies (2026-11-27):** only someone in a message's deliveries can reply, and the reply goes only to that message's sender, who must be active. It is an `AdvisingMessage` with `audience: "reply"`, `replyTo` and a subject starting "Re: ", and the recipient gets `notifyUser` type `message_reply`. Replies to replies work the same way.
 - **Inbox endpoints (`/api/notifications`, 2026-11-27):** `GET /` also takes `q` (title, message, sender name or email); `GET /:id` returns one of the user's own notifications; `PATCH /:id/unread` marks one unread. All stay recipient-scoped.
 
+## Direct conversations across roles (Sprint 3, Member 9 API; Member 3 UI)
+
+Direct conversations are a separate path alongside the existing broadcast messages and private replies. Every authenticated active account can start a direct conversation with any other active account, including administrators and either student type. Existing audience rules for broadcast messages remain unchanged. The server resolves recipient identities and checks thread membership; clients never supply roles or permission flags.
+
+- **Models:** `Conversation` stores two user references, their canonical sorted `pairKey` (unique), each participant's `unreadCount` and read cursor, and last-message metadata. `AdvisingMessage` gained a nullable `conversation` reference and the `direct` audience value; existing broadcast and legacy reply documents remain valid. `MessageBlock` stores a one-way blocker/blocked pair with a unique index. `MessageReport` stores the reporting user, reported message and author, conversation, reason, status and review audit fields.
+- **People lookup:** `GET /api/messages/people?q=` requires at least two characters and searches active users by email or display name, returns at most 20 safe identity records, and excludes the caller. `POST /api/messages/conversations` takes `{ recipientId }`; it creates the unique pair thread with 201 or returns the existing thread with 200. A deactivated/unknown recipient is 404; self-conversations are 400. The response is `{ conversation: { _id, peer, lastMessage, lastMessageAt, unreadCount, blockedByMe, blockedYou, canSend } }`.
+- **List and thread:** `GET /api/messages/conversations` returns up to 100 of the caller's threads, most recently active first. Each item contains `_id`, `peer`, nullable `lastMessage` (`_id`, `sender`, `senderName`, `body`, `createdAt`), `lastMessageAt`, persisted `unreadCount`, `blockedByMe`, `blockedYou` and `canSend`. `GET /api/messages/conversations/:id` requires participant membership and returns `{ conversation, messages, hasMore }`, with messages in chronological order. The newest page defaults to 100 messages; `limit` is clamped to 1–100 and `before=<messageId>` requests the preceding page. A nonparticipant receives 404.
+- **Send and read state:** `POST /api/messages/conversations/:id/messages` takes `{ body }` (trimmed, 1–2000 characters), returns 201 `{ message, delivery: { notificationCreated, emailSent } }`, and requires the caller to be a participant and the peer to remain active. Saving the message, updating last-message fields and incrementing the peer's unread count happen in one MongoDB transaction. `POST /api/messages/conversations/:id/read` marks messages currently in the thread read for that participant and returns `{ conversationId, unreadCount: 0 }`; the write is transactional with message sends. Each participant's count persists after refresh and is independent of the ordinary Inbox notification read state.
+- **Notifications:** a direct message calls `notifyUser` with type `direct_message`, related resource `Conversation`, and the conversation ID. The notification/email text does not include the private message body. `client/src/pages/notificationDestinations.js` maps that notification for every role to `/messages/conversations/:conversationId` (“Open conversation”). Member 3's client route must use this exact destination.
+- **Blocking:** `GET /api/messages/blocks` lists the caller's blocks; `PUT /api/messages/blocks/:userId` blocks an active person (201 first time, 200 if already blocked), and `DELETE` on the same path unblocks (404 if the caller had not blocked them). A block in either direction prevents both participants from sending new direct messages (403). Existing conversation history remains readable; opening an existing thread returns both block flags and `canSend: false`. Blocking has no effect on the existing broadcast/reply endpoints.
+- **Reports:** `POST /api/messages/reports` takes `{ messageId, reason }` (1–1000 characters); only a conversation participant can report a message from the other participant. A reporter can report a given message once (duplicate is 409). `GET /api/messages/reports?status=pending|reviewed|dismissed|all` defaults to the oldest 100 pending reports and is restricted to coordinators and administrators. The returned records include the message body, reporter, reported author, reason and review audit. `PATCH /api/messages/reports/:reportId` takes `{ status: "reviewed"|"dismissed", reviewNote? }`; only pending reports can be resolved, and subsequent decisions receive 409.
+- **Route ordering and integration:** all named direct-message routes are registered before the existing `/:id` route in `advisingMessages.routes.js`. Member 3 can use `GET /people`, `GET /conversations`, `POST /conversations`, `GET /conversations/:id`, `POST /conversations/:id/messages`, and `POST /conversations/:id/read` for the Conversations tab and thread. Moderation controls use the `/blocks` and `/reports` routes above. Broadcast compose, Inbox, Sent, and `POST /:id/reply` retain their existing contracts.
+
 ## Other shared feature boundaries
 
 - Workflow labels are derived in `utils/workflowStatus.js`; do not store a parallel manually editable status on User.
@@ -886,23 +971,28 @@ Full contract, statuses, endpoints and notifications: [carpool-contract.md](carp
 - **Approval side effects** (same transaction): the passenger's other pending/invited bookings for that journey close as `withdrawn`/`matched_elsewhere`, and their open post becomes `matched`. A lost seat (leaving, or the ride cancelled) reopens the post it matched.
 - **Privacy.** GUC emails are returned between driver and passenger only once a booking is `approved`; browsing shows names only. A cancelled ride is readable only by its driver and former passengers.
 - **Notifications** (`carpool_*` types, after commit, `relatedResource` `carpool_ride`/`carpool_request`) go through `notifyUser`.
+- **Timetable matching (Member 8).** `GET /api/carpool/matches?date=&direction=&pickupPoint=` (controller `controllers/carpoolMatching.controller.js`, service `services/carpoolMatching.js`) scores other drivers' open rides on one day against the viewer's `processed` `StudentSchedule` for the term containing that date, fitting rides first. It reuses `buildSessions` (`utils/schedule.js`) and respects biweekly occurrence; a morning ride fits when `departureTime + travel ≤ firstClassStart` and a return ride when `departureTime ≥ lastClassEnd`. Travel is a per-area estimate (`TRAVEL_MINUTES`), since rides store only a departure time. Matching only annotates and sorts; Member 2's booking rules stay authoritative. Shape and statuses: [carpool-contract.md](carpool-contract.md).
+- **Student screens (Member 8).** `client/src/pages/carpools/` (Find a ride, My journeys, Drive), the `carpool` workspace in `components/navigation.js` for both student roles under `/student/carpool*`, a Find-a-ride link on `StudentDashboard.jsx`, and `carpool_*` entries in `pages/notificationDestinations.js`.
 
 ## Advisor handover assistant (Sprint 3; Member 5, 2026-12-07)
 
 Adds `POST /api/mcp` and `POST /api/students/:id/advisor-handover/questions`, the dependencies `@modelcontextprotocol/sdk` and `zod`, and the shared language-model adapter `services/advisorLanguageModel.js`. No model or index changed. Tools, permissions and the data sent to the provider are described in [advisor-handover.md](advisor-handover.md#member-5-mcp-tools-questions-and-dashboard-2026-12-07).
 
-## Advisor AI schedule examples (Sprint 3; Member 1 + Member 10)
+## Advisor schedule examples (Sprint 3; Member 1 backend, language model and screens by Member 10, 2026-12-10)
 
-Provides grounded, read-only schedule examples and interactive comparisons for editable advising drafts without reserving seats or mutating `StudentSchedule`.
+`POST /api/advising-schedules/:scheduleId/suggestions`, behind the draft routes' guard (coordinators and advisors in the advising system). It returns verified timetables for an advising draft without changing it: nothing is saved and no seat is reserved. Logic: `services/scheduleSuggestions.js` (`suggestSchedules`); controller `controllers/scheduleSuggestions.controller.js`. No model or index changed. Member 10's language-model layer calls the same service and only explains or ranks its candidates; the model never supplies a slot.
 
-- **Endpoint:** `POST /api/schedule-suggestions/:scheduleId` (`routes/scheduleSuggestions.routes.js`, `controllers/scheduleSuggestions.controller.js`, `services/scheduleSuggestionAssistant.js`). Returns `Cache-Control: no-store`.
-- **Access & Draft Guard:** `authenticate` + `requireDraftStaff` (Coordinators and Advisors with `inAdvisingSystem: true`; everyone else `403`). Refuses unknown/non-advising schedules (`404`) and uneditable drafts via `editBlockedReason` (`409` for `ready_for_student_review`, `processed`, deactivated student, or passed `advisingDeadline`).
-- **Request body:** `{ prompt?: string (<= 500 chars), preferences?: { daysOff?: WEEK_DAYS[], preferFewerDays?: boolean, avoidMorning?: boolean, avoidLate?: boolean, maxOptions?: 1..5 }, history?: Array<{ role: "user" | "assistant", content: string (<= 1000 chars) }> (up to 10 entries; last 6 forwarded) }`.
-- **Member 1 ↔ Member 10 service contract (`services/scheduleSuggestions.js`):**
-  - Export `generateScheduleSuggestions({ schedule, prompt, preferences, maxOptions, viewer })` returning `{ studentContext, candidates, constraints, blockedReason }`.
-  - Each verified candidate includes `{ optionId, label?, courses: [{ offeringId?, courseCode, courseTitle, creditHours, isMandatory }], selectedCourses, entries, sessions, creditHours, preferenceMatch?: { matched, missed }, metrics?, calendar? }`. Missing `metrics` or `calendar` are derived server-side from `sessions` via `buildWeeklyCalendar`.
-  - If `services/scheduleSuggestions.js` is not yet present on disk, the endpoint returns `503`.
-- **Grounding, Privacy & Graceful Fallback:**
-  - PII (`email`, student `studentId`, `fullName`, raw `gpa`) and database IDs (`_id`, `offeringId`, `slotId`) are excluded from the prompt sent to `services/advisorLanguageModel.js` (`generateJson`).
-  - Model replies must return strict JSON referencing only verified `optionId` values; unrecognized IDs are discarded, and authoritative `courses`, `selectedCourses`, `entries`, `sessions`, `calendar`, and `metrics` always come from Member 1's output. Zero candidates never invent slots and instead explain `blockedReason` / `constraints`.
-  - When OpenRouter is unavailable or returns `503` (missing key, rate limit, timeout, malformed JSON), the endpoint still returns `200` with `previewOnly: true`, `aiAvailable: false`, `aiNotice`, and Member 1's verified options with deterministic fallback explanations.
+- **Body** (all optional): `preferences` (same items and validation as the student's scheduling preferences; omitted means the student's saved preferences for the draft's term), `fewerCampusDays` (boolean; preferences have no type for it), `addCourses` (boolean, default true), `limit` (1–5, default 3). Unknown fields are 400. A draft that can't be edited (not a draft, inactive or non-advising student, deadline passed) is 409.
+- **Course set.** Every example keeps the draft's courses and the term's offered mandatory courses. With `addCourses`, other eligible courses (`eligibleOtherOfferings`, earliest recommended semester first) are added while they fit the Req 59 allowance plus settled extra hours (Req 60 rules with the bachelor project) and leave a clash-free timetable; skipped ones are listed in `courseSet.leftOut` with the reason. All examples share one course set.
+- **Groups.** A group is offered only if it meets often enough for the hours (D02) and has a free seat (`assignedCount < maxCapacity`), unless the draft already holds it. The search tries several orders (preferences, fewest campus days, each weekday kept free) and keeps the best examples that leave different days free.
+- **Verification.** Each example is run through `validateAdvisingSchedule` on an unsaved copy of the draft; examples with blocking issues are dropped. The validator reads saved seat counts, so the free-seat rule above is what keeps full groups out.
+- **Response.** `{ candidates, noFit, courseSet, preferencesUsed, checkedAt }`. Each candidate has `selectedCourses` (offering IDs, for `PUT /:scheduleId`), `entries` (`offeringId` plus the representative `lectureSlot`/`tutorialSlot`/`labSlot` IDs, for the session-assignment route), `courses`, `sessions`, `calendar`, `summary` (campus days, days off, earliest start, latest end), `creditHours`, `preferences` (`met`, `unmet`, `score`), `tradeoffs` (sentences compared with example 1) and `notes` (non-blocking validator issues). When nothing fits, `candidates` is empty and `noFit.reasons` lists `{ code, courseCode, message }`: allowance exceeded, unpublished draft course, a session type with no group, every group full, courses that always clash, or the validator's blocking issues.
+- **Applying** an example goes through the existing save and session-assignment endpoints with `expectedUpdatedAt`; they take the seats in a transaction and refuse a group that filled up since the preview.
+
+### AI orchestration & Draft Editor UI (Member 10)
+
+- **Endpoint:** `POST /api/schedule-suggestions/:scheduleId` (`routes/scheduleSuggestions.routes.js`, `controllers/scheduleSuggestions.controller.js`, `services/scheduleSuggestionAssistant.js`) behind `authenticate` + `requireDraftStaff` (`403` otherwise), returning `Cache-Control: no-store`. Also enforces `editBlockedReason` (`409`).
+- **Request body:** `{ prompt?: string (<= 500 chars), preferences?: { daysOff?: WEEK_DAYS[], preferFewerDays?: boolean, avoidMorning?: boolean, avoidLate?: boolean, addCourses?: boolean, maxOptions?: 1..5 }, history?: Array<{ role: "user" | "assistant", content: string (<= 1000 chars) }> (up to 10 entries; last 6 forwarded) }`.
+- **Preference translation:** Structured flags/days off plus natural-language prompt cues (e.g., *"fewer campus days"*, *"keep Thursday off"*, *"avoid morning"*) are translated into Member 1's `suggestSchedules({ schedule, preferences, fewerCampusDays, addCourses, limit })` inputs, overriding conflicting saved student preferences at top priority while letting Member 1 fall back to saved term preferences when no day/time override is requested.
+- **Grounding, Privacy & Graceful Fallback:** PII (`email`, `studentId`, `fullName`, raw `gpa`) and database IDs (`_id`, `offeringId`, `slotId`, Member 1 `candidate.key`) are excluded before calling `services/advisorLanguageModel.js` (`generateJson`). Model replies must reference only server-assigned `optionId`s (`"option-1"`, `"option-2"`, ...); authoritative `courses`, `entries`, `sessions`, `calendar`, `metrics`, `tradeoffs`, `notes`, `courseSet`, and `noFit` constraints come solely from Member 1's output. When OpenRouter returns `503` (missing key, rate limit, timeout, malformed JSON), the endpoint still returns `200` with `previewOnly: true`, `aiAvailable: false`, `aiNotice`, and Member 1's verified options.
+- **Client integration:** `client/src/api/scheduleSuggestions.js` and `client/src/pages/advisingDrafts/ScheduleSuggestions.jsx` embedded in editable `DraftEditorPage.jsx` drafts, rendering read-only `<GucCalendar />` previews without mutating state or reserving seats.

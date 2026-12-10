@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Calendar, CheckCircle2, Clock, RotateCcw, Sparkles } from "lucide-react";
+import { AlertCircle, Calendar, Check, CheckCircle2, Clock, RotateCcw, Sparkles } from "lucide-react";
 import { requestScheduleSuggestions } from "../../api/scheduleSuggestions.js";
 import GucCalendar from "../../components/GucCalendar.jsx";
-import { Alert, Button, FormField, LoadingState } from "../../components/ui";
+import { Alert, Button, FormField, LoadingState, useConfirm } from "../../components/ui";
 import { formatCredits, requestError } from "./advisingDraftsShared.js";
 
 const WEEK_DAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
@@ -28,8 +28,8 @@ function formatTurnSummary(promptText, preferences) {
     return parts.length ? parts.join(" · ") : "Generate schedule examples";
 }
 
-function buildActivePreferences({ daysOff, preferFewerDays, avoidMorning, avoidLate }) {
-    const prefs = { maxOptions: 3 };
+function buildActivePreferences({ daysOff, preferFewerDays, avoidMorning, avoidLate, addCourses }) {
+    const prefs = { maxOptions: 3, addCourses };
     if (daysOff.length > 0) prefs.daysOff = daysOff;
     if (preferFewerDays) prefs.preferFewerDays = true;
     if (avoidMorning) prefs.avoidMorning = true;
@@ -37,23 +37,38 @@ function buildActivePreferences({ daysOff, preferFewerDays, avoidMorning, avoidL
     return prefs;
 }
 
+function sourceBadge(course) {
+    if (course.isMandatory || course.source === "mandatory") {
+        return <span className="badge badge-accent">Mandatory</span>;
+    }
+    if (course.source === "added") {
+        return <span className="badge badge-success">Added eligible</span>;
+    }
+    return <span className="badge">In draft</span>;
+}
+
 /**
  * Interactive AI schedule-examples panel for advising drafts (Extra Feature #5; Member 10).
  * Read-only: previewing verified options or refining preferences never modifies the saved draft
  * or reserves seats.
  */
-export default function ScheduleSuggestions({ scheduleId, canEdit, draftUpdatedAt }) {
+export default function ScheduleSuggestions({ scheduleId, canEdit, draftUpdatedAt, draftBusy = false, onApplyExample }) {
+    const confirm = useConfirm();
     const [prompt, setPrompt] = useState("");
     const [daysOff, setDaysOff] = useState([]);
     const [preferFewerDays, setPreferFewerDays] = useState(false);
     const [avoidMorning, setAvoidMorning] = useState(false);
     const [avoidLate, setAvoidLate] = useState(false);
+    const [addCourses, setAddCourses] = useState(true);
     const [history, setHistory] = useState([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
     const [result, setResult] = useState(null);
     const [resultDraftUpdatedAt, setResultDraftUpdatedAt] = useState(null);
     const [selectedOptionId, setSelectedOptionId] = useState("");
+    const [applying, setApplying] = useState(false);
+    const [applyError, setApplyError] = useState("");
+    const [appliedLabel, setAppliedLabel] = useState("");
     const abortRef = useRef(null);
 
     useEffect(() => {
@@ -64,12 +79,16 @@ export default function ScheduleSuggestions({ scheduleId, canEdit, draftUpdatedA
         setPreferFewerDays(false);
         setAvoidMorning(false);
         setAvoidLate(false);
+        setAddCourses(true);
         setHistory([]);
         setLoading(false);
         setError("");
         setResult(null);
         setResultDraftUpdatedAt(null);
         setSelectedOptionId("");
+        setApplying(false);
+        setApplyError("");
+        setAppliedLabel("");
     }, [scheduleId]);
 
     useEffect(() => () => {
@@ -84,7 +103,7 @@ export default function ScheduleSuggestions({ scheduleId, canEdit, draftUpdatedA
         if (!canEdit || loading) return;
 
         const trimmedPrompt = (typeof overridePrompt === "string" ? overridePrompt : prompt).trim();
-        const preferences = buildActivePreferences({ daysOff, preferFewerDays, avoidMorning, avoidLate });
+        const preferences = buildActivePreferences({ daysOff, preferFewerDays, avoidMorning, avoidLate, addCourses });
 
         abortRef.current?.abort();
         const controller = new AbortController();
@@ -92,6 +111,8 @@ export default function ScheduleSuggestions({ scheduleId, canEdit, draftUpdatedA
 
         setLoading(true);
         setError("");
+        setApplyError("");
+        setAppliedLabel("");
 
         try {
             const data = await requestScheduleSuggestions(
@@ -136,12 +157,41 @@ export default function ScheduleSuggestions({ scheduleId, canEdit, draftUpdatedA
         setPreferFewerDays(false);
         setAvoidMorning(false);
         setAvoidLate(false);
+        setAddCourses(true);
         setHistory([]);
         setLoading(false);
         setError("");
         setResult(null);
         setResultDraftUpdatedAt(null);
         setSelectedOptionId("");
+        setApplying(false);
+        setApplyError("");
+        setAppliedLabel("");
+    }
+
+    async function handleApplySelected() {
+        if (!canEdit || !onApplyExample || !selectedOption || applying || loading || draftBusy || isPreviewStale) {
+            return;
+        }
+        const confirmed = await confirm({
+            title: `Apply "${selectedOption.label}" to draft?`,
+            message: "This will save the example's courses to the draft and reserve seats in its session groups atomically. Any group that filled up since previewing will be refused.",
+            confirmLabel: "Apply to draft",
+        });
+        if (!confirmed) return;
+
+        setApplying(true);
+        setApplyError("");
+        setAppliedLabel("");
+        try {
+            await onApplyExample(selectedOption);
+            setResultDraftUpdatedAt(null);
+            setAppliedLabel(selectedOption.label);
+        } catch (err) {
+            setApplyError(requestError(err, "We could not apply this schedule example to the draft."));
+        } finally {
+            setApplying(false);
+        }
     }
 
     const options = result?.options ?? [];
@@ -196,6 +246,15 @@ export default function ScheduleSuggestions({ scheduleId, canEdit, draftUpdatedA
                                 onChange={(event) => setAvoidLate(event.target.checked)}
                             />
                             <span>Avoid late sessions</span>
+                        </label>
+                        <label className={`ai-flag-chip ${addCourses ? "is-active" : ""}`}>
+                            <input
+                                type="checkbox"
+                                checked={addCourses}
+                                disabled={loading}
+                                onChange={(event) => setAddCourses(event.target.checked)}
+                            />
+                            <span>Include other eligible courses</span>
                         </label>
                     </div>
                 </div>
@@ -274,6 +333,12 @@ export default function ScheduleSuggestions({ scheduleId, canEdit, draftUpdatedA
             </form>
 
             {error && <Alert tone="error" onDismiss={() => setError("")}>{error}</Alert>}
+            {applyError && <Alert tone="error" onDismiss={() => setApplyError("")}>{applyError}</Alert>}
+            {appliedLabel && (
+                <Alert tone="success" onDismiss={() => setAppliedLabel("")}>
+                    Applied &ldquo;{appliedLabel}&rdquo; to the saved draft and reserved its seats.
+                </Alert>
+            )}
             {loading && !result && <LoadingState label="Generating verified timetable examples..." />}
 
             {isPreviewStale && (
@@ -399,11 +464,7 @@ export default function ScheduleSuggestions({ scheduleId, canEdit, draftUpdatedA
                                                             <td className="course-code">{course.courseCode || "—"}</td>
                                                             <td>{course.courseTitle || course.title || "—"}</td>
                                                             <td>{course.creditHours ?? "—"}</td>
-                                                            <td>
-                                                                {course.isMandatory
-                                                                    ? <span className="badge badge-accent">Mandatory</span>
-                                                                    : <span className="badge">Elective / eligible</span>}
-                                                            </td>
+                                                            <td>{sourceBadge(course)}</td>
                                                         </tr>
                                                     ))}
                                                 </tbody>
@@ -411,10 +472,41 @@ export default function ScheduleSuggestions({ scheduleId, canEdit, draftUpdatedA
                                         </div>
                                     </div>
 
+                                    {selectedOption.notes?.length > 0 && (
+                                        <div className="ai-notes-list">
+                                            <h3>Validation notes</h3>
+                                            <ul>
+                                                {selectedOption.notes.map((note, index) => (
+                                                    <li key={index}>{note}</li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    )}
+
                                     <div className="ai-detail-calendar">
                                         <div className="ai-detail-calendar-head">
-                                            <h3>Weekly preview (not saved to draft)</h3>
-                                            <span className="draft-note">No seats are reserved while previewing.</span>
+                                            <div>
+                                                <h3>Weekly preview (not saved to draft)</h3>
+                                                <span className="draft-note">
+                                                    {isPreviewStale
+                                                        ? "Draft was modified after previewing — refresh examples before applying."
+                                                        : draftBusy
+                                                            ? "Save or clear pending draft changes before applying an example."
+                                                            : "No seats are reserved while previewing."}
+                                                </span>
+                                            </div>
+                                            {onApplyExample && selectedOption.entries?.length > 0 && (
+                                                <Button
+                                                    type="button"
+                                                    className="btn-sm"
+                                                    icon={Check}
+                                                    loading={applying}
+                                                    disabled={loading || draftBusy || isPreviewStale}
+                                                    onClick={handleApplySelected}
+                                                >
+                                                    Apply this example to draft
+                                                </Button>
+                                            )}
                                         </div>
                                         <GucCalendar sessions={selectedOption.sessions ?? []} />
                                     </div>
@@ -452,6 +544,20 @@ export default function ScheduleSuggestions({ scheduleId, canEdit, draftUpdatedA
                                 </div>
                             )}
                         </div>
+                    )}
+
+                    {result.courseSet?.leftOut?.length > 0 && (
+                        <details className="ai-history">
+                            <summary>Skipped eligible courses ({result.courseSet.leftOut.length})</summary>
+                            <ul className="ai-history-list">
+                                {result.courseSet.leftOut.map((item, index) => (
+                                    <li key={`${item.courseCode ?? "course"}-${index}`} className="ai-history-item">
+                                        {item.courseCode && <strong>{item.courseCode}: </strong>}
+                                        {item.reason}
+                                    </li>
+                                ))}
+                            </ul>
+                        </details>
                     )}
                 </div>
             )}

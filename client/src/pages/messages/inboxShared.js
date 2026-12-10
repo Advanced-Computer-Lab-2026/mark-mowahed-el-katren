@@ -60,6 +60,18 @@ export function preview(text, length = 120) {
     return flat.length > length ? `${flat.slice(0, length - 1)}…` : flat;
 }
 
+/** The swap request a swap_watch_match alert names, opened on My schedule. */
+export function swapRequestAlertPath(requestId) {
+    return `/student?swapRequest=${encodeURIComponent(requestId)}`;
+}
+
+/** The button text for a notification's related page. */
+export function relatedLinkLabel(item) {
+    if (item.relatedResource === "advisor_handover") return "Open handover";
+    if (item.relatedResource === "swap_request") return "Open swap request";
+    return "Open the related page";
+}
+
 /**
  * Where the thing a notification is about can be opened, for this role. Only pages the role can
  * open are linked; anything else has no link rather than a link to a refusal.
@@ -77,6 +89,11 @@ export function relatedLink(item, permissionRole) {
             advisor_handover: id && `/advisor/students/${id}/handover`,
             graduation_plan: id && `/advisor/graduation-plans/${id}`,
             slot_change_request: id && `/staff/slot-changes/${id}`,
+        },
+        // Swap alerts (Sprint 3, Member 7): the request opens at the top of Swap requests,
+        // completable if it still fits, or with the reason it has closed.
+        normal_student: {
+            swap_request: id && swapRequestAlertPath(id),
         },
         advising_student: {
             graduation_plan: "/student/graduation-plan",

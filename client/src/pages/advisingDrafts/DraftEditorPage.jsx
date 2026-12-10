@@ -434,6 +434,65 @@ export default function DraftEditorPage() {
         setLoadKey((key) => key + 1);
     }
 
+    async function applySuggestedExample(option) {
+        if (writing.current || saving || bpBusy || pendingSessions.size > 0) {
+            throw new Error("Finish or save your current draft edits before applying an example.");
+        }
+        writing.current = true;
+        setSaving("apply-example");
+        setSaveError("");
+        setStale(false);
+
+        let latestDraft = draft;
+        let wroteAnything = false;
+
+        try {
+            const targetCourses = Array.isArray(option?.selectedCourses) ? option.selectedCourses.map(String) : [];
+            const sameSelection = targetCourses.length === form.length
+                && targetCourses.every((id) => selected.has(id));
+
+            if (!sameSelection) {
+                const { data } = await axiosClient.put(`/advising-schedules/${scheduleId}`, {
+                    selectedCourses: targetCourses,
+                    expectedUpdatedAt: latestDraft.updatedAt,
+                });
+                latestDraft = data.schedule;
+                wroteAnything = true;
+            }
+
+            for (const entry of option?.entries ?? []) {
+                const offeringId = String(entry.offeringId);
+                const { data } = await axiosClient.put(`/advising-schedules/${scheduleId}/offerings/${offeringId}/sessions`, {
+                    lectureSlot: entry.lectureSlot ?? null,
+                    tutorialSlot: entry.tutorialSlot ?? null,
+                    labSlot: entry.labSlot ?? null,
+                    expectedUpdatedAt: latestDraft.updatedAt,
+                });
+                latestDraft = data.schedule;
+                wroteAnything = true;
+            }
+
+            const eligible = await axiosClient.get(`/advising-schedules/${scheduleId}/eligible-courses`)
+                .then((response) => response.data.courses)
+                .catch(() => state.eligible.filter((course) => !targetCourses.includes(course.offeringId)));
+
+            setPendingSessions(new Set());
+            setPreviews(new Map());
+            setOpenSessions(new Set());
+            setStale(false);
+            setSaveError("");
+            setState({ status: "ready", draft: latestDraft, eligible });
+        } catch (error) {
+            if (wroteAnything) {
+                setLoadKey((key) => key + 1);
+            }
+            throw error;
+        } finally {
+            writing.current = false;
+            setSaving("");
+        }
+    }
+
     const description = [termName, student.studentId, student.major || "Major undeclared", `Semester ${student.currentSemester}`].filter(Boolean).join(" · ");
     const calendarSessions = weekSessions(draft.sessions, previews);
     const extraHoursPath = `${basePath}/${studentId}/extra-hours/new?academicTermId=${academicTerm._id}`;
@@ -747,7 +806,13 @@ export default function DraftEditorPage() {
                     )}
 
                     {draft.canEdit && (
-                        <ScheduleSuggestions scheduleId={scheduleId} canEdit={draft.canEdit} draftUpdatedAt={draft.updatedAt} />
+                        <ScheduleSuggestions
+                            scheduleId={scheduleId}
+                            canEdit={draft.canEdit}
+                            draftUpdatedAt={draft.updatedAt}
+                            draftBusy={Boolean(saving) || bpBusy || pendingSessions.size > 0}
+                            onApplyExample={applySuggestedExample}
+                        />
                     )}
 
                     {/* The student's week as it is built: assigned sessions, and choices not assigned yet. */}

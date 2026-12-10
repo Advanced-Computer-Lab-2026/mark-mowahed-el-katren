@@ -181,6 +181,10 @@ const RULES = Object.entries({
     "POST /swap-requests": made("Swap request submitted", "Swap request failed"),
     "PUT /swap-requests/:id/withdraw": made("Swap request withdrawn", "Withdrawal failed"),
     "POST /swap-requests/:id/complete": made("Swap completed", "Swap failed"),
+    // Swap alerts (Sprint 3, Member 7).
+    "POST /swap-requests/watches": made("Swap alert saved", "Saving the swap alert failed"),
+    "PUT /swap-requests/watches/:id": made("Swap alert updated", "Updating the swap alert failed"),
+    "PUT /swap-requests/watches/:id/cancel": made("Swap alert cancelled", "Cancelling the swap alert failed"),
     // Carpooling (Sprint 3, Member 2; screens by Member 8). docs/carpool-contract.md.
     "POST /carpool/rides": made("Ride offered", "Ride offer failed"),
     "PUT /carpool/rides/:id/cancel": made("Ride cancelled", "Cancelling the ride failed"),

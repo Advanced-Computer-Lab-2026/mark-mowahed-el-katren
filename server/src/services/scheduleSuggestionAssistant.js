@@ -1,15 +1,17 @@
 import { editBlockedReason, findDraft } from "../controllers/advisingSchedules.controller.js";
+import { describePreference, suggestSchedules } from "./scheduleSuggestions.js";
+import { getStudentSchedulingPreferenceSummary } from "./schedulingPreferenceLookup.js";
 import { buildWeeklyCalendar, WEEK_DAYS } from "../utils/schedule.js";
 import { generateJson as generateJsonWithModel } from "./advisorLanguageModel.js";
 
 /**
  * AI schedule-example orchestrator for advising drafts (Extra Feature #5; Member 10).
  *
- * Member 1 (`services/scheduleSuggestions.js`) generates verified, clash-free, seat-checked
- * candidate timetables. This service validates the advisor's request, guards draft editability,
- * strips PII/DB IDs before prompting OpenRouter through `advisorLanguageModel.js`, grounds every
- * AI recommendation strictly against Member 1's verified candidate IDs, and degrades gracefully
- * to a deterministic comparison when the language model is unavailable (503).
+ * Translates advisor preferences and natural-language refinements into Member 1's deterministic
+ * solver options (`services/scheduleSuggestions.js`), guards draft editability, strips PII and
+ * database IDs before prompting OpenRouter through `advisorLanguageModel.js`, grounds every AI
+ * recommendation strictly against Member 1's verified candidate IDs, and degrades gracefully to a
+ * deterministic comparison when the language model is unavailable (503).
  *
  * Read-only: previewing examples never mutates `StudentSchedule` or reserves offering seats.
  */
@@ -20,6 +22,10 @@ const HISTORY_FORWARD_LIMIT = 6;
 const HISTORY_MESSAGE_LIMIT = 1000;
 const MAX_OPTIONS_CAP = 5;
 const DEFAULT_MAX_OPTIONS = 3;
+
+const MORNING_CUTOFF = { startTime: "08:00", endTime: "10:15" };
+const LATE_CUTOFF = { startTime: "15:15", endTime: "20:00" };
+const DAY_NAMES_PATTERN = WEEK_DAYS.join("|");
 
 const WITH_CANDIDATES_SYSTEM = [
     "You are an assistant inside a university academic advising draft editor.",
@@ -57,6 +63,11 @@ function clampText(value, maxLength) {
     }
     const trimmed = value.trim();
     return trimmed.length > maxLength ? trimmed.slice(0, maxLength).trim() : trimmed;
+}
+
+function canonicalDay(rawDay) {
+    const lower = String(rawDay || "").trim().toLowerCase();
+    return WEEK_DAYS.find((day) => day.toLowerCase() === lower) ?? null;
 }
 
 function normalizePromptInput(rawPrompt) {
@@ -101,7 +112,7 @@ function normalizeHistoryInput(rawHistory) {
 /** Validates and normalizes structured advising preferences sent alongside an optional prompt. */
 export function normalizePreferencesInput(rawPreferences) {
     if (rawPreferences === undefined || rawPreferences === null) {
-        return { maxOptions: DEFAULT_MAX_OPTIONS };
+        return { maxOptions: DEFAULT_MAX_OPTIONS, addCourses: true };
     }
     if (!isPlainObject(rawPreferences)) {
         throw httpError(400, "Preferences must be a structured object.");
@@ -113,14 +124,13 @@ export function normalizePreferencesInput(rawPreferences) {
         if (!Array.isArray(rawPreferences.daysOff)) {
             throw httpError(400, "Preferred days off must be a list of campus days.");
         }
-        const dayMap = new Map(WEEK_DAYS.map((day) => [day.toLowerCase(), day]));
         const seen = new Set();
         const daysOff = [];
         for (const entry of rawPreferences.daysOff) {
             if (typeof entry !== "string") {
                 throw httpError(400, "Each preferred day off must be a valid weekday name.");
             }
-            const canonical = dayMap.get(entry.trim().toLowerCase());
+            const canonical = canonicalDay(entry);
             if (!canonical) {
                 throw httpError(400, `Days off must be valid campus days (${WEEK_DAYS.join(", ")}).`);
             }
@@ -132,13 +142,16 @@ export function normalizePreferencesInput(rawPreferences) {
         normalized.daysOff = daysOff;
     }
 
-    for (const flag of ["preferFewerDays", "avoidMorning", "avoidLate"]) {
+    for (const flag of ["preferFewerDays", "avoidMorning", "avoidLate", "addCourses"]) {
         if (rawPreferences[flag] !== undefined) {
             if (typeof rawPreferences[flag] !== "boolean") {
                 throw httpError(400, `Preference "${flag}" must be a true/false flag.`);
             }
             normalized[flag] = rawPreferences[flag];
         }
+    }
+    if (normalized.addCourses === undefined) {
+        normalized.addCourses = true;
     }
 
     if (rawPreferences.maxOptions !== undefined) {
@@ -154,29 +167,131 @@ export function normalizePreferencesInput(rawPreferences) {
     return normalized;
 }
 
-async function defaultCandidateProvider(args) {
-    let mod;
-    try {
-        mod = await import("./scheduleSuggestions.js");
-    } catch (error) {
-        const missingModule = error?.code === "ERR_MODULE_NOT_FOUND"
-            && String(error.message || "").includes("scheduleSuggestions.js");
-        if (missingModule) {
-            throw httpError(503, "Schedule example generation is not installed on this server yet.");
+/** Extracts deterministic scheduling constraints from natural-language prompts so Member 1's solver acts on them. */
+export function parsePromptPreferences(prompt) {
+    const cues = {
+        fewerCampusDays: false,
+        desiredDaysOff: [],
+        avoidedDays: [],
+        avoidMorning: false,
+        avoidLate: false,
+        addCourses: undefined,
+    };
+    if (!prompt) {
+        return cues;
+    }
+
+    if (/\b(?:fewer|fewest|minimize|min|less|compact)\s+(?:campus\s+)?days?\b|\bcompact\b/i.test(prompt)) {
+        cues.fewerCampusDays = true;
+    }
+    if (/\b(?:no|avoid|skip)\s+(?:early\s+)?(?:morning|mornings|0?8:30|8:00|first\s+period)s?\b|\blate\s+start/i.test(prompt)) {
+        cues.avoidMorning = true;
+    }
+    if (/\b(?:no|avoid|skip)\s+(?:late|evening|afternoon|fifth\s+period)s?\b|\bfinish\s+early/i.test(prompt)) {
+        cues.avoidLate = true;
+    }
+    if (/\b(?:only\s+(?:the\s+)?(?:draft|current|mandatory)\s+courses|do\s+not\s+add\s+courses|don't\s+add\s+courses|no\s+(?:extra|additional|other)\s+courses)\b/i.test(prompt)) {
+        cues.addCourses = false;
+    }
+
+    const desiredSet = new Set();
+    const avoidedSet = new Set();
+
+    const dayOffPatterns = [
+        new RegExp(`\\b(?:keep|make|leave|want|prefer)\\s+(${DAY_NAMES_PATTERN})\\s+(?:completely\\s+)?(?:free|off)\\b`, "gi"),
+        new RegExp(`\\b(${DAY_NAMES_PATTERN})\\s+(?:off|free)\\b`, "gi"),
+        new RegExp(`\\b(?:no|without)\\s+(?:any\\s+)?(?:classes\\s+)?(?:on\\s+)?(${DAY_NAMES_PATTERN})\\b`, "gi"),
+        new RegExp(`\\bfree\\s+(${DAY_NAMES_PATTERN})\\b`, "gi"),
+    ];
+    for (const pattern of dayOffPatterns) {
+        for (const match of prompt.matchAll(pattern)) {
+            const day = canonicalDay(match[1]);
+            if (day) desiredSet.add(day);
         }
-        throw error;
     }
 
-    const generator = mod.generateScheduleSuggestions
-        ?? mod.getScheduleSuggestions
-        ?? mod.buildScheduleSuggestions
-        ?? mod.default;
-
-    if (typeof generator !== "function") {
-        throw httpError(503, "Schedule example generator is not properly configured on this server.");
+    const avoidDayPattern = new RegExp(`\\bavoid\\s+(${DAY_NAMES_PATTERN})\\b`, "gi");
+    for (const match of prompt.matchAll(avoidDayPattern)) {
+        const day = canonicalDay(match[1]);
+        if (day && !desiredSet.has(day)) avoidedSet.add(day);
     }
 
-    return generator(args);
+    cues.desiredDaysOff = WEEK_DAYS.filter((day) => desiredSet.has(day));
+    cues.avoidedDays = WEEK_DAYS.filter((day) => avoidedSet.has(day));
+    return cues;
+}
+
+/**
+ * Translates UI preferences + prompt cues into the exact options Member 1's `suggestSchedules` expects.
+ * When no day/time overrides were given, passes `preferences: null` so Member 1 uses the student's saved prefs.
+ */
+async function buildSolverOptions({ schedule, cleanPreferences, cleanPrompt, loadSavedPreferences }) {
+    const promptCues = parsePromptPreferences(cleanPrompt);
+    const fewerCampusDays = Boolean(cleanPreferences.preferFewerDays || promptCues.fewerCampusDays);
+    const addCourses = promptCues.addCourses !== undefined ? promptCues.addCourses : cleanPreferences.addCourses;
+    const limit = cleanPreferences.maxOptions;
+
+    const desiredSet = new Set([...(cleanPreferences.daysOff ?? []), ...promptCues.desiredDaysOff]);
+    const avoidedSet = new Set(promptCues.avoidedDays.filter((day) => !desiredSet.has(day)));
+    const avoidMorning = Boolean(cleanPreferences.avoidMorning || promptCues.avoidMorning);
+    const avoidLate = Boolean(cleanPreferences.avoidLate || promptCues.avoidLate);
+
+    const advisorItems = [];
+    for (const day of WEEK_DAYS) {
+        if (desiredSet.has(day)) {
+            advisorItems.push({ type: "desired_day_off", day });
+        } else if (avoidedSet.has(day)) {
+            advisorItems.push({ type: "avoided_day", day });
+        }
+    }
+
+    const activeDays = WEEK_DAYS.filter((day) => !desiredSet.has(day) && !avoidedSet.has(day));
+    if (avoidMorning) {
+        for (const day of activeDays) {
+            advisorItems.push({ type: "avoided_time_range", day, ...MORNING_CUTOFF });
+        }
+    }
+    if (avoidLate) {
+        for (const day of activeDays) {
+            advisorItems.push({ type: "avoided_time_range", day, ...LATE_CUTOFF });
+        }
+    }
+
+    if (advisorItems.length === 0) {
+        return {
+            preferences: null,
+            fewerCampusDays,
+            addCourses,
+            limit,
+        };
+    }
+
+    // Convert Mongoose subdocuments to plain objects before spreading so `type`/`day` stay intact.
+    const savedSummary = await loadSavedPreferences(schedule.student?._id, schedule.academicTerm?._id);
+    const savedItems = (savedSummary?.preferences ?? [])
+        .map((item) => (typeof item?.toObject === "function" ? item.toObject() : { ...item }))
+        .filter((item) => {
+            if (item.day && (desiredSet.has(item.day) || avoidedSet.has(item.day))) {
+                return false;
+            }
+            return Boolean(item.type);
+        });
+
+    const merged = [...advisorItems, ...savedItems].map((item, index) => ({
+        ...item,
+        priority: index + 1,
+    }));
+
+    return {
+        preferences: merged,
+        fewerCampusDays,
+        addCourses,
+        limit,
+    };
+}
+
+function defaultCandidateProvider({ schedule, solverOptions }) {
+    return suggestSchedules({ schedule, ...solverOptions });
 }
 
 function deriveMetricsFromSessions(sessions) {
@@ -216,27 +331,54 @@ function buildFallbackOptionLabel(index, metrics, totalCreditHours) {
 function normalizeCandidate(rawCandidate, index) {
     const sessions = Array.isArray(rawCandidate?.sessions) ? rawCandidate.sessions : [];
     const derivedMetrics = deriveMetricsFromSessions(sessions);
-    const providedMetrics = isPlainObject(rawCandidate?.metrics) ? rawCandidate.metrics : {};
+    // Member 1 returns `summary.campusDayCount`; custom callers may pass `metrics.dayCount`.
+    const providedMetrics = isPlainObject(rawCandidate?.metrics)
+        ? rawCandidate.metrics
+        : (isPlainObject(rawCandidate?.summary) ? rawCandidate.summary : {});
 
     const metrics = {
         campusDays: Array.isArray(providedMetrics.campusDays) ? providedMetrics.campusDays : derivedMetrics.campusDays,
-        dayCount: Number.isInteger(providedMetrics.dayCount) ? providedMetrics.dayCount : derivedMetrics.dayCount,
+        dayCount: Number.isInteger(providedMetrics.dayCount)
+            ? providedMetrics.dayCount
+            : (Number.isInteger(providedMetrics.campusDayCount) ? providedMetrics.campusDayCount : derivedMetrics.dayCount),
         daysOff: Array.isArray(providedMetrics.daysOff) ? providedMetrics.daysOff : derivedMetrics.daysOff,
         earliestStart: typeof providedMetrics.earliestStart === "string" ? providedMetrics.earliestStart : derivedMetrics.earliestStart,
         latestEnd: typeof providedMetrics.latestEnd === "string" ? providedMetrics.latestEnd : derivedMetrics.latestEnd,
     };
 
-    const courses = Array.isArray(rawCandidate?.courses) ? rawCandidate.courses : [];
+    const rawCourses = Array.isArray(rawCandidate?.courses) ? rawCandidate.courses : [];
+    const courses = rawCourses.map((course) => ({
+        offeringId: course.offeringId?.toString?.() ?? course.offeringId ?? null,
+        courseCode: course.courseCode ?? course.canonicalCode ?? null,
+        courseTitle: course.courseTitle ?? course.title ?? null,
+        creditHours: course.creditHours ?? null,
+        source: course.source ?? (course.isMandatory ? "mandatory" : "draft"),
+        isMandatory: Boolean(course.isMandatory || course.source === "mandatory"),
+    }));
+
     const creditHours = rawCandidate?.creditHours ?? null;
     const totalCreditHours = typeof creditHours?.total === "number"
         ? creditHours.total
         : courses.reduce((sum, course) => sum + (Number(course?.creditHours) || 0), 0);
 
-    const optionId = String(rawCandidate?.optionId ?? rawCandidate?.id ?? `option-${index + 1}`).trim() || `option-${index + 1}`;
+    // Never expose Member 1's `candidate.key` (joined ObjectIds) as an AI optionId.
+    const fallbackId = Number.isInteger(rawCandidate?.rank) ? `option-${rawCandidate.rank}` : `option-${index + 1}`;
+    const optionId = String(rawCandidate?.optionId ?? rawCandidate?.id ?? fallbackId).trim() || fallbackId;
     const calendar = isPlainObject(rawCandidate?.calendar) ? rawCandidate.calendar : buildWeeklyCalendar(sessions);
+
+    const rawMatch = isPlainObject(rawCandidate?.preferenceMatch)
+        ? rawCandidate.preferenceMatch
+        : (isPlainObject(rawCandidate?.preferences)
+            ? {
+                matched: rawCandidate.preferences.met,
+                missed: rawCandidate.preferences.unmet,
+                score: rawCandidate.preferences.score,
+            }
+            : null);
 
     return {
         optionId,
+        rank: Number.isInteger(rawCandidate?.rank) ? rawCandidate.rank : index + 1,
         label: clampText(rawCandidate?.label, 120) || buildFallbackOptionLabel(index, metrics, totalCreditHours),
         courses,
         selectedCourses: Array.isArray(rawCandidate?.selectedCourses) ? rawCandidate.selectedCourses : [],
@@ -245,12 +387,13 @@ function normalizeCandidate(rawCandidate, index) {
         calendar,
         creditHours: creditHours ?? { total: totalCreditHours },
         metrics,
-        preferenceMatch: isPlainObject(rawCandidate?.preferenceMatch)
-            ? {
-                matched: Array.isArray(rawCandidate.preferenceMatch.matched) ? rawCandidate.preferenceMatch.matched : [],
-                missed: Array.isArray(rawCandidate.preferenceMatch.missed) ? rawCandidate.preferenceMatch.missed : [],
-            }
-            : { matched: [], missed: [] },
+        preferenceMatch: {
+            matched: Array.isArray(rawMatch?.matched) ? rawMatch.matched : [],
+            missed: Array.isArray(rawMatch?.missed) ? rawMatch.missed : [],
+            score: typeof rawMatch?.score === "number" ? rawMatch.score : null,
+        },
+        tradeoffs: Array.isArray(rawCandidate?.tradeoffs) ? rawCandidate.tradeoffs.map((line) => clampText(line, 240)).filter(Boolean) : [],
+        notes: Array.isArray(rawCandidate?.notes) ? rawCandidate.notes.map((line) => clampText(line, 240)).filter(Boolean) : [],
     };
 }
 
@@ -270,7 +413,38 @@ function normalizeConstraints(rawConstraints) {
             }));
 }
 
-function sanitizeStudentContext(rawContext, schedule) {
+function sanitizeCourseSet(rawCourseSet) {
+    if (!isPlainObject(rawCourseSet)) {
+        return null;
+    }
+    return {
+        kept: Array.isArray(rawCourseSet.kept)
+            ? rawCourseSet.kept.map((item) => ({ courseCode: item?.courseCode ?? null, source: item?.source ?? "draft" }))
+            : [],
+        added: Array.isArray(rawCourseSet.added) ? rawCourseSet.added.map(String) : [],
+        leftOut: Array.isArray(rawCourseSet.leftOut)
+            ? rawCourseSet.leftOut.slice(0, 12).map((item) => ({
+                courseCode: item?.courseCode ?? null,
+                reason: clampText(item?.reason, 300),
+            })).filter((item) => item.reason)
+            : [],
+        creditHours: isPlainObject(rawCourseSet.creditHours) ? rawCourseSet.creditHours : null,
+    };
+}
+
+function formatSavedPreferences(payload, rawContext) {
+    if (Array.isArray(rawContext?.savedPreferences)) {
+        return rawContext.savedPreferences.slice(0, 10);
+    }
+    if (Array.isArray(payload?.preferencesUsed?.items)) {
+        return payload.preferencesUsed.items.slice(0, 10).map((item) => (
+            typeof item === "string" ? item : describePreference(item)
+        ));
+    }
+    return [];
+}
+
+function sanitizeStudentContext(rawContext, payload, schedule) {
     const student = schedule?.student ?? {};
     const term = schedule?.academicTerm ?? {};
     const context = isPlainObject(rawContext) ? rawContext : {};
@@ -281,8 +455,9 @@ function sanitizeStudentContext(rawContext, schedule) {
         academicStanding: context.academicStanding ?? student.academicStanding ?? null,
         probation: Boolean(context.probation ?? student.probation),
         termLabel: context.termLabel ?? (term.season && term.academicYear ? `${term.season} ${term.academicYear}` : null),
-        creditHours: context.creditHours ?? null,
-        savedPreferences: Array.isArray(context.savedPreferences) ? context.savedPreferences.slice(0, 10) : [],
+        creditHours: context.creditHours ?? payload?.courseSet?.creditHours ?? null,
+        savedPreferences: formatSavedPreferences(payload, context),
+        preferenceSource: payload?.preferencesUsed?.source ?? null,
     };
 }
 
@@ -293,48 +468,55 @@ function normalizeCandidatePayload(rawResult, schedule) {
         : (Array.isArray(payload.options) ? payload.options : []);
 
     const candidates = rawList.slice(0, MAX_OPTIONS_CAP).map((item, index) => normalizeCandidate(item, index));
-    const constraints = normalizeConstraints(payload.constraints);
-    const blockedReason = clampText(payload.blockedReason, 400) || null;
-    const studentContext = sanitizeStudentContext(payload.studentContext, schedule);
+    // Member 1 reports blockers under `noFit.reasons`; custom callers may pass `constraints` + `blockedReason`.
+    const constraints = normalizeConstraints(payload.constraints ?? payload.noFit?.reasons);
+    const derivedBlocked = constraints.length ? constraints.map((item) => item.message).join(" ") : null;
+    const blockedReason = clampText(payload.blockedReason, 400) || (candidates.length === 0 ? clampText(derivedBlocked, 400) || null : null);
+    const courseSet = sanitizeCourseSet(payload.courseSet);
+    const studentContext = sanitizeStudentContext(payload.studentContext, payload, schedule);
 
-    return { candidates, constraints, blockedReason, studentContext };
+    return { candidates, constraints, blockedReason, courseSet, studentContext };
 }
 
 /** Builds a PII-free and DB-ID-free JSON payload describing verified options for the LLM. */
-function buildPromptPayload({ studentContext, candidates, constraints, blockedReason, prompt, preferences }) {
+function buildPromptPayload({ studentContext, candidates, constraints, blockedReason, courseSet, prompt, preferences, history = [] }) {
     return {
         studentContext,
         advisorPreferences: {
             note: prompt || null,
             structured: preferences,
         },
+        priorRefinements: history.map((turn) => ({
+            speaker: turn.role === "assistant" ? "assistant" : "advisor",
+            message: turn.content,
+        })),
         blockedReason,
         constraints: constraints.map((item) => ({
             code: item.code,
             courseCode: item.courseCode,
             message: item.message,
         })),
+        leftOutEligibleCourses: courseSet?.leftOut ?? [],
         candidates: candidates.map((candidate) => ({
             optionId: candidate.optionId,
             label: candidate.label,
             totalCreditHours: candidate.creditHours?.total ?? null,
             metrics: candidate.metrics,
             preferenceMatch: candidate.preferenceMatch,
+            verifiedTradeoffs: candidate.tradeoffs,
+            nonBlockingNotes: candidate.notes,
             courses: candidate.courses.map((course) => ({
-                courseCode: course.courseCode ?? null,
-                courseTitle: course.courseTitle ?? course.title ?? null,
-                creditHours: course.creditHours ?? null,
-                isMandatory: Boolean(course.isMandatory),
+                courseCode: course.courseCode,
+                courseTitle: course.courseTitle,
+                creditHours: course.creditHours,
+                source: course.source,
+                isMandatory: course.isMandatory,
             })),
-            sessions: candidate.sessions.map((session) => ({
-                courseCode: session.courseCode,
-                type: session.type,
-                groupNumber: session.groupNumber ?? null,
-                day: session.day,
-                startTime: session.startTime,
-                endTime: session.endTime,
-                isBiweekly: Boolean(session.isBiweekly),
-            })),
+            sessions: candidate.sessions.map((session) => {
+                const groupTag = session.groupNumber ? ` G${session.groupNumber}` : "";
+                const biweeklyTag = session.isBiweekly ? " (biweekly)" : "";
+                return `${session.courseCode} ${session.type}${groupTag} ${session.day} ${session.startTime}-${session.endTime}${biweeklyTag}`;
+            }),
         })),
     };
 }
@@ -350,14 +532,16 @@ function fallbackOptionExplanation(candidate) {
         parts.push(`hours ${candidate.metrics.earliestStart}–${candidate.metrics.latestEnd}`);
     }
     const matched = candidate.preferenceMatch.matched.join(", ");
-    const missed = candidate.preferenceMatch.missed.join(", ");
+    const tradeoffNotes = candidate.tradeoffs.length
+        ? candidate.tradeoffs.join(" ")
+        : (candidate.preferenceMatch.missed.length ? `Does not meet: ${candidate.preferenceMatch.missed.join(", ")}.` : "No listed preference conflicts.");
 
     return {
         headline: candidate.label,
         whyItFits: matched
             ? `Matches: ${matched}. Runs across ${parts.join(", ")}.`
             : `Runs across ${parts.join(", ")}.`,
-        tradeoffs: missed ? `Does not meet: ${missed}.` : "No listed preference conflicts.",
+        tradeoffs: tradeoffNotes,
     };
 }
 
@@ -491,6 +675,7 @@ export async function suggestSchedulesForDraft({
     history,
     signal,
     loadDraft = findDraft,
+    loadSavedPreferences = getStudentSchedulingPreferenceSummary,
     getCandidates = defaultCandidateProvider,
     generateJson = generateJsonWithModel,
 } = {}) {
@@ -504,22 +689,36 @@ export async function suggestSchedulesForDraft({
         throw httpError(409, blockedMessage);
     }
 
+    const solverOptions = await buildSolverOptions({
+        schedule,
+        cleanPreferences,
+        cleanPrompt,
+        loadSavedPreferences,
+    });
+
     const rawCandidateResult = await getCandidates({
         schedule,
         prompt: cleanPrompt,
         preferences: cleanPreferences,
+        solverOptions,
         maxOptions: cleanPreferences.maxOptions,
         viewer,
     });
 
-    const { candidates, constraints, blockedReason, studentContext } = normalizeCandidatePayload(rawCandidateResult, schedule);
+    const { candidates, constraints, blockedReason, courseSet, studentContext } = normalizeCandidatePayload(
+        rawCandidateResult,
+        schedule,
+    );
+
     const promptPayload = buildPromptPayload({
         studentContext,
         candidates,
         constraints,
         blockedReason,
+        courseSet,
         prompt: cleanPrompt,
         preferences: cleanPreferences,
+        history: cleanHistory,
     });
 
     let advice;
@@ -527,10 +726,9 @@ export async function suggestSchedulesForDraft({
         const system = candidates.length > 0 ? WITH_CANDIDATES_SYSTEM : ZERO_CANDIDATES_SYSTEM;
         const parsed = await generateJson({
             system,
-            messages: cleanHistory,
             prompt: buildUserTurnMessage(promptPayload, cleanPrompt),
             temperature: 0.2,
-            maxTokens: 2048,
+            maxTokens: 4096,
             signal,
         });
 
@@ -553,6 +751,7 @@ export async function suggestSchedulesForDraft({
         generatedAt: new Date().toISOString(),
         previewOnly: true,
         studentContext,
+        courseSet,
         constraints,
         blockedReason,
         ...advice,

@@ -384,12 +384,15 @@
 
 .ai-detail-courses h3,
 .ai-detail-calendar-head h3,
+.ai-notes-list h3,
 .ai-constraint-list-wrap h3,
 .ai-next-steps h3 { margin: 0 0 var(--space-2); font-size: var(--text-sm); }
 
+.ai-notes-list ul { display: grid; gap: var(--space-1); margin: 0; padding-left: var(--space-4); color: var(--text-secondary); font-size: var(--text-sm); }
+
 .ai-detail-calendar { display: grid; gap: var(--space-2); }
-.ai-detail-calendar-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
-.ai-detail-calendar-head h3 { margin: 0; }
+.ai-detail-calendar-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.ai-detail-calendar-head h3 { margin: 0 0 var(--space-1); }
 
 .ai-zero-state { display: grid; gap: var(--space-3); }
 .ai-constraint-list,

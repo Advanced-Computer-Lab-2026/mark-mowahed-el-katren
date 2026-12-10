@@ -1,4 +1,4 @@
-import { BookOpenCheck, Calendar, GraduationCap, History, Inbox, LayoutDashboard, Mail, ScrollText, Settings2, Users, WalletCards } from "lucide-react";
+import { BookOpenCheck, Calendar, Car, GraduationCap, History, Inbox, LayoutDashboard, Mail, ScrollText, Settings2, Users, WalletCards } from "lucide-react";
 
 export const APP_NAME = "GUC Scheduling";
 
@@ -85,6 +85,17 @@ const WORKSPACES = {
             { to: "/student/slot-changes", label: "Slot-change requests", roles: ["advising_student"] },
         ],
     },
+    // Carpooling (Sprint 3, Member 8): for normal and advising students. Tabs are real routes.
+    carpool: {
+        title: "Carpool",
+        description: "Share a ride to and from campus around your class times.",
+        icon: Car,
+        tabs: [
+            { to: "/student/carpool", label: "Find a ride", roles: ["normal_student", "advising_student"], end: true },
+            { to: "/student/carpool/journeys", label: "My journeys", roles: ["normal_student", "advising_student"] },
+            { to: "/student/carpool/drive", label: "Drive", roles: ["normal_student", "advising_student"] },
+        ],
+    },
     payments: {
         title: "Payments",
         description: "Extra-hours requests, what you paid and your wallet.",
@@ -118,8 +129,8 @@ const WORKSPACES = {
 
 // The sidebar for each role, in the order of daily work.
 const SIDEBAR = {
-    normal_student: ["mySchedule", "messages"],
-    advising_student: ["mySchedule", "payments", "academicRecord", "messages"],
+    normal_student: ["mySchedule", "carpool", "messages"],
+    advising_student: ["mySchedule", "payments", "academicRecord", "carpool", "messages"],
     advisor: ["overview", "students", "requests", "graduation", "messages"],
     coordinator: ["overview", "students", "requests", "graduation", "records", "administration", "messages"],
     administrator: ["overview", "students", "records", "academicSetup"],
@@ -173,6 +184,9 @@ const PAGE_TITLES = [
     ["/student/preferences", "Preferences"],
     ["/student/history", "Academic history"],
     ["/student/wallet", "Wallet"],
+    ["/student/carpool/journeys", "My journeys"],
+    ["/student/carpool/drive", "Drive"],
+    ["/student/carpool", "Find a ride"],
     ["/student", "My schedule"],
     ["/advisor/students", "Students"],
     ["/advisor", "Overview"],
