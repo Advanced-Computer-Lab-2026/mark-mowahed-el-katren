@@ -16,7 +16,7 @@ import { demoPaymentMode } from "./demoPaymentMode.js";
  */
 const SOURCE = fileURLToPath(new URL("..", import.meta.url));
 const MONGO_VERSION = "7.0.24";
-const SEEDS = [["seed/seed.js"], ["seed/seed-courses.js"], ["seed/seed-transcripts.js"], ["seed/seed-scheduling-preferences.js"], ["seed/seed-member9.js", "--yes"]];
+const SEEDS = [["seed/seed.js"], ["seed/seed-courses.js"], ["seed/seed-transcripts.js"], ["seed/seed-scheduling-preferences.js"], ["seed/seed-member9.js", "--yes"], ["seed/seed-member8.js", "--yes"]];
 
 // The seeds notify demo students, so their email goes to a local sink that delivers nothing.
 async function startMailSink() {
