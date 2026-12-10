@@ -432,6 +432,8 @@ Open **`http://localhost:5173`** and sign in using any demo account with passwor
    npm run dev
    ```
 
+   `npm run seed` (and so `seed:evaluation`) also creates the **Advisor AI schedule-examples demo**: `ai.advisor@guc.edu.eg` and `ai.coordinator@guc.edu.eg` (password `Password123!`), students Yara AI Demo (58-90101, several feasible groups) and Ziad Blocked Demo (58-90102, blocked by full lectures), with AIEX 501-504 in Spring 2030/2031. To reset only that demo, run `npm run seed:advisor-ai -- --yes`; remove it with `-- --remove`. Written explanations need `OPENROUTER_API_KEY`; without it the verified examples still appear.
+
 ### Optional Integration Setup Notes
 - **Google Calendar OAuth (`Req 116`):** Enable the Google Calendar API in Google Cloud Console, create a **Web application** OAuth 2.0 client with redirect URI `http://localhost:5000/api/calendar/google/callback` (or `http://127.0.0.1:5002/api/calendar/google/callback` in evaluation mode), and generate `CALENDAR_TOKEN_ENCRYPTION_KEY` via:
   ```bash

@@ -9,23 +9,22 @@ const WEEK_DAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thur
 const PROMPT_LIMIT = 500;
 const HISTORY_LIMIT = 6;
 
-const QUICK_PROMPTS = [
-    "Fewer campus days",
-    "Keep Thursday off",
-    "Avoid early 08:30 starts",
-    "Balanced spread across the week",
+// Goals the server checks itself. Free-text wishes go in the optional note instead.
+const GOALS = [
+    { key: "preferFewerDays", label: "Fewer campus days" },
+    { key: "avoidMorning", label: "No 08:30 starts" },
+    { key: "avoidLate", label: "No late sessions" },
 ];
 
+function describePreferences(preferences) {
+    const parts = GOALS.filter((goal) => preferences[goal.key]).map((goal) => goal.label);
+    if (preferences.daysOff?.length) parts.push(`${preferences.daysOff.join(", ")} off`);
+    parts.push(preferences.addCourses ? "may add eligible courses" : "draft courses only");
+    return parts.join(" · ");
+}
+
 function formatTurnSummary(promptText, preferences) {
-    if (promptText) {
-        return promptText;
-    }
-    const parts = [];
-    if (preferences.daysOff?.length) parts.push(`Days off: ${preferences.daysOff.join(", ")}`);
-    if (preferences.preferFewerDays) parts.push("Prefer fewer campus days");
-    if (preferences.avoidMorning) parts.push("Avoid 08:30 mornings");
-    if (preferences.avoidLate) parts.push("Avoid late sessions");
-    return parts.length ? parts.join(" · ") : "Generate schedule examples";
+    return promptText || describePreferences(preferences);
 }
 
 function buildActivePreferences({ daysOff, preferFewerDays, avoidMorning, avoidLate, addCourses }) {
@@ -69,9 +68,18 @@ export default function ScheduleSuggestions({ scheduleId, canEdit, draftUpdatedA
     const [applying, setApplying] = useState(false);
     const [applyError, setApplyError] = useState("");
     const [appliedLabel, setAppliedLabel] = useState("");
+    const [noteOpen, setNoteOpen] = useState(false);
+    const [lastRun, setLastRun] = useState(null);
     const abortRef = useRef(null);
 
-    useEffect(() => {
+    const goalValues = { preferFewerDays, avoidMorning, avoidLate };
+    const goalSetters = { preferFewerDays: setPreferFewerDays, avoidMorning: setAvoidMorning, avoidLate: setAvoidLate };
+    const currentPreferences = buildActivePreferences({ daysOff, preferFewerDays, avoidMorning, avoidLate, addCourses });
+    const isDirty = Boolean(
+        lastRun && (JSON.stringify(currentPreferences) !== lastRun.key || prompt.trim() !== ""),
+    );
+
+    function resetAll() {
         abortRef.current?.abort();
         abortRef.current = null;
         setPrompt("");
@@ -89,7 +97,11 @@ export default function ScheduleSuggestions({ scheduleId, canEdit, draftUpdatedA
         setApplying(false);
         setApplyError("");
         setAppliedLabel("");
-    }, [scheduleId]);
+        setNoteOpen(false);
+        setLastRun(null);
+    }
+
+    useEffect(resetAll, [scheduleId]);
 
     useEffect(() => () => {
         abortRef.current?.abort();
@@ -99,11 +111,11 @@ export default function ScheduleSuggestions({ scheduleId, canEdit, draftUpdatedA
         setDaysOff((current) => (current.includes(day) ? current.filter((item) => item !== day) : [...current, day]));
     }
 
-    async function runRequest(overridePrompt) {
+    async function runRequest() {
         if (!canEdit || loading) return;
 
-        const trimmedPrompt = (typeof overridePrompt === "string" ? overridePrompt : prompt).trim();
-        const preferences = buildActivePreferences({ daysOff, preferFewerDays, avoidMorning, avoidLate, addCourses });
+        const trimmedPrompt = prompt.trim();
+        const preferences = currentPreferences;
 
         abortRef.current?.abort();
         const controller = new AbortController();
@@ -132,6 +144,7 @@ export default function ScheduleSuggestions({ scheduleId, canEdit, draftUpdatedA
                 { role: "user", content: userTurn },
                 { role: "assistant", content: assistantSummary },
             ].slice(-HISTORY_LIMIT));
+            setLastRun({ key: JSON.stringify(preferences), label: describePreferences(preferences), note: trimmedPrompt });
             setPrompt("");
         } catch (err) {
             if (controller.signal.aborted) return;
@@ -149,24 +162,14 @@ export default function ScheduleSuggestions({ scheduleId, canEdit, draftUpdatedA
         runRequest();
     }
 
-    function handleReset() {
-        abortRef.current?.abort();
-        abortRef.current = null;
-        setPrompt("");
-        setDaysOff([]);
-        setPreferFewerDays(false);
-        setAvoidMorning(false);
-        setAvoidLate(false);
-        setAddCourses(true);
-        setHistory([]);
-        setLoading(false);
-        setError("");
-        setResult(null);
-        setResultDraftUpdatedAt(null);
-        setSelectedOptionId("");
-        setApplying(false);
-        setApplyError("");
-        setAppliedLabel("");
+    // Discards the examples and the refinement history, so it asks first (UI agreement: confirmation).
+    async function handleStartOver() {
+        const confirmed = await confirm({
+            title: "Start over with new examples?",
+            message: "This clears the current examples, your preferences and the refinement history. The saved draft is not changed.",
+            confirmLabel: "Start over",
+        });
+        if (confirmed) resetAll();
     }
 
     async function handleApplySelected() {
@@ -217,117 +220,97 @@ export default function ScheduleSuggestions({ scheduleId, canEdit, draftUpdatedA
             </div>
 
             <form className="ai-suggestions-form" onSubmit={handleSubmit}>
-                <div className="ai-pref-row">
-                    <span className="ai-pref-label">Scheduling goals</span>
-                    <div className="ai-pref-flags">
-                        <label className={`ai-flag-chip ${preferFewerDays ? "is-active" : ""}`}>
-                            <input
-                                type="checkbox"
-                                checked={preferFewerDays}
-                                disabled={loading}
-                                onChange={(event) => setPreferFewerDays(event.target.checked)}
-                            />
-                            <span>Prefer fewer campus days</span>
-                        </label>
-                        <label className={`ai-flag-chip ${avoidMorning ? "is-active" : ""}`}>
-                            <input
-                                type="checkbox"
-                                checked={avoidMorning}
-                                disabled={loading}
-                                onChange={(event) => setAvoidMorning(event.target.checked)}
-                            />
-                            <span>Avoid 08:30 mornings</span>
-                        </label>
-                        <label className={`ai-flag-chip ${avoidLate ? "is-active" : ""}`}>
-                            <input
-                                type="checkbox"
-                                checked={avoidLate}
-                                disabled={loading}
-                                onChange={(event) => setAvoidLate(event.target.checked)}
-                            />
-                            <span>Avoid late sessions</span>
-                        </label>
-                        <label className={`ai-flag-chip ${addCourses ? "is-active" : ""}`}>
+                <div className="ai-pref-groups">
+                    <fieldset className="ai-fieldset" disabled={loading}>
+                        <legend>Timetable goals</legend>
+                        {GOALS.map((goal) => (
+                            <label key={goal.key} className="ai-check">
+                                <input
+                                    type="checkbox"
+                                    checked={goalValues[goal.key]}
+                                    onChange={(event) => goalSetters[goal.key](event.target.checked)}
+                                />
+                                <span>{goal.label}</span>
+                            </label>
+                        ))}
+                    </fieldset>
+
+                    <fieldset className="ai-fieldset" disabled={loading}>
+                        <legend>Days off</legend>
+                        <p className="ai-fieldset-hint" id="ai-days-off-hint">
+                            Examples keep these days free where the timetable allows.
+                        </p>
+                        <div className="ai-day-toggles" role="group" aria-describedby="ai-days-off-hint">
+                            {WEEK_DAYS.map((day) => (
+                                <Button
+                                    key={day}
+                                    className="btn-sm"
+                                    aria-pressed={daysOff.includes(day)}
+                                    aria-label={day}
+                                    title={day}
+                                    onClick={() => toggleDayOff(day)}
+                                >
+                                    {day.slice(0, 3)}
+                                </Button>
+                            ))}
+                        </div>
+                    </fieldset>
+
+                    <fieldset className="ai-fieldset" disabled={loading}>
+                        <legend>Courses</legend>
+                        <label className="ai-check">
                             <input
                                 type="checkbox"
                                 checked={addCourses}
-                                disabled={loading}
                                 onChange={(event) => setAddCourses(event.target.checked)}
                             />
-                            <span>Include other eligible courses</span>
+                            <span>Also consider other eligible courses</span>
                         </label>
-                    </div>
+                        <p className="ai-fieldset-hint">
+                            {addCourses
+                                ? "Examples may add eligible courses that fit the student's credit limit."
+                                : "Examples use only the courses already in the draft."}
+                        </p>
+                    </fieldset>
                 </div>
 
-                <div className="ai-pref-row">
-                    <span className="ai-pref-label">Preferred days off</span>
-                    <div className="ai-day-pills" role="group" aria-label="Preferred days off">
-                        {WEEK_DAYS.map((day) => {
-                            const active = daysOff.includes(day);
-                            return (
-                                <button
-                                    key={day}
-                                    type="button"
-                                    className={`ai-day-pill ${active ? "is-active" : ""}`}
-                                    aria-pressed={active}
-                                    disabled={loading}
-                                    onClick={() => toggleDayOff(day)}
-                                >
-                                    {day}
-                                </button>
-                            );
-                        })}
-                    </div>
-                </div>
-
-                <div className="ai-pref-row">
-                    <span className="ai-pref-label">Quick refinements</span>
-                    <div className="ai-quick-prompts">
-                        {QUICK_PROMPTS.map((starter) => (
-                            <button
-                                key={starter}
-                                type="button"
-                                className="ai-quick-chip"
-                                disabled={loading}
-                                onClick={() => {
-                                    setPrompt(starter);
-                                    runRequest(starter);
-                                }}
-                            >
-                                {starter}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-
-                <FormField
-                    label="Ask or refine preferences (optional)"
-                    hint={`${prompt.length} / ${PROMPT_LIMIT} characters`}
-                >
-                    <textarea
-                        rows={2}
-                        maxLength={PROMPT_LIMIT}
-                        value={prompt}
-                        disabled={loading}
-                        onChange={(event) => setPrompt(event.target.value)}
-                        placeholder="e.g., Aim for fewer campus days, or keep Thursday completely free..."
-                    />
-                </FormField>
+                <details className="ai-note" open={noteOpen} onToggle={(event) => setNoteOpen(event.currentTarget.open)}>
+                    <summary>Add a note for the assistant (optional)</summary>
+                    <FormField
+                        label="Note"
+                        description={result?.aiAvailable === false
+                            ? "The assistant is off on this server, so notes are not used. The goals above still apply."
+                            : `${prompt.length} / ${PROMPT_LIMIT} characters`}
+                    >
+                        <textarea
+                            rows={2}
+                            maxLength={PROMPT_LIMIT}
+                            value={prompt}
+                            disabled={loading}
+                            onChange={(event) => setPrompt(event.target.value)}
+                            placeholder="e.g., Spread sessions evenly across the week"
+                        />
+                    </FormField>
+                </details>
 
                 <div className="ai-suggestions-actions">
-                    <Button type="submit" loading={loading} icon={Sparkles}>
-                        {result ? "Refine examples" : "Get schedule examples"}
+                    <Button
+                        type="submit"
+                        variant={!result || isDirty ? "primary" : "secondary"}
+                        loading={loading}
+                        icon={Sparkles}
+                    >
+                        {loading ? "Generating examples..." : !result ? "Get schedule examples" : "Update examples"}
                     </Button>
                     {(result || history.length > 0) && (
-                        <Button
-                            type="button"
-                            className="btn-sm"
-                            disabled={loading}
-                            icon={RotateCcw}
-                            onClick={handleReset}
-                        >
+                        <Button variant="tertiary" disabled={loading} icon={RotateCcw} onClick={handleStartOver}>
                             Start over
                         </Button>
+                    )}
+                    {result && isDirty && !loading && (
+                        <span className="ai-dirty-note" role="status">
+                            Preferences changed. Update to see matching examples.
+                        </span>
                     )}
                 </div>
             </form>
@@ -349,7 +332,8 @@ export default function ScheduleSuggestions({ scheduleId, canEdit, draftUpdatedA
 
             {result && !result.aiAvailable && result.aiNotice && (
                 <Alert tone="warning">
-                    {result.aiNotice} Verified timetable options are still shown below.
+                    {result.aiNotice} The examples below are still checked for clashes and free seats; only the
+                    written explanations are missing.
                 </Alert>
             )}
 
@@ -369,6 +353,12 @@ export default function ScheduleSuggestions({ scheduleId, canEdit, draftUpdatedA
             {result && (
                 <div className="ai-results">
                     <div className="ai-summary-box">
+                        {lastRun && (
+                            <p className="ai-based-on">
+                                <span>Based on:</span> {lastRun.label}
+                                {lastRun.note && <> · &ldquo;{lastRun.note}&rdquo;</>}
+                            </p>
+                        )}
                         <p className="ai-summary-lead">{result.summary}</p>
                         {result.comparison && <p className="draft-note">{result.comparison}</p>}
                     </div>
@@ -497,7 +487,7 @@ export default function ScheduleSuggestions({ scheduleId, canEdit, draftUpdatedA
                                             </div>
                                             {onApplyExample && selectedOption.entries?.length > 0 && (
                                                 <Button
-                                                    type="button"
+                                                    variant={isDirty ? "secondary" : "primary"}
                                                     className="btn-sm"
                                                     icon={Check}
                                                     loading={applying}
