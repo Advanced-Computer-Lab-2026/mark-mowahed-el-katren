@@ -1,5 +1,36 @@
 # Verification and unresolved questions
 
+## Advisor schedule examples (Sprint 3, Member 1, 2026-12-10)
+
+New: `services/scheduleSuggestions.js`, `controllers/scheduleSuggestions.controller.js` and
+`POST /api/advising-schedules/:scheduleId/suggestions`; `validatePreferenceItems` is now exported
+from the scheduling-preferences controller. Contract: [architecture.md](architecture.md#advisor-schedule-examples-sprint-3-member-1-backend-language-model-and-screens-by-member-10-2026-12-10).
+
+Checked over HTTP against a disposable in-memory MongoDB seeded with the evaluation seed list
+(seed.js through seed-sprint2.js), with the API connected to it. Scripts were kept outside the
+repository; nothing touched `server/.evaluation` or a shared database.
+
+- All 7 open seeded drafts answered 200 in 51–191 ms. Six returned examples within the allowance;
+  the invalid draft returned `noFit` naming the unpublished QA 105.
+- A request preference ("Saturday off", priority 1) produced examples without Saturday; added
+  courses that meet on Saturday in every group were listed in `courseSet.leftOut` with the reason.
+  An avoided Sunday 08:00–10:00 range moved the example that meets it to the top.
+- A preview left the draft's `updatedAt`, courses and sessions unchanged.
+- Example 1 applied through `PUT /:scheduleId` and seven session-assignment calls; the saved draft
+  then had 0 blocking validation issues.
+- Filling one QA 101 lecture group removed it from every example; filling all five returned no
+  examples and "Every lecture group of QA 101 is full (groups 1, 2, LAST, FULL and CLASH)."
+- Refusals: no token 401, student 403, invalid/unknown draft ID 404, unknown body field, bad
+  `limit`, non-boolean flag, invalid preference day and non-array preferences 400. Coordinator 200.
+
+Full regression: `npm run evaluation:check` passed all **23/23** compact-roster HTTP checks,
+including draft create, ready/process, swaps and payments.
+
+**Not verified:** the "always clash" explanation (no seeded pair clashes in every group), a
+bachelor-project draft, and any browser screen (Member 10's interface does not exist yet). The
+seeded offerings mostly have one group per session type, so many drafts yield only one or two
+distinct examples; the presentation needs a fixture with several groups per course.
+
 ## Personalized swap availability alerts (Sprint 3, Member 4, 2026-12-09)
 
 New: `SwapWatch`, `swapWatchMatching.js`, request-driven evaluation after a successful
