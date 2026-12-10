@@ -1,5 +1,32 @@
 # Verification and unresolved questions
 
+## Personalized swap availability alerts (Sprint 3, Member 4, 2026-12-09)
+
+New: `SwapWatch`, `swapWatchMatching.js`, request-driven evaluation after a successful
+`POST /api/swap-requests`, and a watch-driven evaluation entry point for Member 7's future
+create/edit endpoints. The model and matching contract are in [architecture.md](architecture.md#personalized-swap-availability-alerts-sprint-3-member-4-backend).
+
+The focused ignored suite `server/test/swap-watch-sprint3.test.mjs` passed twice against the
+real Express route and a disposable MongoDB 7.0.24 instance with captured mail. It verified:
+
+- a 5CS1 watch for 5CS2 receives an anonymous alert when 5CS2 opens a request accepting 5CS1;
+- one active watch per student/term, cancellation history and replacement after cancellation;
+- exact live course sets, both group directions, the original schedule IDs, processed standard
+  schedules, active watchers, published groups, an open deadline and an open request;
+- no match after a wrong subject set, live group reassignment, deactivation, reversed group
+  mismatch, deadline expiry, watch cancellation or request withdrawal;
+- no student name or email in the stored alert, and the expected request resource link fields;
+- a real concurrent request-driven/watch-driven race creates exactly one notification, while
+  subsequent evaluations report the same recipient/request pair as a duplicate.
+
+Full regression: `npm run evaluation:check` passed fixture integrity (32 users, 271 offerings,
+23 schedules) and all **23/23** compact-roster HTTP checks, including existing swap submission,
+completion and withdrawal. The disposable database was removed; persistent evaluation records
+and real email, Stripe and Google providers were not touched.
+
+**Not in Member 4's slice:** watch endpoints, frontend controls and direct notification
+destination are still Member 7's work. No browser claim is made for those controls.
+
 ## Carpooling backend (Sprint 3, Member 2, 2026-12-07)
 
 New: `RideOffer`, `RideBooking`, `RideRequest`, `/api/carpool` (contract in [carpool-contract.md](carpool-contract.md)). No existing route, model or screen changed apart from mounting the router in `app.js` and naming the new actions in `client/src/api/actionFeedback.js`.

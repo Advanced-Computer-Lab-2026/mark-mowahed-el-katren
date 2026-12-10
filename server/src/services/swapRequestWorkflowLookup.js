@@ -28,3 +28,30 @@ export async function getSwapRequestsByStudent(studentIds) {
     }
     return grouped;
 }
+
+/**
+ * Open requests whose stored group directions could satisfy a swap watch.
+ *
+ * This is only a candidate query. swapWatchMatching.js rechecks the term deadline, both
+ * live processed schedules, exact course sets and published groups before notifying.
+ */
+export async function getOpenSwapRequestsMatchingWatch(watch) {
+    const desiredGroupIds = (watch?.desiredGroups ?? [])
+        .map((group) => group.scheduleGroup)
+        .filter(Boolean);
+    const currentGroupId = watch?.currentGroup?.scheduleGroup;
+
+    if (!watch?.academicTerm || !watch?.watcher || !currentGroupId || desiredGroupIds.length === 0) {
+        return [];
+    }
+
+    return SwapRequest.find({
+        requester: { $ne: watch.watcher },
+        academicTerm: watch.academicTerm,
+        status: "open",
+        "currentGroup.scheduleGroup": { $in: desiredGroupIds },
+        "desiredGroups.scheduleGroup": currentGroupId,
+    })
+        .sort({ createdAt: -1, _id: -1 })
+        .lean();
+}
