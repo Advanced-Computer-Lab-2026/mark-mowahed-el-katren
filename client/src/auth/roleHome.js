@@ -20,8 +20,12 @@ const ROLE_AREAS = {
 };
 
 function canOpen(permissionRole, pathname) {
-    // Everything below /student is for advising students, so normal students only have the page itself.
-    if (permissionRole === "normal_student" && pathname === "/student") return true;
+    // Everything below /student is for advising students, except the carpool pages, which both
+    // student roles share. So normal students have the schedule page itself and /student/carpool.
+    if (permissionRole === "normal_student") {
+        return pathname === "/student" || pathname === "/student/carpool" || pathname.startsWith("/student/carpool/")
+            || SHARED_AREAS.some((area) => pathname === area || pathname.startsWith(`${area}/`));
+    }
     return [...SHARED_AREAS, ...(ROLE_AREAS[permissionRole] ?? [])].some((area) => pathname === area || pathname.startsWith(`${area}/`));
 }
 

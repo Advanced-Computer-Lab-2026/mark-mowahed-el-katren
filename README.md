@@ -371,6 +371,8 @@ npm run dev
 
 Open **`http://localhost:5173`** and sign in using any demo account with password **`Password123!`**.
 
+> **Carpool demo (Sprint 3, Member 8):** `npm run demo` also seeds a ready-made carpooling scenario (`seed-member8.js`, or `npm run seed:member8` against your own local DB). Sign in as `carpool.early@student.guc.edu.eg` and `carpool.late@student.guc.edu.eg` (both start 08:30, finishing 14:00 and 18:00); `carpool.driver@student.guc.edu.eg` already offers a 07:45 morning ride (both fit) and a single-seat 14:30 return (only Early fits). The seed prints the ride date on startup. Open **Carpool → Find a ride** for that date.
+
 ### Option B — Standard Local MongoDB Replica Set Setup
 
 1. **Enable Replica Set on Local MongoDB:**

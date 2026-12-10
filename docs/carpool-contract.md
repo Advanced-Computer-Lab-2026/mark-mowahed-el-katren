@@ -73,6 +73,29 @@ Base path `/api/carpool`. Every endpoint needs a student's token. Errors are `{ 
 |---|---|
 | `GET /pickup-points` | `{ pickupPoints: [{ key, label }], directions: [{ key, label }] }` |
 
+### Matching (Member 8)
+
+| Method and path | Query | Returns |
+|---|---|---|
+| `GET /matches` | `date` (required), `direction?`, `pickupPoint?` | Other drivers' open rides on that day with a free seat that haven't left, each with a `fit`, fitting rides first. Also the viewer's schedule `context` for the day. |
+
+```json
+{
+  "date": "2026-12-20", "direction": "to_campus", "pickupPoint": null,
+  "context": { "status": "ready", "weekday": "Sunday", "termName": "Winter 2026/2027",
+               "firstClassStart": "08:30", "lastClassEnd": "14:00", "classCount": 3, "biweeklyAssumed": false },
+  "commitments": { "to_campus": { "seat": { "departureTime": "07:45", "driverName": "Dina Driver" }, "driving": false },
+                   "from_campus": { "seat": null, "driving": false } },
+  "rides": [ { "...": "the usual ride shape", "fit": {
+      "fits": true, "status": "fits", "firstClassStart": "08:30", "arrivalEstimate": "08:05",
+      "travelMinutes": 20, "reason": "About 20 min from Al Rehab: leaving 07:45 arrives about 08:05, before your first class at 08:30." } } ]
+}
+```
+
+`commitments` is what the viewer already holds for that day, per direction: an approved `seat` (with the driver's departure time and name) or `driving` their own ride. The screen uses it so it never offers a seat request the backend would refuse. `context.status` is `ready` (first/last class set), `no_class` (a processed schedule but no class that day), `no_schedule` (none processed for that term) or `outside_term` (no term covers the date). `fit.fits` is `true`, `false`, or `null` when a fit can't be decided (the three non-`ready` statuses); `fit.reason` always explains. A **to_campus** ride fits when `departureTime + travel ≤ firstClassStart`; a **from_campus** ride fits when `departureTime ≥ lastClassEnd`. Matching never changes who may book: Member 2's booking rules stay the authority.
+
+**Travel estimate.** Rides store only a departure time, so a morning arrival is estimated as departure plus a rough one-way driving time per pickup area (`services/carpoolMatching.js`, `TRAVEL_MINUTES`; 15–60 min, default 45 for an unlisted area). It is an estimate for showing "arrives about HH:MM", not a routing service. Add a travel estimate when a pickup area is added to `PICKUP_POINTS`.
+
 ### Ride offers
 
 | Method and path | Body or query | Notes |

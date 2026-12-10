@@ -330,3 +330,9 @@ Overview, "New handovers" row, handover page (assignment, counted summary, quest
 The student record also has a "Handover" button for the current advisor (added 2026-12-08), and the handover's back link returns there.
 
 Open: source records have their own back links and do not return to the handover.
+
+## Carpool workspace (Sprint 3, Member 8, 2026-12-10)
+
+A new **Carpool** sidebar workspace for normal and advising students, with three tabs that are real routes: **Find a ride** (`/student/carpool`), **My journeys** (`/student/carpool/journeys`) and **Drive** (`/student/carpool/drive`). Find a ride matches other drivers' offers on a chosen day against the student's processed timetable (fitting rides first, each with a plain-language reason) and lets them request a seat or post "I need a ride". My journeys holds the student's seats (withdraw, accept/decline invitations) and their posts. Drive is where they offer a ride, approve or reject seat requests, cancel a ride and invite students who posted. My schedule also gains a **Find a ride** link in its header. Carpool notifications open the tab that holds the record (Drive for driver-facing events, My journeys otherwise).
+
+Open: there is no standalone ride page; a notification about a specific ride opens the relevant tab's list rather than the single record. Editing a posted ride is cancel-and-repost, as in the backend contract.

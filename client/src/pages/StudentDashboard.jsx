@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Calendar, Download, Inbox, Plus, Printer } from "lucide-react";
+import { Calendar, Car, Download, Inbox, Plus, Printer } from "lucide-react";
 import axiosClient from "../api/axiosClient.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import GucCalendar from "../components/GucCalendar.jsx";
@@ -363,10 +363,13 @@ export default function StudentDashboard() {
                 workspace="mySchedule"
                 title="My schedule"
                 description={description}
-                actions={processed && <>
-                    <Button icon={Printer} onClick={() => { if (!printSchedule({ sessions, student: user, term: schedule.academicTerm })) setActionError("Your browser blocked the print window. Allow pop-ups for this site, then try again."); }}>Print</Button>
-                    <Button icon={Download} loading={downloading} onClick={downloadPdf}>PDF</Button>
-                    <Button icon={Download} onClick={() => downloadScheduleCsv({ sessions, term: schedule.academicTerm })}>CSV</Button>
+                actions={<>
+                    <Link className="btn" to="/student/carpool"><Car size={16} aria-hidden="true" /> Find a ride</Link>
+                    {processed && <>
+                        <Button icon={Printer} onClick={() => { if (!printSchedule({ sessions, student: user, term: schedule.academicTerm })) setActionError("Your browser blocked the print window. Allow pop-ups for this site, then try again."); }}>Print</Button>
+                        <Button icon={Download} loading={downloading} onClick={downloadPdf}>PDF</Button>
+                        <Button icon={Download} onClick={() => downloadScheduleCsv({ sessions, term: schedule.academicTerm })}>CSV</Button>
+                    </>}
                 </>}
             />
             {isAdvising && <ExtraHoursActionNotice />}
