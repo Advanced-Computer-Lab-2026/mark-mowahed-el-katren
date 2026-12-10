@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Pencil, Trash2 } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import { Alert, Button, ErrorState, LoadingState, PageHeader, useConfirm, recordTitle } from "../../components/ui";
-import useLocationNotice from "../../hooks/useLocationNotice.js";
 import { COURSE_TYPE_LABELS, MAJOR_SCOPE_LABELS, requestError } from "./adminShared.js";
 import "./Admin.css";
 
@@ -17,7 +16,6 @@ export default function CourseDetailPage() {
     const { search } = useLocation();
     const navigate = useNavigate();
     const confirm = useConfirm();
-    const [notice, clearNotice] = useLocationNotice();
     const [course, setCourse] = useState(null);
     const [loadError, setLoadError] = useState(null);
     const [reloadKey, setReloadKey] = useState(0);
@@ -59,10 +57,9 @@ export default function CourseDetailPage() {
         if (!confirmed) return;
         setDeleting(true);
         setActionError("");
-        clearNotice();
         try {
             await axiosClient.delete(`/courses/${course._id}`);
-            navigate(`/admin/courses${search}`, { state: { notice: `${course.canonicalCode} was deleted.` } });
+            navigate(`/admin/courses${search}`);
         } catch (error) {
             setActionError(requestError(error, "We could not delete this course."));
             setDeleting(false);
@@ -93,7 +90,6 @@ export default function CourseDetailPage() {
                     <Button className="btn-outline-danger" icon={Trash2} loading={deleting} onClick={deleteCourse}>Delete</Button>
                 </>}
             />
-            {notice && <Alert tone="success" onDismiss={clearNotice}>{notice}</Alert>}
             {actionError && <Alert tone="error" onDismiss={() => setActionError("")}>{actionError}</Alert>}
 
             <div className="admin-sections">

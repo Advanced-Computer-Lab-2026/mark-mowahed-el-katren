@@ -4,13 +4,13 @@ import { Pencil, Trash2 } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import GucCalendar from "../../components/GucCalendar.jsx";
 import { Alert, Button, ErrorState, LoadingState, PageHeader, useConfirm, recordTitle } from "../../components/ui";
-import useLocationNotice from "../../hooks/useLocationNotice.js";
 import StatusBadge from "./StatusBadge.jsx";
-import { BASE_PATH, SLOT_TYPES, buildSessions, courseCode, courseName, formatMajor, formatSeats, formatSession, formatTerm, groupName, idOf, markClashes, requestError } from "./scheduleGroupsShared.js";
+import { BASE_PATH, SLOT_TYPES, buildSessions, courseCode, courseName, formatMajor, formatGroupSessions, formatSeats, formatTerm, groupMeetings, groupName, idOf, markClashes, requestError } from "./scheduleGroupsShared.js";
 import "./ScheduleGroups.css";
 
 function findSlot(entry, field) {
-    return entry.offering?.slots?.find((slot) => slot._id === idOf(entry[field]));
+    // The group's representative, which holds its seats, whichever meeting the entry names (D02).
+    return groupMeetings(entry.offering, entry[field])[0];
 }
 
 function CoursesTable({ entries }) {
@@ -32,7 +32,7 @@ function CoursesTable({ entries }) {
                                 return (
                                     <td key={field}>
                                         {slot ? <>
-                                            {formatSession(slot)}
+                                            {formatGroupSessions(entry.offering, slot)}
                                             <small>Group {slot.groupNumber} · {formatSeats(slot)}</small>
                                         </> : <span className="muted">None</span>}
                                     </td>
@@ -79,7 +79,6 @@ export default function ScheduleGroupDetailPage() {
     const { search } = useLocation();
     const navigate = useNavigate();
     const confirm = useConfirm();
-    const [notice, clearNotice] = useLocationNotice();
     const [group, setGroup] = useState(null);
     const [loadError, setLoadError] = useState(null);
     const [reloadKey, setReloadKey] = useState(0);
@@ -114,7 +113,7 @@ export default function ScheduleGroupDetailPage() {
         setResult(null);
         try {
             await axiosClient.delete(`/schedule-groups/${groupId}`);
-            navigate(`${BASE_PATH}${search}`, { state: { notice: `${groupName(group)} was deleted.` } });
+            navigate(`${BASE_PATH}${search}`);
         } catch (error) {
             setResult({ tone: "error", text: requestError(error, "We could not delete this group.") });
             setSaving(false);
@@ -123,12 +122,11 @@ export default function ScheduleGroupDetailPage() {
 
     async function changeStatus(status) {
         setSaving(true);
-        clearNotice();
         setResult(null);
         try {
             const { data } = await axiosClient.put(`/schedule-groups/${groupId}`, { status });
             setGroup((current) => ({ ...current, status: data.group.status, updatedAt: data.group.updatedAt }));
-            setResult({ tone: "success", text: status === "published" ? "Group published. Students can now be assigned to it." : "Group moved back to draft." });
+            setResult(null);
         } catch (error) {
             setResult({ tone: "error", text: requestError(error, "We could not change this group's status.") });
         } finally {
@@ -183,7 +181,6 @@ export default function ScheduleGroupDetailPage() {
                 </>}
             />
 
-            {notice && !result && <Alert tone="success" onDismiss={clearNotice}>{notice}</Alert>}
             {result && <Alert tone={result.tone} onDismiss={() => setResult(null)}>{result.text}</Alert>}
             {locked && (
                 <Alert tone="info">

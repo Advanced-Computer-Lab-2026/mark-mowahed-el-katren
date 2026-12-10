@@ -79,7 +79,7 @@ export default function GucCalendar({ sessions, onSessionClick }) {
                                                         return (
                                                             <div 
                                                                 key={sIndex} 
-                                                                className={`guc-session-block ${isConflict ? 'has-conflict' : ''} ${onSessionClick ? 'is-clickable' : ''}`}
+                                                                className={`guc-session-block ${isConflict ? 'has-conflict' : ''} ${session.preview ? 'is-preview' : ''} ${onSessionClick ? 'is-clickable' : ''}`}
                                                                 onClick={() => onSessionClick && onSessionClick(session.offeringId)}
                                                                 onKeyDown={onSessionClick ? (event) => {
                                                                     if (event.key === "Enter" || event.key === " ") {
@@ -97,6 +97,7 @@ export default function GucCalendar({ sessions, onSessionClick }) {
                                                                     <span>{label}</span>
                                                                     {session.isBiweekly && <div className="guc-session-biweekly">Bi-weekly</div>}
                                                                     {isConflict && <div className="guc-session-clash">Clash</div>}
+                                                                    {session.preview && <div className="guc-session-preview">Not assigned yet</div>}
                                                                 </div>
                                                             </div>
                                                         );

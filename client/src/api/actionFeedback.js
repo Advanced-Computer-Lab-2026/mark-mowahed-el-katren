@@ -8,7 +8,6 @@
  */
 
 const DETAIL_LIMIT = 160;
-const MAX_VISIBLE = 3;
 // A little longer than the exit in motion.css, so it always finishes.
 const EXIT_MS = 220;
 
@@ -32,10 +31,13 @@ export function getFeedback() {
     return items;
 }
 
-/** Plays the exit first; the popup is gone once it ends. */
-export function dismissFeedback(id) {
+/**
+ * Plays the exit first; the popup is gone once it ends. `replaced` means a newer result took its
+ * place, which leaves differently (motion.css).
+ */
+export function dismissFeedback(id, { replaced = false } = {}) {
     if (!items.some((item) => item.id === id && !item.leaving)) return;
-    update(items.map((item) => (item.id === id ? { ...item, leaving: true } : item)));
+    update(items.map((item) => (item.id === id ? { ...item, leaving: true, replaced } : item)));
     window.setTimeout(() => update(items.filter((item) => item.id !== id)), EXIT_MS);
 }
 
@@ -56,8 +58,10 @@ export function showFeedback({ tone = "success", title, detail = "" }) {
         update(items.map((item) => (item === same ? { ...item, repeats: item.repeats + 1 } : item)));
         return;
     }
-    update([{ id: nextId++, tone, title, detail: shortDetail, repeats: 0, leaving: false }, ...items]);
-    items.filter((item) => !item.leaving).slice(MAX_VISIBLE).forEach((item) => dismissFeedback(item.id));
+    // One result at a time (2026-11-27, on user instruction): a new one sends the one on screen away.
+    const current = items.filter((item) => !item.leaving);
+    update([{ id: nextId++, tone, title, detail: shortDetail, repeats: 0, leaving: false, replaced: false }, ...items]);
+    current.forEach((item) => dismissFeedback(item.id, { replaced: true }));
 }
 
 /* ---------- What each action is called ---------- */
@@ -152,9 +156,14 @@ const RULES = Object.entries({
     "POST /advising-schedules/:id/reopen": made("Schedule reopened", "Reopening the schedule failed"),
     "POST /advising-schedules/:id/ready-for-review": made("Schedule ready for student review", "Marking the schedule ready failed"),
     "POST /advising-schedules/:id/process": made("Schedule processed", "Processing the schedule failed"),
+    "POST /schedule-suggestions/:id": made(
+        ({ data }) => (data?.options?.length ? "Schedule examples ready" : { tone: "info", title: "No feasible examples found" }),
+        "Schedule examples could not be generated",
+    ),
 
     "PUT /schedules/students/:id/standard-group": made("Student assigned to group", "Group assignment failed"),
     "PUT /students/:id/advisor": made("Advisor assigned", "Advisor assignment failed"),
+    "POST /students/:id/advisor-handover/questions": made("Answer ready", "The question could not be answered"),
     "PUT /students/:id/semester-standing": made("Semester standing recorded", "Recording semester standing failed"),
     "PATCH /users/:id/account-status": made(
         ({ body }) => (body?.isActive ? "Account activated" : "Account deactivated"),
@@ -162,6 +171,7 @@ const RULES = Object.entries({
     ),
     "POST /advisors": made("Advisor added", "Adding the advisor failed"),
     "POST /advisors/remove": made("Advisor removed", "Removing the advisor failed"),
+    "POST /messages": made("Message sent", "Sending the message failed"),
 
     "POST /overrides": made("Exception request sent", "Exception request not sent"),
     "PATCH /overrides/:id/withdraw": made("Exception request withdrawn", "Withdrawal failed"),
@@ -171,6 +181,17 @@ const RULES = Object.entries({
     "POST /swap-requests": made("Swap request submitted", "Swap request failed"),
     "PUT /swap-requests/:id/withdraw": made("Swap request withdrawn", "Withdrawal failed"),
     "POST /swap-requests/:id/complete": made("Swap completed", "Swap failed"),
+    // Carpooling (Sprint 3, Member 2; screens by Member 8). docs/carpool-contract.md.
+    "POST /carpool/rides": made("Ride offered", "Ride offer failed"),
+    "PUT /carpool/rides/:id/cancel": made("Ride cancelled", "Cancelling the ride failed"),
+    "POST /carpool/rides/:id/bookings": made("Seat requested", "Seat request failed"),
+    "PUT /carpool/bookings/:id/decision": decided("Seat request", "action"),
+    "PUT /carpool/bookings/:id/accept": made("Invitation accepted", "Accepting the invitation failed"),
+    "PUT /carpool/bookings/:id/decline": made("Invitation declined", "Declining the invitation failed"),
+    "PUT /carpool/bookings/:id/withdraw": made("Withdrawn", "Withdrawal failed"),
+    "POST /carpool/requests": made("Ride request posted", "Ride request failed"),
+    "PUT /carpool/requests/:id/cancel": made("Ride request cancelled", "Cancelling the ride request failed"),
+    "POST /carpool/requests/:id/invitations": made("Invitation sent", "Invitation failed"),
     "POST /mandatory-removals": made("Removal request submitted", "Removal request failed"),
     "PUT /mandatory-removals/:id/decision": decided("Removal request", "action"),
     "PUT /preferences/me": saved("Preferences"),
@@ -192,7 +213,9 @@ const RULES = Object.entries({
     "DELETE /calendar/connection": made("Google Calendar disconnected", "Disconnecting Google Calendar failed"),
 
     "PATCH /notifications/read-all": made("All notifications marked as read", "Marking notifications as read failed"),
-    "PATCH /notifications/:id/read": made("Notification marked as read", "Marking the notification as read failed"),
+    "PATCH /notifications/:id/read": made("Marked as read", "Marking as read failed"),
+    "PATCH /notifications/:id/unread": made("Marked as unread", "Marking as unread failed"),
+    "POST /messages/:id/reply": made("Reply sent", "Sending the reply failed"),
 }).map(([key, rule]) => {
     const [method, path] = key.split(" ");
     const pattern = new RegExp(`^${path.split("/").map((part) => (part === ":id" ? "[^/]+" : part)).join("/")}$`);
@@ -224,11 +247,25 @@ function report(part, context, fallback) {
     const answer = findFeedbackRule(config)?.[part];
     const result = typeof answer === "function" ? answer(context) : answer;
     if (!result) return;
-    showFeedback({ ...fallback, ...(typeof result === "string" ? { title: result } : result) });
+    const shown = { ...fallback, ...(typeof result === "string" ? { title: result } : result) };
+    // Pages no longer repeat results in banners, so a delivery warning travels with the popup.
+    if (context.warning) shown.detail = [shown.detail, context.warning].filter(Boolean).join(" ");
+    showFeedback(shown);
+}
+
+function notificationWarning(data) {
+    const warning = data?.notificationWarning;
+    if (!warning) return "";
+    return typeof warning === "string" ? warning : "Some notifications could not be delivered.";
 }
 
 export function reportSuccess(response) {
-    report("success", { config: response.config, data: response.data, body: response.config?.feedbackBody }, { tone: "success" });
+    report("success", {
+        config: response.config,
+        data: response.data,
+        body: response.config?.feedbackBody,
+        warning: notificationWarning(response.data),
+    }, { tone: "success" });
 }
 
 export function reportFailure(error) {

@@ -132,8 +132,19 @@ async function seedSprint2() {
             for (const [type, hours] of [["lecture", value.lectureHours], ["tutorial", value.tutorialHours], ["lab", value.labHours]]) {
                 if (!hours) continue;
                 const hour = 12 + Math.floor(sessionIndex / sessionDays.length);
-                regularSlots.push(slot(type, "1", sessionDays[sessionIndex % sessionDays.length], `${hour}:00`, `${hour + 1}:00`));
+                const firstDay = sessionIndex % sessionDays.length;
+                regularSlots.push(slot(type, "1", sessionDays[firstDay], `${hour}:00`, `${hour + 1}:00`));
                 sessionIndex += 1;
+                // D02: the group meets as often as the hours need (2 hours a meeting; an odd hour adds
+                // one every other week). The first meeting keeps its time so other fixtures are unmoved;
+                // the rest go in the evening on the following days.
+                const extra = [...Array.from({ length: Math.floor(hours / 2) - 1 }, () => false), ...(hours % 2 ? [true] : [])];
+                extra.forEach((isBiweekly, index) => {
+                    const day = sessionDays[(firstDay + 1 + (index % (sessionDays.length - 1))) % sessionDays.length];
+                    // Each type has its own evening hours, so a course's own extra meetings never overlap.
+                    const start = { lecture: 17, tutorial: 19, lab: 21 }[type] + Math.floor(index / (sessionDays.length - 1));
+                    regularSlots.push({ ...slot(type, "1", day, `${start}:00`, `${start + 1}:00`), isBiweekly });
+                });
             }
         }
         const slots = number === "101" ? [

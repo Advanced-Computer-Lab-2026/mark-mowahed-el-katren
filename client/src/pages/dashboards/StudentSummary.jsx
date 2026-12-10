@@ -182,7 +182,7 @@ export function NotificationsCard() {
         <section className="card my-schedule-card" aria-labelledby="latest-notifications-heading">
             <div className="my-schedule-card-head">
                 <h2 id="latest-notifications-heading">Latest notifications</h2>
-                {notifications.data?.length > SHOWN && <Link className="btn btn-sm" to="/notifications" aria-label="View all notifications">View all</Link>}
+                {notifications.data?.length > SHOWN && <Link className="btn btn-sm" to="/messages/inbox" aria-label="View all notifications">View all</Link>}
             </div>
             <PanelContent state={notifications} loadingLabel="Loading your notifications...">
                 {(rows) => rows.length === 0 ? <EmptyState icon={Bell} title="No notifications yet" /> : (

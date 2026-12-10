@@ -76,6 +76,14 @@ function parseSlots(rawSlots, { allowId = false } = {}) {
             maxCapacity,
         };
 
+        // Odd hours (D02): 3 lecture hours are one weekly lecture and one held every other week.
+        if (slot.isBiweekly !== undefined) {
+            if (typeof slot.isBiweekly !== "boolean") {
+                throw validationError(`${label}.isBiweekly must be true or false.`);
+            }
+            parsed.isBiweekly = slot.isBiweekly;
+        }
+
         if (allowId && slot._id !== undefined) {
             if (typeof slot._id !== "string" || !slot._id.trim()) {
                 throw validationError(`${label}._id must be a string when provided.`);
@@ -92,6 +100,19 @@ function parseSlots(rawSlots, { allowId = false } = {}) {
 // overlapping times. Only catches conflicts within the slots being submitted in
 // this one request — see assertNoCrossOfferingClashes below for conflicts against
 // slots already saved on other offerings.
+// D02: a group that meets more than once a week (two slots sharing type and group number) is
+// one class, so its students and seats are the same at every meeting.
+function assertGroupsShareCapacity(slots) {
+    const capacities = new Map();
+    for (const slot of slots) {
+        const key = `${slot.type}:${slot.groupNumber}`;
+        if (capacities.has(key) && capacities.get(key) !== slot.maxCapacity) {
+            throw validationError(`Every meeting of ${slot.type} group ${slot.groupNumber} needs the same capacity.`);
+        }
+        capacities.set(key, slot.maxCapacity);
+    }
+}
+
 function assertNoInternalClashes(slots) {
     for (let i = 0; i < slots.length; i += 1) {
         for (let j = i + 1; j < slots.length; j += 1) {
@@ -342,6 +363,7 @@ export async function createCourseOffering(req, res, next) {
         // 8. Slots: shape-validate each one, then check for internal clashes, then check
         // for clashes against slots already saved on other offerings in this term.
         const slots = parseSlots(rawBody.slots);
+        assertGroupsShareCapacity(slots);
         assertNoInternalClashes(slots);
         await assertNoCrossOfferingClashes(slots, academicTerm._id, instructorIds);
 
@@ -522,6 +544,7 @@ export async function updateCourseOffering(req, res, next) {
         let finalSlots = null;
         if (isUpdatingSlots) {
             const newSlots = parseSlots(rawBody.slots, { allowId: true });
+            assertGroupsShareCapacity(newSlots);
             assertNoInternalClashes(newSlots);
 
             const targetAcademicTermId = isUpdatingTerm ? newAcademicTerm._id : offering.academicTerm;
@@ -546,6 +569,14 @@ export async function updateCourseOffering(req, res, next) {
                 }
 
                 matchedExistingIds.add(newSlot._id);
+
+                // Entries point at a group through this slot, so a slot holding seats keeps its group.
+                if (existingSlot.assignedCount > 0
+                    && (newSlot.type !== existingSlot.type || newSlot.groupNumber !== existingSlot.groupNumber)) {
+                    throw validationError(
+                        `${existingSlot.type} group ${existingSlot.groupNumber} has ${existingSlot.assignedCount} assigned ${existingSlot.assignedCount === 1 ? "student" : "students"}, so its type and group number can't change.`
+                    );
+                }
 
                 if (newSlot.maxCapacity < existingSlot.assignedCount) {
                     throw validationError(

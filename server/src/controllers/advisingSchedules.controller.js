@@ -19,7 +19,7 @@ import {
 } from "../services/bachelorProject.js";
 import { getMandatoryCourseDecisions } from "../services/mandatoryCourses.js";
 import { getStudentSchedulingPreferenceSummary } from "../services/schedulingPreferenceLookup.js";
-import { buildSessions, draftOfferingIds } from "../utils/schedule.js";
+import { buildSessions, draftOfferingIds, groupMeetings, groupRepresentatives, groupSessions, requiredSessions } from "../utils/schedule.js";
 
 /**
  * Advising draft schedules (Member 1): create a draft (Req 62), list the other eligible
@@ -409,7 +409,8 @@ export async function listEligibleCourses(req, res, next) {
             .filter((offering) => !schedule.bachelorProject || classifyBachelorAccompanyingCourse(offering.course) !== "other")
             .map((offering) => {
                 const { course } = offering;
-                const count = (type) => offering.slots.filter((slot) => slot.type === type).length;
+                // Groups offered of each type; a group meeting twice a week is one choice (D02).
+                const count = (type) => groupRepresentatives(offering, type).length;
                 return {
                     offeringId: offering._id,
                     courseId: course._id,
@@ -436,8 +437,14 @@ export async function listEligibleCourses(req, res, next) {
 
 const SESSION_ORDER = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
 
-function sessionView(slot) {
+const meetingOrder = (left, right) =>
+    SESSION_ORDER.indexOf(left.day) - SESSION_ORDER.indexOf(right.day) || left.startTime.localeCompare(right.startTime);
+
+// One option per group (D02): the representative's id, seats and room, plus every meeting.
+function sessionView(slot, offering, neededHours) {
     const remainingCapacity = Math.max(0, slot.maxCapacity - slot.assignedCount);
+    const meetings = groupMeetings(offering, slot).sort(meetingOrder);
+    const first = meetings[0] ?? slot;
     return {
         slotId: slot._id,
         groupNumber: slot.groupNumber,
@@ -449,6 +456,18 @@ function sessionView(slot) {
         remainingCapacity,
         isFull: remainingCapacity === 0,
         isBiweekly: slot.isBiweekly,
+        // The calendar time of the group's first meeting in the week, then every meeting.
+        ...(first !== slot && { day: first.day, startTime: first.startTime, endTime: first.endTime, room: first.room }),
+        meetings: meetings.map((meeting) => ({
+            slotId: meeting._id,
+            day: meeting.day,
+            startTime: meeting.startTime,
+            endTime: meeting.endTime,
+            room: meeting.room,
+            isBiweekly: meeting.isBiweekly,
+        })),
+        // Fewer meetings than the course's hours need: assigning it leaves the draft blocked.
+        isShort: groupSessions(offering, slot) < requiredSessions(neededHours),
     };
 }
 
@@ -467,12 +486,9 @@ export async function getOfferingSessions(req, res, next) {
             throw httpError(409, "This offering isn't published, so it can't be scheduled.");
         }
 
-        const slots = [...offering.slots].sort((left, right) =>
-            left.groupNumber.localeCompare(right.groupNumber, undefined, { numeric: true })
-            || SESSION_ORDER.indexOf(left.day) - SESSION_ORDER.indexOf(right.day)
-            || left.startTime.localeCompare(right.startTime)
-        );
-        const ofType = (type) => slots.filter((slot) => slot.type === type).map(sessionView);
+        const ofType = (type) => groupRepresentatives(offering, type)
+            .map((slot) => sessionView(slot, offering, offering.course[`${type}Hours`]))
+            .sort((left, right) => left.groupNumber.localeCompare(right.groupNumber, undefined, { numeric: true }) || meetingOrder(left, right));
 
         return res.status(200).json({
             offering: {

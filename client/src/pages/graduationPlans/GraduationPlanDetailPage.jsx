@@ -4,7 +4,6 @@ import { Check, Pencil, Send, Trash2, X } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import { Alert, Button, ErrorState, FormField, LoadingState, PageHeader, useConfirm, recordTitle } from "../../components/ui";
-import useLocationNotice from "../../hooks/useLocationNotice.js";
 import GraduationPlanView from "./GraduationPlanView.jsx";
 import { planBasePath, requestError } from "./graduationPlansShared.js";
 import "./GraduationPlans.css";
@@ -16,12 +15,10 @@ export default function GraduationPlanDetailPage() {
     const basePath = planBasePath(user.permissionRole);
     const navigate = useNavigate();
     const confirm = useConfirm();
-    const [notice, dismissNotice] = useLocationNotice();
     const [state, setState] = useState({ status: "loading" });
     const [action, setAction] = useState("");
     const [actionError, setActionError] = useState("");
     const [actionWarning, setActionWarning] = useState("");
-    const [success, setSuccess] = useState("");
     const [responseNote, setResponseNote] = useState("");
     const [noteError, setNoteError] = useState("");
     const [reloadKey, setReloadKey] = useState(0);
@@ -46,11 +43,9 @@ export default function GraduationPlanDetailPage() {
         setAction("submit");
         setActionError("");
         setActionWarning("");
-        setSuccess("");
         try {
             const { data } = await axiosClient.post(`/graduation-plans/${planId}/submit`, { expectedUpdatedAt: state.plan.updatedAt });
             setState({ status: "ready", plan: data.plan });
-            setSuccess(data.message);
             if (data.notificationWarning) setActionWarning(data.notificationWarning);
         } catch (error) {
             setActionError(requestError(error, "We could not submit this graduation plan."));
@@ -71,8 +66,8 @@ export default function GraduationPlanDetailPage() {
         setAction("delete");
         setActionError("");
         try {
-            const { data } = await axiosClient.delete(`/graduation-plans/${planId}`, { params: { expectedUpdatedAt: state.plan.updatedAt } });
-            navigate(basePath, { state: { notice: data.message } });
+            await axiosClient.delete(`/graduation-plans/${planId}`, { params: { expectedUpdatedAt: state.plan.updatedAt } });
+            navigate(basePath);
         } catch (error) {
             setActionError(requestError(error, "We could not delete this graduation-plan draft."));
             setAction("");
@@ -98,7 +93,6 @@ export default function GraduationPlanDetailPage() {
         setAction(decision);
         setActionError("");
         setActionWarning("");
-        setSuccess("");
         setNoteError("");
         try {
             const { data } = await axiosClient.post(`/graduation-plans/${planId}/decision`, {
@@ -107,17 +101,10 @@ export default function GraduationPlanDetailPage() {
                 expectedUpdatedAt: state.plan.updatedAt,
             });
             if (decision === "rejected") {
-                navigate(basePath, {
-                    state: {
-                        notice: data.notificationWarning
-                            ? `${data.message} ${data.notificationWarning}`
-                            : data.message,
-                    },
-                });
+                navigate(basePath);
                 return;
             }
             setState({ status: "ready", plan: data.plan });
-            setSuccess(data.message);
             if (data.notificationWarning) setActionWarning(data.notificationWarning);
         } catch (error) {
             setActionError(requestError(error, "We could not save this graduation-plan decision."));
@@ -144,8 +131,6 @@ export default function GraduationPlanDetailPage() {
                     {editable && <Link className="btn btn-outline-primary" to={`/advisor/graduation-plans/${plan._id}/edit`}><Pencil size={16} aria-hidden="true" />Edit draft</Link>}
                 </>}
             />
-            {notice && <Alert tone="success" onDismiss={dismissNotice}>{notice}</Alert>}
-            {success && <Alert tone="success" onDismiss={() => setSuccess("")}>{success}</Alert>}
             {actionError && <Alert tone="error" onDismiss={() => setActionError("")}>{actionError}</Alert>}
             {actionWarning && <Alert tone="warning" onDismiss={() => setActionWarning("")}>{actionWarning}</Alert>}
             <GraduationPlanView plan={plan} />

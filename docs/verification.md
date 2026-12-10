@@ -1,5 +1,36 @@
 # Verification and unresolved questions
 
+## Carpooling backend (Sprint 3, Member 2, 2026-12-07)
+
+New: `RideOffer`, `RideBooking`, `RideRequest`, `/api/carpool` (contract in [carpool-contract.md](carpool-contract.md)). No existing route, model or screen changed apart from mounting the router in `app.js` and naming the new actions in `client/src/api/actionFeedback.js`.
+
+**Verified: 30 of 30 automated HTTP tests passed** (`server/test/carpool.test.mjs`, ignored), against the real app on a throwaway single-node replica set (port 27018, deleted afterwards), with mail on the offline capture transport:
+
+- **Access:** 401 without a token; 403 for an advisor and a coordinator. Pickup areas and directions are listed.
+- **Offering:** impossible, past and too-far dates, 0 or 7 seats, seats sent as text, unknown areas or directions, bad times and over-long notes are 400. "Repeat weekly" makes one ride per week with a shared `seriesId`; an until-date before the first date and more than 16 dates are refused. A second ride on the same day and direction is 409 and names the date; the other direction is accepted.
+- **Browsing:** filters by date, direction and area work; your own rides are excluded; driver emails are hidden.
+- **Seats:** a request is 201 `pending` and notifies the driver; requesting your own ride is 400 and a duplicate 409. Only the driver decides (passenger 403, stranger 404). Approval takes a seat, notifies the passenger with the driver's email, and then shows emails both ways; approving twice is 409. Rejection notifies the passenger. Leaving an approved seat frees it and notifies the driver.
+- **Last seat:** two approvals at once for one seat give exactly one 200 and one 409 ("No seats are left"). A stress check of four approvals at once for two seats, over five rounds, gave exactly two winners and `seatsTaken` 2 every round.
+- **One seat per journey:** a passenger with a seat can't request another for the same day and direction; a seat elsewhere closes their other requests as `matched_elsewhere`, which can no longer be approved; a driver can't take a seat on a journey they drive.
+- **"I need a ride":** a backwards window and a past date are 400, a duplicate 409, and a driver can't post for a journey they drive. Drivers see others' posts without emails. Inviting needs the driver's own ride on the same day and direction (another day 400, another driver's ride 404, yourself 400, twice 409) and notifies the student. Accepting takes the seat, matches the post and exchanges emails; a matched post can't be cancelled. Declining and a driver taking back an invitation each notify the other side. Cancelling an open post closes its unanswered invitations. A direct booking also matches the student's open post, and leaving reopens it.
+- **Cancelling a ride** closes its bookings, sets `seatsTaken` to 0, reopens matched posts and tells passengers the reason; cancelling twice is 409 and a non-driver gets 404. A cancelled ride stays readable only by its driver and former passengers.
+- The existing `swap-slice-a.test.mjs` suite still passes (47/47) with the new router mounted.
+
+**Not checked:** no screens exist yet (Member 8), so there was no browser check. Real email delivery wasn't checked: mail went to the capture transport.
+
+## Evaluation seed and the D02 weekly-meetings rule (2026-11-27)
+
+Draft validation now requires a session group to meet as often as the hours need (2 hours = one weekly meeting; MATH 301's 4 lecture hours are two lectures). Two seeds still created one meeting per type:
+
+- `seed-member2.js` (`ensureOpenDemoOfferings`, rooms `M2-…`) gave every real course one lecture, tutorial and lab in group 1, so MATH 301 and similar courses showed "needs two lectures a week, but lecture group 1 has one". **Fixed:** group 1 now gets the meetings its hours need, using the same rule as `seed-demo-students.js`.
+- `seed-sprint2.js` gave the synthetic credit-hour courses QA 110–113 one meeting. **Fixed:** extra meetings are added in the evening (a separate hour per type), leaving every existing QA meeting where it was.
+- Audit on a disposable copy of the full evaluation seed (`server/test/seed-meetings-audit.local.mjs`, ignored): 271 offerings, 1,443 session groups. Before: 5 groups short (QA 110–113) besides the M2 courses the fix also covers; after: **0 short**.
+- The persistent evaluation database was prepared before this rule and still has the old one-meeting groups. Fixing the seed does not change it; see "Open" below.
+
+**Fixed: `evaluation:check` was failing** with "MandatoryCourseRemovalRequest: missing approved" (identically with and without the meeting fix). Commit 4c93a78 moved the approved removal fixture from Adam Fady (`m2.rem3fail`, kept in the 32-account roster) to Nour OverHours (`m2.rem158`, not kept), so compaction deleted it. The teammate's Nour fixture is kept; Adam again has a failed CHEMP 102 with an approved removal filed by his advisor, so the README's "approved/rejected history" is true and his pending MATH 103 and PHYS 101 cases are unchanged. After both seed fixes, `npm run evaluation:check` on a disposable database: fixture integrity passed (32 users, 15 advising, 10 normal, 271 offerings, 23 schedules) and **23/23 compact-roster HTTP checks passed**.
+
+The persistent evaluation database is not changed by seed fixes. It gets them only through `npm run evaluation:reset`, which replaces all of its records; otherwise an administrator can add the missing meetings in the offering editor.
+
 ## UI/UX rubric pass, round 8: fixes and rehearsal (2026-11-27)
 
 - Administrator overview: the setup checklist and dates now use the term open for advising, the same term as the page header (they named different terms before). Dashboards centre at wide widths (checked at 1885px). Section actions are small buttons ("Manage terms", "All records").
@@ -41,7 +72,7 @@ Branch `feat/ui-ux-rubric-pass`. Full evidence, route matrix and limits: [uiux-r
 - **Browser sweep:** 95 route/role combinations across all five roles and unauthenticated visitors at 1440×900, before and after the changes: no console errors, no page-wide horizontal overflow, no raw `undefined`/`null` text. Targeted states: dark mode (student schedule, coordinator dashboard, extra hours), 1280×720, 1920×1080, 320 and 640 wide (no page-wide overflow), notification paging, Start a plan dialog, gateway payment selection, validation issue link.
 - **API:** 105 notifications page as 50 + 50 + 5 with 105 unique IDs (D07 fixed); `PUT /api/terms/not-an-id` returns 404 (was 500, D08 fixed); malformed course ID returns 404; malformed JSON returns a plain 400.
 - **Regression:** existing ignored backend suites 78 passed, 0 failed; `evaluation:check` fixture integrity plus 23 compact-roster HTTP checks passed.
-- **Contrast:** every new token pairing measured with the WCAG formula; the table is in the progress file. Coral fails as text (2.80 on white, 2.40 on cream) and is used only on navy.
+- **Contrast:** every new token pairing measured with the WCAG formula; the table is in the progress file. Coral fails as text (2.80 on white, 2.40 on cream) and is used only on navy. 2026-11-27: teal `#2EC4B6` replaced coral (2.17 on white, 1.86 on cream, 7.37 on navy, 8.01 on the dark sidebar); same identity-only rule.
 - **Round 2:** all 95 routes at 720 CSS px (1440 at 200% zoom) and in dark mode: 0 page-wide overflow after fixing six extra-hours pages, no console errors. Keyboard trails recorded for the sidebar, skip link, Start a plan dialog, a destructive confirmation and a notification link. Print-media renderings of a receipt, a plan and a schedule. Advisor exit-exam notification verified live to open the student's plan with the coordinator's response. Main bundle 712 → 284 kB.
 - **Regression source of truth:** `test/runRegression.local.mjs` on its own temporary replica set: 75 passed, 0 failed; helper and mail suites 14/14. A run against the `.env` MongoDB service timed out and is not counted.
 - **Not run:** Edge; screen readers; live Stripe and Google; real printer/PDF output; independent usability testing. D01–D06 remain open.
@@ -146,6 +177,54 @@ Confirm choices remain, retries work, and rapid clicks create no duplicate reser
 
 The historical API results below were recorded on 2026-10-11. They are retained as evidence of that test pass, not as a current pass/fail report. No database or browser tests were run during the repository cleanup on 2026-11-03. The redesign checks of the same date are recorded separately below.
 
+## Add courses picker in the draft editor (2026-11-27)
+
+- **Browser (headless Chrome, separate demo, Nora Nabil's Winter 2029/2030 draft with 11 eligible courses in 2 groups):** 7 of 7 checks passed. Only "Semester 3 · this semester" was open, showing 4 rows; the other group opened on click; searching a code showed only that course; Add saved the draft ("Draft schedule saved") and moved the course to Chosen courses. "Show all" was not exercised because no group there had more than four courses.
+- **Not tested:** a student with many semesters' courses, and the "Only what fits" filter in a browser.
+
+## One action popup at a time (2026-11-27)
+
+- **Browser (headless Chrome, sampled every frame):** 6 of 6 checks passed. A red result arriving 0.5s after a green one: at 40ms both were on screen, the old one sinking (64→72px), shrinking (0.95) and nearly faded (0.18), the new one coming down (0.70 opacity); by 120ms the old one was invisible, and by 350ms only the new one remained. The same result again only nudged the popup on screen.
+- **Not tested:** reduced motion in a browser (the old one should only fade).
+
+## Quieter action popups and a whole check mark (2026-11-27)
+
+- **Found:** the success check never finished drawing. Lucide's check is about 11.3 units long but the animation revealed 9, so the end of its short stroke was missing. The popup now draws its own check and cross with `pathLength="1"`, short stroke first.
+- **Browser (headless Chrome, 3x close-ups):** 4 of 4 checks passed. The cross was mid-draw at 120ms and complete later; the check was complete; a one-line popup is about 41px tall (was about 50). Light and dark close-ups were checked. The text colors and fills are unchanged, so the earlier contrast measurements (4.74:1 or better) still apply, but they were not re-measured at the smaller size.
+
+## Tab underline and press feedback (2026-11-27)
+
+- **Browser (headless Chrome, separate demo):** 7 of 7 checks passed. The underline sat exactly under the active tab with the tab's own border hidden; it was mid-way 70ms after choosing Sent and under Sent by the end; it also slid from Manage advisors to Assign to students, two pages that each draw their own tabs. Tabs and the student list's small controls carry the press transition.
+- **Found and fixed while testing:** the resize observer's first report, and a scrollbar appearing as the next page loaded, snapped the line to its end; resizes now redirect it instead.
+- **Not tested:** the feel of every press by hand, and reduced motion in a browser.
+
+## Full-width mailbox and expanding search (2026-11-27)
+
+- **Browser (same run setup, real email off):** 41 of 41 checks passed, including the earlier mailbox checks. Rows and an opened item were wider than 1,000px; the search started as a button, opened from its edge (mid-animation `inset(0 0 0 ~20%)`, then fully open) with focus in it, filtered the list, and Escape on an empty search closed it. Sent showed a preview line per item. Screenshots of the inbox list, an opened item, the search bar and Sent were checked.
+
+## Mailbox and bell popup (2026-11-27)
+
+- **Browser (headless Chrome, separate `npm run demo`, real email off):** 36 of 36 checks passed. The bell popup grew from the bell's corner (mid-animation scale 0.98, opacity 0.76; settled at 1), listed the new message with its sender, closed on Escape with focus back on the bell and on a click elsewhere. Clicking an item opened it in the inbox, kept line breaks, marked it read (count down by one) without a popup. Salma replied (green "Reply sent"); it appeared in her Sent as "Reply to Mina Coordinator" and unread in Mina's inbox; Mina answered it. Mark as unread, search and the Unread filter worked; `/notifications` and `/coordinator/messages` redirected.
+- **Server rules:** someone who didn't receive a message can't reply (404), a student can't send a new message (403), another person's sent item or notification gives 404, an empty reply 400.
+- **Looked at:** light and dark screenshots of the popup and the inbox. `npm run build` passed.
+- **Not tested:** the minute-by-minute check for new mail and its bell ring, screen readers, and narrow windows.
+
+## Staff could not see preferences for another term (2026-11-27)
+
+- **Found:** Nora Nabil submitted preferences for Spring 2026/2027; her advisor's Preferences tab said none were submitted, because it only looked in the term of her latest schedule (Winter 2027/2028).
+- **Checked after the fix** (API, separate `npm run demo`): the coordinator and her advisor (Ahmed) both see the Spring preferences and their term; asking for a specific term still returns only that term. The browser page itself was not re-checked.
+
+## Development mail redirect (2026-11-27)
+
+- Real SMTP (Gmail) was configured locally and a test email reached a GUC student inbox. Before the redirect existed, a password reset for a seeded account was sent to that account's real address.
+- `MAIL_REDIRECT_TO` was checked with a non-sending transport: the recipient and subject were rewritten, and the setting was ignored with `NODE_ENV=production`. Delivery through the running app after a restart was not checked.
+
+## Coordinator messages (2026-11-27)
+
+- **Browser (headless Chrome, `npm run demo` on its own ports):** 33 of 33 checks passed. Empty send marks the three fields and focuses the first; the group count matched the in-system advisors (5); confirm named the count; the sent page listed all 5 as delivered, kept the line breaks and showed a green "Message sent". Specific people: search, add, remove, Enter not sending, and a two-person send. One advisor's group counted 15. The list showed newest first and searched by subject. The recipient advisor found both messages in their notifications.
+- **Server rules:** an unknown or ineligible person 409, unknown audience 400, blank subject 400, a 2001-character message 400, a malformed ID 400; administrators and advisors get 403 on sending and listing.
+- **Build:** `npm run build` in `client/` passed.
+- **Not tested:** real inbox delivery (development mail goes to the mock inbox), dark mode, and sending to a very large group.
 ## Member 2: Mandatory courses, bachelor project & removal requests (Reqs 59, 60, 63, 64–68; 2026-11-25)
 
 ### Backend HTTP & service verification (executed against isolated throwaway Atlas databases, dropped after each run)
@@ -564,6 +643,42 @@ no writes). `Ready to Process` and `Reopened` remain in the `WORKFLOW_STATUSES` 
 but `Ready to Process` is still not derivable (Member 8's Req 81 not yet built), so that
 option in the directory filter still returns zero rows; this is unchanged by this slice and
 is not claimed as fixed.
+
+## Draft editor course picker (2026-11-27, on user instruction)
+
+- **Changed:** "Add courses" shows "9 of 34 hours used · 25 left"; each row says how the course fits ("fits · 11 of 34", or "2 h over"). Groups run from the student's semester down; earlier unpassed semesters share one folded group ("Earlier semesters, not yet passed (N)") with a small heading per semester, highest first. A course just added settles into Chosen courses with a short tint (a fade only under reduced motion). The "Why these courses?" note was removed earlier the same day.
+- **Checked (headless Chrome, 1440, throwaway database):** header and row hints for a semester-3 student after adding their mandatory courses; adding CPS 402 marks its new row, the animation runs and clears, and the header updates to "11 of 34 hours used · 23 left"; no page overflow or script errors.
+- **Not checked:** the earlier-semesters group with real data. In the demo data, earlier unpassed courses appear as mandatory courses rather than in this list, so no demo student showed it.
+
+## D02: courses that need two sessions a week (2026-11-27)
+
+- **Defect:** a schedule entry held one lecture, one tutorial and one lab, and validation only checked that each needed type existed, so a 4-lecture-hour course (MATH 103) passed with one lecture and the second could not be assigned.
+- **Fixed, as the user chose:** a group (for example lecture group 1) can have several meetings sharing its group number; assigning the group gives every meeting, seats are counted once per group, and validation blocks a group that meets less often than the hours need. Odd hours round up with a biweekly meeting. Contract in architecture.md, "Session groups that meet more than once a week".
+- **Changed:** `utils/schedule.js` (group helpers, `buildSessions` expands meetings), `sessionAssignment.js`, `draftValidation.js`, advising sessions and eligible-course counts, `scheduleGroups.controller.js`, slot-change alternatives and approval, offering create/update (`isBiweekly`, shared group capacity, a seated slot keeps its group). Client: draft session picker, schedule-group editor and detail, slot-change alternatives, the student's slot-change list, and an "Every other week" column in the offering editor. Seeds: `seed-demo-students.js` now creates separate meetings instead of double periods and adds the missing meetings to Member 9's term; `seed-overrides.js` copies every meeting when it adds groups 2 and 3.
+- **Checked (throwaway in-memory database with every demo seed, API on 5187; 19 checks pass):** no seeded group of 682 meets less often than its hours need; a 4-lecture-hour course lists one option per group with two meetings; assigning by the second meeting's ID stores the representative and takes one seat; the draft calendar shows both lectures; choosing the same group by its other meeting changes nothing; removing a group's second meeting gives the blocking issue "DE 303 needs two lectures a week, but lecture group 1 has one lecture a week…" and marks the option short; mismatched group capacity, regrouping a seated slot and a non-boolean `isBiweekly` are refused; reordering slots keeps the representative; removing the group releases its seat; a schedule group stores the representative and finds a clash on the group's second meeting.
+- **Checked (headless Chrome, 1440, light and dark):** the draft picker lists "Group 1 · Monday 12:00–13:30 and Wednesday 15:45–17:15"; assigning a group shows "Assigned: lecture group 2" once and both meetings on the calendar; the offering editor's new column and note fit with no page overflow; no script errors.
+- **Not checked:** slot-change approval end to end in the browser (the API change is covered only by the alternatives logic), schedule-group assignment to students with multi-meeting groups, calendar sync and PDF exports beyond their shared use of `buildSessions`. Entries saved before this change that point at a non-representative meeting still read correctly, but their seat stays on that meeting.
+
+## Button tiers (2026-11-27)
+
+- **Changed, on user instruction:** filled main action, outlined second action, text-only third action, decided per section. On/off groups fill the chosen button. Pages fixed so a section has one filled button: graduation-plan and exit-exam decisions (Return/Reject outlined red), the graduation-plan header (Edit filled, Delete outlined red), and a student's Schedule tab (Edit draft outlined when Mark ready is offered). Text-only: Mark all as read, dashboard View all, toolbar Clear all, View advisor history and Cancel on the schedule-group editor. `SlotChangeDetailPage.css` no longer redefines `.btn-outline-danger`.
+- **Checked (headless Chrome, 1440, light and dark, throwaway database):** inbox All/Unread swap fill and outline when clicked, with a color fade (filled, then mid-fade, then outlined); the advisor dashboard, a student Overview, the Change advisor dialog and the schedule-group editor have one filled button per section. No script errors.
+- **Contrast:** light: outline text 5.84:1 on cards, 5.45 on grey, 5.04 on hover; red outline 5.84 (hover 4.96); filled 5.84 (hover 7.37). Dark: 6.40, 6.89, 5.18; red 6.40 (5.18); filled 7.35 (5.39).
+- **Not checked:** every page one by one. Pages not listed keep the tier their buttons already had: main actions were already marked primary, and every other button is now outlined.
+
+## Advisor card on a student's Overview (2026-11-27)
+
+- **Changed:** the card shows only the current advisor, with when and by whom they were assigned. **View advisor history** at its bottom right opens the full history in a dialog; **Change advisor** stays on the left for coordinators.
+- **Checked (headless Chrome, 1440, light and dark, throwaway database):** a student reassigned twice, as coordinator, administrator and advisor, and a normal student with no advisor. Escape closes the dialog and returns focus to the button. No script errors.
+- **Unchanged:** advisors still get no history, because the advising-students API doesn't return it.
+
+## Students list filters (2026-11-27)
+
+On a throwaway local database, headless Chrome at 1440 (and 1280 dark), as the coordinator and as an advisor.
+
+- **Changed:** three filters beside the search (coordinator and administrator: student type, advisor, workflow; advisor: schedule status, advising reason, major). The rest are behind **All filters**, which shows how many hidden filters are applied. Applied filters show as chips with **Clear all**.
+- **Checked:** opening and closing All filters, three filters at once, removing one chip (focus stays in the chip list), Clear all, a link that arrives with filters, the advisor's My assigned students button, and that a list without chips is unchanged. No script errors or page overflow.
+- **Not tested:** a screen reader.
 
 ## Schedule activity page layout (2026-11-26)
 
@@ -1378,3 +1493,19 @@ Implemented `POST /api/extra-hours/requests/:id/deferred-confirmation`, the `Ins
 - **Run:** `node --check` on every changed server file; importing the routes, service and model (the new route is registered); `npm run build` in `client/` passed.
 - **Not run:** no server, database, seed or browser was started, so the transaction, replay, 409/503 paths and the UI were **not exercised**. Req 92 is not verified. the shared `seed-sprint2.js` (also run by the demo and evaluation chains) now adds `s2.instready` (three installments, the first paid) and `s2.instnone` (none), each submitted, approved and given the installment choice through the real services and left unconfirmed for browser checks; it was syntax-checked only, not executed. `seed-member9.js` is unchanged, so its deferred/dropped students still use synthetic installment IDs.
 - **Open:** no process creates installments outside the seed; the team has not agreed the installment source; Member 9 has not reviewed the `activateCourses`/`checkStillApplies` exports; the Req 92 -> 89 dependency in the workbook is still unconfirmed; `sprint-2-manual-tests.md` E08/F09 still describe Req 92 as missing. `checkStillApplies` messages end "before paying", which reads oddly for an installment.
+
+## Button tiers in every section (2026-11-27)
+
+- **Browser (headless Chrome, `npm run demo`, coordinator, advisor, administrator, advising and normal student; about 45 pages plus the first record each list links to; light and dark):** no section drew more than one filled button, and every on/off group drew the chosen button filled and the others outlined. The mailbox toolbar showed All filled, Unread outlined and Mark all as read as text only.
+- **Fixed:** the coordinator dashboard's task filter drew its own grey pills; it now uses the shared buttons (chosen filled, others outlined) and keeps its existing 160ms colour fade.
+- **Not covered by the run:** dialogs and confirmations (checked in code instead: one filled button each), and pages reached only through forms or deeper links.
+
+## Advisor handover assistant (Member 5, 2026-12-07)
+
+- **API (`server/test/handoverAssistant.local.mjs`, ignored; temporary replica set, stand-in for the model provider): 13 passed (rerun 2026-12-08 after the switch to OpenRouter, with the browser check).** Tool list and arguments; the named submitting advisor; another advisor's private plan hidden from tools and prompt; refusal of other advisors, students, coordinators, out-of-system advisors and signed-out callers; access revoked after a second reassignment; invented citations dropped; model failures return 503 without the key.
+- **Browser (`server/test/handoverBrowser.local.mjs`, ignored; headless Chrome, evaluation seeds on a temporary database, stand-in model):** reassigned the seeded student "Pending Payer" from Ahmed to Omar; dashboard row, handover, answer naming Ahmed, source link, row cleared, unavailable-model message, dark mode. The only console error was the missing `favicon.ico`. `npm run build` passed.
+- **Real OpenRouter calls (`server/test/handoverLive.local.mjs`, ignored; 2026-12-08, fictitious seed data, through `askHandover`):** `nemotron-3.5-super-vl` answered 5 of 5 correctly (withdrawer, priority, deadline, cost, and declining a GPA question) in 2-21 s; `nemotron-3-ultra` 3 of 3 in 5-13 s. `gemma-4-31b-it` and `particle-1` returned 429 on every call (busy upstream), so neither is used. A request listing a busy model first was answered by the second. One day's sample; free models vary.
+- **Not verified:** real model answers from the screen itself, and behaviour at the daily limit; an external MCP client other than the SDK's; the Maya walkthrough on the compact evaluation database.
+- **Found and fixed:** `seed-courses.js` set the Winter 2026/2027 swap deadline before the advising deadline (commit `b04588d`), so every seeded run failed. The swap deadline is now 2026-11-30.
+- **Handover button (2026-12-08, headless Chrome, compact evaluation database):** the current advisor sees it on Maya's record, reaches the question box and has a back link to the record; the previous advisor doesn't see it. `npm run build` passed.
+- **After merging Member 6's PR #85 (2026-12-08):** API checks 14 passed, including another advisor's submitted plan listed and cited without a link; `npm run build` passed. Not rechecked in a browser.

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, BookOpen, CalendarDays, Eye, EyeOff, LockKeyhole, ShieldCheck } from "lucide-react";
 import { useAuth } from "../auth/AuthContext.jsx";
@@ -7,7 +7,6 @@ import { getPathAfterLogin } from "../auth/roleHome.js";
 import "./Auth.css";
 
 const GUC_EMAIL_PATTERN = /^[^\s@]+@(student\.)?guc\.edu\.eg$/i;
-const NOTICE_KEY = "auth_notice";
 
 export default function LoginPage() {
     const { login } = useAuth();
@@ -18,11 +17,6 @@ export default function LoginPage() {
     const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
-    const [notice] = useState(() => location.state?.message || sessionStorage.getItem(NOTICE_KEY) || "");
-
-    useEffect(() => {
-        sessionStorage.removeItem(NOTICE_KEY);
-    }, []);
 
     async function handleSubmit(event) {
         event.preventDefault();
@@ -85,7 +79,6 @@ export default function LoginPage() {
                         <p>Sign in with the GUC account issued to you.</p>
                     </div>
 
-                    {notice && <Alert tone="success">{notice}</Alert>}
                     {error && <Alert tone="error">{error}</Alert>}
 
                     <form className="auth-form" onSubmit={handleSubmit}>

@@ -11,6 +11,7 @@ const STUDENT = {
 
 const BY_ROLE = {
     advisor: {
+        advisor_handover: (id) => `/advisor/students/${id}/handover`,
         graduation_plan: (id) => `/advisor/graduation-plans/${id}`,
         slot_change_request: (id) => `/staff/slot-changes/${id}`,
         // An existing redirect finds the request's student and opens it in their record.
@@ -67,6 +68,7 @@ const TYPE_FALLBACKS = {
 };
 
 const RECORD_LABELS = {
+    advisor_handover: "Open handover",
     graduation_plan: "Open graduation plan",
     exit_exam_request: "Open exit-exam request",
     slot_change_request: "Open request",

@@ -1,10 +1,22 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
-import { CircleCheck, CircleX, Info, X } from "lucide-react";
+import { Info, X } from "lucide-react";
 import { dismissFeedback, getFeedback, subscribeToFeedback } from "../api/actionFeedback.js";
 import { IconButton } from "./ui";
 import "./ActionFeedback.css";
 
-const ICONS = { success: CircleCheck, error: CircleX, info: Info };
+// The check and cross are drawn here rather than taken from Lucide: Lucide's check starts at its
+// long end, and its length isn't one the drawing animation can know. pathLength="1" lets motion.css
+// draw any stroke fully, short leg of the check first, as the hand would.
+function ResultMark({ tone }) {
+    return (
+        <svg className="action-feedback-icon action-feedback-mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            {tone === "success"
+                ? <path d="M8 12.5l2.75 2.75L16 10" pathLength="1" />
+                : <><path d="M9 9l6 6" pathLength="1" /><path d="M15 9l-6 6" pathLength="1" /></>}
+        </svg>
+    );
+}
 // A failure says why, so it stays long enough to read.
 const VISIBLE_MS = { success: 4000, error: 7000, info: 5000 };
 const RECHECK_MS = 1000;
@@ -12,8 +24,7 @@ const GAP = 8;
 
 function FeedbackPopup({ item }) {
     const ref = useRef(null);
-    const { id, tone, title, detail, repeats, leaving } = item;
-    const Icon = ICONS[tone];
+    const { id, tone, title, detail, repeats, leaving, replaced } = item;
 
     // Closes by itself, but never while someone points at a popup, has the keyboard in one, or
     // is in another tab. A repeat starts the time again.
@@ -29,8 +40,8 @@ function FeedbackPopup({ item }) {
     }, [id, repeats, tone]);
 
     return (
-        <div className={`action-feedback action-feedback-${tone}${detail ? " has-detail" : ""}${leaving ? " is-leaving" : ""}`} ref={ref}>
-            <Icon className="action-feedback-icon" size={18} aria-hidden="true" />
+        <div className={`action-feedback action-feedback-${tone}${detail ? " has-detail" : ""}${leaving ? " is-leaving" : ""}${replaced ? " is-replaced" : ""}`} ref={ref}>
+            {tone === "info" ? <Info className="action-feedback-icon" size={18} aria-hidden="true" /> : <ResultMark tone={tone} />}
             <div className="action-feedback-text">
                 <strong>{title}</strong>
                 {detail && <p>{detail}</p>}

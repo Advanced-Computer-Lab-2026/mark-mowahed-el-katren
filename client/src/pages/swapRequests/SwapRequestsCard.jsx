@@ -51,7 +51,7 @@ function outcome(request) {
  * open one (Req 39), and the swaps they completed for other students. `reloadKey` changes
  * when the page submits a new request, so the list never lags behind it.
  */
-export default function SwapRequestsCard({ hasSchedule, reloadKey, onNotice, onScheduleChange }) {
+export default function SwapRequestsCard({ hasSchedule, reloadKey, onChanged, onScheduleChange }) {
     const confirm = useConfirm();
     const [state, setState] = useState({ status: "loading" });
     const [withdrawingId, setWithdrawingId] = useState("");
@@ -97,8 +97,8 @@ export default function SwapRequestsCard({ hasSchedule, reloadKey, onNotice, onS
         setWithdrawingId(request._id);
         setActionError("");
         try {
-            const { data } = await axiosClient.put(`/swap-requests/${request._id}/withdraw`);
-            onNotice(data.message);
+            await axiosClient.put(`/swap-requests/${request._id}/withdraw`);
+            onChanged();
         } catch (error) {
             setActionError(requestError(error, "We could not withdraw your swap request."));
         } finally {
@@ -115,8 +115,8 @@ export default function SwapRequestsCard({ hasSchedule, reloadKey, onNotice, onS
         setConfirmingId("");
         setActionError("");
         try {
-            const { data } = await axiosClient.post(`/swap-requests/${request._id}/complete`);
-            onNotice(data.message + (data.notificationWarning ? " One or more notifications could not be delivered." : ""));
+            await axiosClient.post(`/swap-requests/${request._id}/complete`);
+            onChanged();
             onScheduleChange();
             await load({ loading: false });
         } catch (error) {

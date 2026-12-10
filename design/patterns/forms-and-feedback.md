@@ -43,7 +43,7 @@ List → read-only record → editor → back to the record with a success messa
 - `Button loading` prevents double submission.
 - Call `useUnsavedChanges(hasChanges && !saving)`, comparing the form with a saved copy.
 - The green or red popup appears by itself. Name the action in `api/actionFeedback.js`.
-- After saving, navigate with `{ state: { notice } }`, and show it on the next page with `useLocationNotice`. A refresh won't show it again.
+- After saving, just navigate. Don't pass or show a success message: the popup already said it.
 - If a record can't be deleted afterwards, make sure Enter can't create it by accident. See the schedule-group editor.
 
 ## Destructive actions

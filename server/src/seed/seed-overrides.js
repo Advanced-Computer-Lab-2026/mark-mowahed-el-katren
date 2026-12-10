@@ -65,15 +65,21 @@ export async function reseedOverrides() {
             for (const gn of ["2", "3"]) {
                 if (existing.some(s => s.groupNumber === gn)) continue;
                 const t = timeOptions[Number(gn) - 2];
-                off.slots.push({
-                    type: slotType,
-                    groupNumber: gn,
-                    day: t.day,
-                    startTime: t.start,
-                    endTime: t.end,
-                    room: `C7.${300 + Number(gn)}`,
-                    maxCapacity: baseSlot.maxCapacity,
-                    assignedCount: slotType === "lecture" && gn === "2" ? baseSlot.maxCapacity : 0,
+                // A group meets as often as the base group does (D02): a second meeting two days later.
+                const meetings = existing.filter(s => s.groupNumber === baseSlot.groupNumber);
+                meetings.forEach((meeting, index) => {
+                    off.slots.push({
+                        type: slotType,
+                        groupNumber: gn,
+                        day: index === 0 ? t.day : ["Monday", "Wednesday", "Thursday"][index - 1 + Number(gn) - 2] ?? "Saturday",
+                        startTime: t.start,
+                        endTime: t.end,
+                        room: `C7.${300 + Number(gn)}`,
+                        maxCapacity: baseSlot.maxCapacity,
+                        isBiweekly: meeting.isBiweekly,
+                        // Seats are the group's and live on its first meeting.
+                        assignedCount: index === 0 && slotType === "lecture" && gn === "2" ? baseSlot.maxCapacity : 0,
+                    });
                 });
                 added++;
             }
@@ -190,6 +196,33 @@ export async function reseedOverrides() {
             academicTerm: term._id, requestKind: "slot_change", slotType: slot.type,
             status: "withdrawn",
             preferenceNote: "Tutorial group is overloaded.",
+            advisor: pickAdvisor(advisors, 0)._id, currentSlot: slot._id,
+        });
+    }
+
+    // 1 pending with a ready_for_student_review schedule (Req 48 acceptance condition)
+    if (advisingStudents.length > 6 && off1) {
+        const reviewStudent = advisingStudents[6];
+        const existing = await StudentSchedule.findOne({ student: reviewStudent._id, academicTerm: term._id });
+        if (!existing) {
+            const entries = usableOfferings.map(off => buildScheduleEntry(off));
+            await StudentSchedule.create({
+                student: reviewStudent._id,
+                academicTerm: term._id,
+                scheduleType: "advising",
+                status: "ready_for_student_review",
+                entries,
+                assignedBy: pickAdvisor(advisors, 0)._id,
+                assignedAt: new Date(),
+            });
+            console.log("[reseed] Created 1 ready_for_student_review schedule for acceptance testing.");
+        }
+        const slot = g1Slot(off1, "lecture");
+        requests.push({
+            student: reviewStudent._id, course: off1.course._id, offering: off1._id,
+            academicTerm: term._id, requestKind: "slot_change", slotType: slot.type,
+            status: "pending",
+            preferenceNote: "I need a different lecture time due to a commute conflict.",
             advisor: pickAdvisor(advisors, 0)._id, currentSlot: slot._id,
         });
     }

@@ -42,7 +42,7 @@ Dated results are also in [verification.md](verification.md); the rules that cha
 | Feedback (5) | The payment button reads "Pay EGP 1,600.00", "Pay … with Stripe" or "Pay … from wallet", and says Stripe opens in this tab and only its confirmation counts | The amount and consequence are on the button before money moves |
 | Design for errors (10) | Older notifications reachable (D07); malformed term ID returns 404 (D08); client CSV formula neutralization (D09); the global handler never returns cast or stack text; malformed JSON is a plain 400 | Errors say what happened without internal details, and history is not silently cut off |
 | Consistent UI elements (10) | `outline-danger` variant; Reject and Return for changes come first and quiet, approval is primary; sentence-case status labels; lowercase role names in sentences | Destructive and primary actions never look interchangeable, and labels read the same everywhere |
-| Professional appearance (10) | Navy/cream/coral palette through tokens only; dark theme redesigned; every pairing measured | One deliberate identity; coral is kept for identity, so it never competes with danger or primary actions |
+| Professional appearance (10) | Navy/cream/teal palette (teal replaced coral on 2026-11-27) through tokens only; dark theme redesigned; every pairing measured | One deliberate identity; teal is kept for identity, so it never competes with danger or primary actions |
 | Satisfaction (5) | No user study was possible | Not measured |
 | Previously working requirements (20) | 78/78 backend regression tests; 23/23 compact evaluation HTTP checks; 95-route sweep with no console errors | The tested workflows still work after the changes |
 
@@ -53,8 +53,8 @@ Dated results are also in [verification.md](verification.md); the rules that cha
 | Navy `#14213D` on white / cream | 15.97 / 13.72 | Primary text and primary buttons |
 | Secondary `#4B5567` on white / cream / surface | 7.51 / 6.45 / 6.85 | Secondary and muted text |
 | Link `#2B5797` on white / cream | 7.21 / 6.19 | Links, selection, focus |
-| Coral `#FF6B5B` on white / cream | **2.80 / 2.40** | Fails text contrast: never text, never an ordinary button |
-| Coral on navy, navy on coral | 5.71 | Brand mark, active-page bar, unread count |
+| Teal `#2EC4B6` on white / cream | **2.17 / 1.86** | Fails text contrast: never text, never an ordinary button |
+| Teal on navy, navy on teal; teal on the active sidebar row | 7.37; 5.51 | Brand mark, active-page bar, unread count |
 | Input edge `#8A8376` on white / cream | 3.76 / 3.23 | Form controls meet 3:1 non-text contrast |
 | Success / warning / danger on white | 5.60 / 6.04 / 6.57 | Semantic text; badges measure 4.87–5.58 on their tints |
 | Sidebar text / muted on navy | 13.72 / 8.74 | Navy rail |
@@ -321,7 +321,7 @@ Regression: 75/75, 14/14, 23/23.
 |---|---|
 | `MetricStrip`: one reusable metric component (number above label, whole cell clickable with a small arrow, hover and focus states, colour only for meaningful status). Used by the administrator (Academic overview; Extra-hours payments with "View records"), advisor (Your students), coordinator (Student progress totals, borderless inside its card) and student summary (`StatStrip` now renders through it). `FigureLine` and the old stat-tile styles removed | Screenshots of all four roles in light and dark; keyboard: Tab moves between metrics with a ring, Enter opened the filtered offerings list |
 | Explanatory sentences about clicking removed; administrator setup rows gained the same small arrow | Screenshot |
-| Neutral dark theme replacing the navy-tinted one; every pairing measured (text 13.8-15.3:1, secondary 5.6-7.1:1, links 7.8:1, primary button 15.0:1, input edges 3.1:1, badges 5.5-6.0:1, coral 5.1-6.2:1) | Dark profile, students list, schedule, draft editor screenshots |
+| Neutral dark theme replacing the navy-tinted one; every pairing measured (text 13.8-15.3:1, secondary 5.6-7.1:1, links 7.8:1, primary button 15.0:1, input edges 3.1:1, badges 5.5-6.0:1, coral 5.1-6.2:1; teal now 6.6-8.0:1) | Dark profile, students list, schedule, draft editor screenshots |
 | Full sweeps | 95 routes in light and 95 in dark: no console errors, page overflow or raw values |
 
 ## Round 8 (2026-11-27): fixes from review, rehearsal and handoff

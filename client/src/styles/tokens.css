@@ -3,10 +3,10 @@
    ========================================================================== */
 
 :root {
-    /* ---------- Layer 1: palette (navy / cream / coral, 2026-11-27) ----------
+    /* ---------- Layer 1: palette (navy / cream / teal, 2026-11-27; teal replaced coral the same day) ----------
        Navy carries text, headings and primary buttons; cream is the page; white is where work
-       happens; coral is identity only (brand mark, active-page bar, unread count). Coral measures
-       2.8:1 on white and 2.4:1 on cream, so it is never text or an ordinary button. */
+       happens; teal is identity only (brand mark, active-page bar, unread count). Teal measures
+       2.2:1 on white and 1.9:1 on cream, so it is never text or an ordinary button. */
     --c-canvas: #f4ede0;
     --c-surface: #f8f4ec;
     --c-elevated: #ffffff;
@@ -19,7 +19,7 @@
     --c-text-2: #4b5567;
 
     --c-navy: #14213d;
-    --c-coral: #ff6b5b;
+    --c-identity: #2ec4b6;
     --c-accent: #2b5797;
     --c-success: #0e6e5e;
     --c-warning: #9c4d00;
@@ -29,7 +29,7 @@
     --c-brand-teal: #16556b;
     --c-brand-reset: #263b69;
     --c-brand-reset-end: #315f72;
-    --c-brand-highlight: #ffb4aa;
+    --c-brand-highlight: #8fe3da;
     --c-brand-profile: #496fbd;
 
     /* Calendar session types */
@@ -63,17 +63,17 @@
     --primary: var(--c-navy);
     --primary-hover: #26365c;
     --text-on-primary: #ffffff;
-    --brand: var(--c-coral);
+    --brand: var(--c-identity);
     --text-on-brand: var(--c-navy);
 
-    /* Sidebar: a navy rail. Every pairing measured: text 13.7:1, muted 8.7:1, coral bar 5.7:1. */
+    /* Sidebar: a navy rail. Every pairing measured: text 13.7:1, muted 8.7:1, teal bar 7.4:1 (5.5:1 on the active row). */
     --sidebar-bg: var(--c-navy);
     --sidebar-text: #f4ede0;
     --sidebar-text-muted: #b9c0ce;
     --sidebar-hover: #1d2c4c;
     --sidebar-active: #24365c;
     --sidebar-line: rgba(244, 237, 224, 0.12);
-    --sidebar-marker: var(--c-coral);
+    --sidebar-marker: var(--c-identity);
 
     --success: var(--c-success);
     --success-soft: rgba(14, 110, 94, 0.1);
@@ -98,6 +98,16 @@
     --sidebar-shadow: rgba(20, 35, 60, 0.12);
     --shadow-dialog: 0 12px 40px rgba(20, 33, 61, 0.22);
 
+    /* Action popups: tinted glass. The fills are deep enough that white text keeps 4.5:1 when a
+       white page shows through at this opacity. */
+    --feedback-success: #005a3e;
+    --feedback-error: #b80010;
+    --feedback-info: #004ea8;
+    --feedback-opacity: 78%;
+    --feedback-text: #ffffff;
+    --feedback-rim: rgba(255, 255, 255, 0.2);
+    --feedback-highlight: rgba(255, 255, 255, 0.28);
+    --shadow-feedback: 0 1px 2px rgba(15, 15, 15, 0.12), 0 6px 18px rgba(15, 15, 15, 0.14);
 
     /* iOS-style switch (sidebar dark-mode row) */
     /* Track and knob each stay at 3:1 or better against what surrounds them. */
@@ -158,9 +168,9 @@ html {
     color-scheme: dark;
 
     /* Neutral dark (changed 2026-11-27, on user request: the navy-tinted dark looked heavy).
-       Plain greys that step lighter as surfaces rise, off-white text, and light primary buttons with
-       near-black text. Coral stays the only colour accent. Measured: text 13.8-15.3:1, secondary
-       5.6-7.1:1, links 7.8:1, primary button 15.0:1, input edges 3.1:1, coral on the sidebar 6.2:1. */
+       Plain greys that step lighter as surfaces rise, off-white text, and blue primary buttons with
+       white text (see --primary below). Teal stays the only colour accent. Measured: text 13.8-15.3:1,
+       secondary 5.6-7.1:1, links 7.8:1, primary button 4.92:1, input edges 3.1:1, teal on the sidebar 8.0:1. */
     --c-canvas: #161618;
     --c-surface: #1c1c1f;
     --c-elevated: #202023;
@@ -179,9 +189,12 @@ html {
     --bg-hover: rgba(236, 236, 238, 0.06);
     --text-on-accent: #18181b;
 
-    --primary: #ececee;
-    --primary-hover: #ffffff;
-    --text-on-primary: #18181b;
+    /* Main buttons are blue with white text (changed 2026-11-27, on user request: near-white
+       didn't read as a button). White text 4.92:1 (4.64:1 hovered); against the page 3.67:1 and
+       cards 3.30:1. Also the active tab underline and the skip link. */
+    --primary: #3d6fc4;
+    --primary-hover: #4373c8;
+    --text-on-primary: #ffffff;
 
     --sidebar-bg: #1a1a1d;
     --sidebar-text: #ececee;
@@ -199,6 +212,14 @@ html {
     --sidebar-shadow: rgba(0, 0, 0, 0.45);
     --shadow-dialog: 0 12px 40px rgba(0, 0, 0, 0.6);
 
+    /* A dark page adds no light, so the glass can be brighter and clearer. */
+    --feedback-success: #006b4c;
+    --feedback-error: #b8141f;
+    --feedback-info: #0d5aac;
+    --feedback-opacity: 76%;
+    --feedback-rim: rgba(255, 255, 255, 0.16);
+    --feedback-highlight: rgba(255, 255, 255, 0.22);
+    --shadow-feedback: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px rgba(0, 0, 0, 0.4);
 
     --switch-track-off: #807f7b;
     --switch-track-on: #43a58d;

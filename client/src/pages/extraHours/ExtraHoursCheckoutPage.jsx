@@ -51,7 +51,7 @@ export default function ExtraHoursCheckoutPage() {
         try {
             const { data: next } = await axiosClient.post(`${paymentApi}/${path}`, body);
             if (next.payment.status === "succeeded") {
-                navigate(requestPath, { replace: true, state: { notice: next.message + (next.notificationWarning ? " Some notifications could not be delivered." : "") } });
+                navigate(requestPath, { replace: true });
                 return;
             }
             // A failed or cancelled payment is explained on the request, where it can be retried.

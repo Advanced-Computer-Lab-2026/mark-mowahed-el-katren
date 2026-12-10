@@ -94,6 +94,16 @@
     background: color-mix(in srgb, var(--danger) 10%, var(--bg-elevated));
 }
 
+/* A session chosen in the draft editor but not assigned yet (no seat reserved). */
+.guc-session-block.is-preview {
+    border: 2px dashed var(--accent);
+    background: var(--bg-elevated);
+}
+
+.guc-session-block.has-conflict.is-preview { border-color: var(--danger); }
+
+.guc-session-preview { color: var(--accent); font-size: var(--text-xs); font-weight: 600; }
+
 .guc-session-course {
     order: -1;
     line-height: 1.25;

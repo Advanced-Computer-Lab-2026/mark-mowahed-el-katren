@@ -44,6 +44,9 @@
 .admin-rows .field-error { margin-top: var(--space-1); }
 .admin-rows [aria-invalid="true"] { border-color: var(--danger); }
 .admin-row-action { text-align: right; }
+/* The checkbox lines up with the 36px inputs beside it. */
+.admin-row-check { text-align: center; }
+.admin-row-check input { width: 18px; height: 18px; margin-top: 9px; accent-color: var(--accent); }
 
 .admin-group-row { display: flex; align-items: flex-end; gap: var(--space-3); }
 .admin-group-row .form-field { flex: 1; }
