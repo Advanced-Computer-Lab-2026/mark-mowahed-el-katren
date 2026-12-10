@@ -49,7 +49,7 @@ const toEntry = (entry) => ({
 });
 
 /** A group as it was when the request was made. Display only; never used to decide anything. */
-const toGroupSnapshot = (group) => ({
+export const toGroupSnapshot = (group) => ({
     scheduleGroup: group._id,
     groupNumber: group.groupNumber,
     major: group.major ?? null,
@@ -78,7 +78,7 @@ const toSessionSnapshot = (session) => ({
  * may only see a processed schedule, so anything else is "nothing to show" rather than a
  * refusal that would reveal a hidden draft.
  */
-async function loadOwnStandardSchedule(viewer, academicTermId) {
+export async function loadOwnStandardSchedule(viewer, academicTermId) {
     const filter = { student: viewer._id };
     if (academicTermId !== undefined && academicTermId !== null) {
         if (!mongoose.isValidObjectId(academicTermId)) {
@@ -109,7 +109,7 @@ async function loadOwnStandardSchedule(viewer, academicTermId) {
  * touch Req 34's merged handler. Both copies must stay in step, and Member 5's Req 36 applies
  * the same rule from the other direction.
  */
-async function findSwapEligibleGroups(schedule) {
+export async function findSwapEligibleGroups(schedule) {
     const myCodes = courseCodeSet(schedule.entries);
 
     const candidates = await ScheduleGroup.find({
@@ -455,19 +455,73 @@ export async function completeSwapRequest(req, res, next) {
 
 // The term is loaded with each request so the status can report "expired" and the list can
 // name the term. Only display fields are selected.
-const TERM_POPULATE = { path: "academicTerm", select: "season academicYear swapDeadline" };
+export const TERM_POPULATE = { path: "academicTerm", select: "season academicYear swapDeadline" };
 
 /**
  * Open requests the signed-in normal student can complete (Req 36).
  * The query narrows candidates by term and desired group; live schedule and group checks
  * below mirror the guards in completeSwapRequest so stale requests are not advertised.
  */
+/**
+ * The candidates the viewer could complete right now, judged against live data (Req 36).
+ *
+ * `schedule` is the viewer's own processed standard schedule with populated entries; each
+ * candidate must already be an open request in that schedule's term naming the viewer's
+ * group. Shared by Req 36's list and the swap-alert destination (Sprint 3, Member 7), so an
+ * alert can never call a request completable when the list would not.
+ */
+export async function filterEligibleSwapRequests(schedule, candidates) {
+    const term = schedule.academicTerm;
+    const viewerGroupId = String(schedule.scheduleGroup);
+
+    const actionableCandidates = candidates.filter((request) => effectiveSwapStatus(request, term) === "open");
+    if (actionableCandidates.length === 0) {
+        return [];
+    }
+
+    const requesterIds = [...new Set(actionableCandidates.map((request) => String(request.requester)))];
+    const liveSchedules = await StudentSchedule.find({
+        student: { $in: requesterIds },
+        academicTerm: term._id,
+        scheduleType: "standard",
+        status: "processed",
+    }).populate(ENTRY_POPULATE);
+    const schedulesByStudent = new Map(liveSchedules.map((item) => [String(item.student), item]));
+
+    const groupIds = [...new Set([
+        viewerGroupId,
+        ...actionableCandidates.map((request) => String(request.currentGroup.scheduleGroup)),
+    ])];
+    const groups = await ScheduleGroup.find({ _id: { $in: groupIds } }).select("status");
+    const groupsById = new Map(groups.map((group) => [String(group._id), group]));
+    if (groupsById.get(viewerGroupId)?.status !== "published") {
+        return [];
+    }
+
+    const viewerCourseCodes = courseCodeSet(schedule.entries);
+    return actionableCandidates.filter((request) => {
+        const requesterId = String(request.requester);
+        const requesterSchedule = schedulesByStudent.get(requesterId);
+        const requesterGroupId = String(request.currentGroup.scheduleGroup);
+        const liveRequesterScheduleId = String(requesterSchedule?._id ?? "");
+        const submittedScheduleId = String(request.requesterSchedule);
+
+        return requesterSchedule
+            && liveRequesterScheduleId === submittedScheduleId
+            && requesterSchedule.scheduleGroup
+            && String(requesterSchedule.scheduleGroup) === requesterGroupId
+            && groupsById.get(requesterGroupId)?.status === "published"
+            && sameCourseSet(courseCodeSet(requesterSchedule.entries), viewerCourseCodes)
+            && !requesterSchedule.entries.some((entry) => entry.extraHoursRequest)
+            && !schedule.entries.some((entry) => entry.extraHoursRequest);
+    });
+}
+
 export async function getEligibleSwapRequests(req, res, next) {
     try {
         const schedule = await loadOwnStandardSchedule(req.user, req.query.academicTermId);
         const term = schedule.academicTerm;
 
-        const viewerGroupId = String(schedule.scheduleGroup);
         const candidates = await SwapRequest.find({
             requester: { $ne: req.user._id },
             academicTerm: term._id,
@@ -477,47 +531,7 @@ export async function getEligibleSwapRequests(req, res, next) {
             .sort({ createdAt: -1, _id: -1 })
             .populate(TERM_POPULATE);
 
-        const actionableCandidates = candidates.filter((request) => effectiveSwapStatus(request, term) === "open");
-        if (actionableCandidates.length === 0) {
-            return res.json({ requests: [] });
-        }
-
-        const requesterIds = [...new Set(actionableCandidates.map((request) => String(request.requester)))];
-        const liveSchedules = await StudentSchedule.find({
-            student: { $in: requesterIds },
-            academicTerm: term._id,
-            scheduleType: "standard",
-            status: "processed",
-        }).populate(ENTRY_POPULATE);
-        const schedulesByStudent = new Map(liveSchedules.map((item) => [String(item.student), item]));
-
-        const groupIds = [...new Set([
-            viewerGroupId,
-            ...actionableCandidates.map((request) => String(request.currentGroup.scheduleGroup)),
-        ])];
-        const groups = await ScheduleGroup.find({ _id: { $in: groupIds } }).select("status");
-        const groupsById = new Map(groups.map((group) => [String(group._id), group]));
-        if (groupsById.get(viewerGroupId)?.status !== "published") {
-            return res.json({ requests: [] });
-        }
-
-        const viewerCourseCodes = courseCodeSet(schedule.entries);
-        const eligible = actionableCandidates.filter((request) => {
-            const requesterId = String(request.requester);
-            const requesterSchedule = schedulesByStudent.get(requesterId);
-            const requesterGroupId = String(request.currentGroup.scheduleGroup);
-            const liveRequesterScheduleId = String(requesterSchedule?._id ?? "");
-            const submittedScheduleId = String(request.requesterSchedule);
-
-            return requesterSchedule
-                && liveRequesterScheduleId === submittedScheduleId
-                && requesterSchedule.scheduleGroup
-                && String(requesterSchedule.scheduleGroup) === requesterGroupId
-                && groupsById.get(requesterGroupId)?.status === "published"
-                && sameCourseSet(courseCodeSet(requesterSchedule.entries), viewerCourseCodes)
-                && !requesterSchedule.entries.some((entry) => entry.extraHoursRequest)
-                && !schedule.entries.some((entry) => entry.extraHoursRequest);
-        });
+        const eligible = await filterEligibleSwapRequests(schedule, candidates);
 
         return res.json({
             requests: eligible.map((request) => serializeSwapRequest(request, request.academicTerm, { viewer: req.user })),

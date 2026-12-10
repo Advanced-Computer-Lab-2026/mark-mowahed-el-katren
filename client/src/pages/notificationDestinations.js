@@ -10,6 +10,10 @@ const STUDENT = {
 };
 
 const BY_ROLE = {
+    // Swap alerts (Sprint 3, Member 7): opens the alerted request at the top of Swap requests.
+    normal_student: {
+        swap_request: (id) => `/student?swapRequest=${encodeURIComponent(id)}`,
+    },
     advisor: {
         advisor_handover: (id) => `/advisor/students/${id}/handover`,
         graduation_plan: (id) => `/advisor/graduation-plans/${id}`,
@@ -68,6 +72,7 @@ const TYPE_FALLBACKS = {
 };
 
 const RECORD_LABELS = {
+    swap_request: "Open swap request",
     advisor_handover: "Open handover",
     graduation_plan: "Open graduation plan",
     exit_exam_request: "Open exit-exam request",

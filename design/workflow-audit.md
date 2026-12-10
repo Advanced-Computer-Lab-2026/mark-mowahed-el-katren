@@ -331,6 +331,12 @@ The student record also has a "Handover" button for the current advisor (added 2
 
 Open: source records have their own back links and do not return to the handover.
 
+## Swap alerts (Sprint 3, Member 7, 2026-12-10)
+
+**Journey:** a normal student opens **My schedule**. The **Swap requests** card now has a **Swap alerts** part: **Watch groups** opens a dialog listing the same groups See other groups offers (published, exactly the same courses), each with an optional timetable preview. Saving needs no matching request to exist. The row then says what is being watched, until when, with **Edit groups** and **Stop watching** (asks first). When another student opens a swap that fits both ways, the alert in the inbox has **Open swap request**, which opens My schedule at the card with the request first under "From your swap alert": **View schedule** and **Complete this swap** if it can still be completed, or a warning saying it closed (completed, withdrawn, expired) or no longer fits, and why. **Close** removes it.
+
+**Boundaries:** one alert per term, so Watch groups is hidden while one can be edited. A watch whose group or courses changed (for example after a swap or a coordinator reassignment) reads **Needs update** instead of silently never matching. After the deadline it reads Expired and offers no edit. The requester stays anonymous everywhere. The alerted request is not listed twice. Advising students do not see the card.
+
 ## Carpool workspace (Sprint 3, Member 8, 2026-12-10)
 
 A new **Carpool** sidebar workspace for normal and advising students, with three tabs that are real routes: **Find a ride** (`/student/carpool`), **My journeys** (`/student/carpool/journeys`) and **Drive** (`/student/carpool/drive`). Find a ride matches other drivers' offers on a chosen day against the student's processed timetable (fitting rides first, each with a plain-language reason) and lets them request a seat or post "I need a ride". My journeys holds the student's seats (withdraw, accept/decline invitations) and their posts. Drive is where they offer a ride, approve or reject seat requests, cancel a ride and invite students who posted. My schedule also gains a **Find a ride** link in its header. Carpool notifications open the tab that holds the record (Drive for driver-facing events, My journeys otherwise).
