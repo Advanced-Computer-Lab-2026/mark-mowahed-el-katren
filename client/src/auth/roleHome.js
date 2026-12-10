@@ -10,7 +10,7 @@ export function getRoleHome(permissionRole) {
 
 // The address areas each role may open. Keep in step with the ProtectedRoute groups in App.jsx.
 // An address missing from here only means signing in goes to the home page instead: the routes and API still decide access.
-const SHARED_AREAS = ["/profile", "/notifications"];
+const SHARED_AREAS = ["/profile", "/notifications", "/messages"];
 const STUDENT_RECORD_REDIRECTS = ["/staff/student-preferences", "/staff/student-schedules", "/staff/academic-history"];
 const ROLE_AREAS = {
     advising_student: ["/student"],

@@ -100,6 +100,16 @@ standard schedule templates) against the same shape that Reqs 30–34 consume.
 Files: `server/src/models/ScheduleGroup.js`, `server/src/models/StudentSchedule.js`,
 helpers in `server/src/utils/schedule.js`.
 
+### Session groups that meet more than once a week (D02, 2026-11-27)
+
+Two hours of a type are one weekly session, so 4 lecture hours are two lectures a week. The entry shape `{ offering, lectureSlot, tutorialSlot, labSlot }` is unchanged; a **group** is every embedded slot on an offering that shares `type` and `groupNumber`, and each of those slots is one **meeting**. Helpers are in `utils/schedule.js`.
+
+- **Representative:** the meeting with the lowest `_id` (the first created, so reordering slots never changes it). Entries store it, and it alone holds the group's `assignedCount` and `maxCapacity`: a student takes one seat per group, not per meeting. Writers (`applyCourseSessions`, schedule-group save, slot-change approval) accept any meeting's ID and store the representative.
+- **Expansion:** `buildSessions` returns one session per meeting, each with `groupSlotId` (the representative). Calendars, clash checks (draft assignment, draft validation, schedule groups, slot-change alternatives) and exports therefore see every meeting.
+- **How many meetings:** `requiredSessions(hours) = hours / 2`. A meeting counts 1 per 90-minute period it spans (a double period counts 2) and half if `isBiweekly`. Odd hours round up through a biweekly meeting: 3 hours are one weekly and one biweekly meeting, 1 hour is one biweekly meeting. Draft validation (Req 79) adds a blocking `missing_session` issue when an assigned group meets less often than the course's hours need.
+- **Pickers:** the Req 75 sessions response lists one item per group: `slotId` is the representative, `day`/`startTime`/`endTime`/`room` are its first meeting in the week, `meetings: [{ slotId, day, startTime, endTime, room, isBiweekly }]` lists them all, and `isShort` is true when the group meets less often than the hours need. `sessionCounts` in eligible courses counts groups. Slot-change alternatives are one per other group, each with `meetings`, and clashes are checked against every meeting.
+- **Offering editor (`POST`/`PUT /api/offerings`):** slots accept an optional boolean `isBiweekly`. Every meeting of a group must have the same `maxCapacity` (400). A slot holding seats keeps its `type` and `groupNumber` (400), because entries reach the group through it.
+
 ## ScheduleGroup (3A owns the create/update endpoints)
 
 | Field | Type | Notes |
@@ -184,7 +194,7 @@ Routes under `/api/advising-schedules`, for coordinators and advisors in the adv
 | 62, 74 | `GET /:scheduleId` | | 200 `{ schedule }` |
 | 74 | `PUT /:scheduleId` | `{ selectedCourses: [offeringId], expectedUpdatedAt }` | 200 `{ message, schedule }` |
 | 70 | `GET /:scheduleId/eligible-courses` | | 200 `{ courses: [{ offeringId, courseId, canonicalCode, title, creditHours, courseType, recommendedSemester, prerequisites, sessionCounts }] }` |
-| 75 | `GET /:scheduleId/offerings/:offeringId/sessions` | | 200 `{ offering, lectures, tutorials, labs }`, each session with `slotId`, `groupNumber`, `day`, `startTime`, `endTime`, `room`, `maxCapacity`, `remainingCapacity`, `isFull`, `isBiweekly` |
+| 75 | `GET /:scheduleId/offerings/:offeringId/sessions` | | 200 `{ offering, lectures, tutorials, labs }`, one item per group (see Session groups above), each with `slotId`, `groupNumber`, `day`, `startTime`, `endTime`, `room`, `maxCapacity`, `remainingCapacity`, `isFull`, `isBiweekly`, `meetings`, `isShort` |
 
 The draft view `schedule` has `_id`, `status`, `updatedAt`, `updatedBy`, `student`, `academicTerm`, `schedulingPreferences` (or null), `selectedCourses` (each with `available: false` when its offering was deleted), `sessions` (assigned sessions from `entries`), `creditHours: { selected, allowed, extra, remaining }`, `canEdit` and `editBlockedReason`. The Req 73 summary appears above the draft editor and updates selected and remaining totals while staff add or remove courses. `selected` sums the derived course credit hours for selected offerings and offerings with assigned sessions. `allowed` is the server-calculated Req 59 standard allowance, or null when the student data does not allow it to be calculated. `extra` sums hours from paid or deferred requests only; approval or settlement choice alone does not activate hours. `remaining` is `allowed + extra - selected`, or null when `allowed` is null. It can be negative while a draft exceeds its available hours; validation reports that separately.
 
@@ -429,6 +439,41 @@ Same router and guard. `GET /mine` is registered above the `/:id` routes.
   The change is one conditional update on `{_id, requester, status: "open"}` setting
   `withdrawn`, `withdrawnAt` and `withdrawnReason: "student"`; if a completion wins the race,
   the request is re-read and its own 409 returned. No notification is sent.
+
+## Personalized swap availability alerts (Sprint 3; Member 4 backend)
+
+Implemented 2026-12-09 in `models/SwapWatch.js` and `services/swapWatchMatching.js`.
+Member 7 owns the create/list/edit/cancel endpoints, controls in the existing Swap requests
+card and the notification destination. This backend slice deliberately adds no route or page.
+
+- **One active watch per student and term.** A watch stores `watcher`, `academicTerm`,
+  `watcherSchedule`, snapshots of `currentGroup`, `desiredGroups` and `courseCodes`, plus
+  `status: "active" | "cancelled"` and `cancelledAt`. One watch may include several desired
+  groups. A partial unique index on `{watcher, academicTerm}` where `status: "active"`
+  prevents duplicate active watches while retaining cancelled history.
+- **Snapshots only select candidates.** A request and watch must point in both directions:
+  the requester's current group is in the watch's desired groups, and the watcher's current
+  group is in the request's desired groups. Before notifying, the service reloads the term,
+  both exact `StudentSchedule` records and both current `ScheduleGroup` records. Both schedules
+  must still be processed standard schedules in the term, remain in their snapshotted groups,
+  have exactly the same canonical course-code set as both snapshots, and contain no
+  extra-hours-owned entries. Both current groups must still be published and the swap
+  deadline must still be open. A stale snapshot can miss a match but can never authorize one.
+- **Request-driven evaluation.** After `POST /api/swap-requests` durably creates an open
+  request, `evaluateSwapWatchesForRequest` evaluates matching watches. Query or delivery
+  failure is logged but cannot turn the successful request into an error response, because a
+  client retry would be refused by the existing one-open-request constraint.
+- **Anonymous, idempotent delivery.** The notification type is `swap_watch_match`, with
+  `relatedResource: "swap_request"` and the request ID. Its text names only groups, term and
+  the exact-course match, never either student's identity. The dedupe key is
+  `swap-watch-match:<recipientId>:<requestId>`: it is intentionally independent of the watch
+  ID, so a recreated/edited watch, repeated evaluation and overlapping request/watch paths
+  all yield one in-app notification and at most one email.
+- **Member 7 handoff.** `evaluateSwapWatchForOpenRequests(watchId)` evaluates already-open
+  requests after a watch is created or edited. It shares the same live checks and dedupe key
+  as request-driven matching. `getOpenSwapRequestsMatchingWatch` in
+  `services/swapRequestWorkflowLookup.js` is only a candidate query; neither it nor stored
+  snapshots are an authorization decision.
 
 ## Coordinator pending-work dashboard (Req 122; Member 4)
 
@@ -692,10 +737,23 @@ Errors are `400` for an invalid body or term ID, `401` without authentication, `
 - Provider event IDs are deterministic hashes of schedule, offering and slot IDs. Repeating a sync updates instead of duplicating events, including after a database-save retry. Events removed from the same term's schedule are deleted; synchronized events from other terms remain.
 - If the app-created Google calendar was deleted, the next sync creates a replacement. A revoked refresh token marks the connection as needing reconnection and never falls back to a client-supplied token.
 
+## Custom messages (2026-11-27, on user instruction; outside the requirements)
+
+Coordinators, advisors and students write their own messages (advisors and students since 2026-11-27, on user instruction). Administrators only read and reply. It is not in `project-requirements.xlsx`, so check with the team before treating it as part of a sprint.
+
+- **Model:** `AdvisingMessage` keeps the sender, subject (160), body (2000), audience, the advisor for `advisor_students`, and one `deliveries` entry per recipient: name, email, role, student type and student ID as they were when sent, plus `notificationCreated`, `emailSent` and `emailPreviewUrl`.
+- **Audiences:** `advising_students` (active advising students), `advisors` (active advisors in the advising system), `advisor_students` (one in-system advisor's active advising students) and `selected` (up to 50 chosen IDs, each one of those people). The server resolves every audience again; a chosen person who no longer qualifies refuses the whole send (409), and an empty group sends nothing (409).
+- **Who may send what (`SENDER_AUDIENCES`, `recipientFilter` in the controller):** coordinators every audience; advisors `advisor_students` (always their own students, any `advisorId` is ignored) and `selected`; students (advising and normal) `selected` only. Another audience is refused with 403. For `selected`, coordinators and advisors reach any active student, advisor or coordinator; a student reaches other active students and their own advisor, whom `GET /recipients` lists first (when they match the search) with `isYourAdvisor: true`. Nobody can choose themselves. The coordinator's groups still mean the advising system, as above.
+- **Delivery:** each recipient gets `notifyUser` type `coordinator_message` (from a coordinator) or `message` (from anyone else), title the subject, `relatedResource` `AdvisingMessage`, five at a time. A failure is recorded on that delivery and never undoes the send.
+- **Endpoints (`/api/messages`):** for those who can write messages, `GET /recipients?q=` (people this sender can reach, by name, email or student ID), `GET /audience?audience=&advisorId=` (`{ count }` for a group) and `POST /` (`subject`, `body`, `audience`, `advisorId`, `recipientIds`; 201 with `sentMessage`). For anyone signed in: `GET /` (their own sent items, newest 100, `q` searches the subject, with `recipientCount`, `failedCount` and `recipientName` for a reply), `GET /:id` (their own sent item with its deliveries, else 404) and `POST /:id/reply` (`body`).
+- **Replies (2026-11-27):** only someone in a message's deliveries can reply, and the reply goes only to that message's sender, who must be active. It is an `AdvisingMessage` with `audience: "reply"`, `replyTo` and a subject starting "Re: ", and the recipient gets `notifyUser` type `message_reply`. Replies to replies work the same way.
+- **Inbox endpoints (`/api/notifications`, 2026-11-27):** `GET /` also takes `q` (title, message, sender name or email); `GET /:id` returns one of the user's own notifications; `PATCH /:id/unread` marks one unread. All stay recipient-scoped.
+
 ## Other shared feature boundaries
 
 - Workflow labels are derived in `utils/workflowStatus.js`; do not store a parallel manually editable status on User.
 - Notifications are recipient-scoped. Preferences are student/term-scoped and deadline-bound.
+- Staff student pages (`GET /api/students/:id`, `GET /api/advising-students/:id`) return `schedulingPreferences` for `academicTermId` when it is given, and only that term. Without it they try the term of the student's latest schedule, then the student's latest submission for any term (2026-11-27: a student can submit for a term they have no schedule in yet, which staff previously could not see). The summary always includes its `academicTerm`.
 - Academic history combines transcripts, current schedules and the catalogue. Transcript PDF export and schedule export are separate features.
 - Wallet reads and transaction history do not establish completion of payment/refund workflows.
 - Auth password-reset mail uses `services/email.service.js`; advisor notifications also use the separate mailer path. Verify each transport rather than assuming all development mail is delivered externally.
@@ -851,3 +909,19 @@ The advisor-only exit-exam options response adds rejectedRequests, ordered by de
 - Client CSV exports (schedule activity, My schedule) neutralize spreadsheet formulas through `client/src/utils/csv.js`, matching the server financial export (audit D09).
 - Client pages are loaded with `React.lazy` per route (`App.jsx`); `Layout` holds a `Suspense` boundary around the page outlet so navigation chrome stays while a page chunk loads.
 - **Course exceptions (legacy override requests), 2026-11-27.** `POST /api/overrides` now validates its input (course and term IDs, `type` in capacity/prerequisite/time_conflict, a reason of 1–1000 characters), checks the course and term exist, and refuses a second pending exception for the same course and term with a 409. `PUT /api/overrides/:id/resolve` approves a plain exception (one with no `offering`/`currentSlot`) by recording the decision and notifying the student (`override_request_approved`); before, every such approval was refused with "does not reference a specific slot". Rejection notifies with `override_request_rejected`. Requests that do carry a session keep the old swap behaviour, and slot changes (`requestKind: "slot_change"`) are unaffected. Override withdrawal messages say "course exception", not "slot-change request".
+
+## Carpooling backend (Sprint 3; Member 2, screens by Member 8, 2026-12-07)
+
+Full contract, statuses, endpoints and notifications: [carpool-contract.md](carpool-contract.md). Router `routes/carpool.routes.js` at `/api/carpool`, students only (`normal_student`, `advising_student`); logic in `controllers/carpool.controller.js` and `services/carpool.js`.
+
+- **Models.** `RideOffer` (a driver's seats on one journey, one day), `RideBooking` (one passenger on one ride: `pending` → `approved`/`rejected`, or `invited` → `approved`/`declined`; `withdrawn`, `cancelled`), `RideRequest` ("I need a ride": `open`/`matched`/`cancelled`). Rides are per day; "repeat weekly until" only creates several rides sharing a `seriesId`. Morning and return journeys are separate (`direction`).
+- **Dates and times** are Cairo calendar days (`YYYY-MM-DD` strings) and wall-clock times (`HH:MM`), compared with `cairoNow()` whatever the server's timezone. "Departed" is derived, never stored.
+- **Seats.** `RideOffer.seatsTaken` counts approved bookings. It is raised only inside a transaction by a filtered update that fails once the ride is full, so two approvals for the last seat make one a write conflict, and the retried one finds the ride full. Leaving an approved seat lowers it in the same transaction.
+- **Database-enforced limits.** One open ride per driver per day and direction; one active booking per passenger per ride; one approved seat per passenger per day and direction; one open or matched post per student per day and direction. `RideBooking.active`/`approvedKey` and `RideRequest.active` are derived in `pre("validate")`, so these collections are written only through `save()`/`create()`/`insertMany()`, never `updateOne`/`updateMany`.
+- **Approval side effects** (same transaction): the passenger's other pending/invited bookings for that journey close as `withdrawn`/`matched_elsewhere`, and their open post becomes `matched`. A lost seat (leaving, or the ride cancelled) reopens the post it matched.
+- **Privacy.** GUC emails are returned between driver and passenger only once a booking is `approved`; browsing shows names only. A cancelled ride is readable only by its driver and former passengers.
+- **Notifications** (`carpool_*` types, after commit, `relatedResource` `carpool_ride`/`carpool_request`) go through `notifyUser`.
+
+## Advisor handover assistant (Sprint 3; Member 5, 2026-12-07)
+
+Adds `POST /api/mcp` and `POST /api/students/:id/advisor-handover/questions`, the dependencies `@modelcontextprotocol/sdk` and `zod`, and the shared language-model adapter `services/advisorLanguageModel.js`. No model or index changed. Tools, permissions and the data sent to the provider are described in [advisor-handover.md](advisor-handover.md#member-5-mcp-tools-questions-and-dashboard-2026-12-07).

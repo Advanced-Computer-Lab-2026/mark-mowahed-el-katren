@@ -3,7 +3,7 @@
 .student-table-wrap.is-refreshing { opacity: 0.65; }
 
 .student-table { min-width: 900px; font-size: var(--text-sm); }
-.student-table th { padding: var(--space-2) var(--space-3); }
+.student-table th { padding: var(--space-2) var(--space-3); white-space: nowrap; }
 .student-table td { padding: var(--space-2) var(--space-3); vertical-align: top; }
 
 .student-row { cursor: pointer; }
@@ -43,6 +43,14 @@
 .student-card-actions + .student-action-help { margin: var(--space-2) 0 0; }
 
 .student-card-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+
+/* The current advisor only; earlier ones open from "View advisor history", which sits at the bottom right. */
+.student-advisor-current { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.student-advisor-current small { font-size: var(--text-xs); }
+.student-advisor-actions { align-items: center; }
+.student-advisor-actions > :last-child { margin-left: auto; }
+.student-advisor-history { margin: 0; padding: 0; list-style: none; }
+.student-advisor-history strong { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 
 .student-facts {
     display: grid;

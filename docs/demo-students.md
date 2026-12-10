@@ -15,7 +15,7 @@ Created by `npm run demo` (`server/src/seed/seed-demo-students.js`) on its tempo
 
 ## Where this data needed a choice
 
-- The app assigns one session of each type per course. A course with 4 hours of a type (such as MATH 103) gets one double session. 3 hours (PHYS 101) get one single session, and 1 hour (EDPT 201) is every other week.
+- Two hours of a type are one weekly session, and a student is assigned a whole group. A course with 4 hours of a type (such as MATH 103) has groups that meet twice a week. 3 hours (PHYS 101) are one weekly and one every-other-week meeting, and 1 hour (EDPT 201) is one meeting every other week. Member 9's Winter 2029/2030 courses and the slot-change demo groups get the same extra meetings.
 - `CSEN 1010` Seminar is a made-up code, because the sheet says "xxxx". The electives are the ten already in the catalogue, changed to 2 lecture and 2 tutorial hours in both seasons.
 - DMET 901 is open to both majors, as in the sheet. DMET 502 has 6 hours; the sheet's semester 5 row says 0.
 

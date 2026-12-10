@@ -5,7 +5,6 @@ import axiosClient from "../../api/axiosClient.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import GucCalendar from "../../components/GucCalendar.jsx";
 import { Alert, Button, EmptyState, ErrorState, FormField, LoadingState, useConfirm } from "../../components/ui";
-import useLocationNotice from "../../hooks/useLocationNotice.js";
 import CreateDraftDialog from "../advisingDrafts/CreateDraftDialog.jsx";
 import DraftValidation from "../advisingDrafts/DraftValidation.jsx";
 import ReopenScheduleDialog from "../advisingDrafts/ReopenScheduleDialog.jsx";
@@ -43,7 +42,6 @@ export default function StudentScheduleSection() {
     const { user } = useAuth();
     const { basePath } = getStudentArea(user.permissionRole);
     const canDraft = canBuildDrafts(user.permissionRole, student);
-    const [notice, clearNotice] = useLocationNotice();
     const [state, setState] = useState({ status: "loading" });
     const [reloadKey, setReloadKey] = useState(0);
     const [creating, setCreating] = useState(false);
@@ -92,7 +90,6 @@ export default function StudentScheduleSection() {
 
     const createButton = (label) => <Button variant={schedule ? "secondary" : "primary"} icon={Plus} onClick={() => setCreating(true)}>{label}</Button>;
     const dialog = creating && <CreateDraftDialog student={student} basePath={basePath} terms={openTerms} onClose={() => setCreating(false)} />;
-    const noticeAlert = notice && <Alert tone="success" onDismiss={clearNotice}>{notice}</Alert>;
     const termPicker = canDraft && <div className="student-schedule-term"><FormField label="Academic term"
         description={!academicTermId ? "Choose an academic term to view its courses, sessions and validation, or create its draft." : undefined}>
         <select id="schedule-academic-term" value={academicTermId} onChange={(event) => {
@@ -107,7 +104,7 @@ export default function StudentScheduleSection() {
     </FormField></div>;
 
     if (canDraft && !academicTermId) return <section className="card student-card">
-        {noticeAlert}{termPicker}
+        {termPicker}
     </section>;
 
     // Who acts next when no draft can be started.
@@ -121,7 +118,6 @@ export default function StudentScheduleSection() {
     if (!schedule) {
         return (
             <div className="card student-card">
-                {noticeAlert}
                 {termPicker}
                 {canDraft ? (
                     <EmptyState
@@ -163,9 +159,8 @@ export default function StudentScheduleSection() {
         ? "This student's account is deactivated, so the schedule can't be processed."
         : "";
 
-    function scheduleReopened(message) {
+    function scheduleReopened() {
         setReopening(false);
-        setMarkResult({ tone: "success", message });
         setReloadKey((key) => key + 1);
     }
 
@@ -179,8 +174,7 @@ export default function StudentScheduleSection() {
         setMarking(true);
         setMarkResult({ tone: "", message: "" });
         try {
-            const { data } = await axiosClient.post(`/advising-schedules/${draft._id}/ready-for-review`, { expectedUpdatedAt: draft.updatedAt });
-            setMarkResult({ tone: "success", message: data.message });
+            await axiosClient.post(`/advising-schedules/${draft._id}/ready-for-review`, { expectedUpdatedAt: draft.updatedAt });
             setReloadKey((key) => key + 1);
         } catch (error) {
             setMarkResult({ tone: "error", message: loadError(error, "We could not mark this schedule ready for review.") });
@@ -202,7 +196,6 @@ export default function StudentScheduleSection() {
         setMarkResult({ tone: "", message: "" });
         try {
             const { data } = await axiosClient.post(`/advising-schedules/${draft._id}/process`, { expectedUpdatedAt: draft.updatedAt });
-            setMarkResult({ tone: "success", message: data.message });
             setReloadKey((key) => key + 1);
         } catch (error) {
             setMarkResult({ tone: "error", message: loadError(error, "We could not process this schedule.") });
@@ -214,7 +207,6 @@ export default function StudentScheduleSection() {
 
     return (
         <>
-            {noticeAlert}
             <section className="card student-card" aria-labelledby="student-schedule-heading">
                 {termPicker}
                 <h2 id="student-schedule-heading">{formatTerm(schedule.academicTerm)}</h2>
@@ -250,7 +242,8 @@ export default function StudentScheduleSection() {
                         <Alert tone={markResult.tone} onDismiss={() => setMarkResult({ tone: "", message: "" })}>{markResult.message}</Alert>
                     )}
                     <div className="student-card-actions">
-                        <Link className={`btn ${draft.canEdit ? "btn-primary" : "btn-outline-primary"}`} to={editorPath}>
+                        {/* One filled button: Mark ready when it is offered, otherwise Edit draft. */}
+                        <Link className={`btn ${draft.canEdit && !canOfferReady ? "btn-primary" : "btn-outline-primary"}`} to={editorPath}>
                             {draft.canEdit ? "Edit draft" : "View draft"}
                         </Link>
                         {/* Req 83: an advisor submits extra-hours requests for an editable draft. */}

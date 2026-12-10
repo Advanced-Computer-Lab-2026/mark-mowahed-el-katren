@@ -4,6 +4,7 @@ import ScheduleGroup from "../models/ScheduleGroup.js";
 import StudentSchedule from "../models/StudentSchedule.js";
 import SwapRequest from "../models/SwapRequest.js";
 import { Student } from "../models/User.js";
+import { evaluateSwapWatchesForRequest } from "../services/swapWatchMatching.js";
 import { buildSessions, courseCodeSet, sameCourseSet } from "../utils/schedule.js";
 import { notifyUser } from "../utils/notifyUser.js";
 import {
@@ -210,11 +211,21 @@ export async function submitSwapRequest(req, res, next) {
         }
 
         const requestedGroups = created.desiredGroups.map((group) => group.groupNumber).join(", ");
-        const notice = await notifyUser(req.user, {
-            type: "swap_open",
-            title: "Your schedule swap request is open",
-            message: `Your whole-schedule swap request for ${termLabel(term)} is open. You asked to move from group ${currentGroup.groupNumber} into ${requestedGroups}. A student in one of those groups can review your anonymous schedule and complete the swap. You can withdraw the request from Swap requests while it is open.`,
-        });
+        // The request is already durable. Watch alerts are best-effort and must never turn a
+        // successful submission into an error response; a retry would only hit the one-open-
+        // request guard. The matching service revalidates both live schedules and deduplicates
+        // every recipient/request pair before sending anything.
+        const [notice] = await Promise.all([
+            notifyUser(req.user, {
+                type: "swap_open",
+                title: "Your schedule swap request is open",
+                message: `Your whole-schedule swap request for ${termLabel(term)} is open. You asked to move from group ${currentGroup.groupNumber} into ${requestedGroups}. A student in one of those groups can review your anonymous schedule and complete the swap. You can withdraw the request from Swap requests while it is open.`,
+            }),
+            evaluateSwapWatchesForRequest(created).catch((error) => {
+                console.error(`[swap-watch] matching failed for request ${created._id}:`, error.message);
+                return null;
+            }),
+        ]);
 
         return res.status(201).json({
             message: "Your swap request was submitted.",

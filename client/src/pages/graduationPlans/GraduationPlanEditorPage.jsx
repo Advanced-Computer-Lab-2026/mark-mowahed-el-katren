@@ -97,9 +97,7 @@ export default function GraduationPlanEditorPage() {
             const { data } = creating
                 ? await axiosClient.post("/graduation-plans", body)
                 : await axiosClient.put(`/graduation-plans/${planId}`, body);
-            navigate(`/advisor/graduation-plans/${data.plan._id}`, {
-                state: { notice: data.message },
-            });
+            navigate(`/advisor/graduation-plans/${data.plan._id}`);
         } catch (error) {
             setSaveError(requestError(error, "We could not save this graduation-plan draft."));
         } finally {

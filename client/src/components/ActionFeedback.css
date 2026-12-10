@@ -27,17 +27,18 @@ body:has(.form-actions) .action-feedback-region { bottom: calc(var(--space-5) + 
     right: 0;
     bottom: 0;
     display: flex;
-    align-items: flex-start;
-    gap: var(--space-3);
-    width: 100%;
-    padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4);
-    color: var(--text-primary);
-    border: 1px solid var(--border-subtle);
-    border-left: 4px solid var(--tone);
-    border-radius: var(--radius-lg);
-    background: var(--bg-elevated);
-    /* It floats over the page, so it is one of the few things with a shadow. */
-    box-shadow: var(--shadow-dialog);
+    align-items: center;
+    gap: var(--space-2);
+    width: max-content;
+    max-width: 100%;
+    padding: 6px 6px 6px var(--space-3);
+    color: var(--feedback-text);
+    border: 1px solid var(--feedback-rim);
+    border-radius: var(--radius-float);
+    background: color-mix(in srgb, var(--tint) var(--feedback-opacity), transparent);
+    box-shadow: inset 0 1px 0 var(--feedback-highlight), var(--shadow-feedback);
+    -webkit-backdrop-filter: blur(10px) saturate(180%);
+    backdrop-filter: blur(10px) saturate(180%);
     pointer-events: auto;
 }
 
@@ -58,24 +59,55 @@ body:has(.form-actions) .action-feedback-region { bottom: calc(var(--space-5) + 
 
 .action-feedback-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
+/* Kept quiet (2026-11-27, on user instruction): body-sized text, the reason a step smaller.
+   Light text on color needs a little more tracking and line height than on the page. */
 .action-feedback-text strong {
     display: block;
     font-size: var(--text-sm);
-    font-weight: 600;
-    line-height: 1.4;
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: 0.005em;
+    text-wrap: balance;
 }
 
 .action-feedback-text p {
-    margin-top: 2px;
-    color: var(--text-secondary);
-    font-size: var(--text-sm);
-    line-height: 1.45;
+    margin-top: 1px;
+    font-size: 0.8125rem;
+    opacity: 0.9;
+    line-height: 1.5;
+    letter-spacing: 0.005em;
+    text-wrap: pretty;
 }
 
+/* With a reason, the icon and button line up with the title's first line. */
+.action-feedback.has-detail { align-items: flex-start; padding-block: var(--space-2); }
+.action-feedback.has-detail .action-feedback-icon { margin-top: 5px; }
+.action-feedback.has-detail .ui-icon-button { margin-block: 0; }
+
 .action-feedback .ui-icon-button {
-    width: 28px;
-    height: 28px;
-    margin: -4px 0;
+    width: 26px;
+    height: 26px;
+    color: inherit;
+    border-radius: 8px;
+    opacity: 0.7;
+}
+
+.action-feedback .ui-icon-button:hover,
+.action-feedback .ui-icon-button:focus-visible {
+    background: color-mix(in srgb, currentColor 16%, transparent);
+    opacity: 1;
+}
+
+.action-feedback .ui-icon-button:focus-visible { outline-color: currentColor; }
+.action-feedback ::selection { color: var(--tint); background: var(--feedback-text); }
+
+/* Solid where translucency isn't wanted or can't be blurred. */
+@media (prefers-reduced-transparency: reduce) {
+    .action-feedback { --feedback-opacity: 100%; }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .action-feedback { --feedback-opacity: 100%; }
 }
 
 @media print {

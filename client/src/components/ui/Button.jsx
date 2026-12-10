@@ -4,6 +4,7 @@ const VARIANT_CLASSES = {
     secondary: "",
     primary: "btn-primary",
     outline: "btn-outline-primary",
+    tertiary: "btn-tertiary",
     danger: "btn-danger",
     "outline-danger": "btn-outline-danger",
     success: "btn-success",

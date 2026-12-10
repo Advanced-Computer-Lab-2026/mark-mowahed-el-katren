@@ -1,0 +1,203 @@
+/* ---------- Lists ---------- */
+.message-table-wrap { overflow-x: auto; }
+.message-table-wrap.is-refreshing { opacity: 0.65; }
+
+.message-table { min-width: 720px; font-size: var(--text-sm); }
+.message-table th { padding: var(--space-2) var(--space-3); }
+.message-table td { padding: var(--space-2) var(--space-3); vertical-align: top; }
+.message-table small { display: block; color: var(--text-secondary); font-size: var(--text-xs); overflow-wrap: anywhere; }
+
+.message-link { font-weight: 600; overflow-wrap: anywhere; }
+.message-nowrap { white-space: nowrap; }
+.message-failed { color: var(--danger); font-weight: 600; }
+
+/* ---------- Compose and record ---------- */
+.message-reading { max-width: var(--page-width-reading); }
+.message-editor { display: grid; gap: var(--space-4); }
+.message-card { display: grid; gap: var(--space-3); min-width: 0; padding: var(--space-4); }
+.message-card h2 { font-size: var(--text-lg); }
+.message-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+
+.message-picker { display: grid; gap: var(--space-3); }
+.message-picker-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.message-picker-columns h3 { margin-bottom: var(--space-2); font-size: var(--text-sm); }
+.message-picker-columns .muted { font-size: var(--text-sm); }
+
+.message-people {
+    display: grid;
+    max-height: 320px;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+}
+
+.message-people li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--text-sm);
+}
+
+.message-people li + li { border-top: 1px solid var(--border-subtle); }
+.message-people li > span { min-width: 0; }
+.message-people small { display: block; color: var(--text-secondary); font-size: var(--text-xs); overflow-wrap: anywhere; }
+
+.message-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin: 0; font-size: var(--text-sm); }
+.message-facts dt { color: var(--text-secondary); font-size: var(--text-xs); }
+.message-facts dd { margin: 0; font-weight: 600; }
+
+/* The message as written, line breaks kept. */
+.message-body {
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border-subtle);
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.message-email { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.message-email a { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-xs); }
+
+/* ---------- Mailbox: full-width lists under a slim toolbar ---------- */
+.mail-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: 52px;
+    margin-bottom: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+}
+
+.mail-toolbar-start,
+.mail-toolbar-end { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.mail-filter { display: flex; gap: var(--space-2); }
+.mail-count { color: var(--text-secondary); font-size: var(--text-sm); }
+
+/* The search keeps its full width while closed, so opening it moves nothing else. */
+.mail-search {
+    position: relative;
+    display: flex;
+    justify-content: flex-end;
+    width: min(360px, 40vw);
+}
+
+.mail-search-field {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    height: var(--control-height);
+    padding-left: var(--space-3);
+    color: var(--text-secondary);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.mail-search-field input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    color: var(--text-primary);
+    border: 0;
+    background: none;
+    outline: none;
+    box-shadow: none;
+}
+
+.mail-search-field input::-webkit-search-cancel-button { display: none; }
+.mail-search-field .ui-icon-button { flex: 0 0 auto; width: 30px; height: 30px; margin-right: 2px; }
+
+.mail-list-card { padding: 0; overflow: hidden; }
+.mail-list { margin: 0; padding: 0; list-style: none; }
+.mail-list.is-refreshing { opacity: 0.65; }
+.mail-list > li + li { border-top: 1px solid var(--border-subtle); }
+
+/* One line per item, like a mail app: who, subject and the start of the text, a tag, the date. */
+.mail-row {
+    display: grid;
+    grid-template-columns: 8px minmax(140px, 220px) minmax(0, 1fr) auto 72px;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 48px;
+    padding: var(--space-2) var(--space-4);
+    color: var(--text-primary);
+    font-size: var(--text-sm);
+    text-decoration: none;
+}
+
+/* Sent rows have no unread dot. */
+.mail-row:not(:has(.inbox-dot)) { grid-template-columns: minmax(140px, 220px) minmax(0, 1fr) auto 72px; }
+
+.mail-row:hover { background: var(--bg-hover); text-decoration: none; }
+.mail-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.mail-row .inbox-dot { margin-top: 0; }
+
+.mail-row-who,
+.mail-row-what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-row-preview { color: var(--text-secondary); }
+.mail-row-tag { color: var(--text-secondary); font-size: var(--text-xs); white-space: nowrap; }
+.mail-row-tag.is-warning { color: var(--danger); font-weight: 600; }
+.mail-row-date { color: var(--text-secondary); font-size: var(--text-xs); text-align: right; white-space: nowrap; }
+
+.mail-row.is-unread { background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
+.mail-row.is-unread:hover { background: var(--bg-hover); }
+.mail-row.is-unread .mail-row-who,
+.mail-row.is-unread .mail-row-subject,
+.mail-row.is-unread .mail-row-date { color: var(--text-primary); font-weight: 650; }
+
+.mail-limit { padding: var(--space-3); font-size: var(--text-sm); text-align: center; }
+
+/* ---------- An opened item, full width ---------- */
+.mail-open { padding: 0; }
+
+.inbox-reader { display: grid; gap: var(--space-4); padding: var(--space-5) var(--space-6); }
+.inbox-reader-head { display: grid; gap: var(--space-3); padding-bottom: var(--space-4); border-bottom: 1px solid var(--border-subtle); }
+.inbox-reader-type { justify-self: start; }
+.inbox-reader-head h2 { font-size: var(--text-xl); line-height: 1.3; overflow-wrap: anywhere; text-wrap: balance; }
+
+.inbox-reader-from { display: flex; align-items: center; gap: var(--space-3); font-size: var(--text-sm); }
+.inbox-reader-from > span:nth-child(2) { display: grid; flex: 1; min-width: 0; }
+.inbox-reader-from small { overflow-wrap: anywhere; color: var(--text-secondary); font-size: var(--text-xs); }
+.inbox-reader-from time { flex: 0 0 auto; color: var(--text-secondary); font-size: var(--text-xs); }
+
+.inbox-avatar {
+    display: inline-grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    color: var(--text-on-accent);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    border-radius: 50%;
+    background: var(--accent);
+}
+
+.inbox-avatar.is-system { color: var(--text-secondary); background: var(--bg-hover); }
+
+.inbox-reader-body { max-width: 80ch; font-size: var(--text-base); line-height: 1.65; overflow-wrap: anywhere; white-space: pre-line; }
+.inbox-reader-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.inbox-reader-actions:empty { display: none; }
+
+.inbox-reply { display: grid; gap: var(--space-2); max-width: 80ch; padding: var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-surface); }
+.inbox-reply-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
+
+@media (max-width: 900px) {
+    .mail-row { grid-template-columns: 8px minmax(0, 1fr) 64px; }
+    .mail-row:not(:has(.inbox-dot)) { grid-template-columns: minmax(0, 1fr) 64px; }
+    .mail-row-who { grid-column: 2; }
+    .mail-row:not(:has(.inbox-dot)) .mail-row-who { grid-column: 1; }
+    .mail-row-what { grid-column: 2 / -1; }
+    .mail-row:not(:has(.inbox-dot)) .mail-row-what { grid-column: 1 / -1; }
+    .mail-row-tag { display: none; }
+    .mail-row-date { grid-row: 1; grid-column: -2; }
+}

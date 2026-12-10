@@ -11,6 +11,8 @@ retained, and the combined seed/API smoke check passes with main's additional fi
 
 In a PowerShell terminal at the repository root:
 
+> **Known issue (2026-12-08):** `demo.js` does not read `--sprint2` or `--check`, so `demo:sprint2` and `check:sprint2` start the plain demo. Use the `evaluation:prepare` / `evaluation:start` commands until it is fixed.
+
 ```powershell
 cd server
 npm.cmd ci

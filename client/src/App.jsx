@@ -14,6 +14,8 @@ const ScheduleGroupEditorPage = lazy(() => import("./pages/scheduleGroups/Schedu
 const ScheduleGroupListPage = lazy(() => import("./pages/scheduleGroups/ScheduleGroupListPage.jsx"));
 const HealthCheck = lazy(() => import("./pages/HealthCheck"));
 import { NotFoundPage } from "./pages/RouteStatusPages.jsx";
+import { InboxRedirect, SentRedirect } from "./pages/messages/mailboxRedirects.jsx";
+import { COMPOSE_ROLES } from "./pages/messages/messagesShared.js";
 const LoginPage = lazy(() => import("./pages/LoginPage.jsx"));
 const ForgotPasswordPage = lazy(() => import("./pages/ForgotPasswordPage.jsx"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage.jsx"));
@@ -28,9 +30,13 @@ const TermEditorPage = lazy(() => import("./pages/admin/TermEditorPage.jsx"));
 const CourseCatalogPage = lazy(() => import("./pages/admin/CourseCatalogPage.jsx"));
 const CourseCsvImportPage = lazy(() => import("./pages/admin/CourseCsvImportPage.jsx"));
 const CourseOfferingsPage = lazy(() => import("./pages/admin/CourseOfferingsPage.jsx"));
-const NotificationsPage = lazy(() => import("./pages/NotificationsPage.jsx"));
 const AcademicHistoryPage = lazy(() => import("./pages/AcademicHistoryPage.jsx"));
 const ManageAdvisorsPage = lazy(() => import("./pages/advisors/ManageAdvisorsPage.jsx"));
+const MessageComposePage = lazy(() => import("./pages/messages/MessageComposePage.jsx"));
+const MessageDetailPage = lazy(() => import("./pages/messages/MessageDetailPage.jsx"));
+const InboxPage = lazy(() => import("./pages/messages/InboxPage.jsx"));
+const MailboxLayout = lazy(() => import("./pages/messages/MailboxLayout.jsx"));
+const SentPage = lazy(() => import("./pages/messages/SentPage.jsx"));
 const AssignAdvisorsPage = lazy(() => import("./pages/advisors/AssignAdvisorsPage.jsx"));
 const StudentListPage = lazy(() => import("./pages/students/StudentListPage.jsx"));
 const StudentWorkspace = lazy(() => import("./pages/students/StudentWorkspace.jsx"));
@@ -43,6 +49,7 @@ const DraftEditorPage = lazy(() => import("./pages/advisingDrafts/DraftEditorPag
 const AdvisorExtraHoursRedirect = lazy(() => import("./pages/students/AdvisorExtraHoursRedirect.jsx"));
 const StudentExtraHoursSection = lazy(() => import("./pages/students/StudentExtraHoursSection.jsx"));
 const ExtraHoursRequestsPage = lazy(() => import("./pages/extraHours/ExtraHoursRequestsPage.jsx"));
+const AdvisorHandoverPage = lazy(() => import("./pages/advisors/AdvisorHandoverPage.jsx"));
 const StudentExtraHoursPage = lazy(() => import("./pages/extraHours/StudentExtraHoursPage.jsx"));
 const ExtraHoursFinancialsPage = lazy(() => import("./pages/extraHours/ExtraHoursFinancialsPage.jsx"));
 const ExtraHoursFinancialDetailPage = lazy(() => import("./pages/extraHours/ExtraHoursFinancialDetailPage.jsx"));
@@ -95,7 +102,17 @@ export default function App() {
                 <Route element={<Layout />}>
                     <Route path="/" element={<HomeRedirect />} />
                     <Route path="/profile" element={<ProfilePage />} />
-                    <Route path="/notifications" element={<NotificationsPage />} />
+                    <Route path="/notifications" element={<InboxRedirect />} />
+                    <Route path="/messages" element={<InboxRedirect />} />
+                    <Route element={<MailboxLayout />}>
+                        <Route path="/messages/inbox" element={<InboxPage />} />
+                        <Route path="/messages/inbox/:notificationId" element={<InboxPage />} />
+                        <Route path="/messages/sent" element={<SentPage />} />
+                    </Route>
+                    <Route path="/messages/sent/:messageId" element={<MessageDetailPage />} />
+                    <Route element={<ProtectedRoute allowedRoles={COMPOSE_ROLES} />}>
+                        <Route path="/messages/new" element={<MessageComposePage />} />
+                    </Route>
 
                     <Route element={<ProtectedRoute allowedRoles={["normal_student", "advising_student"]} />}>
                         <Route path="/student" element={<StudentDashboard />} />
@@ -122,6 +139,7 @@ export default function App() {
                         <Route path="/advisor/extra-hours/new" element={<AdvisorExtraHoursRedirect createMode />} />
                         <Route path="/advisor/extra-hours/:requestId" element={<AdvisorExtraHoursRedirect />} />
                         <Route path="/advisor/students" element={<StudentListPage />} />
+                        <Route path="/advisor/students/:studentId/handover" element={<AdvisorHandoverPage />} />
                         <Route path="/advisor/students/:studentId" element={<StudentWorkspace />}>{studentSections}
                             <Route path="extra-hours" element={<StudentExtraHoursSection />} />
                             <Route path="extra-hours/new" element={<StudentExtraHoursSection createMode />} />
@@ -142,6 +160,9 @@ export default function App() {
                         <Route path="/coordinator/removal-requests" element={<RemovalRequestsPage />} />
                         <Route path="/coordinator/removal-requests/:requestId" element={<RemovalRequestDetailPage />} />
                         <Route path="/coordinator/advisors" element={<ManageAdvisorsPage />} />
+                        <Route path="/coordinator/messages" element={<SentRedirect />} />
+                        <Route path="/coordinator/messages/new" element={<Navigate to="/messages/new" replace />} />
+                        <Route path="/coordinator/messages/:messageId" element={<SentRedirect />} />
                         <Route path="/coordinator/advisor-assignments" element={<AssignAdvisorsPage />} />
                         <Route path="/coordinator/schedule-groups" element={<ScheduleGroupListPage />} />
                         <Route path="/coordinator/schedule-groups/new" element={<ScheduleGroupEditorPage />} />

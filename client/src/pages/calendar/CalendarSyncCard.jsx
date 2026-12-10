@@ -20,7 +20,7 @@ function requestError(error, fallback) {
     return error.response?.data?.message || (error.response ? fallback : "We could not reach the server.");
 }
 
-export default function CalendarSyncCard({ schedule, onNotice }) {
+export default function CalendarSyncCard({ schedule, onChanged }) {
     const confirm = useConfirm();
     const [searchParams, setSearchParams] = useSearchParams();
     const [state, setState] = useState({ status: "loading" });
@@ -80,10 +80,10 @@ export default function CalendarSyncCard({ schedule, onNotice }) {
         setActionError("");
         setCallbackNotice("");
         try {
-            const { data } = await axiosClient.post("/calendar/sync", {
+            await axiosClient.post("/calendar/sync", {
                 academicTermId: schedule.academicTerm?._id ?? schedule.academicTerm,
             });
-            onNotice(data.message);
+            onChanged();
             await loadStatus({ loading: false });
         } catch (error) {
             setActionError(requestError(error, "We could not synchronize your schedule."));
@@ -106,8 +106,8 @@ export default function CalendarSyncCard({ schedule, onNotice }) {
         setActionError("");
         setCallbackNotice("");
         try {
-            const { data } = await axiosClient.delete("/calendar/connection");
-            onNotice(data.message);
+            await axiosClient.delete("/calendar/connection");
+            onChanged();
             await loadStatus({ loading: false });
         } catch (error) {
             setActionError(requestError(error, "We could not disconnect Google Calendar."));

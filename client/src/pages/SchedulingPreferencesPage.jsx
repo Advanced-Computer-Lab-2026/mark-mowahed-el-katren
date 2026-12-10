@@ -82,7 +82,6 @@ export default function SchedulingPreferencesPage() {
     const [showErrors, setShowErrors] = useState(false);
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState("");
-    const [notice, setNotice] = useState("");
 
     useEffect(() => {
         const controller = new AbortController();
@@ -159,7 +158,6 @@ export default function SchedulingPreferencesPage() {
     const locked = closed || saving || loadingTerm;
 
     function change() {
-        setNotice("");
         setSaveError("");
     }
 
@@ -194,7 +192,6 @@ export default function SchedulingPreferencesPage() {
             });
             if (!confirmed) return;
         }
-        setNotice("");
         setTermId(value);
     }
 
@@ -219,7 +216,6 @@ export default function SchedulingPreferencesPage() {
             setNote(data.preference.note);
             setSaved(snapshot(items, data.preference.note));
             setShowErrors(false);
-            setNotice(data.message);
         } catch (error) {
             setSaveError(requestError(error, "We could not save your preferences."));
         } finally {
@@ -230,7 +226,6 @@ export default function SchedulingPreferencesPage() {
     return (
         <div className="preferences-page">
             <WorkspaceHeader workspace="mySchedule" title="Scheduling preferences" note="Your advisor considers these when feasible. They don't override academic or scheduling rules." />
-            {notice && <Alert tone="success" onDismiss={() => setNotice("")}>{notice}</Alert>}
             {loadError && <Alert tone="error" action={<Button className="btn-sm" onClick={() => setReloadKey((key) => key + 1)}>Try again</Button>}>{loadError}</Alert>}
             {closed && <Alert tone="info">The advising deadline for {formatTerm(selectedTerm)} has passed, so these preferences can only be viewed.</Alert>}
 

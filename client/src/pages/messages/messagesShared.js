@@ -1,0 +1,60 @@
+const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+export const SUBJECT_MAX = 160;
+export const BODY_MAX = 2000;
+export const SELECTED_MAX = 50;
+
+export const AUDIENCE_OPTIONS = [
+    ["advising_students", "All advising students"],
+    ["advisors", "All advisors in the advising system"],
+    ["advisor_students", "Students of one advisor"],
+    ["selected", "Specific people"],
+];
+
+// Who writes new messages, and the choices each has (the server checks both again).
+export const COMPOSE_ROLES = ["coordinator", "advisor", "advising_student", "normal_student"];
+
+export function canCompose(permissionRole) {
+    return COMPOSE_ROLES.includes(permissionRole);
+}
+
+export function audienceOptionsFor(permissionRole) {
+    if (permissionRole === "coordinator") return AUDIENCE_OPTIONS;
+    if (permissionRole === "advisor") return [["advisor_students", "All my students"], ["selected", "Specific people"]];
+    return [["selected", "Specific people"]];
+}
+
+// The people search covers, for the picker's hint.
+export function recipientHint(permissionRole) {
+    if (permissionRole === "advising_student") return "Other students, and your advisor.";
+    if (permissionRole === "normal_student") return "Other students.";
+    return "Students, advisors and coordinators.";
+}
+
+export function audienceText(message) {
+    if (message.audience === "advisor_students") return `Students of ${message.advisorName}`;
+    if (message.audience === "selected") return "Specific people";
+    if (message.audience === "reply") return message.recipientName ? `Reply to ${message.recipientName}` : "Reply";
+    return Object.fromEntries(AUDIENCE_OPTIONS)[message.audience] ?? "";
+}
+
+export function peopleCount(count) {
+    return count === 1 ? "1 person" : `${count} people`;
+}
+
+const ROLE_TEXT = { advisor: "Advisor", coordinator: "Coordinator", administrator: "Administrator", student: "Student" };
+
+export function roleText(person) {
+    // The server marks a student's own advisor, listed first in their search.
+    if (person.isYourAdvisor) return "Your advisor";
+    if (person.role === "student" && person.studentType === "advising") return "Advising student";
+    return ROLE_TEXT[person.role] ?? "";
+}
+
+export function formatDateTime(value) {
+    return value ? dateTimeFormat.format(new Date(value)) : "";
+}
+
+export function requestError(error, fallback) {
+    return error.response?.data?.message || (error.response ? fallback : "We could not reach the server.");
+}

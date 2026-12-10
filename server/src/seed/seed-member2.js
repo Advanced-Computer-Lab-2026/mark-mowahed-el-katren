@@ -168,18 +168,28 @@ async function ensureOpenDemoOfferings(term, administrator, courses) {
             ["lab", course.labHours],
         ]) {
             if (!hours) continue;
-            const day = DAYS[slotSeedIndex % DAYS.length];
-            const [startTime, endTime] = TIMES[Math.floor(slotSeedIndex / DAYS.length) % TIMES.length];
-            slots.push({
-                type,
-                groupNumber: "1",
-                day,
-                startTime,
-                endTime,
-                room: `M2-${String(slotSeedIndex + 1).padStart(2, "0")}`,
-                maxCapacity: 30,
-            });
-            slotSeedIndex += 1;
+            // D02: group 1 meets as often as the hours need (2 hours = one weekly meeting; an odd
+            // hour adds one every other week), so MATH 301's 4 lecture hours are two lectures.
+            // Previously every type got one meeting, which draft validation now reports as missing.
+            const meetings = [
+                ...Array.from({ length: Math.floor(hours / 2) }, () => false),
+                ...(hours % 2 ? [true] : []),
+            ];
+            for (const isBiweekly of meetings) {
+                const day = DAYS[slotSeedIndex % DAYS.length];
+                const [startTime, endTime] = TIMES[Math.floor(slotSeedIndex / DAYS.length) % TIMES.length];
+                slots.push({
+                    type,
+                    groupNumber: "1",
+                    day,
+                    startTime,
+                    endTime,
+                    room: `M2-${String(slotSeedIndex + 1).padStart(2, "0")}`,
+                    maxCapacity: 30,
+                    isBiweekly,
+                });
+                slotSeedIndex += 1;
+            }
         }
         if (slots.length === 0) continue;
 
@@ -529,7 +539,8 @@ async function seed() {
         { $set: { createdAt: new Date("2026-11-06T12:00:00.000Z") } }
     );
 
-    // 7. m2.rem3fail (Reqs 64-69: 3 fails + draft w/ reserved slots + pending/rejected requests owned by primaryAdvisor)
+    // 7. m2.rem3fail (Reqs 64-69: 3 open fails + draft w/ reserved slots + pending/rejected requests owned by primaryAdvisor,
+    //    plus an approved CHEMP 102 removal so the kept evaluation account shows approved history; see below)
     const removalStudent = await makeStudent({
         slug: "rem3fail",
         fullName: "Salim RemovalQueue",
@@ -542,6 +553,7 @@ async function seed() {
     const math103 = requireCourse("MATH 103");
     const phys101 = requireCourse("PHYS 101");
     const edpt201 = requireCourse("EDPT 201");
+    const chemp102 = requireCourse("CHEMP 102");
     await Transcript.create({
         student: removalStudent._id,
         academicTerm: pastWinter._id,
@@ -550,6 +562,7 @@ async function seed() {
             { course: math103._id, outcome: "failed", grade: 5 },
             { course: phys101._id, outcome: "failed", grade: 5 },
             { course: edpt201._id, outcome: "failed", grade: 5 },
+            { course: chemp102._id, outcome: "failed", grade: 5 },
         ],
     });
 
@@ -590,6 +603,27 @@ async function seed() {
         createdBy: primaryAdvisor._id,
         updatedBy: primaryAdvisor._id,
     });
+
+    // Approved history on this student (2026-11-27). The approved fixture above belongs to m2.rem158, who is
+    // not in the compact 32-account evaluation roster, so compaction deletes it; evaluation:check and the README
+    // expect the kept account (Adam Fady) to show approved and rejected history. CHEMP 102 is no longer
+    // mandatory for him, so his pending MATH 103 and PHYS 101 cases are unchanged.
+    const approvedChempHistory = await submitMandatoryRemovalRequest(primaryAdvisor, {
+        studentId: removalStudent.id,
+        academicTermId: openWinter.id,
+        courseId: chemp102.id,
+        reasonCategory: "first_makeup",
+        reason: "Student passed the first makeup evaluation before final transcript freeze.",
+    });
+    await decideMandatoryRemovalRequest(coordinator, approvedChempHistory.id, {
+        action: "approve",
+        responseNote: "Approved prior removal so CHEMP 102 is no longer mandatory.",
+        version: approvedChempHistory.__v,
+    });
+    await MandatoryCourseRemovalRequest.collection.updateOne(
+        { _id: approvedChempHistory._id },
+        { $set: { createdAt: new Date("2026-11-06T12:00:00.000Z") } }
+    );
 
     const rejectedEdpt = await submitMandatoryRemovalRequest(primaryAdvisor, {
         studentId: removalStudent.id,

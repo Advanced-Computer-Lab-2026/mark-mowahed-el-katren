@@ -5,7 +5,6 @@ import axiosClient from "../../api/axiosClient.js";
 import ListToolbar, { FilterSelect } from "../../components/patterns/ListToolbar.jsx";
 import { Alert, Button, EmptyState, ErrorState, LoadingState } from "../../components/ui";
 import useListQuery from "../../hooks/useListQuery.js";
-import useLocationNotice from "../../hooks/useLocationNotice.js";
 import StatusBadge from "./StatusBadge.jsx";
 import { BASE_PATH, SEMESTERS, courseCode, formatDate, formatTerm, groupName, sortByCourse, sortGroups } from "./scheduleGroupsShared.js";
 import "./ScheduleGroups.css";
@@ -27,7 +26,6 @@ function groupCount(count, hasFilters) {
 export default function ScheduleGroupListPage() {
     const navigate = useNavigate();
     const [terms, setTerms] = useState([]);
-    const [notice, clearNotice] = useLocationNotice();
 
     const query = useListQuery({
         filterKeys: FILTER_KEYS,
@@ -68,7 +66,6 @@ export default function ScheduleGroupListPage() {
     return (
         <div>
             <WorkspaceHeader workspace="administration" title="Schedule groups" actions={newGroupLink} />
-            {notice && <Alert tone="success" onDismiss={clearNotice}>{notice}</Alert>}
 
             <ListToolbar query={query} searchLabel="Search by course or group number" resultLabel={resultLabel}>
                 <FilterSelect label="Term" value={filters.academicTermId} onChange={setter("academicTermId")}>

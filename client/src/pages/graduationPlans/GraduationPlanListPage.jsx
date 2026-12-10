@@ -7,7 +7,6 @@ import { useAuth } from "../../auth/AuthContext.jsx";
 import ListToolbar, { FilterSelect } from "../../components/patterns/ListToolbar.jsx";
 import { Alert, Button, EmptyState, ErrorState, LoadingState } from "../../components/ui";
 import useListQuery from "../../hooks/useListQuery.js";
-import useLocationNotice from "../../hooks/useLocationNotice.js";
 import {
     PLAN_STATUS_LABELS,
     formatDateTime,
@@ -30,7 +29,6 @@ function DateFilter({ label, value, onChange }) {
 export default function GraduationPlanListPage() {
     const { user } = useAuth();
     const navigate = useNavigate();
-    const [notice, dismissNotice] = useLocationNotice();
     const coordinator = user.permissionRole === "coordinator";
     const basePath = planBasePath(user.permissionRole);
     const filterKeys = coordinator
@@ -76,7 +74,6 @@ export default function GraduationPlanListPage() {
                 actions={!coordinator && <Button variant="primary" icon={Plus} onClick={() => setStarting(true)}>Start a plan</Button>}
             />
             {!coordinator && starting && <StartPlanDialog open onClose={() => setStarting(false)} plannedStudentIds={new Set((query.rows ?? []).map((plan) => String(plan.student?._id)))} />}
-            {notice && <Alert tone="success" onDismiss={dismissNotice}>{notice}</Alert>}
 
             <ListToolbar
                 query={query}

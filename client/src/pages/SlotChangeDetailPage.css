@@ -45,9 +45,7 @@
 .scd-resolve-panel textarea { width: 100%; resize: vertical; padding: var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); font: inherit; font-size: var(--text-sm); color: var(--text-primary); background: var(--bg-canvas); }
 .scd-resolve-panel textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
 .scd-resolve-actions { display: flex; gap: var(--space-3); flex-wrap: wrap; }
-.btn-outline-danger { color: var(--danger); border: 1px solid var(--danger); background: transparent; }
-.btn-outline-danger:hover:not(:disabled) { background: var(--danger); color: #fff; }
-.btn-outline-danger:disabled { opacity: .5; cursor: not-allowed; }
+/* The shared .btn-outline-danger in styles/base.css styles the reject button; a page must not redefine it. */
 .scd-success { color: var(--success); background: var(--success-soft, rgba(46, 160, 67, .08)); display: flex; align-items: center; gap: var(--space-2); }
 
 @media (max-width: 700px) {
