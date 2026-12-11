@@ -1,20 +1,22 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
-import { ArrowLeft, Send } from "lucide-react";
+import { ArrowLeft, Ban, Flag, Send, Undo2 } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
-import { Alert, Button, ErrorState, FormField, LoadingState } from "../../components/ui";
+import { Alert, Button, ErrorState, FormField, IconButton, LoadingState, useConfirm } from "../../components/ui";
 import { announceInboxChange, initials } from "./inboxShared.js";
 import MailToolbar from "./MailToolbar.jsx";
 import {
     BODY_MAX,
     CONVERSATIONS_PATH,
     announceConversationsChange,
+    announceReportsChange,
     conversationBlockedText,
     formatDateTime,
     requestError,
     roleText,
 } from "./messagesShared.js";
+import ReportMessageDialog from "./ReportMessageDialog.jsx";
 
 // New messages from the other person show up while the conversation is open and the tab visible.
 const POLL_MS = 15000;
@@ -37,7 +39,7 @@ function mergeMessages(current, incoming) {
 }
 
 function closedText(conversation) {
-    if (conversation.blockedByMe) return "You blocked this person, so neither of you can send new messages. Earlier messages stay here.";
+    if (conversation.blockedByMe) return "You blocked this person, so neither of you can send new messages. Unblock them above to write again; earlier messages stay here.";
     if (conversation.blockedYou) return "This person has blocked direct messages from you. Earlier messages stay here.";
     return "This person's account is no longer active, so they can't receive new messages. Earlier messages stay here.";
 }
@@ -100,7 +102,13 @@ export default function ConversationThread() {
     const { conversationId } = useParams();
     const { search } = useLocation();
     const { user } = useAuth();
+    const confirm = useConfirm();
     const [thread, setThread] = useState(EMPTY_THREAD);
+    const [blocking, setBlocking] = useState(false);
+    const [actionError, setActionError] = useState("");
+    const [reporting, setReporting] = useState(null);
+    // Reported in this visit; the server refuses a second report of the same message anyway.
+    const [reportedIds, setReportedIds] = useState(() => new Set());
     const [reloadKey, setReloadKey] = useState(0);
     const [loadingOlder, setLoadingOlder] = useState(false);
     const [olderError, setOlderError] = useState("");
@@ -187,13 +195,49 @@ export default function ConversationThread() {
         }
     }
 
+    // Blocking stops new messages both ways; the history stays. Unblocking needs no confirmation.
+    async function changeBlock(block) {
+        const peer = conversation.peer;
+        if (block) {
+            const confirmed = await confirm({
+                title: `Block ${peer.fullName}?`,
+                message: "Neither of you will be able to send new messages here. Earlier messages stay, and you can unblock them at any time. They aren't told.",
+                confirmLabel: "Block",
+                danger: true,
+            });
+            if (!confirmed) return;
+        }
+        setBlocking(true);
+        setActionError("");
+        try {
+            if (block) await axiosClient.put(`/messages/blocks/${peer._id}`);
+            else await axiosClient.delete(`/messages/blocks/${peer._id}`);
+            reload();
+            announceConversationsChange(SOURCE);
+        } catch (error) {
+            setActionError(requestError(error, block ? "We could not block this person." : "We could not unblock this person."));
+        } finally {
+            setBlocking(false);
+        }
+    }
+
+    function markReported(messageId) {
+        setReporting(null);
+        setReportedIds((current) => new Set(current).add(messageId));
+        announceReportsChange();
+    }
+
     function addSent(message) {
         scrollPlan.current = "end";
         setThread((previous) => ({ ...previous, messages: mergeMessages(previous.messages, [message]) }));
     }
 
+    const blockAction = conversation?.peer && (conversation.blockedByMe
+        ? <Button className="btn-sm" icon={Undo2} loading={blocking} onClick={() => changeBlock(false)}>Unblock</Button>
+        : <Button className="btn-sm" icon={Ban} loading={blocking} onClick={() => changeBlock(true)}>Block</Button>);
+
     const toolbar = (
-        <MailToolbar>
+        <MailToolbar actions={blockAction}>
             <Link className="btn btn-sm" to={backTo}><ArrowLeft size={16} aria-hidden="true" /> Back to conversations</Link>
         </MailToolbar>
     );
@@ -217,6 +261,7 @@ export default function ConversationThread() {
 
     return (
         <>
+            {actionError && <Alert tone="error" onDismiss={() => setActionError("")}>{actionError}</Alert>}
             {toolbar}
             <section className="card mail-open conversation" aria-labelledby="conversation-title">
                 <header className="conversation-head">
@@ -245,7 +290,12 @@ export default function ConversationThread() {
                                     <li key={message._id} className={`conversation-message ${mine ? "is-mine" : ""}`}>
                                         <div className="conversation-message-meta">
                                             <strong>{mine ? "You" : message.senderName}</strong>
-                                            <time dateTime={message.createdAt}>{formatDateTime(message.createdAt)}</time>
+                                            <span className="conversation-message-end">
+                                                <time dateTime={message.createdAt}>{formatDateTime(message.createdAt)}</time>
+                                                {!mine && (reportedIds.has(message._id)
+                                                    ? <span className="conversation-reported">Reported</span>
+                                                    : <IconButton icon={Flag} size={14} label={`Report this message from ${message.senderName}`} onClick={() => setReporting(message)} />)}
+                                            </span>
                                         </div>
                                         <p className="conversation-message-body">{message.body}</p>
                                     </li>
@@ -263,6 +313,7 @@ export default function ConversationThread() {
                     </div>
                 )}
             </section>
+            {reporting && <ReportMessageDialog message={reporting} onClose={() => setReporting(null)} onReported={markReported} />}
         </>
     );
 }

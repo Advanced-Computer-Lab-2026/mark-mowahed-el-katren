@@ -53,13 +53,25 @@ export function roleText(person) {
 
 // Direct conversations (Sprint 3): any active person can write to any other, so everyone has the tab.
 export const CONVERSATIONS_PATH = "/messages/conversations";
+export const REPORTS_PATH = "/messages/reports";
 export const PEOPLE_SEARCH_MIN = 2;
+export const REPORT_REASON_MAX = 1000;
+export const REVIEW_NOTE_MAX = 1000;
+// Coordinators and administrators review reported messages.
+export const REPORT_REVIEW_ROLES = ["coordinator", "administrator"];
 
 // Read or written conversations change the unread counts the tab and the list show.
 export const CONVERSATIONS_CHANGED_EVENT = "conversations-changed";
 
 export function announceConversationsChange(source = "") {
     window.dispatchEvent(new CustomEvent(CONVERSATIONS_CHANGED_EVENT, { detail: { source } }));
+}
+
+// A report decided or filed changes the staff Reports tab's count.
+export const REPORTS_CHANGED_EVENT = "message-reports-changed";
+
+export function announceReportsChange() {
+    window.dispatchEvent(new CustomEvent(REPORTS_CHANGED_EVENT));
 }
 
 export function conversationPath(conversationId) {

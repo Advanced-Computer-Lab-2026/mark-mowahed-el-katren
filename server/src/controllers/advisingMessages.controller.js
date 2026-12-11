@@ -722,9 +722,9 @@ export async function listMessageReports(req, res, next) {
         const reports = await MessageReport.find(filter)
             .sort({ createdAt: 1 })
             .limit(REPORT_LIMIT)
-            .populate("reporter", "fullName email role")
-            .populate("reportedUser", "fullName email role")
-            .populate("reviewedBy", "fullName email role")
+            .populate("reporter", "fullName email role studentType")
+            .populate("reportedUser", "fullName email role studentType")
+            .populate("reviewedBy", "fullName email role studentType")
             .populate("message", "sender senderName senderEmail body createdAt conversation");
         return res.json({ reports: reports.map((report) => ({
             _id: report._id,

@@ -1,5 +1,51 @@
 # Verification and unresolved questions
 
+## Blocking, reporting and the staff Reports tab (Sprint 3, Member 3 UI, 2026-12-12)
+
+New: `ReportMessageDialog.jsx` and `ReportsPage.jsx` in `client/src/pages/messages/`.
+Edited:
+- **Client:** `ConversationThread` (Block/Unblock, flags), `MailboxLayout` (staff Reports tab and
+  count), `messagesShared.js`, `Messages.css`, `App.jsx` (the route, for coordinators and
+  administrators), `navigation.js` (page title) and `actionFeedback.js` (popups for block,
+  unblock, report and review).
+- **Server:** the reports endpoint now also returns the people's `studentType`.
+
+`npm run build` passed.
+
+Checked against a throwaway database (`m3_ui_test`, `seed.js` only; dropped afterwards), API on
+port 5056, Vite on 5181, headless Edge at 1440×900. Ahmed and Maya, and Maya and Nadia, had
+messages. 27 of 28 checks passed on the first run, and the 3 follow-up checks passed:
+
+- **Block/unblock:**
+  - **Block** asked "Block Ahmed Advisor?" with Cancel focused, and Cancel changed nothing.
+  - Blocking showed "Person blocked", the warning with "Unblock them above", the "You blocked this
+    person" badge and an **Unblock** button. Ahmed's send was refused (403).
+  - **Unblock** showed "Person unblocked" and brought the box back, and Ahmed could send again.
+- **Report:**
+  - Flags appeared only on Ahmed's messages. The dialog quoted the message and focused the reason,
+    and an empty reason was refused.
+  - Reporting showed "Message reported to staff" and the message then said "Reported".
+  - After a refresh, a second report closed with "already reported" and showed "Reported".
+- **Who sees Reports:** students and advisors had no Reports tab. A student opening
+  `/messages/reports` saw "You don't have access to this page" and no report request was made. The
+  first check expected a redirect, which isn't how `ProtectedRoute` works.
+- **Count:** an administrator's own report raised the tab to "Reports 2", and the coordinator saw
+  the same.
+- **The list:** oldest first. It showed Ahmed's reported message, Maya as reporter, her reason and
+  "Waiting", and not the rest of the conversation.
+- **Review:** **Mark reviewed** with a note showed "Report marked as reviewed" and left one report
+  with "Reports 1". When Nadia dismissed the last one through the API while Mina's dialog was
+  open, Mina's decision got 409, the dialog closed, the list said "No reports waiting" and the
+  count went.
+- **Filters:** **Reviewed** stayed after a refresh and showed "Reviewed by Mina Coordinator" with
+  the note. **All** showed the dismissal by Nadia. Dark mode was checked.
+- **Found and fixed:** report people lacked `studentType`, so Maya showed as "Student". After the
+  fix the API returns `studentType: "advising"`. The screenshots predate the fix.
+- **Console:** apart from the refusals caused on purpose (403, 409) and `favicon.ico`, there were
+  no errors.
+- **Not checked:** the sender's view of being blocked beyond the existing warning, keyboard-only
+  use, widths below 1440, and the local development database.
+
 ## Conversation unread counts and links (Sprint 3, Member 3 UI, 2026-12-12)
 
 The user decided that reading a conversation also reads its Inbox notifications, and that a direct

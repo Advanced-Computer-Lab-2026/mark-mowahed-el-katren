@@ -317,3 +317,7 @@ From `pages/students/ChooseStudentDialog.jsx`. Picks an active advising student 
 
 From `pages/messages/NewConversationDialog.jsx`. Finds any active person through `GET /api/messages/people` (from two characters, after a short pause; Enter searches at once). **Message** posts `{ recipientId }` to `/api/messages/conversations` and navigates to the returned conversation. Prop: `onClose`. `MailboxLayout` owns it and passes `openNewConversation` to the tab pages through the outlet context. Since 2026-12-12 the layout also loads the conversation list once and passes it as `conversations` (a `useLoad` result), so the Conversations tab's unread count and the Conversations page share it. It reloads on `CONVERSATIONS_CHANGED_EVENT` (sent with `announceConversationsChange` in `messagesShared.js`) and on the inbox's `NOTIFICATIONS_CHANGED_EVENT`. Shares `.message-people` rows with the compose page's people picker.
 
+## ReportMessageDialog (2026-12-12)
+
+From `pages/messages/ReportMessageDialog.jsx`. Reports one of the other person's direct messages: it quotes the message and asks for a reason (required, up to 1000 characters), then posts to `/api/messages/reports`. Props: `message` (`_id`, `senderName`, `body`), `onClose`, `onReported(messageId)`. A 409 (already reported) also calls `onReported`. `ConversationThread` opens it from a flag button on each of the other person's messages and shows "Reported" after it. The staff Reports tab's review dialog lives in `ReportsPage.jsx`.
+

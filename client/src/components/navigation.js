@@ -196,6 +196,7 @@ const PAGE_TITLES = [
     ["/messages/new", "New message"],
     ["/messages/sent", "Sent messages"],
     ["/messages/conversations", "Conversations"],
+    ["/messages/reports", "Message reports"],
     ["/messages", "Messages"],
     ["/coordinator", "Overview"],
     ["/staff/students", "Students"],
