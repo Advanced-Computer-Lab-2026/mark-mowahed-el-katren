@@ -1,5 +1,48 @@
 # Verification and unresolved questions
 
+## Direct messaging: administrators and full regression (Sprint 3, Member 3 UI, 2026-12-12)
+
+Changes:
+- `navigation.js`: Messages added to the administrator's sidebar and to the mailbox tab's roles.
+- **Defect found and fixed:** the New conversation dialog stayed open over the conversation it had
+  just opened, because `MailboxLayout` owns it and stays mounted. It covered **Send** (checked at
+  1440×900 and 1920×1080). `NewConversationDialog` now closes before navigating. The step 2 check
+  only looked at the address, so it missed this.
+- `npm run build` passed.
+
+Checked through the UI in headless Edge, each person in a separate browser context, against a
+throwaway database (`m3_ui_test`, `seed.js` only, server restarted after each reset so indexes
+exist; dropped afterwards). The API was on port 5056 and Vite on 5181. 29 of 31 checks passed,
+and both failures were rechecked:
+
+- **Sidebar:** for a normal student, an advising student, an advisor, the coordinator and the
+  administrator, **Messages** in the sidebar opened the Inbox. The administrator's tabs were Inbox,
+  Sent, Conversations and Reports, with no **New message** and the sidebar item highlighted.
+- **The team's demo journey:**
+  - Maya started a conversation with Nadia (administrator) and wrote to her. Nadia saw
+    "Conversations 1" and the bell, replied, and started a conversation with Mariam, an advisor
+    with no link to either.
+  - After a refresh Maya's tab still said 1, and Mariam saw Nadia's message as "1 new".
+  - Karim got "This conversation was not found." (API 404).
+  - Maya reported Nadia's reply and blocked her. Nadia's view had no box and said why, and her
+    reply through the API was 403, while her conversation with Mariam still worked.
+  - The coordinator saw the report, with Maya as "Advising student".
+- **Mailbox regression:**
+  - The coordinator's broadcast to all advising students asked "Send this message to 10 people?",
+    and Sent listed only it.
+  - Maya's private reply showed "Reply sent". Her Sent had the reply only, with no direct
+    messages, and the coordinator's Inbox showed it unread.
+  - **Mark all as read** emptied the bell, and `/notifications` still redirected.
+- **The two failures:**
+  - The sent-record check ran before that page loaded. Opened directly, it showed the subject, the
+    text and "10 people".
+  - A console 404 for `/api/schedules/me` came from the normal student's home page, which handles
+    "no schedule yet". It is unrelated to messaging.
+- **Earlier runs also failed because of the checks themselves:** a click before the header button
+  rendered, and pages sharing one browser's storage so a reload signed in as someone else.
+- **Not checked:** the local development database, real email delivery, keyboard-only use, and
+  widths below 1280 (at 1280×720 **Send** is below the fold until the page scrolls).
+
 ## Blocking, reporting and the staff Reports tab (Sprint 3, Member 3 UI, 2026-12-12)
 
 New: `ReportMessageDialog.jsx` and `ReportsPage.jsx` in `client/src/pages/messages/`.

@@ -122,7 +122,7 @@ const WORKSPACES = {
         icon: Mail,
         match: ["/messages"],
         tabs: [
-            { to: "/messages/inbox", label: "Messages", roles: ["normal_student", "advising_student", "advisor", "coordinator"] },
+            { to: "/messages/inbox", label: "Messages", roles: ["normal_student", "advising_student", "advisor", "coordinator", "administrator"] },
         ],
     },
 };
@@ -133,7 +133,8 @@ const SIDEBAR = {
     advising_student: ["mySchedule", "payments", "academicRecord", "carpool", "messages"],
     advisor: ["overview", "students", "requests", "graduation", "messages"],
     coordinator: ["overview", "students", "requests", "graduation", "records", "administration", "messages"],
-    administrator: ["overview", "students", "records", "academicSetup"],
+    // Administrators have the mailbox since Sprint 3 direct conversations; they still can't write broadcasts.
+    administrator: ["overview", "students", "records", "academicSetup", "messages"],
 };
 
 /** A workspace as one role sees it: `{ title, description, tabs }`, or null. */

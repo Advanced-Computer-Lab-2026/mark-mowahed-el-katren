@@ -40,6 +40,8 @@ export default function NewConversationDialog({ onClose }) {
         setOpenError("");
         try {
             const { data } = await axiosClient.post("/messages/conversations", { recipientId: person._id });
+            // The mailbox layout owning this dialog stays mounted across the move, so close it first.
+            onClose();
             navigate(conversationPath(data.conversation._id));
         } catch (error) {
             setOpenError(requestError(error, "We could not open this conversation."));
