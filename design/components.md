@@ -312,3 +312,8 @@ Cells sit in one row (two per row under 760px), divided by thin lines; no shadow
 ## ChooseStudentDialog (2026-11-27)
 
 From `pages/students/ChooseStudentDialog.jsx`. Picks an active advising student (search plus a short list), then navigates to `pathFor(studentId)`. Props: `title`, `intro`, `continueLabel`, `pathFor`, optional `note(student)` for a remark after the name, `onClose`. Used by Start a plan and the advisor's New extra-hours request.
+
+## NewConversationDialog (2026-12-12)
+
+From `pages/messages/NewConversationDialog.jsx`. Finds any active person through `GET /api/messages/people` (from two characters, after a short pause; Enter searches at once). **Message** posts `{ recipientId }` to `/api/messages/conversations` and navigates to the returned conversation. Prop: `onClose`. `MailboxLayout` owns it and passes `openNewConversation` to the tab pages through the outlet context. Shares `.message-people` rows with the compose page's people picker.
+

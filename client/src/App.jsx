@@ -34,6 +34,7 @@ const AcademicHistoryPage = lazy(() => import("./pages/AcademicHistoryPage.jsx")
 const ManageAdvisorsPage = lazy(() => import("./pages/advisors/ManageAdvisorsPage.jsx"));
 const MessageComposePage = lazy(() => import("./pages/messages/MessageComposePage.jsx"));
 const MessageDetailPage = lazy(() => import("./pages/messages/MessageDetailPage.jsx"));
+const ConversationsPage = lazy(() => import("./pages/messages/ConversationsPage.jsx"));
 const InboxPage = lazy(() => import("./pages/messages/InboxPage.jsx"));
 const MailboxLayout = lazy(() => import("./pages/messages/MailboxLayout.jsx"));
 const SentPage = lazy(() => import("./pages/messages/SentPage.jsx"));
@@ -111,6 +112,7 @@ export default function App() {
                         <Route path="/messages/inbox" element={<InboxPage />} />
                         <Route path="/messages/inbox/:notificationId" element={<InboxPage />} />
                         <Route path="/messages/sent" element={<SentPage />} />
+                        <Route path="/messages/conversations" element={<ConversationsPage />} />
                     </Route>
                     <Route path="/messages/sent/:messageId" element={<MessageDetailPage />} />
                     <Route element={<ProtectedRoute allowedRoles={COMPOSE_ROLES} />}>

@@ -191,6 +191,9 @@
 .inbox-reply { display: grid; gap: var(--space-2); max-width: 80ch; padding: var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-surface); }
 .inbox-reply-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
 
+.conversation-finder { display: grid; gap: var(--space-3); }
+.conversation-people { max-height: 360px; }
+
 @media (max-width: 900px) {
     .mail-row { grid-template-columns: 8px minmax(0, 1fr) 64px; }
     .mail-row:not(:has(.inbox-dot)) { grid-template-columns: minmax(0, 1fr) 64px; }

@@ -1,5 +1,31 @@
 # Verification and unresolved questions
 
+## Conversations tab (Sprint 3, Member 3 UI, 2026-12-12)
+
+New: `ConversationsPage.jsx` and `NewConversationDialog.jsx` in `client/src/pages/messages/`;
+`MailboxLayout`, `messagesShared.js`, `Messages.css`, `App.jsx`, `navigation.js` (page title) and
+`actionFeedback.js` ("Conversation opened") edited. `npm run build` passed.
+
+Checked in headless Edge at 1440×900 against a throwaway database (`m3_ui_test`, `seed.js` only)
+with the API on port 5056 and Vite on 5181. Data was made through the API: Maya wrote to Nadia,
+Ahmed wrote to Maya twice, and Mariam blocked Maya. 24 of 25 checks passed on fresh data:
+
+- Tabs read Inbox, Sent, Conversations, with Conversations underlined. Rows came newest first.
+  Ahmed's row was highlighted with "2 new", Mariam's said "Messages are blocked" in red, and
+  Nadia's started "You:" with the tag "Administrator".
+- **Unread (1)** left one row, the filter was in the address, and the row and its count survived
+  a refresh.
+- **New conversation**: the search had focus, a hint showed before typing, "nadia" found Nadia
+  with role and email, and **Message** opened Maya and Nadia's existing conversation with the green
+  "Conversation opened" popup. An unmatched search said so. The first Escape cleared the search
+  and the second closed the dialog. Karim's empty state offered the same button.
+- The Inbox header still offers **New message**. Nadia (administrator), by address, saw Maya's
+  conversation with "1 new" and had **New conversation**. A dark-mode screenshot was taken.
+- **The one failure** was a console 404 for `favicon.ico` from the Vite dev server, which
+  predates this change.
+- **Not checked:** the conversation page (it shows "Page not found" until step 3), widths other
+  than 1440, keyboard-only use of the list, and the local development database.
+
 ## Direct messaging API (Sprint 3, Member 9 backend; checked for the Member 3 UI, 2026-12-11)
 
 Member 9's endpoints from PR #91 were checked over HTTP before any screens were built. The API ran

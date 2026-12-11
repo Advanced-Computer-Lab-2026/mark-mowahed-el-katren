@@ -51,6 +51,22 @@ export function roleText(person) {
     return ROLE_TEXT[person.role] ?? "";
 }
 
+// Direct conversations (Sprint 3): any active person can write to any other, so everyone has the tab.
+export const CONVERSATIONS_PATH = "/messages/conversations";
+export const PEOPLE_SEARCH_MIN = 2;
+
+export function conversationPath(conversationId) {
+    return `${CONVERSATIONS_PATH}/${conversationId}`;
+}
+
+/** Why a conversation can't take new messages, or "" when it can. */
+export function conversationBlockedText(conversation) {
+    if (conversation.blockedByMe) return "You blocked this person";
+    if (conversation.blockedYou) return "Messages are blocked";
+    if (conversation.peerActive === false) return "Account inactive";
+    return "";
+}
+
 export function formatDateTime(value) {
     return value ? dateTimeFormat.format(new Date(value)) : "";
 }
