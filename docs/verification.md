@@ -1,5 +1,196 @@
 # Verification and unresolved questions
 
+## Direct messaging: administrators and full regression (Sprint 3, Member 3 UI, 2026-12-12)
+
+Changes:
+- `navigation.js`: Messages added to the administrator's sidebar and to the mailbox tab's roles.
+- **Defect found and fixed:** the New conversation dialog stayed open over the conversation it had
+  just opened, because `MailboxLayout` owns it and stays mounted. It covered **Send** (checked at
+  1440×900 and 1920×1080). `NewConversationDialog` now closes before navigating. The step 2 check
+  only looked at the address, so it missed this.
+- `npm run build` passed.
+
+Checked through the UI in headless Edge, each person in a separate browser context, against a
+throwaway database (`m3_ui_test`, `seed.js` only, server restarted after each reset so indexes
+exist; dropped afterwards). The API was on port 5056 and Vite on 5181. 29 of 31 checks passed,
+and both failures were rechecked:
+
+- **Sidebar:** for a normal student, an advising student, an advisor, the coordinator and the
+  administrator, **Messages** in the sidebar opened the Inbox. The administrator's tabs were Inbox,
+  Sent, Conversations and Reports, with no **New message** and the sidebar item highlighted.
+- **The team's demo journey:**
+  - Maya started a conversation with Nadia (administrator) and wrote to her. Nadia saw
+    "Conversations 1" and the bell, replied, and started a conversation with Mariam, an advisor
+    with no link to either.
+  - After a refresh Maya's tab still said 1, and Mariam saw Nadia's message as "1 new".
+  - Karim got "This conversation was not found." (API 404).
+  - Maya reported Nadia's reply and blocked her. Nadia's view had no box and said why, and her
+    reply through the API was 403, while her conversation with Mariam still worked.
+  - The coordinator saw the report, with Maya as "Advising student".
+- **Mailbox regression:**
+  - The coordinator's broadcast to all advising students asked "Send this message to 10 people?",
+    and Sent listed only it.
+  - Maya's private reply showed "Reply sent". Her Sent had the reply only, with no direct
+    messages, and the coordinator's Inbox showed it unread.
+  - **Mark all as read** emptied the bell, and `/notifications` still redirected.
+- **The two failures:**
+  - The sent-record check ran before that page loaded. Opened directly, it showed the subject, the
+    text and "10 people".
+  - A console 404 for `/api/schedules/me` came from the normal student's home page, which handles
+    "no schedule yet". It is unrelated to messaging.
+- **Earlier runs also failed because of the checks themselves:** a click before the header button
+  rendered, and pages sharing one browser's storage so a reload signed in as someone else.
+- **Not checked:** the local development database, real email delivery, keyboard-only use, and
+  widths below 1280 (at 1280×720 **Send** is below the fold until the page scrolls).
+
+## Blocking, reporting and the staff Reports tab (Sprint 3, Member 3 UI, 2026-12-12)
+
+New: `ReportMessageDialog.jsx` and `ReportsPage.jsx` in `client/src/pages/messages/`.
+Edited:
+- **Client:** `ConversationThread` (Block/Unblock, flags), `MailboxLayout` (staff Reports tab and
+  count), `messagesShared.js`, `Messages.css`, `App.jsx` (the route, for coordinators and
+  administrators), `navigation.js` (page title) and `actionFeedback.js` (popups for block,
+  unblock, report and review).
+- **Server:** the reports endpoint now also returns the people's `studentType`.
+
+`npm run build` passed.
+
+Checked against a throwaway database (`m3_ui_test`, `seed.js` only; dropped afterwards), API on
+port 5056, Vite on 5181, headless Edge at 1440×900. Ahmed and Maya, and Maya and Nadia, had
+messages. 27 of 28 checks passed on the first run, and the 3 follow-up checks passed:
+
+- **Block/unblock:**
+  - **Block** asked "Block Ahmed Advisor?" with Cancel focused, and Cancel changed nothing.
+  - Blocking showed "Person blocked", the warning with "Unblock them above", the "You blocked this
+    person" badge and an **Unblock** button. Ahmed's send was refused (403).
+  - **Unblock** showed "Person unblocked" and brought the box back, and Ahmed could send again.
+- **Report:**
+  - Flags appeared only on Ahmed's messages. The dialog quoted the message and focused the reason,
+    and an empty reason was refused.
+  - Reporting showed "Message reported to staff" and the message then said "Reported".
+  - After a refresh, a second report closed with "already reported" and showed "Reported".
+- **Who sees Reports:** students and advisors had no Reports tab. A student opening
+  `/messages/reports` saw "You don't have access to this page" and no report request was made. The
+  first check expected a redirect, which isn't how `ProtectedRoute` works.
+- **Count:** an administrator's own report raised the tab to "Reports 2", and the coordinator saw
+  the same.
+- **The list:** oldest first. It showed Ahmed's reported message, Maya as reporter, her reason and
+  "Waiting", and not the rest of the conversation.
+- **Review:** **Mark reviewed** with a note showed "Report marked as reviewed" and left one report
+  with "Reports 1". When Nadia dismissed the last one through the API while Mina's dialog was
+  open, Mina's decision got 409, the dialog closed, the list said "No reports waiting" and the
+  count went.
+- **Filters:** **Reviewed** stayed after a refresh and showed "Reviewed by Mina Coordinator" with
+  the note. **All** showed the dismissal by Nadia. Dark mode was checked.
+- **Found and fixed:** report people lacked `studentType`, so Maya showed as "Student". After the
+  fix the API returns `studentType: "advising"`. The screenshots predate the fix.
+- **Console:** apart from the refusals caused on purpose (403, 409) and `favicon.ico`, there were
+  no errors.
+- **Not checked:** the sender's view of being blocked beyond the existing warning, keyboard-only
+  use, widths below 1440, and the local development database.
+
+## Conversation unread counts and links (Sprint 3, Member 3 UI, 2026-12-12)
+
+The user decided that reading a conversation also reads its Inbox notifications, and that a direct
+message in the bell opens its conversation. Changes:
+- **Server:** `markConversationRead` in `advisingMessages.controller.js` marks the caller's unread
+  `direct_message` notifications for that conversation read in the same transaction, and returns
+  `notificationsRead`.
+- **Client:** `MailboxLayout` loads the conversation list once for the tab count and the page.
+  `CONVERSATIONS_CHANGED_EVENT` was added. `relatedLink` and `relatedLinkLabel` handle
+  `Conversation`. `NotificationBell` opens direct messages in their conversation.
+  `ConversationThread` announces reads.
+- `npm run build` passed.
+
+Checked against a throwaway database (`m3_ui_test`, `seed.js` only; dropped afterwards), API on
+port 5056, Vite on 5181, headless Edge at 1440×900. 25 of 26 checks passed:
+
+- **API:** Maya had 3 unread direct-message notifications. Reading Ahmed's conversation returned
+  `notificationsRead: 2` and left Karim's notification and Nadia's bell untouched. Reading again
+  returned 0, and an outsider still got 404.
+- **Tab and bell:** on Inbox the tab showed a teal "1" (screen-reader text "(1 unread)") and the
+  bell showed 2. The bell popup's direct message opened Ahmed's conversation. The bell went to 0,
+  the tab count disappeared and no popup appeared, and all of this held after a refresh.
+- **Inbox:** an Inbox direct message read "Direct message", had no Reply, didn't contain the
+  private text, and its **Open conversation** opened Karim's conversation with the message.
+- **Conversations list:** opening a conversation from the list took the bell from 1 to 0.
+- **Arriving while on Inbox:** a message sent while Maya was on Inbox brought the tab count back
+  within the bell's one-minute check.
+- **Regression:** a coordinator's ordinary message in the bell still opened in the Inbox.
+- **The one failure** was the check reading the screen-reader text as visible text; the
+  screenshot shows "Conversations" with a teal 1.
+- **Known gap:** the notification is written just after the send transaction. If the reader's page
+  reads the conversation in that instant (its 15-second check), that one notification stays
+  unread. Opening it from the bell still reads it.
+- **Not checked:** the local development database, or several open tabs at once.
+
+## Conversation page (Sprint 3, Member 3 UI, 2026-12-12)
+
+New: `client/src/pages/messages/ConversationThread.jsx` at `/messages/conversations/:conversationId`.
+Also edited: `App.jsx` (route), `actionFeedback.js` ("Message sent") and `Messages.css`.
+`npm run build` passed.
+
+Checked in headless Edge against a throwaway database (`m3_ui_test`, `seed.js` only; dropped
+afterwards), API on port 5056 and Vite on 5181. Data was made through the API: Maya wrote to Nadia
+and to Mariam, and Mariam then blocked her. Ahmed wrote Maya two messages, and Karim wrote her 105.
+31 of 33 checks passed. Both failures were mistakes in the checks; both cases passed when rechecked
+correctly.
+
+- **Opening:** from the Unread list, Ahmed's row opened the page with the Conversations tab still
+  underlined. The header said "Ahmed Advisor" and "Advisor · email". The two messages came
+  oldest first with line breaks kept, and the server's unread count became 0 with no popup.
+- **Sending:**
+  - An empty send said "Write a message."
+  - **Send** added the message at the end as "You", emptied the box, kept focus and showed
+    "Message sent". Ahmed's unread became 1.
+  - Ctrl+Enter also sent, and the view stayed at the newest message.
+- **Live updates:** a message Ahmed sent while the page was open appeared without a refresh and
+  was marked read.
+- **Back:** **Back to conversations** returned to `?filter=unread`, which then said "You're all
+  caught up".
+- **Blocked:** with Mariam's block there was no box, a warning explained why, and the header had
+  a "Messages are blocked" badge. When Nadia blocked Maya while her page was open, the send was
+  refused with the red popup and the page switched to the warning.
+- **Long conversation:** Karim's showed the newest 100, scrolled to the end. After scrolling to
+  the top, **Load earlier messages** added the other 5, the button went away, and the first
+  visible message stayed put (56.0 px before and after). All 105 were in order. The first run
+  measured before Puppeteer's click scrolled the list, so it was rechecked without that scroll.
+- **Not a participant:** Karim opening Maya and Nadia's address saw "This conversation was not
+  found." and a link back.
+- **Administrator:** Nadia replied (Maya's unread became 1). At 1280×720 there was no sideways
+  scrolling; the box is below the fold until the page scrolls. Dark mode was checked once colors
+  had settled.
+- **Console:** the only errors were the 403 and 404 the checks caused on purpose; the first run
+  wrongly counted them as failures.
+- **Not checked:** keyboard-only use with a screen reader (the list uses `role="log"`), widths
+  below 1280, the local development database, and email.
+
+## Conversations tab (Sprint 3, Member 3 UI, 2026-12-12)
+
+New: `ConversationsPage.jsx` and `NewConversationDialog.jsx` in `client/src/pages/messages/`;
+`MailboxLayout`, `messagesShared.js`, `Messages.css`, `App.jsx`, `navigation.js` (page title) and
+`actionFeedback.js` ("Conversation opened") edited. `npm run build` passed.
+
+Checked in headless Edge at 1440×900 against a throwaway database (`m3_ui_test`, `seed.js` only)
+with the API on port 5056 and Vite on 5181. Data was made through the API: Maya wrote to Nadia,
+Ahmed wrote to Maya twice, and Mariam blocked Maya. 24 of 25 checks passed on fresh data:
+
+- Tabs read Inbox, Sent, Conversations, with Conversations underlined. Rows came newest first.
+  Ahmed's row was highlighted with "2 new", Mariam's said "Messages are blocked" in red, and
+  Nadia's started "You:" with the tag "Administrator".
+- **Unread (1)** left one row, the filter was in the address, and the row and its count survived
+  a refresh.
+- **New conversation**: the search had focus, a hint showed before typing, "nadia" found Nadia
+  with role and email, and **Message** opened Maya and Nadia's existing conversation with the green
+  "Conversation opened" popup. An unmatched search said so. The first Escape cleared the search
+  and the second closed the dialog. Karim's empty state offered the same button.
+- The Inbox header still offers **New message**. Nadia (administrator), by address, saw Maya's
+  conversation with "1 new" and had **New conversation**. A dark-mode screenshot was taken.
+- **The one failure** was a console 404 for `favicon.ico` from the Vite dev server, which
+  predates this change.
+- **Not checked:** the conversation page (it shows "Page not found" until step 3), widths other
+  than 1440, keyboard-only use of the list, and the local development database.
+
 ## Direct messaging API (Sprint 3, Member 9 backend; checked for the Member 3 UI, 2026-12-11)
 
 Member 9's endpoints from PR #91 were checked over HTTP before any screens were built. The API ran

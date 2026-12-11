@@ -3,6 +3,7 @@ import AdvisingMessage, { MESSAGE_AUDIENCES } from "../models/AdvisingMessage.js
 import Conversation from "../models/Conversation.js";
 import MessageBlock from "../models/MessageBlock.js";
 import MessageReport from "../models/MessageReport.js";
+import Notification from "../models/Notification.js";
 import User, { Advisor, Student } from "../models/User.js";
 import { notifyUser } from "../utils/notifyUser.js";
 
@@ -598,13 +599,17 @@ export async function sendConversationMessage(req, res, next) {
     }
 }
 
-/** Mark all messages currently in the thread as read for the signed-in participant. */
+/**
+ * Mark all messages currently in the thread as read for the signed-in participant, and the inbox
+ * notifications those messages created, so the bell and the conversation agree.
+ */
 export async function markConversationRead(req, res, next) {
     let session;
     try {
         const conversationId = parseId(req.params.id, "conversation");
         session = await mongoose.startSession();
         let unreadCount = 0;
+        let notificationsRead = 0;
         await session.withTransaction(async () => {
             const conversation = await Conversation.findOne({ _id: conversationId, "participants.user": req.user._id }).session(session);
             if (!conversation) throw httpError(404, "This conversation was not found.");
@@ -621,8 +626,14 @@ export async function markConversationRead(req, res, next) {
                 { session, arrayFilters: [{ "reader.user": req.user._id }] }
             );
             if (update.matchedCount !== 1) throw httpError(404, "This conversation was not found.");
+            const notifications = await Notification.updateMany(
+                { recipient: req.user._id, type: "direct_message", relatedResource: "Conversation", relatedResourceId: conversationId, isRead: { $ne: true } },
+                { $set: { isRead: true, readAt: new Date() } },
+                { session }
+            );
+            notificationsRead = notifications.modifiedCount;
         });
-        return res.json({ conversationId, unreadCount });
+        return res.json({ conversationId, unreadCount, notificationsRead });
     } catch (error) {
         return next(error);
     } finally {
@@ -711,9 +722,9 @@ export async function listMessageReports(req, res, next) {
         const reports = await MessageReport.find(filter)
             .sort({ createdAt: 1 })
             .limit(REPORT_LIMIT)
-            .populate("reporter", "fullName email role")
-            .populate("reportedUser", "fullName email role")
-            .populate("reviewedBy", "fullName email role")
+            .populate("reporter", "fullName email role studentType")
+            .populate("reportedUser", "fullName email role studentType")
+            .populate("reviewedBy", "fullName email role studentType")
             .populate("message", "sender senderName senderEmail body createdAt conversation");
         return res.json({ reports: reports.map((report) => ({
             _id: report._id,

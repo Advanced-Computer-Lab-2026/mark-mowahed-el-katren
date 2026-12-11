@@ -15,7 +15,7 @@ const ScheduleGroupListPage = lazy(() => import("./pages/scheduleGroups/Schedule
 const HealthCheck = lazy(() => import("./pages/HealthCheck"));
 import { NotFoundPage } from "./pages/RouteStatusPages.jsx";
 import { InboxRedirect, SentRedirect } from "./pages/messages/mailboxRedirects.jsx";
-import { COMPOSE_ROLES } from "./pages/messages/messagesShared.js";
+import { COMPOSE_ROLES, REPORT_REVIEW_ROLES } from "./pages/messages/messagesShared.js";
 const LoginPage = lazy(() => import("./pages/LoginPage.jsx"));
 const ForgotPasswordPage = lazy(() => import("./pages/ForgotPasswordPage.jsx"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage.jsx"));
@@ -34,6 +34,9 @@ const AcademicHistoryPage = lazy(() => import("./pages/AcademicHistoryPage.jsx")
 const ManageAdvisorsPage = lazy(() => import("./pages/advisors/ManageAdvisorsPage.jsx"));
 const MessageComposePage = lazy(() => import("./pages/messages/MessageComposePage.jsx"));
 const MessageDetailPage = lazy(() => import("./pages/messages/MessageDetailPage.jsx"));
+const ConversationsPage = lazy(() => import("./pages/messages/ConversationsPage.jsx"));
+const ConversationThread = lazy(() => import("./pages/messages/ConversationThread.jsx"));
+const ReportsPage = lazy(() => import("./pages/messages/ReportsPage.jsx"));
 const InboxPage = lazy(() => import("./pages/messages/InboxPage.jsx"));
 const MailboxLayout = lazy(() => import("./pages/messages/MailboxLayout.jsx"));
 const SentPage = lazy(() => import("./pages/messages/SentPage.jsx"));
@@ -111,6 +114,11 @@ export default function App() {
                         <Route path="/messages/inbox" element={<InboxPage />} />
                         <Route path="/messages/inbox/:notificationId" element={<InboxPage />} />
                         <Route path="/messages/sent" element={<SentPage />} />
+                        <Route path="/messages/conversations" element={<ConversationsPage />} />
+                        <Route path="/messages/conversations/:conversationId" element={<ConversationThread />} />
+                        <Route element={<ProtectedRoute allowedRoles={REPORT_REVIEW_ROLES} />}>
+                            <Route path="/messages/reports" element={<ReportsPage />} />
+                        </Route>
                     </Route>
                     <Route path="/messages/sent/:messageId" element={<MessageDetailPage />} />
                     <Route element={<ProtectedRoute allowedRoles={COMPOSE_ROLES} />}>

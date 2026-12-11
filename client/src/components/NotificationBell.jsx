@@ -10,6 +10,7 @@ import {
     preview,
     senderName,
 } from "../pages/messages/inboxShared.js";
+import { conversationPath } from "../pages/messages/messagesShared.js";
 import { Button, ErrorState, LoadingState } from "./ui";
 import "./NotificationBell.css";
 
@@ -102,6 +103,21 @@ export default function NotificationBell() {
             countRef.current?.animate([{ scale: 0.6 }, { scale: 1.15 }, { scale: 1 }], { duration: 260, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
         }
     }, [unreadCount]);
+
+    // A direct message opens its conversation; everything else opens in the inbox, which reads it.
+    function openItem(item) {
+        close();
+        if (item.relatedResource !== "Conversation" || !item.relatedResourceId) {
+            navigate(`${INBOX_PATH}/${item._id}`);
+            return;
+        }
+        if (!item.isRead) {
+            axiosClient.patch(`/notifications/${item._id}/read`, null, { feedback: false })
+                .then(() => { loadCount(); announceInboxChange(SOURCE); })
+                .catch(() => {});
+        }
+        navigate(conversationPath(item.relatedResourceId));
+    }
 
     const close = useCallback((returnFocus = false) => {
         setState((current) => (current === "open" ? "closing" : current));
@@ -204,7 +220,7 @@ export default function NotificationBell() {
                                     <button
                                         type="button"
                                         className={`bell-popup-item ${item.isRead ? "" : "is-unread"}`}
-                                        onClick={() => { close(); navigate(`${INBOX_PATH}/${item._id}`); }}
+                                        onClick={() => openItem(item)}
                                     >
                                         <span className="inbox-dot" aria-hidden="true" />
                                         <span className="bell-popup-text">

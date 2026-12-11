@@ -1,3 +1,5 @@
+import { conversationPath } from "./messagesShared.js";
+
 // Fired whenever inbox items change read state, so the bell and the inbox stay in step.
 export const NOTIFICATIONS_CHANGED_EVENT = "notifications-changed";
 
@@ -69,6 +71,7 @@ export function swapRequestAlertPath(requestId) {
 export function relatedLinkLabel(item) {
     if (item.relatedResource === "advisor_handover") return "Open handover";
     if (item.relatedResource === "swap_request") return "Open swap request";
+    if (item.relatedResource === "Conversation") return "Open conversation";
     return "Open the related page";
 }
 
@@ -78,6 +81,8 @@ export function relatedLinkLabel(item) {
  */
 export function relatedLink(item, permissionRole) {
     const id = item.relatedResourceId;
+    // Direct messages (Sprint 3): every role can open its own conversations.
+    if (item.relatedResource === "Conversation" && id) return conversationPath(id);
     const links = {
         coordinator: {
             graduation_plan: id && `/coordinator/graduation-plans/${id}`,

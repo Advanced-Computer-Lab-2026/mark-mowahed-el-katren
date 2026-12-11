@@ -172,6 +172,15 @@ const RULES = Object.entries({
     "POST /advisors": made("Advisor added", "Adding the advisor failed"),
     "POST /advisors/remove": made("Advisor removed", "Removing the advisor failed"),
     "POST /messages": made("Message sent", "Sending the message failed"),
+    "POST /messages/conversations": made("Conversation opened", "Opening the conversation failed"),
+    "POST /messages/conversations/:id/messages": made("Message sent", "Sending the message failed"),
+    "PUT /messages/blocks/:id": made("Person blocked", "Blocking failed"),
+    "DELETE /messages/blocks/:id": made("Person unblocked", "Unblocking failed"),
+    "POST /messages/reports": made("Message reported to staff", "Reporting the message failed"),
+    "PATCH /messages/reports/:id": made(
+        ({ body }) => (body?.status === "dismissed" ? "Report dismissed" : "Report marked as reviewed"),
+        "Saving the review failed",
+    ),
 
     "POST /overrides": made("Exception request sent", "Exception request not sent"),
     "PATCH /overrides/:id/withdraw": made("Exception request withdrawn", "Withdrawal failed"),
