@@ -1,5 +1,40 @@
 # Verification and unresolved questions
 
+## Conversation unread counts and links (Sprint 3, Member 3 UI, 2026-12-12)
+
+The user decided that reading a conversation also reads its Inbox notifications, and that a direct
+message in the bell opens its conversation. Changes:
+- **Server:** `markConversationRead` in `advisingMessages.controller.js` marks the caller's unread
+  `direct_message` notifications for that conversation read in the same transaction, and returns
+  `notificationsRead`.
+- **Client:** `MailboxLayout` loads the conversation list once for the tab count and the page.
+  `CONVERSATIONS_CHANGED_EVENT` was added. `relatedLink` and `relatedLinkLabel` handle
+  `Conversation`. `NotificationBell` opens direct messages in their conversation.
+  `ConversationThread` announces reads.
+- `npm run build` passed.
+
+Checked against a throwaway database (`m3_ui_test`, `seed.js` only; dropped afterwards), API on
+port 5056, Vite on 5181, headless Edge at 1440×900. 25 of 26 checks passed:
+
+- **API:** Maya had 3 unread direct-message notifications. Reading Ahmed's conversation returned
+  `notificationsRead: 2` and left Karim's notification and Nadia's bell untouched. Reading again
+  returned 0, and an outsider still got 404.
+- **Tab and bell:** on Inbox the tab showed a teal "1" (screen-reader text "(1 unread)") and the
+  bell showed 2. The bell popup's direct message opened Ahmed's conversation. The bell went to 0,
+  the tab count disappeared and no popup appeared, and all of this held after a refresh.
+- **Inbox:** an Inbox direct message read "Direct message", had no Reply, didn't contain the
+  private text, and its **Open conversation** opened Karim's conversation with the message.
+- **Conversations list:** opening a conversation from the list took the bell from 1 to 0.
+- **Arriving while on Inbox:** a message sent while Maya was on Inbox brought the tab count back
+  within the bell's one-minute check.
+- **Regression:** a coordinator's ordinary message in the bell still opened in the Inbox.
+- **The one failure** was the check reading the screen-reader text as visible text; the
+  screenshot shows "Conversations" with a teal 1.
+- **Known gap:** the notification is written just after the send transaction. If the reader's page
+  reads the conversation in that instant (its 15-second check), that one notification stays
+  unread. Opening it from the bell still reads it.
+- **Not checked:** the local development database, or several open tabs at once.
+
 ## Conversation page (Sprint 3, Member 3 UI, 2026-12-12)
 
 New: `client/src/pages/messages/ConversationThread.jsx` at `/messages/conversations/:conversationId`.

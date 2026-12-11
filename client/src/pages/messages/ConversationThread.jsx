@@ -4,14 +4,24 @@ import { ArrowLeft, Send } from "lucide-react";
 import axiosClient from "../../api/axiosClient.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import { Alert, Button, ErrorState, FormField, LoadingState } from "../../components/ui";
-import { initials } from "./inboxShared.js";
+import { announceInboxChange, initials } from "./inboxShared.js";
 import MailToolbar from "./MailToolbar.jsx";
-import { BODY_MAX, CONVERSATIONS_PATH, conversationBlockedText, formatDateTime, requestError, roleText } from "./messagesShared.js";
+import {
+    BODY_MAX,
+    CONVERSATIONS_PATH,
+    announceConversationsChange,
+    conversationBlockedText,
+    formatDateTime,
+    requestError,
+    roleText,
+} from "./messagesShared.js";
 
 // New messages from the other person show up while the conversation is open and the tab visible.
 const POLL_MS = 15000;
 // How close to the newest message counts as "reading the end", so new ones scroll into view.
 const NEAR_END_PX = 80;
+
+const SOURCE = "conversation";
 
 const EMPTY_THREAD = { id: "", conversation: null, messages: [], hasMore: false, error: "" };
 
@@ -136,14 +146,19 @@ export default function ConversationThread() {
         return () => window.clearInterval(timer);
     }, [conversationId, loaded]);
 
-    // Reading the conversation clears its unread count. It isn't an action of its own, so no popup.
+    // Reading the conversation clears its unread count, and the server also reads the inbox
+    // notifications its messages created. It isn't an action of its own, so no popup.
     useEffect(() => {
         if (!conversation || conversation.unreadCount === 0 || readingId.current === conversation._id) return;
         readingId.current = conversation._id;
         axiosClient.post(`/messages/conversations/${conversation._id}/read`, null, { feedback: false })
-            .then(() => setThread((previous) => (previous.conversation?._id === conversation._id
-                ? { ...previous, conversation: { ...previous.conversation, unreadCount: 0 } }
-                : previous)))
+            .then(({ data }) => {
+                setThread((previous) => (previous.conversation?._id === conversation._id
+                    ? { ...previous, conversation: { ...previous.conversation, unreadCount: 0 } }
+                    : previous));
+                announceConversationsChange(SOURCE);
+                if (data.notificationsRead > 0) announceInboxChange(SOURCE);
+            })
             .finally(() => { readingId.current = ""; });
     }, [conversation]);
 

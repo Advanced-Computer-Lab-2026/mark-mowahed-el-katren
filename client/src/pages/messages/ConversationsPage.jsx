@@ -1,9 +1,8 @@
+import { useEffect } from "react";
 import { Link, useOutletContext, useSearchParams } from "react-router-dom";
 import { CheckCheck, MessagesSquare, PenLine } from "lucide-react";
-import axiosClient from "../../api/axiosClient.js";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import { Alert, Button, EmptyState, ErrorState, LoadingState } from "../../components/ui";
-import useLoad from "../../hooks/useLoad.js";
 import { listDate, preview } from "./inboxShared.js";
 import MailToolbar from "./MailToolbar.jsx";
 import { conversationBlockedText, conversationPath, roleText } from "./messagesShared.js";
@@ -29,15 +28,16 @@ function rowTag(conversation) {
  */
 export default function ConversationsPage() {
     const { user } = useAuth();
-    const { openNewConversation } = useOutletContext();
+    // The mailbox loads the list, so this page and the tab's unread count share it.
+    const { conversations, openNewConversation } = useOutletContext();
     const [searchParams, setSearchParams] = useSearchParams();
     const unreadOnly = searchParams.get("filter") === "unread";
     const search = searchParams.toString() ? `?${searchParams}` : "";
 
-    const conversations = useLoad(
-        async (signal) => (await axiosClient.get("/messages/conversations", { signal })).data.conversations,
-        { fallback: "We could not load your conversations." },
-    );
+    const { reload } = conversations;
+
+    // Coming back to the tab shows the latest, keeping the earlier list on screen meanwhile.
+    useEffect(() => { reload(); }, [reload]);
     const all = conversations.data;
     const unreadTotal = (all ?? []).filter((conversation) => conversation.unreadCount > 0).length;
     const rows = unreadOnly ? all?.filter((conversation) => conversation.unreadCount > 0) : all;

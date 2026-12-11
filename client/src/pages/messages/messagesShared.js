@@ -55,6 +55,13 @@ export function roleText(person) {
 export const CONVERSATIONS_PATH = "/messages/conversations";
 export const PEOPLE_SEARCH_MIN = 2;
 
+// Read or written conversations change the unread counts the tab and the list show.
+export const CONVERSATIONS_CHANGED_EVENT = "conversations-changed";
+
+export function announceConversationsChange(source = "") {
+    window.dispatchEvent(new CustomEvent(CONVERSATIONS_CHANGED_EVENT, { detail: { source } }));
+}
+
 export function conversationPath(conversationId) {
     return `${CONVERSATIONS_PATH}/${conversationId}`;
 }

@@ -67,7 +67,7 @@ One shows at a time (2026-11-27): a new result sends the one on screen away (`di
 
 ## NotificationBell and the mailbox (2026-11-27)
 
-- **`NotificationBell`** (`components/NotificationBell.jsx`): the header bell. It shows the unread count, checks it every minute while the tab is visible, and opens a `role="dialog"` popup of the latest six items. Escape, a click elsewhere, leaving it with the keyboard or changing page closes it. Clicking an item opens it in the inbox.
+- **`NotificationBell`** (`components/NotificationBell.jsx`): the header bell. It shows the unread count, checks it every minute while the tab is visible, and opens a `role="dialog"` popup of the latest six items. Escape, a click elsewhere, leaving it with the keyboard or changing page closes it. Clicking an item opens it in the inbox, except a direct message, which is marked read and opens its conversation (2026-12-12).
 - **`pages/messages/`:** `MailboxLayout` (header, Inbox and Sent tabs, New message for coordinators), `InboxPage` (full-width list, Unread filter, search, an opened item at full width, reply), `MailToolbar` and `ExpandingSearch` (the slim bar and the search button that opens into a bar; Escape clears, then closes), `SentPage`, `MessageDetailPage`, `MessageComposePage`. Shared helpers are in `inboxShared.js` and `messagesShared.js`.
 - **Keeping them in step:** after changing read state, call `announceInboxChange(source)`; the bell and the inbox reload unless they made the change.
 - **Related pages:** `relatedLink(item, permissionRole)` links an item to the page it is about, only where that role can open it.
@@ -315,5 +315,5 @@ From `pages/students/ChooseStudentDialog.jsx`. Picks an active advising student 
 
 ## NewConversationDialog (2026-12-12)
 
-From `pages/messages/NewConversationDialog.jsx`. Finds any active person through `GET /api/messages/people` (from two characters, after a short pause; Enter searches at once). **Message** posts `{ recipientId }` to `/api/messages/conversations` and navigates to the returned conversation. Prop: `onClose`. `MailboxLayout` owns it and passes `openNewConversation` to the tab pages through the outlet context. Shares `.message-people` rows with the compose page's people picker.
+From `pages/messages/NewConversationDialog.jsx`. Finds any active person through `GET /api/messages/people` (from two characters, after a short pause; Enter searches at once). **Message** posts `{ recipientId }` to `/api/messages/conversations` and navigates to the returned conversation. Prop: `onClose`. `MailboxLayout` owns it and passes `openNewConversation` to the tab pages through the outlet context. Since 2026-12-12 the layout also loads the conversation list once and passes it as `conversations` (a `useLoad` result), so the Conversations tab's unread count and the Conversations page share it. It reloads on `CONVERSATIONS_CHANGED_EVENT` (sent with `announceConversationsChange` in `messagesShared.js`) and on the inbox's `NOTIFICATIONS_CHANGED_EVENT`. Shares `.message-people` rows with the compose page's people picker.
 
