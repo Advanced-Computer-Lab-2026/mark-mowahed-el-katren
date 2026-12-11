@@ -1,5 +1,46 @@
 # Verification and unresolved questions
 
+## Conversation page (Sprint 3, Member 3 UI, 2026-12-12)
+
+New: `client/src/pages/messages/ConversationThread.jsx` at `/messages/conversations/:conversationId`.
+Also edited: `App.jsx` (route), `actionFeedback.js` ("Message sent") and `Messages.css`.
+`npm run build` passed.
+
+Checked in headless Edge against a throwaway database (`m3_ui_test`, `seed.js` only; dropped
+afterwards), API on port 5056 and Vite on 5181. Data was made through the API: Maya wrote to Nadia
+and to Mariam, and Mariam then blocked her. Ahmed wrote Maya two messages, and Karim wrote her 105.
+31 of 33 checks passed. Both failures were mistakes in the checks; both cases passed when rechecked
+correctly.
+
+- **Opening:** from the Unread list, Ahmed's row opened the page with the Conversations tab still
+  underlined. The header said "Ahmed Advisor" and "Advisor · email". The two messages came
+  oldest first with line breaks kept, and the server's unread count became 0 with no popup.
+- **Sending:**
+  - An empty send said "Write a message."
+  - **Send** added the message at the end as "You", emptied the box, kept focus and showed
+    "Message sent". Ahmed's unread became 1.
+  - Ctrl+Enter also sent, and the view stayed at the newest message.
+- **Live updates:** a message Ahmed sent while the page was open appeared without a refresh and
+  was marked read.
+- **Back:** **Back to conversations** returned to `?filter=unread`, which then said "You're all
+  caught up".
+- **Blocked:** with Mariam's block there was no box, a warning explained why, and the header had
+  a "Messages are blocked" badge. When Nadia blocked Maya while her page was open, the send was
+  refused with the red popup and the page switched to the warning.
+- **Long conversation:** Karim's showed the newest 100, scrolled to the end. After scrolling to
+  the top, **Load earlier messages** added the other 5, the button went away, and the first
+  visible message stayed put (56.0 px before and after). All 105 were in order. The first run
+  measured before Puppeteer's click scrolled the list, so it was rechecked without that scroll.
+- **Not a participant:** Karim opening Maya and Nadia's address saw "This conversation was not
+  found." and a link back.
+- **Administrator:** Nadia replied (Maya's unread became 1). At 1280×720 there was no sideways
+  scrolling; the box is below the fold until the page scrolls. Dark mode was checked once colors
+  had settled.
+- **Console:** the only errors were the 403 and 404 the checks caused on purpose; the first run
+  wrongly counted them as failures.
+- **Not checked:** keyboard-only use with a screen reader (the list uses `role="log"`), widths
+  below 1280, the local development database, and email.
+
 ## Conversations tab (Sprint 3, Member 3 UI, 2026-12-12)
 
 New: `ConversationsPage.jsx` and `NewConversationDialog.jsx` in `client/src/pages/messages/`;
