@@ -154,6 +154,9 @@ function conversationSummary(conversation, viewerId, peer, lastMessage, block = 
         lastMessageAt: conversation.lastMessageAt,
         unreadCount: ownState?.unreadCount ?? 0,
         ...block,
+        // A deactivated peer keeps the history readable but can't receive new messages.
+        peerActive: Boolean(peer?.isActive),
+        canSend: Boolean(block.canSend && peer?.isActive),
     };
 }
 
@@ -214,8 +217,8 @@ async function deliverAll(users, deliver) {
 export async function listMessages(req, res, next) {
     try {
         const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
-        // Sent items: only what this person sent.
-        const filter = { sender: req.user._id };
+        // Sent items: only what this person sent. Direct messages live in Conversations instead.
+        const filter = { sender: req.user._id, audience: { $ne: "direct" } };
         if (q) filter.subject = { $regex: escapeRegex(q.slice(0, 100)), $options: "i" };
         const messages = await AdvisingMessage.find(filter)
             .sort({ createdAt: -1 })
@@ -229,7 +232,7 @@ export async function listMessages(req, res, next) {
 
 export async function getMessage(req, res, next) {
     try {
-        const message = await AdvisingMessage.findOne({ _id: parseId(req.params.id, "message"), sender: req.user._id });
+        const message = await AdvisingMessage.findOne({ _id: parseId(req.params.id, "message"), sender: req.user._id, audience: { $ne: "direct" } });
         if (!message) throw httpError(404, "This message was not found in your sent items.");
         return res.json({ message: { ...message.toJSON(), ...toSummary(message) } });
     } catch (error) {
@@ -427,7 +430,8 @@ export async function listConversations(req, res, next) {
                 unreadCount: ownState?.unreadCount ?? 0,
                 blockedByMe: Boolean(blockedByMe),
                 blockedYou: Boolean(blockedYou),
-                canSend: !blockedByMe && !blockedYou,
+                peerActive: Boolean(peer?.isActive),
+                canSend: !blockedByMe && !blockedYou && Boolean(peer?.isActive),
             };
         });
         return res.json({ conversations: items });
@@ -474,6 +478,7 @@ export async function openConversation(req, res, next) {
                 lastMessageAt: conversation.lastMessageAt,
                 unreadCount: conversationParticipant(conversation, req.user._id)?.unreadCount ?? 0,
                 ...state,
+                peerActive: true,
             },
         });
     } catch (error) {
