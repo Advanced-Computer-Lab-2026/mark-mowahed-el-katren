@@ -434,6 +434,19 @@ Open **`http://localhost:5173`** and sign in using any demo account with passwor
 
    `npm run seed` (and so `seed:evaluation`) also creates the **Advisor AI schedule-examples demo**: `ai.advisor@guc.edu.eg` and `ai.coordinator@guc.edu.eg` (password `Password123!`), students Yara AI Demo (58-90101, several feasible groups) and Ziad Blocked Demo (58-90102, blocked by full lectures), with AIEX 501-504 in Spring 2030/2031. To reset only that demo, run `npm run seed:advisor-ai -- --yes`; remove it with `-- --remove`. Written explanations need `OPENROUTER_API_KEY`; without it the verified examples still appear.
 
+   `npm run seed` (and so `seed:evaluation` and `npm run demo`) also creates the **direct messaging demo** (Sprint 3, Members 9 and 3), all with password `Password123!`:
+
+   | Account | Who | Ready to show |
+   |---|---|---|
+   | `msg.student@student.guc.edu.eg` | Laila Mostafa, advising student | 1 unread answer from Nadia; Omar blocked; Hana's account inactive; a 111-message study chat with Youssef ("Load earlier messages") |
+   | `msg.advisor@guc.edu.eg` | Tarek Fathy, Laila's advisor | Laila's unread question "Could we discuss the Tuesday lab before I finish my review?" |
+   | `msg.advisor2@guc.edu.eg` | Rana Said, advisor | Unrelated to Laila; a colleague chat with Tarek. Use her to show that others' conversations are refused |
+   | `msg.outsider@student.guc.edu.eg` | Omar Khaled, normal student | Blocked by Laila; his threatening message waits in Reports |
+   | `msg.classmate@student.guc.edu.eg` | Youssef Hamdy, normal student | The long chat with Laila |
+   | `msg.inactive@student.guc.edu.eg` | Hana Adel, deactivated | Can't sign in; Laila sees "Account inactive" |
+
+   `mina.coordinator@guc.edu.eg` and `nadia.admin@guc.edu.eg` see **Messages → Reports**, with 1 report waiting and 1 dismissed. To reset only this demo, run `npm run seed:messaging -- --yes`; remove it with `-- --remove`. `npm run seed` itself clears every direct conversation, block and report, because it replaces all users.
+
 ### Optional Integration Setup Notes
 - **Google Calendar OAuth (`Req 116`):** Enable the Google Calendar API in Google Cloud Console, create a **Web application** OAuth 2.0 client with redirect URI `http://localhost:5000/api/calendar/google/callback` (or `http://127.0.0.1:5002/api/calendar/google/callback` in evaluation mode), and generate `CALENDAR_TOKEN_ENCRYPTION_KEY` via:
   ```bash

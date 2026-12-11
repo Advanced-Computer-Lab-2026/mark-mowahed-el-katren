@@ -1,5 +1,25 @@
 # Verification and unresolved questions
 
+## Direct messaging demo seed (Sprint 3, Member 3, 2026-12-12)
+
+New: `server/src/seed/seed-messaging.js` (`npm run seed:messaging`, dry run by default, `--yes`,
+`--remove`). `seed.js` calls it after the Advisor AI demo, and first clears every conversation,
+direct message, block, report and `direct_message` notification, because it replaces all users.
+The seed writes documents in the API's shapes and sends no email. Accounts are listed in README.
+
+Checked on a throwaway database (`m3_seed_test`, dropped afterwards):
+- **The chain:** `npm run seed:evaluation` (seed, courses, transcripts) completed.
+- **24 of 24 checks** through the API on port 5056, plus two screenshots:
+  - All demo accounts and Mina and Nadia signed in. Hana (deactivated) was refused with 403.
+  - Laila had 5 conversations: 1 unread (Nadia), Omar "blocked by me", and Hana inactive
+    (`canSend: false`). The study chat had 100 messages with more to load.
+  - Tarek had Laila's question unread, and his bell and Laila's each showed 1. Omar saw he was
+    blocked. Rana saw only her chat with Tarek and was refused Laila and Tarek's conversation (404).
+  - Reports: 1 waiting (Omar's threat, reporter shown as an advising student) and 1 dismissed.
+  - Laila's Sent was empty.
+  - The live steps worked on the seeded data: Tarek's reply was 201 and Omar's send was 403.
+- **Then run on the local development database** (`university_scheduling`) with the user's confirmation. A read-only check found the same state: Laila (Nadia 1 new, Omar blocked, Hana inactive), Tarek (Laila 1 new) and the reports (1 waiting, 1 dismissed).
+
 ## Direct messaging: administrators and full regression (Sprint 3, Member 3 UI, 2026-12-12)
 
 Changes:
