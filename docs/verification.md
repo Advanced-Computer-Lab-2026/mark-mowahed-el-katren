@@ -1,5 +1,50 @@
 # Verification and unresolved questions
 
+## Direct messaging API (Sprint 3, Member 9 backend; checked for the Member 3 UI, 2026-12-11)
+
+Member 9's endpoints from PR #91 were checked over HTTP before any screens were built. The API ran
+on a spare port (5056) against a throwaway database (`m9_msg_test`, seeded with `seed.js` only)
+on the local replica set, and the database was dropped afterwards. Real email was off. The check
+scripts were kept outside the repository. The browser was not used; no client screen calls these
+endpoints yet.
+
+- **First run: 73 of 75 checks passed, plus a separate deactivation check.** One failure was an
+  error in the check itself (paging returned the right messages). Two real defects:
+  1. `GET /api/messages` (Sent) listed direct messages, all with the subject "Direct message",
+     and `GET /api/messages/:id` opened them.
+  2. When the peer was deactivated, the thread and list still said `canSend: true`, but sending
+     returned 409. The person record has no `isActive`, so a client could not know.
+- **Fixed in `advisingMessages.controller.js`:** Sent and sent detail now exclude
+  `audience: "direct"`; the list, thread and open responses add `peerActive`, and `canSend` also
+  requires it. Contract updated in [architecture.md](architecture.md#direct-conversations-across-roles-sprint-3-member-9-api-member-3-ui).
+- **Second run on a fresh database: 87 of 87 passed.**
+  - **People search:** 401 without a token, 400 for one character, a student finds the
+    administrator, the caller is excluded, at most 20 results, no password or token fields.
+  - **Opening:** 201 then 200 with the same thread from either side; three parallel opens give
+    one thread; self 400, malformed ID 400, unknown ID 404.
+  - **Sending:** body trimmed; blank and 2001 characters are 400, 2000 is 201; the
+    `direct_message` notification links to the conversation and leaves out the body.
+  - **Unread:** only the recipient's count rises; six parallel sends counted 6; mark read gives 0,
+    which persists, and leaves the other participant's count alone; opening a thread doesn't mark
+    it read.
+  - **Membership:** a third user gets 404 for read, send and mark read, and doesn't see the
+    thread in their list.
+  - **History:** chronological; `limit` and `before` page correctly; a `before` ID from another
+    thread is 404.
+  - **Blocking:** self 400; 201 then 200; both sides get 403 on send; history stays readable
+    with both flags and `canSend: false`; other threads are unaffected; unblock 200 then 404.
+  - **Reports:** own message 400, blank reason 400, outsider 404, duplicate 409; students and
+    advisors get 403 for the queue and review; coordinator reviews (200), a second decision is
+    409; the administrator sees the reviewer in `status=all`.
+  - **Deactivated peer:** hidden from search; a new thread is 404 and sending is 409; the thread
+    stays readable with `peerActive: false` and `canSend: false`; after reactivation both are
+    true again.
+  - **Mailbox regression:** coordinator message to selected people and the private reply still
+    work; Sent keeps the reply and has no direct messages; administrators still can't broadcast
+    (403).
+- **Not checked:** email delivery and content (mail was off), and behavior on a standalone
+  MongoDB without a replica set (transactions need one).
+
 ## Advisor schedule examples (Sprint 3, Member 1, 2026-12-10)
 
 New: `services/scheduleSuggestions.js`, `controllers/scheduleSuggestions.controller.js` and
