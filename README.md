@@ -432,6 +432,18 @@ Open **`http://localhost:5173`** and sign in using any demo account with passwor
    npm run dev
    ```
 
+   **What `seed:evaluation` runs (2026-12-12):** `seed` → `seed:courses` → `seed:transcripts` → `seed:member2` → `seed:member9` → `seed:demo-students` → `seed:preferences` → `seed:member8`. The order matters: demo students must come before preferences, which add offerings to the same term. All eight steps rerun cleanly on the same database. Every Sprint 3 feature has data afterwards:
+
+   | Feature | Accounts to use |
+   |---|---|
+   | Advisor handover | `m9.pending@student.guc.edu.eg` (Pending Payer) has a pending extra-hours request submitted by `ahmed.advisor@guc.edu.eg`. As `mina.coordinator@guc.edu.eg`, reassign them to `omar.advisor@guc.edu.eg`, then open Omar's handover. |
+   | Swap availability alerts | `sem5.cs.a@student.guc.edu.eg` (group 1) watches group 2. `sem5.cs.b@student.guc.edu.eg` (group 2) then opens a swap request for group 1, and the first student gets one alert (Winter 2027/2028, swap window open). |
+   | Carpooling | `carpool.early`, `carpool.late` and `carpool.driver` `@student.guc.edu.eg`. The rides are dated about ten days after seeding, so seed shortly before demonstrating. |
+   | Direct messaging | The `msg.*` accounts below. |
+   | Advisor AI | The `ai.*` accounts below. |
+
+   `seed-sprint2.js` (the `s2.*` Sprint 2 QA accounts) is not included: it accepts only the disposable `university_sprint2` or evaluation databases and runs once per database. Those accounts come from `npm run evaluation:prepare` / `evaluation:start`. That compact build keeps a fixed student roster, so it doesn't contain the carpool, `msg.*` or `ai.*` students.
+
    `npm run seed` (and so `seed:evaluation`) also creates the **Advisor AI schedule-examples demo**: `ai.advisor@guc.edu.eg` and `ai.coordinator@guc.edu.eg` (password `Password123!`), students Yara AI Demo (58-90101, several feasible groups) and Ziad Blocked Demo (58-90102, blocked by full lectures), with AIEX 501-504 in Spring 2030/2031. To reset only that demo, run `npm run seed:advisor-ai -- --yes`; remove it with `-- --remove`. Written explanations need `OPENROUTER_API_KEY`; without it the verified examples still appear.
 
    `npm run seed` (and so `seed:evaluation` and `npm run demo`) also creates the **direct messaging demo** (Sprint 3, Members 9 and 3), all with password `Password123!`:

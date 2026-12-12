@@ -1,5 +1,33 @@
 # Verification and unresolved questions
 
+## `seed:evaluation` covers every standalone feature seed (2026-12-12)
+
+`seed:evaluation` used to run only `seed`, `seed:courses` and `seed:transcripts`. That left no
+data for carpooling, swap alerts, a pending extra-hours handover case, payments (Member 9) or the
+Member 2 scenarios. It now also runs `seed-member2`, `seed-member9`, `seed-demo-students`,
+`seed-scheduling-preferences` and `seed-member8`. New scripts `seed:member9` and
+`seed:demo-students` were added. The step order and the feature accounts are in README.
+
+Checked on a throwaway database (`m3_chain_test`, dropped afterwards):
+- **Order:** with preferences before demo students, `seed-demo-students` failed ("Spring 2026/2027
+  already has offerings"). In the final order all eight steps exited 0, both on an empty database
+  and again on the same database. `npm run seed:evaluation` itself passed the `--yes` flags
+  through (exit 0, no dry runs).
+- **24 of 24 feature checks over HTTP** (API on port 5056):
+  - 13 accounts across all features signed in.
+  - **Handover:** Mina reassigned `m9.pending` from Ahmed to Omar. Omar opened the handover with
+    the pending extra-hours request and Ahmed as submitter, and had the assignment notification.
+  - **Swap alerts:** `sem5.cs.a` saved a watch for group 2, and `sem5.cs.b` opened a 2 → 1 request
+    (201). The first student got exactly one `swap_watch_match` alert.
+  - **Carpool:** two rides on 2026-12-22, a 07:45 morning ride with 2 seats and a 14:30 return
+    with 1 seat.
+  - **Advisor AI:** Yara was visible to `ai.advisor`.
+  - **Messaging:** Laila had her 5 conversations.
+- **Not included:** `seed-sprint2.js`. Its guard refuses `university_scheduling` and it runs once
+  per database. Its `s2.*` Sprint 2 QA scenarios still need `evaluation:prepare` /
+  `evaluation:start`, and that compact roster has no carpool, `msg.*` or `ai.*` students. Neither
+  setup alone holds every account; this is a team decision about the evaluation build.
+
 ## Direct messaging demo seed (Sprint 3, Member 3, 2026-12-12)
 
 New: `server/src/seed/seed-messaging.js` (`npm run seed:messaging`, dry run by default, `--yes`,
